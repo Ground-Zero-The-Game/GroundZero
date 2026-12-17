@@ -7,7 +7,7 @@ function drawTracers(dt){for(let i=trA.length-1;i>=0;i--){trA[i].t-=dt;if(trA[i]
  trA.forEach((t,i)=>{const o=i*6,k=ccol(t.c);p[o]=t.ax;p[o+1]=1.2+t.ay;p[o+2]=t.az;p[o+3]=t.bx;p[o+4]=1.15+t.by;p[o+5]=t.bz;c[o]=c[o+3]=k.r;c[o+1]=c[o+4]=k.g;c[o+2]=c[o+5]=k.b});
  trGeo.setDrawRange(0,trA.length*2);trGeo.attributes.position.needsUpdate=trGeo.attributes.color.needsUpdate=true}
 function alertZ(e){if(S.clock<e.alT)return;e.alT=S.clock+.8;for(const z of hQuery(e.x,e.z,30))if(z.zed&&!z.dead&&!z.tgt)z.raid={x:e.x+R(-4,4),z:e.z+R(-4,4),lv:e.lv}}
-function fire(a,t,dmg,acc){tracer(a,t,a.fac==='you'?0xfff0b0:0xffb080);bang(Math.max(0,1-dist(a,P)/50)*.5);if(a.fac==='you')alertZ(a);if(Math.random()<acc)hurt(t,dmg,a)}
+function fire(a,t,dmg,acc){WEAP.muzzle(a);tracer(a,t,a.fac==='you'?0xfff0b0:0xffb080);bang(Math.max(0,1-dist(a,P)/50)*.5);if(a.fac==='you')alertZ(a);if(Math.random()<acc)hurt(t,dmg,a)}
 function hurt(t,dmg,src){if(t.dead)return;t.hp-=dmg;t.hit=.15;if(t===P)S.flash=.5;if(t.sleeping)t.sleeping=false;
  if(src&&src.fac==='you'&&!t.zed&&t.fac!=='you'){adjRep(t.fac,-4);t.trust-=10;t.tgt=src}
  if(t.hp<=0)kill(t,src)}
