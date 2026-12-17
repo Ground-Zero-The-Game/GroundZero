@@ -60,7 +60,7 @@ function update(dt){DT=dt;S.clock+=dt;S.time+=dt/DAYLEN;if(S.time>=1){S.time-=1;
  voxTick(dt);
  S.cmpT=(S.cmpT||0)-dt;if(S.cmpT<=0){S.cmpT=2;ents=ents.filter(e=>!e.dead)}}
 function player(dt){if(P.order)P.order=null;if(P.sleeping){P.mv=0;return}const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
- const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=(keys.ShiftLeft||keys.ShiftRight?10:6.4)*(P.ene<15?.7:1)*(wt(P.inv)>carryCap(P)*.85?.85:1);
+ const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=(keys.ShiftLeft||keys.ShiftRight?5.5:2.8)*(P.ene<15?.7:1)*(wt(P.inv)>carryCap(P)*.85?.85:1);
  const mx=f*fx+s*rx,mz=f*fz+s*rz,l=Math.hypot(mx,mz);if(l>0){P.x+=mx/l*sp*dt;P.z+=mz/l*sp*dt;P.mv=1;if(S.search)S.search=null}
  P.face=yaw+Math.PI;
  if(lmb&&P.cd<=0&&!anyUI()){
