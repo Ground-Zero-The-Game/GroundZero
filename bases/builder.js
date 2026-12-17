@@ -16,6 +16,7 @@ const BUILD=(()=>{
   lab:{n:'Research bench',cost:22,work:30,col:0x6a6a5a,slots:2,job:'research',d:'Researchers here unlock new buildings and walls'},
   wall:{n:'Wall',cost:3,work:5,col:0x7a5a3a,d:'A 4 m wall piece. Zombies must break it; your people pass'},
   gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'},
+  bags:{n:'Sandbags',cost:2,work:3,col:0xb09a70,d:'Draw a line of sandbags: it follows the ground and breaks round buildings. Low cover; zombies must break it'},
   radio:{n:'Radio tower',cost:40,work:45,col:0x8a8a84,d:'Broadcasts day and night: survivors who hear it walk in and join. The signal sometimes draws a horde'}});
  FT.infirmary.n='Med tent';
  JOBS.research='Researcher';STATION.research='lab';
@@ -33,7 +34,7 @@ const BUILD=(()=>{
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
   {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
   {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
-  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},
+  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},{k:'bags',c:3},
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
  const label=it=>it.k==='wall'?TIER[it.tier]:FT[it.k].n;
  const locked=n=>n&&!R.done.has(n);
@@ -80,6 +81,12 @@ const BUILD=(()=>{
  // a dragged wall line cut into pieces of about 4 m
  function pieces(a,c){const L=Math.hypot(c.x-a.x,c.z-a.z),n=Math.max(1,Math.round(L/SEC)),out=[];if(L<.5)return out;
   for(let i=0;i<n;i++)out.push({x0:a.x+(c.x-a.x)*i/n,z0:a.z+(c.z-a.z)*i/n,x1:a.x+(c.x-a.x)*(i+1)/n,z1:a.z+(c.z-a.z)*(i+1)/n});return out}
+ // a freehand path resampled into pieces about 2 m long that follow its bends (sandbag lines)
+ function trace(path){const out=[];let a=path[0],acc=0,prev=a;
+  for(let i=1;i<path.length;i++){let p=prev,q=path[i],d=Math.hypot(q.x-p.x,q.z-p.z);
+   while(acc+d>=2){const t=(2-acc)/d,c={x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t};out.push({x0:a.x,z0:a.z,x1:c.x,z1:c.z});a=c;p=c;d=Math.hypot(q.x-p.x,q.z-p.z);acc=0}
+   acc+=d;prev=q}
+  if(Math.hypot(prev.x-a.x,prev.z-a.z)>.8)out.push({x0:a.x,z0:a.z,x1:prev.x,z1:prev.z});return out}
  // wall ends snap onto the ends of walls already planned, so runs join up
  function snapEnd(p){let best=null,bd=1.6;for(const b of bases)for(const f of b.fac)if(f.seg)for(const q of[{x:f.seg.x0,z:f.seg.z0},{x:f.seg.x1,z:f.seg.z1}]){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q}}return best?{x:best.x,z:best.z}:p}
  const gateSeg=(x,z)=>{const a=st.rot*Math.PI/2,ux=Math.cos(a)*2,uz=-Math.sin(a)*2;return{x0:x-ux,z0:z-uz,x1:x+ux,z1:z+uz}};
@@ -96,6 +103,14 @@ const BUILD=(()=>{
    if(!cb)st.why=st.why||'That building is outside the build zone';else if(CONV.convOf(H))st.why=st.why||'Already converted';else if(locked(it.convNeed))st.why=`Research ${RS[it.convNeed].n} to convert houses`;
    st.b=cb||b;const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(H.x,H.nf*FH/2,H.z);m.scale.set(H.hw*2+.4,H.nf*FH+.4,H.hd*2+.4);m.rotation.set(0,0,0);m.visible=true;
    st.ok=!st.why;return hint(`${st.why?'⚠ '+st.why:`Convert to ${it.convN||FT[it.k].n}`} · ${cost} scrap`)}
+  if(it.k==='bags'){st.ps=[];let n=0;
+   if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}
+   const ps=st.path?trace(st.path.concat([{x:g.x,z:g.z}])):[];
+   if(!ps.length){const m=ghost(0);m.material=OK;m.position.set(g.x,groundY(g.x,g.z)+.4,g.z);m.scale.set(.6,.8,.6);m.rotation.set(0,0,0);m.visible=true}
+   for(const s2 of ps){const why=segFree(b,s2),m=ghost(n++),L=Math.hypot(s2.x1-s2.x0,s2.z1-s2.z0),mx=(s2.x0+s2.x1)/2,mz=(s2.z0+s2.z1)/2;
+    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+.4,mz);m.scale.set(L,.8,.6);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true;if(!why)st.ps.push(s2)}
+   cost=st.ps.length*FT.bags.cost;st.ok=true;st.why='';
+   return hint(st.path?`Sandbags: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:'Sandbags · drag a line')}
   if(it.k==='wall'){const a=st.drag?st.drag:snapEnd({x,z}),c=st.drag?snapEnd({x,z}):a;const ps=st.drag?pieces(a,c):[];st.ps=[];let n=0;
    if(!ps.length){const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(a.x,groundY(a.x,a.z)+1,a.z);m.scale.set(.5,2,.5);m.rotation.set(0,0,0);m.visible=true}
    for(const s of ps){const why=st.why||segFree(b,s),m=ghost(n++),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2;
@@ -114,11 +129,12 @@ const BUILD=(()=>{
  const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
  function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
   if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
+  else if(it.k==='bags'){for(const s of st.ps)fac(b,{t:'bags',tier:6,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`Sandbags planned at ${b.name}: ${st.ps.length} pieces, ${st.ps.length*FT.bags.cost} scrap.`)}
   else if(it.k==='wall'){for(const s of st.ps)fac(b,{t:'wall',tier:it.tier,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${TIER[it.tier]} planned at ${b.name}: ${st.ps.length} pieces. Builders need ${st.ps.length*FT.wall.cost*it.tier} scrap.`)}
   else if(it.k==='gate'){const s=gateSeg(st.x,st.z),t=bestTier();fac(b,{t:'gate',tier:t,seg:s,x:st.x,z:st.z});log(`Gate planned at ${b.name}.`)}
   else{fac(b,{t:it.k,x:st.x,z:st.z,ry:st.rot*Math.PI/2});log(`${FT[it.k].n} planned at ${b.name}. Builders need ${FT[it.k].cost} scrap there.`)}
   if(!ev.shiftKey&&it.k!=='wall')pick(null);render()}
- function pick(it){st.it=it;st.drag=null;render();update()}
+ function pick(it){st.it=it;st.drag=null;st.path=null;render();update()}
 
  /* ---- the build bar ---- */
  const EL=document.createElement('div');EL.id='bbar';EL.hidden=true;document.body.appendChild(EL);
@@ -153,8 +169,10 @@ const BUILD=(()=>{
  addEventListener('mousemove',ev=>{st.hover=ev.target===cvs;if(st.on&&st.it)update()},true);
  addEventListener('mousedown',ev=>{if(!st.on||!st.it||S.mode!=='rts'||ev.target!==cvs)return;
   if(ev.button===2){ev.stopImmediatePropagation();pick(null);return}if(ev.button!==0)return;ev.stopImmediatePropagation();
+  if(st.it.k==='bags'){const g=groundAt(ev.clientX,ev.clientY);st.path=[{x:g.x,z:g.z}];update();return}
   if(st.it.k==='wall'&&!st.conv){const g=groundAt(ev.clientX,ev.clientY);st.drag=snapEnd({x:snap(g.x),z:snap(g.z)});update()}else place(ev)},true);
  addEventListener('mouseup',ev=>{if(!st.on||S.mode!=='rts')return;
+  if(ev.button===0&&st.path){ev.stopImmediatePropagation();update();place(ev);st.path=null;update();return}
   if(ev.button===0&&st.drag){ev.stopImmediatePropagation();update();place(ev);st.drag=null;update()}},true);
 
  /* ---- tick: research, finished wall pieces, the zone rings ---- */
