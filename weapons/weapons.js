@@ -11,12 +11,12 @@ const WEAP={
   revolver: {n:'Revolver',      m:'Revolver_1',        cls:'pistol',  dmg:48,rng:36, rpm:110,mag:6, spr:1.6,pel:1,w:1.2,hand:1,slots:['muzzle']},
   smg:      {n:'SMG',           m:'SubmachineGun_1',   cls:'smg',     dmg:20,rng:28, rpm:800,mag:30,spr:3.5,pel:1,w:2.8,hand:2,slots:['scope','muzzle','grip']},
   smg2:     {n:'Compact SMG',   m:'SubmachineGun_3',   cls:'smg',     dmg:18,rng:25, rpm:900,mag:25,spr:4.0,pel:1,w:2.2,hand:2,slots:['scope','muzzle','grip']},
-  ar:       {n:'Assault Rifle', m:'AssaultRifle_1',    cls:'rifle',   dmg:34,rng:46, rpm:400,mag:30,spr:2.0,pel:1,w:3.6,hand:2,slots:['scope','muzzle','grip','stock']},
-  ak:       {n:'AK Rifle',      m:'AssaultRifle2_1',   cls:'rifle',   dmg:40,rng:44, rpm:560,mag:30,spr:2.6,pel:1,w:3.8,hand:2,slots:['scope','muzzle','grip']},
+  ar:       {n:'Assault Rifle', m:'AssaultRifle2_1',   cls:'rifle',   dmg:34,rng:46, rpm:400,mag:30,spr:2.0,pel:1,w:3.6,hand:2,slots:['scope','muzzle','grip','stock']},
+  ak:       {n:'AK Rifle',      m:'AssaultRifle_1',    cls:'rifle',   dmg:40,rng:44, rpm:560,mag:30,spr:2.6,pel:1,w:3.8,hand:2,slots:['scope','muzzle','grip']},
   bullpup:  {n:'Bullpup',       m:'Bullpup_1',         cls:'rifle',   dmg:32,rng:46, rpm:650,mag:30,spr:1.8,pel:1,w:3.4,hand:2,slots:['scope','muzzle','grip']},
   shotgun:  {n:'Shotgun',       m:'Shotgun_1',         cls:'shotgun', dmg:12,rng:16, rpm:70, mag:6, spr:7.0,pel:8,w:3.5,hand:2,slots:['muzzle','grip']},
   sawedoff: {n:'Sawed-Off',     m:'Shotgun_SawedOff',  cls:'shotgun', dmg:14,rng:10, rpm:90, mag:2, spr:9.0,pel:8,w:1.8,hand:2,slots:[]},
-  sniper:   {n:'Sniper Rifle',  m:'SniperRifle_1',     cls:'sniper',  dmg:110,rng:90,rpm:45, mag:5, spr:.4, pel:1,w:5.0,hand:2,slots:['scope','muzzle','bipod']}
+  sniper:   {n:'Sniper Rifle',  m:'SniperRifle_1',     cls:'sniper',  dmg:110,rng:90,rpm:45, mag:5, spr:.4, pel:1,w:5.0,hand:2,slots:['muzzle','bipod']}
  },
  // Attachments: file, slot, and stat modifiers (multipliers unless noted). off = local offset on the gun [x,y,z] (tuned per class in OFF).
  A:{
@@ -63,7 +63,7 @@ const WEAP={
  // Where each slot sits relative to the gun's bounding box (first pass; refined once a model is previewed).
  mountPoint(b,slot,pb){const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),pc=pb.getCenter(new THREE.Vector3()),ps=pb.getSize(new THREE.Vector3());
   const P=slot==='scope'?[c.x,b.max.y+ps.y/2,c.z]:slot==='muzzle'?[c.x,c.y+s.y*.15,b.max.z+ps.z/2]:
-   slot==='bipod'?[c.x,c.y-s.y*.12-ps.y/2,b.max.z-s.z*.28]:slot==='grip'?[c.x,c.y-s.y*.04-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
+   slot==='light'?[c.x-s.x*.0,c.y-s.y*.08-ps.y/2,b.max.z-s.z*.18]:slot==='bayonet'?[c.x,c.y-s.y*.12,b.max.z+ps.z/2-s.z*.04]:slot==='bipod'?[c.x,c.y-s.y*.12-ps.y/2,b.max.z-s.z*.28]:slot==='grip'?[c.x,c.y-s.y*.04-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
   return new THREE.Vector3(P[0]-pc.x,P[1]-pc.y,P[2]-pc.z)}
 ,
  // ---- Held guns (hook for characters/people.js `put`). The voxel rifle is bone 17 in the people shader; this reproduces its chain on the CPU

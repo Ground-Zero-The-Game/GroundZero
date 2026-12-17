@@ -2,7 +2,7 @@
 // Weapons thread: the weapon editor. O opens it. Pick a gun, fit attachments per slot, watch the stats change, Apply to equip.
 // Own small renderer (made on open, disposed on close) so it costs nothing while closed. Attachments are unlimited for now (Economy will gate them).
 const WEDIT=(()=>{
- const SLOTS=[['scope','Scope'],['muzzle','Muzzle'],['grip','Foregrip'],['bipod','Bipod'],['stock','Stock']];
+ const SLOTS=[['scope','Scope'],['muzzle','Muzzle'],['grip','Foregrip'],['bipod','Bipod'],['stock','Stock'],['light','Light'],['bayonet','Bayonet']];
  let root=null,ren=null,sc=null,cam=null,gun=null,id='ar',att=[],yaw=-.6,pit=.15,raf=0,drag=null,open=false;
  const css=`#wedit{position:fixed;inset:0;z-index:30;background:rgba(10,12,14,.82);display:none;font:14px Oswald,sans-serif;color:#e8e6e0}
  #wedit .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,96vw);display:flex;gap:14px;flex-wrap:wrap;background:#1c1f22;border:1px solid #444;border-radius:8px;padding:14px}
