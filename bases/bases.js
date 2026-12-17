@@ -19,7 +19,7 @@ const wallMax=b=>Math.round((60+40*Math.min(b.lvl,5))*(nBuilt(b,'blacksmith')?1.
 // inside the build zone (kept under its old name: other threads call it)
 const insideRect=(b,x,z,m=0)=>!!b.secs&&Math.hypot(x-b.x,z-b.z)<zoneR(b)+m;
 const isPiece=f=>!!f.seg;
-const nBuildings=b=>b.fac.filter(f=>!f.seg).length;
+const nBuildings=b=>b.fac.filter(f=>!f.seg&&!f.emp).length;   // wall, trench and emplacement pieces take no slot
 // building slots grow with the level; converted buildings and wall pieces take no slot
 const slotsOf=b=>4+b.lvl*2+b.fac.filter(f=>f.conv).length;
 const nBuilt=(b,t)=>{let n=0;for(const f of b.fac)if(f.t===t&&f.built)n+=f.conv?2:1;return n};   // a converted building counts double
