@@ -98,9 +98,11 @@ const BUILD=(()=>{
   for(const B2 of bases)for(const f of B2.fac){if(f===skip||f.conv)continue;if(f.seg){const q=segD(f.seg,x,z);if(q.d<Math.min(hw,hd)+.3)return'A wall is in the way';continue}
    const m=BLD.model(f.t),r=Math.abs(Math.sin(f.ry||0))>.5,fw=r?m.fd:m.fw,fd=r?m.fw:m.fd;if(Math.abs(x-f.x)<fw+hw+.4&&Math.abs(z-f.z)<fd+hd+.4)return'Another building is in the way'}
   if(TER.wet(x,z))return'In the water';if(TER.rough(x,z,Math.max(hw,hd))>.9)return'Too steep';return''}
- function segFree(b,s){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);
+ // roads and sidewalks (LAYOUT, world thread): no digging in cement
+ const paved=(x,z)=>LAYOUT.roads.some(r=>LAYOUT.near(r,x,z)<r.edge+.4);
+ function segFree(b,s,dig){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);
   for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
-   if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(solid(x,z,.2))return'Something is in the way'}
+   if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(dig&&paved(x,z))return'Paved: cannot dig here';if(solid(x,z,.2))return'Something is in the way'}
   for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<1)return'A wall is already there';continue}
    if(f.conv)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
   return L<.5?'Too short':''}
@@ -156,8 +158,12 @@ const BUILD=(()=>{
    if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}
    const Y=sty(it),ps=st.path?shape(Y,st.path.concat([{x:g.x,z:g.z}]),b):[];
    if(!ps.length){const m=ghost(0);m.material=OK;m.position.set(g.x,groundY(g.x,g.z)+.4,g.z);m.scale.set(.6,.8,.6);m.rotation.set(0,0,0);m.visible=true}
-   for(const s2 of ps){const why=segFree(b,s2),m=ghost(n++),L=Math.hypot(s2.x1-s2.x0,s2.z1-s2.z0),mx=(s2.x0+s2.x1)/2,mz=(s2.z0+s2.z1)/2;
-    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+Y.h/2,mz);m.scale.set(L,Y.h,Y.th);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true;if(!why)st.ps.push(s2)}
+   for(const s2 of ps){const why=segFree(b,s2,it.k==='trench'),m=ghost(n++),L=Math.hypot(s2.x1-s2.x0,s2.z1-s2.z0),mx=(s2.x0+s2.x1)/2,mz=(s2.z0+s2.z1)/2;
+    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+Y.h/2,mz);m.scale.set(L,Y.h,Y.th);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true;s2.ok=!why;if(!why)st.ps.push(s2)}
+   // trench ends: a run cut off by cement, a house or anything solid is closed with sandbags; a run that just ends gets a ramp in
+   if(it.k==='trench')ps.forEach((q,i)=>{if(!q.ok)return;const L=ps.length-1;
+    q.c0=i===0||!ps[i-1].ok?(Y.fox?'bags':i>0?'bags':'ramp'):null;q.c1=i===L||!ps[i+1].ok?(Y.fox?'bags':i<L?'bags':'ramp'):null;
+    if(Y.pit){if(i===0)q.c0='ramp';if(i===L)q.c1='ramp'}});
    cost=st.ps.length*Y.c;st.ok=true;st.why='';
    return hint(st.path?`${Y.n}: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:`${Y.n} · drag a line`)}
   if(it.k==='wall'){const a=st.drag?st.drag:snapEnd({x,z}),c=st.drag?snapEnd({x,z}):a;const ps=st.drag?pieces(a,c):[];st.ps=[];let n=0;
