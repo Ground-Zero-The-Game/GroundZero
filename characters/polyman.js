@@ -20,16 +20,17 @@ const POLY=(()=>{
   let sk=null;m.traverse(o=>{if(o.isSkinnedMesh)sk=o});const nb=sk.skeleton.bones.length;
   // bake: rows = frames of all clips, 4 texels (one mat4) per bone
   const rows=[],info={};let total=0;for(const k of CLIPS)total+=SAMPLES[k];
-  const W=nb*4,tex=new Float32Array(W*total*4),bm=new THREE.Matrix4(),K=new THREE.Matrix4(),BI=sk.bindMatrixInverse,BM=sk.bindMatrix;let row=0;
+  const HB=sk.skeleton.bones.findIndex(b=>/R.?Hand/i.test(b.name)),HM=[];const W=nb*4,tex=new Float32Array(W*total*4),bm=new THREE.Matrix4(),K=new THREE.Matrix4(),BI=sk.bindMatrixInverse,BM=sk.bindMatrix;let row=0;
   for(const k of CLIPS){const clip=G[k].animations[0],n=SAMPLES[k];info[k]={start:row,count:n,dur:clip.duration};
    const mx=new THREE.AnimationMixer(m),act=mx.clipAction(clip);act.play();
    for(let f=0;f<n;f++){act.time=clip.duration*f/n;mx.update(0);root.updateMatrixWorld(true);sk.skeleton.update();
     const bmat=sk.skeleton.boneMatrices;
+    HM.push(sk.skeleton.bones[HB].matrixWorld.clone());
     for(let b=0;b<nb;b++){bm.fromArray(bmat,b*16);K.copy(sk.matrixWorld).multiply(BI).multiply(bm).multiply(BM);K.toArray(tex,(row*W+b*4)*4)}
     row++}
    mx.stopAllAction()}
   const t=new THREE.DataTexture(tex,W,total,THREE.RGBAFormat,THREE.FloatType);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;
-  U.uAnim.value=t;U.uBones.value=nb;A=info;
+  U.uAnim.value=t;U.uBones.value=nb;A=info;P.handRows=HM; // weapons hook: right-hand bone matrix (body space, metres) per baked row
   // geometry: bind-pose attributes only; the instanced shader does the skinning
   const sg=sk.geometry,g=new THREE.BufferGeometry();for(const n of['position','normal','uv','skinIndex','skinWeight'])g.setAttribute(n,sg.getAttribute(n));g.setIndex(sg.index);g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),1.5);
   const IA=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4),IB=new THREE.InstancedBufferAttribute(new Float32Array(MAXN*4),4);IA.setUsage(THREE.DynamicDrawUsage);IB.setUsage(THREE.DynamicDrawUsage);g.setAttribute('iA',IA);g.setAttribute('iB',IB);
@@ -61,7 +62,13 @@ const POLY=(()=>{
   const ia=near.IA.array,ib=near.IB.array,o=i*4,idle=P.time/A.idle.dur+seed;
   if(g<=1){ia[o]=A.idle.start;ia[o+1]=A.idle.count;ia[o+2]=idle;ia[o+3]=mv;ib[o]=A.walk.start;ib[o+1]=A.walk.count;ib[o+2]=cyc}
   else{ia[o]=A.walk.start;ia[o+1]=A.walk.count;ia[o+2]=cyc;ia[o+3]=run;ib[o]=A.run.start;ib[o+1]=A.run.count;ib[o+2]=cyc}
+  if(typeof WEAP!=='undefined')WEAP.mountPoly(e,x,y,z,ry);
   return true};
+ // weapons hook: body-space matrix of the right hand for this person right now (same clip blend as put). Null until baked.
+ P.hand=(e,out)=>{if(!P.ready||!P.handRows)return null;const g=e.gait||0,mv=Math.min(1,g),run=Math.min(1,Math.max(0,g-1)),seed=((e.id||0)*.6180339)%1,cyc=(e.ph||0)/6.2831853,idle=P.time/A.idle.dur+seed;
+  const pick=(c,ph)=>c.start+Math.min(c.count-1,Math.floor((ph-Math.floor(ph))*c.count));let ra,rb,w;
+  if(g<=1){ra=pick(A.idle,idle);rb=pick(A.walk,cyc);w=mv}else{ra=pick(A.walk,cyc);rb=pick(A.run,cyc);w=run}
+  const H=P.handRows,m=out||new THREE.Matrix4();m.copy(H[ra]);if(w>0){const p1=new THREE.Vector3().setFromMatrixPosition(m),p2=new THREE.Vector3().setFromMatrixPosition(H[rb]);m.setPosition(p1.lerp(p2,w))}return m};
  P.end=()=>{if(!P.ready)return;near.im.count=near.n;far.im.count=far.n;near.im.visible=near.n>0;far.im.visible=far.n>0;near.im.instanceMatrix.needsUpdate=far.im.instanceMatrix.needsUpdate=true;near.IA.needsUpdate=near.IB.needsUpdate=true;
   near.im.instanceMatrix.updateRange.count=Math.max(1,near.n)*16;far.im.instanceMatrix.updateRange.count=Math.max(1,far.n)*16;near.IA.updateRange.count=near.IB.updateRange.count=Math.max(1,near.n)*4;
   P.near=near.n;P.far=far.n};
