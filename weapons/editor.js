@@ -8,9 +8,9 @@ const WEDIT=(()=>{
  #wedit .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(900px,96vw);display:flex;gap:14px;flex-wrap:wrap;background:#1c1f22;border:1px solid #444;border-radius:8px;padding:14px}
  #wedit canvas{width:min(520px,92vw);height:320px;background:linear-gradient(#3a4046,#23272b);border-radius:6px;cursor:grab;touch-action:none}
  #wedit .side{flex:1;min-width:240px}#wedit h3{margin:0 0 8px;font:500 18px Oswald,sans-serif;letter-spacing:.06em}
- #wedit button{background:#2b3034;color:#e8e6e0;border:1px solid #555;border-radius:4px;padding:5px 10px;margin:2px;cursor:pointer;font:inherit}
+ #wedit button{background:#2b3034;color:#e8e6e0;border:1px solid #555;border-radius:4px;padding:4px 8px;margin:2px;cursor:pointer;font:inherit;font-size:13px}
  #wedit button.on{background:#3d5a39;border-color:#7ab070}#wedit button.go{background:#2f4a2c;border-color:#7ab070}
- #wedit .row{margin:6px 0}#wedit .row b{display:block;font-size:11px;opacity:.65;letter-spacing:.08em;text-transform:uppercase}
+ #wedit .row{margin:6px 0;display:flex;flex-wrap:wrap;align-items:center}#wedit .row b{width:100%;display:block;font-size:11px;opacity:.65;letter-spacing:.08em;text-transform:uppercase}
  #wedit table{width:100%;border-collapse:collapse;font-size:13px}#wedit td{padding:2px 4px;border-bottom:1px solid #2e3338}#wedit td+td{text-align:right}
  #wedit .up{color:#8fd07f}#wedit .dn{color:#e08a70}`;
  function ensure(){if(root)return;const st=document.createElement('style');st.textContent=css;document.head.appendChild(st);
@@ -35,7 +35,7 @@ const WEDIT=(()=>{
   h+='<div style="margin-top:10px"><button class="go" data-a="apply">Equip</button><button data-a="cancel">Cancel</button></div>';side.innerHTML=h}
  function frame(){if(!open)return;raf=requestAnimationFrame(frame);
   if(gun&&gun.userData.box&&gun.userData.fresh){gun.userData.fresh=0;const b=gun.userData.box;gun.position.set(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2,-(b.min.z+b.max.z)/2);gun.userData.sz=Math.max(b.max.x-b.min.x,b.max.y-b.min.y,b.max.z-b.min.z)}
-  const r=((gun&&gun.userData.sz)||1)*1.25;cam.position.set(Math.sin(yaw)*Math.cos(pit)*r*2.3,Math.sin(pit)*r*2.3,Math.cos(yaw)*Math.cos(pit)*r*2.3);cam.lookAt(0,0,0);ren.render(sc,cam)}
+  const r=((gun&&gun.userData.sz)||1)*.95;cam.position.set(Math.sin(yaw)*Math.cos(pit)*r*2.3,Math.sin(pit)*r*2.3,Math.cos(yaw)*Math.cos(pit)*r*2.3);cam.lookAt(0,0,0);ren.render(sc,cam)}
  function openE(){ensure();if(open)return;open=true;if(typeof unlock==='function')unlock();document.body.classList.add('wedit');root.style.display='block';
   ren=new THREE.WebGLRenderer({canvas:root.querySelector('canvas'),antialias:true});ren.setSize(520,320,false);ren.setClearColor(0x2c3238,1);ren.outputEncoding=THREE.sRGBEncoding;
   sc=new THREE.Scene();sc.add(new THREE.HemisphereLight(0xffffff,0x778899,1.3));const dl=new THREE.DirectionalLight(0xffe2b0,1.1);dl.position.set(2,3,2);sc.add(dl);

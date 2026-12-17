@@ -3,7 +3,7 @@
 // Variants use the model file name as their id (e.g. 'AssaultRifle_3'). Stats are [dmg, rng, rpm, mag, spr, pel, w] per gun; slots come from the class.
 (function(){
  const SL={
-  rifle:['scope','muzzle','grip','stock','light','bayonet'],smg:['scope','muzzle','grip','light'],pistol:['scope','muzzle','light'],
+  rifle:['scope','muzzle','grip','light','bayonet'],smg:['scope','muzzle','grip','light'],pistol:['scope','muzzle','light'],
   shotgun:['muzzle','grip','light','bayonet'],sniper:['muzzle','bipod','light']};
  // id: [name, class, dmg, rng, rpm, mag, spread, pellets, weight, hands]
  const G={
@@ -39,6 +39,8 @@
  for(const k in G){const g=G[k];WEAP.W[k]={n:g[0],m:k,cls:g[1],dmg:g[2],rng:g[3],rpm:g[4],mag:g[5],spr:g[6],pel:g[7],w:g[8],hand:g[9],slots:SL[g[1]]}}
  // class slot lists for the original 11 guns: give them the new slot types too
  for(const k in WEAP.W){const d=WEAP.W[k];if(d.slots.length&&!d.slots.includes('light'))d.slots=SL[d.cls].filter(s=>d.slots.includes(s)||s==='light'||(s==='bayonet'&&d.cls!=='pistol'&&d.cls!=='smg'))}
+ // only guns the pack ships WITHOUT a stock can take the Stock part
+ for(const k of ['ak','AssaultRifle_3','AssaultRifle2_3','smg','SubmachineGun_4']){const d=WEAP.W[k];if(!d.slots.includes('stock'))d.slots=[...d.slots,'stock']}
  // the rest of the accessories
  Object.assign(WEAP.A,{
   sil2:    {n:'Suppressor II',  m:'Accessories/Silencer_2',    slot:'muzzle',loud:.22,rng:.95},

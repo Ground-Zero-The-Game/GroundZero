@@ -49,23 +49,40 @@ const WEAP={
   return null},
  // Build a gun (with attachments) as a THREE.Group, async-filled. Barrel points along +Z, grip at origin. Hook for Characters:
  // parent it to the right-hand bone (or e.mesh) and keep it there.
+ // ---- Models. Every pack model shares one scale and one frame: origin at the grip, barrel along +X, up +Y; attachments are authored to snap on at their own origin.
+ // So guns are NOT rescaled per class (that mismatched sizes); one global SCALE turns pack units into metres (M4 = 0.85 m). FIX: models authored at the wrong size.
+ SCALE:.165,FIX:{},
+ _anc:{},
+ // Anchor points of a model in its native frame (cached): extent plus height queries over a slice of the barrel axis.
+ anchors(file,o){let A=this._anc[file];if(A)return A;o.updateMatrixWorld(true);const V=[],v=new THREE.Vector3();
+  // vertices plus points along long triangle edges, so thin tubes (barrels) have samples all along their length
+  o.traverse(m=>{if(m.isMesh){const p=m.geometry.attributes.position,ix=m.geometry.index,P=[];for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrixWorld);P.push(v.x,v.y,v.z);V.push(v.x,v.y,v.z)}
+   if(ix)for(let t=0;t<ix.count;t+=3)for(let e=0;e<3;e++){const a=ix.getX(t+e)*3,b=ix.getX(t+(e+1)%3)*3,L=Math.abs(P[a]-P[b]);if(L>.15){const n=Math.ceil(L/.1);for(let k=1;k<n;k++){const f=k/n;V.push(P[a]+(P[b]-P[a])*f,P[a+1]+(P[b+1]-P[a+1])*f,P[a+2]+(P[b+2]-P[a+2])*f)}}}}});
+  let mn=1e9,Mx=-1e9,my=1e9,My=-1e9;for(let i=0;i<V.length;i+=3){mn=Math.min(mn,V[i]);Mx=Math.max(Mx,V[i]);my=Math.min(my,V[i+1]);My=Math.max(My,V[i+1])}
+  const win=(x0,x1)=>{let lo=1e9,hi=-1e9;for(let i=0;i<V.length;i+=3)if(V[i]>=x0&&V[i]<=x1){lo=Math.min(lo,V[i+1]);hi=Math.max(hi,V[i+1])}return lo>hi?[my,My]:[lo,hi]};
+  return this._anc[file]=A={minX:mn,maxX:Mx,minY:my,maxY:My,top:(x,r=.3)=>win(x-r,x+r)[1],bot:(x,r=.3)=>win(x-r,x+r)[0],mid:(x,r=.3)=>{const w=win(x-r,x+r);return(w[0]+w[1])/2}}},
+ // Where an attachment's origin goes on a gun (native frame): [x,y,z, flipX]. Flipped parts hang below the rail instead of standing on it.
+ slotPoint(A,slot){const M=A.maxX,m=A.minX;
+  switch(slot){
+   case 'scope':{const x=M*.33;return [x,A.top(x)-.03,0,0]}
+   case 'muzzle':return [M-.08,A.mid(M-.1,.12),0,0];
+   case 'grip':{const x=M*.58;return [x,A.bot(x,.25)+.02,0,1]}
+   case 'light':{const x=M*.8;return [x,A.bot(x,.2)+.02,0,1]}
+   case 'bipod':{const x=M*.68;return [x,A.bot(x,.3)+.06,0,0]}
+   case 'bayonet':return [M-.55,A.bot(M-.45,.2)+.08,0,0];
+   case 'stock':return [m+.04,A.top(m+.15,.2)-.1,0,0]}
+  return [0,0,0,0]},
+ // Build a gun (with attachments) as a Group, async-filled. In the group: metres, barrel along +Z, up +Y, origin at the grip.
  build(id,att){const g=new THREE.Group(),d=this.get(id);g.name='gun:'+id;
   this.load(d.m,o=>{
-   const w=new THREE.Group();w.add(o);let box=new THREE.Box3().setFromObject(w),sz=box.getSize(new THREE.Vector3());
-   if(sz.x>sz.z){o.rotation.y=-Math.PI/2;box.setFromObject(w);sz=box.getSize(new THREE.Vector3())} // barrel along the longest axis -> +Z
-   const L=Math.max(sz.x,sz.y,sz.z),want=d.cls==='pistol'?.22:d.cls==='smg'?.45:d.cls==='sniper'?1.1:.85,f=want/L;
-   w.scale.setScalar(f);g.userData.fit=f;g.add(w);
-   const b2=new THREE.Box3().setFromObject(w);b2.min.sub(g.position);b2.max.sub(g.position);g.userData.box=b2;
-   for(const a of att||[]){const A=this.A[a];if(!A||!d.slots.includes(A.slot))continue;
-    this.load(A.m,p=>{const q=new THREE.Group();q.add(p);const pb=new THREE.Box3().setFromObject(q),ps=pb.getSize(new THREE.Vector3());if(ps.x>ps.z)p.rotation.y=-Math.PI/2;
-     q.scale.setScalar(f);const pt=this.mountPoint(b2,A.slot,new THREE.Box3().setFromObject(q));q.position.copy(pt);g.add(q)})}});
+   const w=new THREE.Group(),S=this.SCALE*(this.FIX[d.m]||1);w.add(o);const A=this.anchors(d.m,o);
+   w.scale.setScalar(S);w.rotation.y=-Math.PI/2;g.add(w); // native +X (barrel) -> +Z
+   // box of the bare gun in group space: (x,y,z)native -> (-z,y,x)*S
+   g.userData.box=new THREE.Box3(new THREE.Vector3(-.2*S,A.minY*S,A.minX*S),new THREE.Vector3(.2*S,A.maxY*S,A.maxX*S));
+   g.userData.muz=[0,A.mid(A.maxX-.1,.12)*S,A.maxX*S];g.userData.grip=[0,0,0];
+   for(const a of att||[]){const T=this.A[a];if(!T||!d.slots.includes(T.slot))continue;
+    this.load(T.m,p=>{const q=new THREE.Group();q.add(p);const pt=this.slotPoint(A,T.slot);q.position.set(pt[0],pt[1],pt[2]);if(pt[3])q.rotation.x=Math.PI;w.add(q)})}});
   return g},
- // Where each slot sits relative to the gun's bounding box (first pass; refined once a model is previewed).
- mountPoint(b,slot,pb){const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),pc=pb.getCenter(new THREE.Vector3()),ps=pb.getSize(new THREE.Vector3());
-  const P=slot==='scope'?[c.x,b.max.y+ps.y/2,c.z]:slot==='muzzle'?[c.x,c.y+s.y*.15,b.max.z+ps.z/2]:
-   slot==='light'?[c.x-s.x*.0,c.y-s.y*.08-ps.y/2,b.max.z-s.z*.18]:slot==='bayonet'?[c.x,c.y-s.y*.12,b.max.z+ps.z/2-s.z*.04]:slot==='bipod'?[c.x,c.y-s.y*.12-ps.y/2,b.max.z-s.z*.28]:slot==='grip'?[c.x,c.y-s.y*.04-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
-  return new THREE.Vector3(P[0]-pc.x,P[1]-pc.y,P[2]-pc.z)}
-,
  // ---- Held guns (hook for characters/people.js `put`). The voxel rifle is bone 17 in the people shader; this reproduces its chain on the CPU
  // (same maths as the vertex shader) so a real model can sit exactly where the voxel rifle would. Close and mid range (LOD 0-1), standing people.
  MAXHELD:24,_f:0,_held:[],
@@ -91,18 +108,18 @@ const WEAP={
   if(g.userData.f!==this._f){g.userData.f=this._f;this._held.push(g);this._n=(this._n|0)+1}
   const b=g.userData.box,B=this.boneMatrix(e),M=this._M;
   // Put the grip (gun centre, slightly low and back) on the bone origin; the voxel rifle's own origin sits at its stock/receiver.
-  T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  T0.identity();
   M.makeRotationY(yaw);M.setPosition(x,y,z);const S=T1.makeScale(sc,sc,sc);M.multiply(S).multiply(B).multiply(T0);
   g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true);g.userData.used=1;return true},
  // Polyart people (POLY, baked clips). No rifle clips exist yet, so the gun is carried at an anchor in front of the body (low ready, or raised when aiming)
  // and pulled 85% toward (low ready; 0% when aiming) the baked right hand so it still bobs with the stride. Hook: POLY.put calls this for near people.
- ANCHOR:{low:[-.1,1.02,.32],aim:[-.1,1.4,.3]},
+ ANCHOR:{low:[-.16,.92,.16],aim:[-.12,1.36,.22]},
  mountPoly(e,x,y,z,ry){if(e.zed||(e!==P&&!(HUM.look(e).f&2))||this._n>=this.MAXHELD)return;
   const g=this.heldGroup(e);if(!g)return;const b=g.userData.box,aim=Math.min(1,e.aimW||0),a0=this.ANCHOR.low,a1=this.ANCHOR.aim,
    h=POLY.hand(e,this._H),hp=this._V.set(a0[0],a0[1],a0[2]);
   const px=a0[0]+(a1[0]-a0[0])*aim,py=a0[1]+(a1[1]-a0[1])*aim,pz=a0[2]+(a1[2]-a0[2])*aim;
-  let X=px,Y=py,Z=pz;if(h){const k=.85*(1-aim),hx=h.elements[12],hy=h.elements[13],hz=h.elements[14];X+=(hx+.04-px)*k;Y+=(hy+.08-py)*k;Z+=(hz+.12-pz)*k}
-  const M=this._M;T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  let X=px,Y=py,Z=pz;if(h){const k=.85*(1-aim),hx=h.elements[12],hy=h.elements[13],hz=h.elements[14];X+=(hx+.03-px)*k;Y+=(hy+.02-py)*k;Z+=(hz+.05-pz)*k}
+  const M=this._M;T0.identity();
   M.makeRotationY(ry);M.setPosition(x,y,z);M.multiply(T1.makeTranslation(X,Y,Z)).multiply(T2.makeRotationX(.28*(1-aim))).multiply(T0);
   g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true)},
  // The cached gun group for an entity (built on demand, null while its model loads). Counts it as held this frame.
@@ -110,7 +127,7 @@ const WEAP={
   if(!g||g.userData.key!==key){if(g)scene.remove(g);g=e._wg=this.build(id,e.att);g.userData.key=key;g.userData.e=e;g.visible=false;scene.add(g)}
   if(!g.userData.box)return null;
   if(!g.userData.fl){const b=g.userData.box,fl=new THREE.Sprite(new THREE.SpriteMaterial({map:this.flashTex(),color:0xffd890,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));
-   fl.position.set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2+.02,b.max.z+.06);fl.scale.setScalar(.3);fl.visible=false;fl.renderOrder=5;g.add(fl);g.userData.fl=fl}
+   fl.position.set(0,g.userData.muz[1],g.userData.muz[2]+.06);fl.scale.setScalar(.3);fl.visible=false;fl.renderOrder=5;g.add(fl);g.userData.fl=fl}
   if(g.userData.f!==this._f){g.userData.f=this._f;this._held.push(g);this._n=(this._n|0)+1}return g},
  _H:new THREE.Matrix4(),
  // Small soft star used for muzzle flashes (drawn once).
@@ -122,9 +139,9 @@ const WEAP={
  // --- first person: swap the Quaternius animated rifle for the player's own gun (from fpgun.js: fpUpdate each frame). Kick/ADS/bob stay in fpgun.js.
  fpUpdate(dt){if(typeof P!=='undefined'&&P.ammo!==undefined)this.tick(dt||0);if(this.lootTick)this.lootTick();if(!FPG.ready)return;const id=this.gunFor(P),key=id+'|'+((P.att||[]).join());
   if(this._fpKey!==key){this._fpKey=key;if(this._fpG)FPG.root.remove(this._fpG);this._fpG=null;const g=this.build(id,P.att);g.userData.pend=true;this._fpPend=g}
-  const g=this._fpPend;if(g&&g.userData.box){this._fpPend=null;const b=g.userData.box,piv=new THREE.Group();g.position.set(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  const g=this._fpPend;if(g&&g.userData.box){this._fpPend=null;const b=g.userData.box,piv=new THREE.Group();g.position.set(0,-.02,0);
    piv.rotation.y=Math.PI;piv.add(g);g.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=999;o.castShadow=false}});piv.scale.setScalar(this.FPSCALE[this.get(id).cls]||1);FPG.root.add(piv);this._fpG=piv;
-   FPG.fl.position.set(0,.02,-(b.max.z-(b.min.z+b.max.z)/2*.6)*(piv.scale.x)-.08)}
+   FPG.fl.position.set(0,g.userData.muz[1]*piv.scale.x-.02,-(g.userData.muz[2]*piv.scale.x)-.06)}
   if(FPG.g)FPG.g.visible=!this._fpG;
   if(this._fpG){const k=P.rel>0&&P.relT?Math.sin(Math.min(1,1-P.rel/P.relT)*Math.PI):0;this._fpG.position.y=-.22*k;this._fpG.rotation.x=.5*k}
   if(!FPG.fl.material.map){FPG.fl.material.map=this.flashTex();FPG.fl.material.needsUpdate=true}FPG.fl.material.depthTest=false;FPG.fl.renderOrder=1000;
@@ -144,7 +161,7 @@ const WEAP={
   const show=S.mode==='tps'&&!S.menu&&!anyUI();h.style.display=show?'block':'none';if(!show)return;
   const key=this.get(this.gunFor(P)).n+'|'+P.mag+'|'+P.ammo+'|'+(P.rel>0?Math.ceil(P.rel*5):0);if(h._k===key)return;h._k=key;
   h.innerHTML='<div style="font-size:11px;opacity:.7;letter-spacing:.08em">'+this.get(this.gunFor(P)).n.toUpperCase()+'</div><div style="font-size:24px">'+P.mag+' <span style="font-size:14px;opacity:.7">/ '+Math.max(0,P.ammo-P.mag)+'</span></div>'+(P.rel>0?'<div style="font-size:11px;color:#e8c070">RELOADING</div>':P.mag<=0&&P.ammo>0?'<div style="font-size:11px;color:#e8c070">PRESS X</div>':'')},
- FPSCALE:{pistol:.75,smg:.55,rifle:.5,shotgun:.5,sniper:.42},
+ FPSCALE:{pistol:.95,smg:.6,rifle:.55,shotgun:.55,sniper:.5},
  // Test/gameplay keys: Y cycles the player's gun, U cycles attachment sets.
  _keys(){addEventListener('keydown',e=>{if(e.repeat||typeof P==='undefined')return;if(e.code==='KeyY'){const ids=Object.keys(this.W),i=ids.indexOf(this.gunFor(P));P.gun=ids[(i+1)%ids.length];P.att=[]}
    if(e.code==='KeyX'&&!anyUI())this.reload(P);if(e.code==='KeyU'){const sets=[[],['scope1'],['scope2','sil'],['sil'],['scope3','silLong','grip']],i=sets.findIndex(a=>a.join()===(P.att||[]).join());P.att=sets[(i+1)%sets.length]}})},
