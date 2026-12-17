@@ -94,7 +94,24 @@ const WEAP={
   T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
   M.makeRotationY(yaw);M.setPosition(x,y,z);const S=T1.makeScale(sc,sc,sc);M.multiply(S).multiply(B).multiply(T0);
   g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true);g.userData.used=1;return true},
+ // Polyart people (POLY, baked clips). No rifle clips exist yet, so the gun is carried at an anchor in front of the body (low ready, or raised when aiming)
+ // and pulled 85% toward (low ready; 0% when aiming) the baked right hand so it still bobs with the stride. Hook: POLY.put calls this for near people.
+ ANCHOR:{low:[-.1,1.02,.32],aim:[-.1,1.4,.3]},
+ mountPoly(e,x,y,z,ry){if(e.zed||(e!==P&&!(HUM.look(e).f&2))||this._n>=this.MAXHELD)return;
+  const g=this.heldGroup(e);if(!g)return;const b=g.userData.box,aim=Math.min(1,e.aimW||0),a0=this.ANCHOR.low,a1=this.ANCHOR.aim,
+   h=POLY.hand(e,this._H),hp=this._V.set(a0[0],a0[1],a0[2]);
+  const px=a0[0]+(a1[0]-a0[0])*aim,py=a0[1]+(a1[1]-a0[1])*aim,pz=a0[2]+(a1[2]-a0[2])*aim;
+  let X=px,Y=py,Z=pz;if(h){const k=.85*(1-aim),hx=h.elements[12],hy=h.elements[13],hz=h.elements[14];X+=(hx+.04-px)*k;Y+=(hy+.08-py)*k;Z+=(hz+.12-pz)*k}
+  const M=this._M;T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  M.makeRotationY(ry);M.setPosition(x,y,z);M.multiply(T1.makeTranslation(X,Y,Z)).multiply(T2.makeRotationX(.28*(1-aim))).multiply(T0);
+  g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true)},
+ // The cached gun group for an entity (built on demand, null while its model loads). Counts it as held this frame.
+ heldGroup(e){const id=this.gunFor(e),key=id+'|'+((e.att||[]).join());let g=e._wg;
+  if(!g||g.userData.key!==key){if(g)scene.remove(g);g=e._wg=this.build(id,e.att);g.userData.key=key;g.userData.e=e;g.visible=false;scene.add(g)}
+  if(!g.userData.box)return null;
+  if(g.userData.f!==this._f){g.userData.f=this._f;this._held.push(g);this._n=(this._n|0)+1}return g},
+ _H:new THREE.Matrix4(),
  // After all people are drawn: hide guns that were not claimed this frame.
  end(){const keep=new Set();for(const g of this._held)if(g.userData.f===this._f)keep.add(g);else g.visible=false;this._held=[...keep];this._n=keep.size}
 };
-const T0=new THREE.Matrix4(),T1=new THREE.Matrix4();
+const T0=new THREE.Matrix4(),T1=new THREE.Matrix4(),T2=new THREE.Matrix4();
