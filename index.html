@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ground Zero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grim, tactical, a quiet field radio
+   IDEA: the city is the screen; the HUD is a few stamped tags at the corners
+   PICTURE: full-screen 3D city; ledger is the one dense sheet, on demand
+   COLOUR and TYPE: ash, bone text, colony green, rust for danger, one colour per resource; Oswald + Barlow
+   LAYOUT: day+stock top-left, map top-right, crew bottom-centre, log bottom-left, everything else behind M / L / Esc */
+:root{color-scheme:dark;--bone:#e9e4d6;--panel:rgba(18,19,16,.82);--line:#3c3d36;--you:#6fd36a;--rust:#e0573f;--dim:#a19d90}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--bone);font:15px/1.45 Barlow,system-ui,sans-serif}
+#game canvas{display:block}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;letter-spacing:.02em}
+.sm{font-size:13px;color:var(--dim)}
+.bar{height:5px;background:#33342e;border-radius:3px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:var(--you)}
+#top{top:10px;left:12px;display:flex;flex-direction:column;gap:5px;max-width:min(520px,60vw)}
+#day{font:500 16px Oswald,sans-serif;text-shadow:0 1px 3px #000}
+#day span{color:var(--dim);font:400 13px Barlow,sans-serif;margin-left:6px}
+#stock{display:flex;gap:12px;font:500 15px Oswald,sans-serif;text-shadow:0 1px 3px #000}
+#stock i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:1px}
+#alerts{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+#alerts div{background:rgba(70,24,16,.88);border-left:3px solid var(--rust);padding:2px 8px;font-size:13px;border-radius:3px}
+#mmw{top:10px;right:12px;pointer-events:auto;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#222}
+#mm{display:block;width:150px;height:150px;cursor:crosshair}
+#log{left:12px;bottom:12px;width:min(420px,23vw);display:flex;flex-direction:column-reverse;gap:3px}
+#log div{background:rgba(15,15,13,.7);padding:2px 8px;border-radius:4px;font-size:14px;transition:opacity 1.2s}#log div.old{opacity:0}
+#log div.say{border-left:3px solid var(--you)}
+#mode{left:50%;top:10px;transform:translateX(-50%);font:500 13px Oswald,sans-serif;padding:3px 12px;border-radius:4px;background:var(--panel);display:none}
+#prompt{left:50%;bottom:118px;transform:translateX(-50%);font:500 16px Oswald,sans-serif;background:var(--panel);padding:4px 12px;border-radius:4px;display:none}
+#prompt span{color:var(--dim);font:400 13px Barlow,sans-serif;margin-left:10px}
+#cross{left:50%;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--bone);opacity:.8}#cross::before{left:6px;top:0;width:2px;height:14px}#cross::after{top:6px;left:0;height:2px;width:14px}
+#vig{inset:0;box-shadow:inset 0 0 140px 30px rgba(190,30,20,.9);opacity:0}
+#crew{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:52vw}
+#crew button{display:flex;flex-direction:column;align-items:stretch;gap:1px;width:112px;padding:3px 8px;text-align:left;background:rgba(18,19,16,.8);min-height:0}
+#crew button b{font:500 13px Oswald,sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crew button small{font:400 11px Barlow,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crew button.on{border-color:var(--you)}
+#crew .bar{margin:1px 0}
+#cmd{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:4;width:min(620px,92vw);display:none}
+#cmd.show{display:block}
+#cmd form{display:flex;gap:6px;align-items:center}
+#cmd input{flex:1;font:16px Barlow,sans-serif;color:var(--bone);background:rgba(18,19,16,.95);border:1px solid var(--you);border-radius:5px;padding:9px 12px;outline:none}
+#cmd .mic{width:44px;height:40px;padding:0;font:600 13px Barlow,sans-serif}
+#cmd .mic.live{background:#5a2a22;border-color:var(--rust)}
+#cmd .tip{font-size:12px;color:var(--dim);margin-top:4px;text-shadow:0 1px 2px #000}
+.blabel{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-100%);font:500 13px Oswald,sans-serif;color:var(--you);text-shadow:0 1px 3px #000;white-space:nowrap}
+.blabel span{color:var(--dim);font:400 12px Barlow,sans-serif}
+#box{position:fixed;border:1px solid var(--you);background:rgba(111,211,106,.12);display:none;z-index:3;pointer-events:none}
+#detail{top:172px;right:12px;width:200px;font-size:13px;display:none}
+#detail .f{display:flex;justify-content:space-between}
+.rep{position:relative;height:5px;background:#33342e;border-radius:3px;margin-bottom:5px}.rep i{position:absolute;top:0;bottom:0;left:50%;border-radius:3px}
+button,select{font:600 14px Barlow,sans-serif;color:var(--bone);background:#2c2d27;border:1px solid #55564c;border-radius:4px;min-height:34px;padding:4px 10px;cursor:pointer}
+select{padding:2px 6px;min-height:30px}
+button:hover:not(:disabled){background:#3a3b33;border-color:var(--you)}button:focus-visible,select:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.go{background:#2f4a2c;border-color:var(--you)}button.on{background:#3d5a39;border-color:var(--you)}
+button.mini{min-height:26px;padding:0 8px;font-size:13px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed #33342e}
+.row b{font:500 15px Oswald,sans-serif}
+.modal{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,94vw);background:#1a1b18}
+.modal h2{margin:0;font-size:24px;line-height:1.1}
+.modal .sub{color:var(--dim);font-size:14px;margin-bottom:8px}
+.modal q{display:block;font-style:italic;margin:8px 0;quotes:"“" "”"}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#win{background:#1a1b18;position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1060px,97vw);height:min(740px,94vh);display:flex;flex-direction:column;padding:0;overflow:hidden}
+#win[hidden],#menu[hidden]{display:none}
+.whead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:#202119}
+.whead h2{margin:0 10px 0 0;font-size:22px}
+.whead .sp{flex:1}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
+.wbody{flex:1;overflow:auto;padding:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font:500 13px Oswald,sans-serif;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);position:sticky;top:-12px;background:#1a1b18}
+td{padding:4px 6px;border-bottom:1px solid #2c2d28;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:#8fe07f}.neg{color:#f07a62}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.card{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:rgba(255,255,255,.02)}
+.card h3{margin:0 0 6px;font-size:16px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.slot{border:1px dashed #55564c;border-radius:5px;padding:8px;min-height:74px;font-size:13px}
+.slot.b{border-style:solid}
+.slot b{font:500 15px Oswald,sans-serif;display:block}
+.nb{display:inline-block;width:30px;height:5px;background:#33342e;border-radius:2px;overflow:hidden;margin-right:3px;vertical-align:middle}.nb i{display:block;height:100%}
+.alert{color:#f3a08e}
+#menu{position:fixed;inset:0;z-index:8;background:rgba(8,9,8,.8);display:grid;place-items:center;padding:16px;overflow:auto}
+#menu .card0,#start .card0{max-width:840px;width:100%}
+#menu .card0{background:#1a1b18}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:12px 0 16px}
+.cols h3{font:500 16px Oswald,sans-serif;margin:0 0 4px;color:var(--you)}
+.cols p{margin:0;font-size:14px;color:#cfcabb}
+kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;border-bottom-width:2px;border-radius:3px;padding:0 5px}
+.set{display:flex;flex-wrap:wrap;gap:6px}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(40,44,36,.6),rgba(8,9,8,.96) 70%);padding:16px;overflow:auto}
+#start h1{font-size:clamp(56px,10vw,104px);line-height:.95;margin:0;text-shadow:0 4px 0 #000}
+#start h1 span{color:var(--rust)}
+#start .tag{font-size:18px;color:var(--dim);margin:8px 0 22px;max-width:56ch}
+#start .big{font-size:20px;padding:10px 26px;min-height:48px}
+#start small{display:block;color:var(--dim);margin-top:12px;max-width:64ch}
+#pz{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(6,6,5,.55);cursor:pointer}#pz[hidden]{display:none}#pz>div{background:rgba(20,20,18,.92);border:1px solid #3a3a34;padding:18px 24px;max-width:46ch;text-align:center}#pz b{display:block;font:600 28px Oswald,sans-serif;margin-bottom:6px}#pz span{color:var(--dim)}
+@media(max-width:700px){#mmw{display:none}#crew{max-width:96vw}#log{display:none}}
+</style></head><body>
+<div id="start"><div class="card0">
+<h1>GROUND<span> ZERO</span></h1>
+<p class="tag">Start with the clothes on your back. Build a colony that runs like an ant hill. Talk to your people and they'll do it.</p>
+<button class="big go" id="go">New game</button> <button class="big" id="late">Jump to late game</button>
+<small>Late game: day 8, four walled bases, about 40 survivors, a crew of six. Hold <kbd>R</kbd> to give orders by voice, or press <kbd>Enter</kbd> to type them. <kbd>Esc</kbd> shows every control.</small>
+</div></div>
+
+<div id="game"></div>
+<div class="hud" id="vig"></div>
+<div class="hud" id="top"><div id="day"></div><div id="stock"></div><div id="alerts"></div></div>
+<div class="hud" id="mmw"><canvas id="mm" width="300" height="300"></canvas></div>
+<div class="hud panel" id="detail"></div>
+<div class="hud" id="log"></div>
+<div class="hud" id="mode"></div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="cross"></div>
+<div id="labels"></div>
+<div id="crew"></div>
+<div id="cmd"><form id="cmdf"><button type="button" class="mic" id="mic" title="Hold R or click to talk">MIC</button><input id="cmdi" autocomplete="off" placeholder="Tell your people what to do…"></form>
+<div class="tip" id="cmdtip">“Zed, on me” · “Team Alpha, logistic runs from home base to FOB Alpha” · “Everyone hold down the fort”</div></div>
+<div id="box"></div>
+<div class="modal panel" id="dlg" hidden></div>
+<div class="panel" id="win" hidden></div>
+<div id="menu" hidden><div class="card0 panel">
+<h2 style="margin:0">Paused</h2>
+<div class="cols">
+<div><h3>Talk to your people</h3><p>Hold <kbd>R</kbd> and speak, or <kbd>Enter</kbd> to type. Name someone (“Zed”), a team (“Team Alpha”), “crew” or “everyone”.<br>“on me” · “hold down the fort” · “get ammo at home base” · “logistic runs from home base to FOB Alpha” · “loot the nearest pharmacy” · “check the kitchens” · “farm at FOB Bravo” · “back to work” · “Zed, Mara, you’re Team Bravo” · “switch to Zed”</p></div>
+<div><h3>On foot</h3><p><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> shoot<br>Doors open as you walk up; take the stairs to upper floors. Inside, the floors above you lift off. Zombies smash windows, break doors down and beat holes through walls<br><kbd>F</kbd> throw a grenade. Buildings are made of real materials: bullets go through wood and drywall, brick and cinder block stop them. Grenades blow holes in walls and floors. Masonry with nothing under it falls, and when a storey loses enough of its walls, everything above it comes down<br><kbd>E</kbd> talk · search the room you're in · open a base<br><kbd>B</kbd> found a base · <kbd>T</kbd> rally · <kbd>V</kbd> camera · <kbd>G</kbd> next crew member</p></div>
+<div><h3>Command view <kbd>Tab</kbd></h3><p>Drag to select · <kbd>Right-click</kbd> move, attack, loot a building (<kbd>Shift</kbd> queues), or move into a base<br><kbd>Middle-drag</kbd> pans the map · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> scroll · wheel zooms<br>Roofs stay on; a building opens when your people are inside or the mouse is over it. <kbd>↑</kbd> <kbd>↓</kbd> pick the floor<br><kbd>Q</kbd> all · <kbd>F</kbd> follow · <kbd>H</kbd> hold · <kbd>J</kbd> back to job · <kbd>C</kbd> take control · <kbd>K</kbd> crew</p></div>
+<div><h3>Colony</h3><p><kbd>M</kbd> base ledger · <kbd>L</kbd> supply network · <kbd>I</kbd> detail panel<br><kbd>Space</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> speed · <kbd>N</kbd> minimap</p></div>
+</div>
+<h3 style="margin:0 0 6px;font:500 16px Oswald,sans-serif">Settings</h3>
+<div class="set" id="sets"></div>
+<div class="acts"><button class="go" id="resume">Resume</button></div>
+</div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="core/base.js"></script>
+<script src="world/render.js"></script>
+<script src="world/city.js"></script>
+<script src="world/voxels.js"></script>
+<script src="world/nav.js"></script>
+<script src="core/entities.js"></script>
+<script src="characters/voxman.js"></script>
+<script src="characters/people.js"></script>
+<script src="economy/crates.js"></script>
+<script src="core/factions.js"></script>
+<script src="bases/bases.js"></script>
+<script src="core/combat.js"></script>
+<script src="economy/colony.js"></script>
+<script src="command/ai.js"></script>
+<script src="core/sim.js"></script>
+<script src="command/orders.js"></script>
+<script src="core/input.js"></script>
+<script src="economy/ledger.js"></script>
+<script src="core/main.js"></script>
+</body></html>

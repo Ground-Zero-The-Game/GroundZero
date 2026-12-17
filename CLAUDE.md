@@ -1,0 +1,88 @@
+# Ground Zero: guide for every Claude thread
+
+Ground Zero (formerly Holdout) is a voxel zombie survival game. It starts as one survivor, as deep as Project Zomboid, and grows into a faction war: Kenshi-style colonies, a Bannerlord-style trade economy, and Men of War-style RTS command of huge armies.
+- `docs/vision-notes.md` holds the design vision. Read it before you add a feature.
+- `ROADMAP.md` lists the phases.
+
+This is a **browser prototype**: Three.js r128, plain JavaScript and no build step. It will move to a real engine later, so favour clear systems and data over engine tricks.
+
+## How the code fits together
+
+- `index.html` loads ordinary `<script>` files **in a fixed order** (see the bottom of it). They all share one global scope.
+  - Every file starts with `'use strict';`.
+  - A `const`, `let` or `function` defined at the top of one file is visible in every file loaded after it.
+- **Load order matters.**
+  - Code that runs at load time, outside a function, can only use things defined in files loaded *before* it.
+  - Inside functions you can use anything, because those only run once everything has loaded.
+  - If you add a file, add its `<script>` tag to `index.html` at the right place in the order.
+- **No name clashes.** Every top-level name is global. Before adding one, search the whole repo for it.
+  - Prefer one object per system, e.g. `const MARKET={...}`, over many loose functions.
+- The game loop is `frame(dt)` in `core/main.js`. It calls:
+  - `step` → `update(dt)` in `core/sim.js` for the simulation;
+  - then drawing: `drawEnts`, `drawCrates`, `drawBases`, …
+- Debug handle: open `index.html#debug` to get `window.__H`, which exposes internals for tests. Add what your tests need at the bottom of `core/main.js` (a one-line change; mention it when merging).
+
+## Who owns what
+
+Each thread works **only in its own folder**. `core/` is shared: keep changes there small, and list them in your merge summary.
+
+| Thread | Folder | Scope |
+|---|---|---|
+| Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
+| Characters | `characters/` | Voxel people and zombies (`voxman.js` builds them, `people.js` poses them on the GPU and picks outfits), animation, customization, squad loadouts |
+| World | `world/` | Terrain, map, nature, city and buildings (`voxels.js` is the destructible voxel world, `city.js` the layout, `render.js` post-processing and lighting), navigation (`nav.js`) |
+| Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
+| Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
+| Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
+
+When a feature needs another thread's folder, add a small hook in your own code and describe the change you need in your merge summary. Don't rewrite their files.
+
+## Shared data (the contracts between threads)
+
+| What | Where | Shape |
+|---|---|---|
+| Entities | `ents` (`core/entities.js`), made by `spawn(zed,fac,x,z,o)` | Fields include `id, zed, fac, x, z, y, lv` (floor level), `hp, max, inv` (inventory), `home` (base), `order, tgt` |
+| Player | `P` | |
+| Colonists | `COL` | |
+| Resources | `RES`, `RI`, `Z()` in `core/base.js` | `food, water, scrap, ammo, meds`; `Z()` makes an empty inventory. The Loot & Economy thread will grow this into a full item database. Keep `RES` working until every user of it is moved over. |
+| Factions | `FAC` (`core/base.js`) | Reputation lives there. |
+| Bases | `bases`, `newBase(x,z)`, `placeFac(b,type)` in `bases/bases.js` | Building types are `FT` in `core/base.js`. |
+| Characters | `HUM.put(e,...)` draws a person, `HUM.look(e)` gives their outfit | |
+| Global state | `S` | Clock, mode (`tps` or `rts`), speed. |
+| Settings | `SET` | |
+
+## Rules
+
+- **Performance matters.** The user's browser lagged before.
+  - The loop pauses when the tab is hidden or unfocused; keep it that way.
+  - Stay inside the frame cap and the quality presets in `core/base.js`.
+  - Use instancing for anything there are many of.
+- **Art direction** is detailed hand-painted voxels like the Figma concept art: warm golden light and chunky figurines.
+  - Smooth large surfaces (no visible grid lines on walls).
+  - Fine voxels (1.5 cm) on characters.
+- Keep each commit small and working. Merge back to `main` often.
+- Before every merge, run `node tools/smoke.js`. It must print `OK: no errors`.
+
+## Testing
+
+| Command | What it does |
+|---|---|
+| `npm install` | One-time setup on a new machine. Also run `npx playwright install chromium` if Chromium is missing. |
+| `node tools/smoke.js` | Loads the game, plays a bit, switches to RTS, loads the late game and reports errors. Writes a screenshot to `tools/smoke.png`. |
+| `node tools/lineup.js tools/lineup` | One character of each faction plus a zombie, standing in the street. |
+| `node tools/charview/shot.js "out.png@a=soldier&shirt=8a7a5a"` | Renders one outfit from three angles without the game (see the file for options). |
+
+- To play, open `index.html` in a browser. It needs no server and no internet; three.js is in `vendor/`.
+- Screenshots (`*.png`) are git-ignored.
+
+## Known open issues
+
+**Characters**
+- In the game, posed characters show single-pixel "pinhole" speckles. They show even with post-processing and shadows off. The static viewer (`tools/charview`) is clean, so the cause is in the GPU posing path in `people.js`.
+- The nearest detail level is heavy (about 75–93k triangles per person).
+
+**World**
+- The current map is a big street grid. The plan is a smaller natural map: hills, a lake, a small town, a DayZ feel.
+
+**Bases**
+- Bases are still ring walls plus box "facilities". They should become real buildings.

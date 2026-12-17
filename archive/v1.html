@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holdout: Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grim, tactical, a field radio in a dead city
+   IDEA: a survivor's clipboard and map pinned over the live game
+   PICTURE: the 3D city itself, full screen; HUD as worn paper/steel tags
+   COLOUR and TYPE: ash grey ground, bone text, colony green, rust red for danger; Oswald + Barlow
+   LAYOUT: game fills screen; stats top-left, factions top-right, minimap bottom-right, log bottom-left */
+:root{color-scheme:dark;--bone:#e9e4d6;--ash:#1b1c19;--panel:rgba(20,21,18,.86);--line:#3c3d36;--you:#6fd36a;--rust:#e0573f;--dim:#a19d90}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--bone);font:15px/1.45 Barlow,system-ui,sans-serif}
+#game canvas{display:block}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;backdrop-filter:blur(3px)}
+h1,h2,.num{font-family:Oswald,Impact,sans-serif;letter-spacing:.02em}
+#res{top:12px;left:12px;width:250px}
+#res .day{font:700 22px Oswald,sans-serif;display:flex;justify-content:space-between;align-items:baseline}
+#res .day small{font:500 13px Barlow,sans-serif;color:var(--dim)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed #33342e}
+.row b{font:500 16px Oswald,sans-serif}
+.bar{height:5px;background:#33342e;border-radius:3px;overflow:hidden;margin:3px 0 4px}.bar i{display:block;height:100%;background:var(--you)}
+#jobs{color:var(--dim);font-size:13px;margin-top:6px}
+#goal{margin-top:6px;font-size:13px;color:var(--bone)}
+#fac{top:12px;right:12px;width:230px}
+#fac .f{margin:4px 0 8px}#fac .f div{display:flex;justify-content:space-between;font-size:14px}
+#fac .f span.s{font-size:12px;color:var(--dim)}
+.rep{position:relative;height:6px;background:#33342e;border-radius:3px}.rep i{position:absolute;top:0;bottom:0;left:50%;border-radius:3px}.rep::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#777}
+#log{left:12px;bottom:46px;width:min(440px,60vw);display:flex;flex-direction:column;gap:3px}
+#log div{background:rgba(15,15,13,.72);padding:3px 8px;border-radius:4px;font-size:14px;transition:opacity 1.5s}#log div.old{opacity:.35}
+#hint{left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;color:var(--dim);background:rgba(15,15,13,.7);padding:5px 12px;border-radius:4px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#mode{left:50%;top:12px;transform:translateX(-50%);font:700 14px Oswald,sans-serif;padding:4px 14px;border-radius:4px;background:var(--panel);border:1px solid var(--line)}
+#prompt{left:50%;top:60%;transform:translateX(-50%);font:500 17px Oswald,sans-serif;background:var(--panel);padding:5px 12px;border-radius:4px;display:none}
+#cross{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--bone);opacity:.85}#cross::before{left:8px;top:0;width:2px;height:18px}#cross::after{top:8px;left:0;height:2px;width:18px}
+#mmw{right:12px;bottom:46px;padding:6px;pointer-events:auto}#mm{display:block;width:180px;height:180px;cursor:crosshair}
+#hpw{left:50%;bottom:40px;transform:translateX(-50%);width:260px;text-align:center;font-size:13px}
+#hpw .bar{height:8px}#hpw .bar i{background:var(--bone)}
+#vig{inset:0;box-shadow:inset 0 0 140px 30px rgba(190,30,20,.9);opacity:0}
+#box{position:fixed;border:1px solid var(--you);background:rgba(111,211,106,.12);display:none;z-index:3;pointer-events:none}
+.modal{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(380px,92vw)}
+.modal h2{margin:0;font-size:24px;line-height:1.1}
+.modal .sub{color:var(--dim);font-size:14px;margin-bottom:8px}
+.modal q{display:block;font-style:italic;margin:8px 0;quotes:"“" "”"}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button{font:600 15px Barlow,sans-serif;color:var(--bone);background:#2c2d27;border:1px solid #55564c;border-radius:4px;min-height:40px;padding:6px 12px;cursor:pointer}
+button:hover:not(:disabled){background:#3a3b33;border-color:var(--you)}button:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.go{background:#2f4a2c;border-color:var(--you)}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(40,44,36,.55),rgba(8,9,8,.95) 70%);padding:16px;overflow:auto}
+#start .card{max-width:760px}
+#start h1{font-size:clamp(52px,9vw,96px);line-height:.95;margin:0;color:var(--bone);text-shadow:0 4px 0 #000}
+#start h1 span{color:var(--rust)}
+#start .tag{font-size:18px;color:var(--dim);margin:8px 0 18px;max-width:60ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-bottom:16px}
+.cols h3{font:500 16px Oswald,sans-serif;margin:0 0 4px;color:var(--you)}
+.cols p{margin:0;font-size:14px;color:#cfcabb}
+kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;border-bottom-width:2px;border-radius:3px;padding:0 5px}
+#start .big{font-size:20px;padding:10px 28px;min-height:48px}
+#start small{display:block;color:var(--dim);margin-top:10px}
+@media(max-width:700px){#fac{display:none}#mmw{display:none}#res{width:200px}}
+</style></head><body>
+<div id="start"><div class="card">
+<h1>HOLD<span>OUT</span></h1>
+<p class="tag">Start with the clothes on your back. Win the trust of the city's factions, bring survivors home, found up to five bases, then take command of all of it from above.</p>
+<div class="cols">
+<div class="panel"><h3>On foot</h3><p><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> shoot<br><kbd>E</kbd> talk to survivors / open a base<br><kbd>B</kbd> found a base (10 scrap) · <kbd>T</kbd> rally or halt followers<br><kbd>V</kbd> first / third person · <kbd>Esc</kbd> free the mouse</p></div>
+<div class="panel"><h3>Command view <kbd>Tab</kbd></h3><p>Drag to select · <kbd>Right-click</kbd> move, attack, or set guards on a base<br><kbd>Q</kbd> select everyone · <kbd>F</kbd> follow you · <kbd>H</kbd> hold<br><kbd>C</kbd> take direct control of the selected survivor<br><kbd>WASD</kbd> pan · wheel zoom · click a base to manage it</p></div>
+<div class="panel"><h3>Factions</h3><p><b style="color:#7aa7f0">Wardens</b> respect zombie-killers. <b style="color:#f0aa5a">Scrappers</b> respect scrap. <b style="color:#ef6a5f">Reavers</b> raid everyone. <b style="color:#bdbdb4">Drifters</b> will join for a meal. Save someone's life and they remember it.</p></div>
+<div class="panel"><h3>Colony</h3><p>Everyone eats one food a day. Farmers grow it, scavengers haul scrap home, guards hold the walls. Hungry colonies lose morale and people walk out. Hordes come at night.</p></div>
+</div>
+<button class="big go" id="go">Start surviving</button>
+<small>Prototype slice. Needs a keyboard and mouse. If you die and still have survivors, you carry on as one of them.</small>
+</div></div>
+
+<div id="game"></div>
+<div class="hud" id="vig"></div>
+<div class="hud panel" id="res">
+ <div class="day"><span id="dday">Day 1</span><small id="dtime">Morning</small></div>
+ <div class="row"><span>Food</span><b id="rfood">0</b></div>
+ <div class="row"><span>Scrap</span><b id="rscrap">0</b></div>
+ <div class="row"><span>Survivors</span><b id="rpop">0</b></div>
+ <div class="row"><span>Bases</span><b id="rbase">0 / 5</b></div>
+ <div class="row" style="border:0"><span>Morale</span><b id="rmor">0</b></div><div class="bar"><i id="bmor"></i></div>
+ <div id="jobs"></div><div id="goal"></div>
+</div>
+<div class="hud panel" id="fac"></div>
+<div class="hud" id="log"></div>
+<div class="hud" id="mode">ON FOOT</div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="hpw"><span id="hpn">You</span><div class="bar"><i id="hpb"></i></div></div>
+<div class="hud" id="hint"></div>
+<div class="hud panel" id="mmw"><canvas id="mm" width="360" height="360"></canvas></div>
+<div id="box"></div>
+<div class="modal panel" id="dlg" hidden></div>
+<div class="modal panel" id="bp" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const R=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const DAYLEN=300, HALF=230, CELL=46, ROAD=12, RNG=20, BG=20;
+const S={food:8,scrap:12,morale:65,time:.3,day:1,mode:'tps',fp:false,paused:true,clock:0,hordeDay:0,raidDay:1,spT:0,facT:0,desertT:0,kills:0,flash:0,lockFail:false};
+const FAC={
+ you:{name:'Your colony',col:0x6fd36a},
+ wardens:{name:'Wardens',col:0x4a7fe0,rep:10,need:40,home:{x:-165,z:-165},cost:'',css:'#7aa7f0'},
+ scrappers:{name:'Scrappers',col:0xe0902e,rep:0,need:25,home:{x:165,z:-160},cost:'4 scrap',css:'#f0aa5a'},
+ reavers:{name:'Reavers',col:0xc8352d,rep:-50,need:55,home:{x:160,z:165},cost:'',css:'#ef6a5f'},
+ drifters:{name:'Drifters',col:0x8f8f86,rep:5,need:0,cost:'2 food',css:'#bdbdb4'}
+};
+const FL=['wardens','scrappers','reavers','drifters'];
+const REL={'reavers|wardens':-80,'reavers|scrappers':-40,'scrappers|wardens':20};
+const frel=(a,b)=>REL[[a,b].sort().join('|')]||0;
+const NAMES='Mara Jonah Ike Rosa Dex Lena Tobi Wren Cole Nadia Ash Juno Pike Ola Remy Sage Hank Ivy Moss Kit Bo Faye Gus Lux Ren Tess Vic Yara Zed Odie Cass Eli Hale Nico Rue Sol Tam Uma Vee Abe'.split(' ');
+const BNAMES=['Rooftop','Depot','Chapel','Yard','Tower'];
+
+/* ---------- three ---------- */
+const ren=new THREE.WebGLRenderer({antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.75));ren.setSize(innerWidth,innerHeight);
+ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;
+$('game').appendChild(ren.domElement);const cvs=ren.domElement;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x55524a,50,240);scene.background=new THREE.Color(0x55524a);
+const cam=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,900);
+const hemi=new THREE.HemisphereLight(0xc9cfc4,0x3a3328,.6);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xffe2b8,.9);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-80,right:80,top:80,bottom:-80,near:1,far:300});scene.add(sun,sun.target);
+const flash=new THREE.SpotLight(0xfff1d0,0,45,.55,.6,1);scene.add(flash,flash.target);
+const mc={},mat=c=>mc[c]||(mc[c]=new THREE.MeshLambertMaterial({color:c}));
+const BOX=new THREE.BoxGeometry(1,1,1);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(HALF*2+300,HALF*2+300),mat(0x34342f));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+
+/* ---------- city ---------- */
+const blds=[],bmap=new Map(),EMPTY=[];
+const bk=(i,j)=>i*10007+j;
+function addCol(b){for(let i=Math.floor((b.x-b.hw-1)/BG);i<=Math.floor((b.x+b.hw+1)/BG);i++)for(let j=Math.floor((b.z-b.hd-1)/BG);j<=Math.floor((b.z+b.hd+1)/BG);j++){const k=bk(i,j);if(!bmap.has(k))bmap.set(k,[]);bmap.get(k).push(b)}blds.push(b)}
+const near=(x,z)=>bmap.get(bk(Math.floor(x/BG),Math.floor(z/BG)))||EMPTY;
+function solid(x,z,p=0){if(Math.abs(x)>HALF-2||Math.abs(z)>HALF-2)return true;for(const b of near(x,z))if(Math.abs(x-b.x)<b.hw+p&&Math.abs(z-b.z)<b.hd+p)return true;return false}
+function los(a,b){const d=dist(a,b),n=Math.ceil(d/1.5);for(let i=1;i<n;i++){const t=i/n;if(solid(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true}
+const avoid=[{x:0,z:0,r:30}];FL.slice(0,3).forEach(f=>avoid.push({...FAC[f].home,r:32}));
+const blocked=(x,z,r)=>avoid.some(a=>Math.hypot(a.x-x,a.z-z)<a.r+r);
+const BC=[0x6b6a63,0x5d5a55,0x7a746a,0x585e5f,0x6e6158,0x4f4b46];
+function addB(x,z,w,d,h){const m=new THREE.Mesh(BOX,mat(BC[Math.floor(Math.random()*BC.length)]));m.scale.set(w,h,d);m.position.set(x,h/2,z);m.castShadow=m.receiveShadow=true;scene.add(m);
+ if(h>6){const r=new THREE.Mesh(BOX,mat(0x2e2d29));r.scale.set(w*.4,1.6,d*.3);r.position.set(x+R(-w/5,w/5),h+.8,z+R(-d/5,d/5));scene.add(r)}
+ addCol({x,z,hw:w/2,hd:d/2})}
+const swalk=mat(0x4a4943);
+for(let gx=-HALF;gx<HALF;gx+=CELL)for(let gz=-HALF;gz<HALF;gz+=CELL){
+ const cx=gx+CELL/2,cz=gz+CELL/2,s=CELL-ROAD;
+ const sw=new THREE.Mesh(BOX,swalk);sw.scale.set(s,.12,s);sw.position.set(cx,.06,cz);sw.receiveShadow=true;scene.add(sw);
+ if(blocked(cx,cz,s/2)||Math.random()<.14)continue;
+ if(Math.random()<.4)addB(cx,cz,s-5,s-5,R(8,42));
+ else for(const qx of[-1,1])for(const qz of[-1,1])if(Math.random()<.8)addB(cx+qx*s/4,cz+qz*s/4,s/2-3.5,s/2-3.5,R(5,24));
+}
+const CARC=[0x6b3b2a,0x55606a,0x7a6a4a,0x3f4a3a,0x6a2e2e];
+for(let i=0;i<70;i++){const k=Math.floor(R(1,10))*CELL-HALF,o=R(-HALF+10,HALF-10),v=Math.random()<.5,lane=R(-3,3);
+ const x=v?k+lane:o,z=v?o:k+lane;if(blocked(x,z,4)||solid(x,z,3))continue;
+ const m=new THREE.Mesh(BOX,mat(CARC[i%5]));const w=v?2:4.3,d=v?4.3:2;m.scale.set(w,1.3,d);m.position.set(x,.65,z);m.rotation.y=R(-.08,.08);m.castShadow=true;scene.add(m);
+ const t=new THREE.Mesh(BOX,mat(0x2a2a28));t.scale.set(v?1.8:2,.7,v?2:1.8);t.position.set(x,1.6,z);scene.add(t);addCol({x,z,hw:w/2,hd:d/2})}
+// camps
+const fireM=new THREE.MeshBasicMaterial({color:0xff9a3c});
+FL.slice(0,3).forEach(f=>{const h=FAC[f].home;for(let i=0;i<5;i++){const a=i/5*6.28,t=new THREE.Mesh(new THREE.ConeGeometry(2.2,2.6,4),mat(FAC[f].col));t.position.set(h.x+Math.cos(a)*9,1.3,h.z+Math.sin(a)*9);t.castShadow=true;scene.add(t)}
+ const fm=new THREE.Mesh(new THREE.SphereGeometry(.7,8,6),fireM);fm.position.set(h.x,.5,h.z);scene.add(fm)});
+function freePt(cx,cz,rad,minR=0){for(let i=0;i<14;i++){const a=R(0,6.283),r=R(minR,rad),x=cx+Math.cos(a)*r,z=cz+Math.sin(a)*r;if(!solid(x,z,1))return{x,z}}return{x:cx,z:cz}}
+
+/* ---------- entities ---------- */
+const G={body:new THREE.CylinderGeometry(.36,.44,1.3,8),head:new THREE.SphereGeometry(.3,8,6),gun:new THREE.BoxGeometry(.1,.1,.75),arms:new THREE.BoxGeometry(.75,.14,.7),ring:new THREE.RingGeometry(.7,.86,20)};
+const skin=mat(0xd2a483),zskin=mat(0x8aa06a),gunM=mat(0x1e1e1e);
+const ZC=[0x4d5a3f,0x5a4b3e,0x3e4650,0x5c5547,0x473c3c];
+let ents=[],sel=[],P=null,uid=0;
+function mkMesh(col,zed){const g=new THREE.Group(),b=new THREE.Mesh(G.body,mat(col));b.position.y=.85;b.castShadow=true;g.add(b);
+ const h=new THREE.Mesh(G.head,zed?zskin:skin);h.position.y=1.75;g.add(h);
+ const x=new THREE.Mesh(zed?G.arms:G.gun,zed?zskin:gunM);if(zed)x.position.set(0,1.25,.4);else x.position.set(.34,1.12,.38);g.add(x);scene.add(g);return g}
+function spawn(zed,fac,x,z,o){const e={id:uid++,zed,fac:zed?'z':fac,x,z,hp:zed?60:100,max:zed?60:100,spd:zed?R(2.4,3.3):6.2,cd:0,tT:Math.random()*.3,tgt:null,order:o||null,
+ name:zed?'':NAMES[uid%NAMES.length]+' '+'ABCDEFGHJKLMNPRSTVW'[Math.floor(Math.random()*19)]+'.',home:{x,z},face:0,trust:R(-8,8),lx:x,lz:z,unst:0,side:1,hit:0,ph:Math.random()*6};
+ e.m=mkMesh(zed?ZC[uid%5]:FAC[fac].col,zed);e.m.position.set(x,0,z);ents.push(e);return e}
+function setFac(e,f){e.fac=f;e.m.children[0].material=mat(FAC[f].col)}
+function ring(e,on){if(!e.ring){if(!on)return;e.ring=new THREE.Mesh(G.ring,new THREE.MeshBasicMaterial({color:0x7cff6a,side:THREE.DoubleSide}));e.ring.rotation.x=-Math.PI/2;e.ring.position.y=.08;e.m.add(e.ring)}e.ring.visible=on;e.sel=on}
+const crates=[];const crateM=mat(0x7a5a32);
+function addCrate(){const p=freePt(R(-HALF+10,HALF-10),R(-HALF+10,HALF-10),3);const m=new THREE.Mesh(BOX,crateM);m.scale.set(1.1,.8,1.1);m.position.set(p.x,.4,p.z);m.castShadow=true;scene.add(m);crates.push({x:p.x,z:p.z,m})}
+for(let i=0;i<70;i++)addCrate();
+[[6,4],[-7,6],[3,-9]].forEach(([x,z])=>{const m=new THREE.Mesh(BOX,crateM);m.scale.set(1.1,.8,1.1);m.position.set(x,.4,z);scene.add(m);crates.push({x,z,m})});
+
+function hostile(a,b){if(a.zed||b.zed)return a.zed!==b.zed;if(a.fac===b.fac)return false;
+ if(a.fac==='you')return FAC[b.fac].rep<-25;if(b.fac==='you')return FAC[a.fac].rep<-25;return frel(a.fac,b.fac)<-25}
+const status=f=>{const r=FAC[f].rep;return r<-25?'Hostile':r<FAC[f].need?'Wary':'Will recruit'};
+function adjRep(f,v){if(!FAC[f]||f==='you')return;const s0=status(f);FAC[f].rep=clamp(FAC[f].rep+v,-100,100);const s1=status(f);
+ if(s0!==s1)log(s1==='Hostile'?`The ${FAC[f].name} now treat you as an enemy.`:s0==='Hostile'?`The ${FAC[f].name} have lowered their guns.`:s1==='Will recruit'?`The ${FAC[f].name} trust you now. Their people will listen.`:`The ${FAC[f].name} are cooling on you.`,FAC[f].css)}
+
+/* ---------- audio ---------- */
+let AC=null,NB=null;
+function initAudio(){try{AC=new(window.AudioContext||window.webkitAudioContext)();NB=AC.createBuffer(1,AC.sampleRate*.25,AC.sampleRate);const d=NB.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3)}catch(e){AC=null}}
+function bang(vol){if(!AC||vol<.02)return;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='lowpass';f.frequency.value=1400+vol*1800;g.gain.value=vol*.5;s.connect(f).connect(g).connect(AC.destination);s.start()}
+
+/* ---------- combat ---------- */
+const trc=[];const tM={};
+function tracer(a,b,col){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(a.x,1.2,a.z),new THREE.Vector3(b.x,1.15,b.z)]);
+ const l=new THREE.Line(g,tM[col]||(tM[col]=new THREE.LineBasicMaterial({color:col})));scene.add(l);trc.push({l,t:.07})}
+function fire(a,t,dmg,acc){tracer(a,t,a.fac==='you'?0xfff0b0:0xffb080);bang(Math.max(0,1-dist(a,P)/50)*.5);if(Math.random()<acc)hurt(t,dmg,a)}
+function hurt(t,dmg,src){if(t.dead)return;t.hp-=dmg;t.hit=.15;if(t===P)S.flash=.5;
+ if(src&&src.fac==='you'&&!t.zed&&t.fac!=='you'){adjRep(t.fac,-4);t.trust-=10;t.tgt=src}
+ if(t.hp<=0)kill(t,src)}
+function kill(t,src){t.dead=true;scene.remove(t.m);if(t.sel){ring(t,false);sel=sel.filter(x=>x!==t)}
+ if(t.zed){S.kills++;if(src&&src.fac==='you'){if(Math.random()<.12)S.scrap++;
+   const v=t.tgt;if(v&&!v.dead&&!v.zed&&v.fac!=='you'&&dist(v,t)<5){v.trust+=12;if(Math.random()<.5)log(`${v.name} (${FAC[v.fac].name}) saw you save them.`,FAC[v.fac].css)}
+   const seen=new Set();for(const o of ents)if(!o.dead&&!o.zed&&o.fac!=='you'&&dist(o,t)<25)seen.add(o.fac);seen.forEach(f=>adjRep(f,1.2))}}
+ else if(t.fac==='you'){S.morale=Math.max(0,S.morale-6);if(t!==P)log(`${t.name} was killed.`,'#e0573f')}
+ else if(src&&src.fac==='you'){log(`You killed ${t.name} of the ${FAC[t.fac].name}.`,FAC[t.fac].css);adjRep(t.fac,-20);
+   for(const f of FL)if(f!==t.fac){const r=frel(f,t.fac);if(r>0)adjRep(f,-8);else if(r<-25)adjRep(f,6)}}
+ if(t===P)playerDown()}
+function playerDown(){const col=ents.filter(e=>!e.dead&&e.fac==='you'&&e!==P);
+ if(col.length){col.sort((a,b)=>dist(a,P)-dist(b,P));const n=col[0];log(`You fell. You carry on as ${n.name}.`,'#e0573f');possess(n)}
+ else{const b=bases[0]||{x:0,z:0},p=freePt(b.x,b.z,6);P=spawn(false,'you',p.x,p.z);P.name='You';S.food=Math.floor(S.food/2);S.scrap=Math.floor(S.scrap/2);log('You blacked out... and woke up back at camp, lighter in the pockets.','#e0573f')}}
+function possess(n){if(P&&!P.dead){P.order={t:'follow'};P.m.visible=true}P=n;n.order=S.mode==='rts'?{t:'hold',x:n.x,z:n.z}:null}
+function findTgt(e,night){const r=e.zed?(night?32:20):RNG+2;let best=null,bd=r*r;
+ for(const o of ents){if(o.dead||o===e)continue;const dx=o.x-e.x,dz=o.z-e.z,d=dx*dx+dz*dz;if(d<bd&&hostile(e,o)&&(e.zed||los(e,o))){best=o;bd=d}}return best}
+
+/* ---------- bases ---------- */
+const bases=[];
+const brad=b=>9+b.lvl*2;
+const cap=()=>4+bases.reduce((s,b)=>s+b.lvl*8,0);
+function buildBase(b){if(b.g)scene.remove(b.g);const g=new THREE.Group();b.g=g;g.position.set(b.x,0,b.z);
+ const disc=new THREE.Mesh(new THREE.CircleGeometry(brad(b),36),new THREE.MeshBasicMaterial({color:0x6fd36a,transparent:true,opacity:.07,depthWrite:false}));disc.rotation.x=-Math.PI/2;disc.position.y=.15;g.add(disc);
+ const pole=new THREE.Mesh(BOX,mat(0x777066));pole.scale.set(.2,6,.2);pole.position.y=3;g.add(pole);
+ const fl=new THREE.Mesh(BOX,mat(0x6fd36a));fl.scale.set(.1,1.2,2);fl.position.set(0,5.3,1);g.add(fl);
+ const n=10+b.lvl*5,r=brad(b);for(let i=0;i<n;i++){if(i%Math.max(3,8-b.lvl)===0)continue;const a=i/n*6.283,w=mat(i%2?0x5b5246:0x6b5f4e),m=new THREE.Mesh(BOX,w);m.scale.set(r*6.283/n*.95,1+b.lvl*.35,.5);m.position.set(Math.cos(a)*r,(1+b.lvl*.35)/2,Math.sin(a)*r);m.rotation.y=-a+Math.PI/2;m.castShadow=true;g.add(m)}
+ for(let i=0;i<b.lvl+1;i++){const a=i*2.1+.6,t=new THREE.Mesh(new THREE.ConeGeometry(1.6,2.2,4),mat(0x5f7a4a));t.position.set(Math.cos(a)*5,1.1,Math.sin(a)*5);t.castShadow=true;g.add(t)}
+ scene.add(g)}
+function foundBase(){if(bases.length>=5)return log('Five bases is the most one colony can hold.');if(S.scrap<10)return log('A base needs 10 scrap. Search crates or send scavengers.');
+ if(bases.some(b=>dist(b,P)<45))return log('Too close to another base. Spread out.');if(solid(P.x,P.z,4))return log('No room to build here.');
+ S.scrap-=10;const b={x:P.x,z:P.z,lvl:1,name:BNAMES[bases.length]};bases.push(b);buildBase(b);log(`Founded the ${b.name}. Survivor cap is now ${cap()}.`,'#6fd36a')}
+
+/* ---------- ui helpers ---------- */
+function log(s,c){const d=document.createElement('div');d.textContent=s;if(c)d.style.color=c;$('log').prepend(d);while($('log').children.length>6)$('log').lastChild.remove();setTimeout(()=>d.classList.add('old'),9000)}
+const colony=()=>ents.filter(e=>!e.dead&&e.fac==='you');
+function lockMouse(){try{const p=cvs.requestPointerLock();if(p&&p.catch)p.catch(()=>{S.lockFail=true})}catch(e){S.lockFail=true}}
+const locked=()=>document.pointerLockElement===cvs;
+document.addEventListener('pointerlockerror',()=>S.lockFail=true);
+
+function openTalk(e){S.talk=e;S.paused=true;document.exitPointerLock&&document.exitPointerLock();renderTalk()}
+function renderTalk(){const e=S.talk,F=FAC[e.fac],sc=Math.round(F.rep+e.trust),ok=sc>=F.need,full=colony().length>=cap();
+ const line=e.fac==='drifters'?(S.food>=2?'Been days since I ate. You feed me, I\'ll watch your back.':'Got nothing to eat, have you? Thought not.')
+  :!ok&&sc<F.need-30?'Keep walking, stranger. We don\'t know you.':!ok?'Maybe. Show us what you\'re worth out there.':'You\'ve done right by us. I\'d walk with you.';
+ const costOk=e.fac==='drifters'?S.food>=2:e.fac==='scrappers'?S.scrap>=4:true;
+ $('dlg').innerHTML=`<h2 style="color:${F.css}">${e.name}</h2><div class="sub">${F.name} · faction standing ${Math.round(F.rep)} · personal trust ${Math.round(e.trust)}</div>
+ <q>${line}</q><div class="row"><span>Willingness to join</span><b>${sc} / ${F.need}</b></div><div class="bar"><i style="width:${clamp((sc+50)/(F.need+50)*100,0,100)}%;background:${ok?'#6fd36a':F.css}"></i></div>
+ <div class="acts"><button data-a="food" ${S.food<2?'disabled':''}>Give 2 food</button><button data-a="scrap" ${S.scrap<5?'disabled':''}>Give 5 scrap</button>
+ <button class="go" data-a="rec" ${ok&&costOk&&!full?'':'disabled'}>Recruit${F.cost?' ('+F.cost+')':''}</button><button data-a="bye">Leave</button></div>
+ ${full?'<div class="sub" style="margin-top:8px">Your bases are full. Found or upgrade a base to grow.</div>':''}`}
+$('dlg').addEventListener('click',ev=>{const a=ev.target.dataset.a,e=S.talk;if(!a||!e)return;
+ if(a==='food'){S.food-=2;e.trust+=10;adjRep(e.fac,e.fac==='scrappers'?2:4)}
+ if(a==='scrap'){S.scrap-=5;e.trust+=e.fac==='scrappers'?14:5;adjRep(e.fac,e.fac==='scrappers'?7:2)}
+ if(a==='rec'){if(e.fac==='drifters')S.food-=2;if(e.fac==='scrappers')S.scrap-=4;const f=e.fac;if(f!=='drifters')adjRep(f,-3);setFac(e,'you');e.order={t:'follow'};e.tgt=null;log(`${e.name} joined your colony.`,'#6fd36a');closeTalk();return}
+ if(a==='bye')return closeTalk();renderTalk()});
+function closeTalk(){$('dlg').hidden=true;S.talk=null;S.paused=false}
+function openBase(b){S.bp=b;renderBP();$('bp').hidden=false;if(S.mode==='tps'&&document.exitPointerLock)document.exitPointerLock()}
+function pool(){return S.mode==='rts'?sel.filter(e=>e!==P):colony().filter(e=>e!==P&&e.order&&e.order.t==='follow')}
+function renderBP(){const b=S.bp,c={guard:0,farm:0,scav:0};colony().forEach(e=>{if(e.order&&e.order.b===b)c[e.order.t]++});const n=pool().length,uc=15*b.lvl;
+ $('bp').innerHTML=`<h2>The ${b.name}</h2><div class="sub">Level ${b.lvl} · houses ${b.lvl*8} · ${S.mode==='rts'?'acts on selected units':'acts on your followers'} (${n})</div>
+ <div class="row"><span>Guards: defend the walls</span><b>${c.guard}</b></div><div class="row"><span>Farmers: about 2.5 food a day each</span><b>${c.farm}</b></div><div class="row"><span>Scavengers: haul scrap home</span><b>${c.scav}</b></div>
+ <div class="acts"><button data-j="guard" ${n?'':'disabled'}>Assign guards</button><button data-j="farm" ${n?'':'disabled'}>Assign farmers</button><button data-j="scav" ${n?'':'disabled'}>Assign scavengers</button>
+ <button class="go" data-j="up" ${b.lvl<5&&S.scrap>=uc?'':'disabled'}>${b.lvl<5?`Upgrade (${uc} scrap)`:'Max level'}</button><button data-j="call">Call all here to follow me</button><button data-j="x">Close</button></div>`}
+$('bp').addEventListener('click',ev=>{const j=ev.target.dataset.j,b=S.bp;if(!j||!b)return;
+ if(j==='x'){$('bp').hidden=true;S.bp=null;return}
+ if(j==='up'){S.scrap-=15*b.lvl;b.lvl++;buildBase(b);log(`The ${b.name} is now level ${b.lvl}. Cap ${cap()}.`,'#6fd36a')}
+ else if(j==='call'){colony().forEach(e=>{if(e.order&&e.order.b===b){e.order={t:'follow'};e.sv=null}})}
+ else{const p=pool();p.forEach(e=>{e.order={t:j,b};e.sv=null;e.wp=null;e.fp=null});if(p.length)log(`${p.length} assigned as ${j==='scav'?'scavengers':j+'s'} at the ${b.name}.`)}
+ renderBP()});
+
+/* ---------- input ---------- */
+const keys={};let yaw=Math.PI,pitch=.12,rmb=false,lmb=false,drag=null,mouse={x:0,y:0};
+const RC={x:0,z:0,h:58};
+addEventListener('keydown',ev=>{if(S.paused&&!S.talk&&$('start').style.display!=='none')return;keys[ev.code]=true;
+ if(ev.code==='Tab'){ev.preventDefault();toggleMode()}
+ if(ev.code==='Escape'){if(S.talk)closeTalk();$('bp').hidden=true;S.bp=null}
+ if(S.talk)return;
+ if(S.mode==='tps'){if(ev.code==='KeyE')interact();if(ev.code==='KeyB')foundBase();if(ev.code==='KeyV')S.fp=!S.fp;if(ev.code==='KeyT')rally()}
+ else{if(ev.code==='KeyQ'){sel.forEach(e=>ring(e,false));sel=colony();sel.forEach(e=>ring(e,true))}
+  if(ev.code==='KeyF')sel.forEach(e=>{if(e!==P)e.order={t:'follow'}});if(ev.code==='KeyH')sel.forEach(e=>e.order={t:'hold',x:e.x,z:e.z});
+  if(ev.code==='KeyC'&&sel.length===1){const n=sel[0];if(n!==P)possess(n);toggleMode()}}});
+addEventListener('keyup',ev=>keys[ev.code]=false);
+function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z+10;P.order={t:'hold',x:P.x,z:P.z};document.exitPointerLock&&document.exitPointerLock();P.m.visible=true}
+ else{S.mode='tps';P.order=null;sel.forEach(e=>ring(e,false));sel=[];yaw=yaw}
+ $('bp').hidden=true;S.bp=null}
+function rally(){const g=colony().filter(e=>e!==P&&e.order&&['follow','hold','move','attack'].includes(e.order.t)&&dist(e,P)<45);if(!g.length)return log('Nobody nearby to rally. Recruit survivors with E.');
+ if(g.some(e=>e.order.t==='follow')){g.forEach(e=>e.order={t:'hold',x:e.x,z:e.z});log(`${g.length} holding position.`)}else{g.forEach(e=>e.order={t:'follow'});log(`${g.length} following you.`)}}
+function interact(){const n=nearestTalk();if(n)return openTalk(n),$('dlg').hidden=false;const b=bases.find(b=>dist(b,P)<7);if(b)openBase(b)}
+function nearestTalk(){let best=null,bd=3.2;for(const e of ents)if(!e.dead&&!e.zed&&e.fac!=='you'&&!hostile(e,P)){const d=dist(e,P);if(d<bd){bd=d;best=e}}return best}
+function groundAt(cx,cy){const v=new THREE.Vector3(cx/innerWidth*2-1,-cy/innerHeight*2+1,.5).unproject(cam).sub(cam.position).normalize();const t=-cam.position.y/v.y;return{x:cam.position.x+v.x*t,z:cam.position.z+v.z*t}}
+cvs.addEventListener('contextmenu',e=>e.preventDefault());
+cvs.addEventListener('mousedown',ev=>{if(S.paused)return;mouse={x:ev.clientX,y:ev.clientY};
+ if(S.mode==='tps'){if(ev.button===2)rmb=true;if(ev.button===0){if(!locked()&&!S.lockFail){lockMouse();return}lmb=true}}
+ else{if(ev.button===0)drag={x:ev.clientX,y:ev.clientY,x2:ev.clientX,y2:ev.clientY};if(ev.button===2)command(groundAt(ev.clientX,ev.clientY))}});
+addEventListener('mouseup',ev=>{if(ev.button===2)rmb=false;if(ev.button===0)lmb=false;
+ if(drag&&ev.button===0){const d=drag;drag=null;$('box').style.display='none';if(!ev.shiftKey){sel.forEach(e=>ring(e,false));sel=[]}
+  if(Math.abs(d.x2-d.x)+Math.abs(d.y2-d.y)<6){const p=groundAt(d.x,d.y);let best=null,bd=2.5;for(const e of colony()){const k=dist(e,p);if(k<bd){bd=k;best=e}}
+   if(best){if(!sel.includes(best))sel.push(best)}else{const b=bases.find(b=>dist(b,p)<7);if(b)openBase(b)}}
+  else{const x1=Math.min(d.x,d.x2),x2=Math.max(d.x,d.x2),y1=Math.min(d.y,d.y2),y2=Math.max(d.y,d.y2),v=new THREE.Vector3();
+   for(const e of colony()){v.set(e.x,1,e.z).project(cam);const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;if(sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2&&!sel.includes(e))sel.push(e)}}
+  sel.forEach(e=>ring(e,true))}});
+addEventListener('mousemove',ev=>{if(S.mode==='tps'&&(locked()||rmb)){yaw-=ev.movementX*.0026;pitch=clamp(pitch+ev.movementY*.002,-.5,.7)}
+ if(drag){drag.x2=ev.clientX;drag.y2=ev.clientY;const b=$('box').style;b.display='block';b.left=Math.min(drag.x,drag.x2)+'px';b.top=Math.min(drag.y,drag.y2)+'px';b.width=Math.abs(drag.x2-drag.x)+'px';b.height=Math.abs(drag.y2-drag.y)+'px'}});
+cvs.addEventListener('wheel',ev=>{if(S.mode==='rts'){RC.h=clamp(RC.h*(ev.deltaY>0?1.12:.89),20,260);ev.preventDefault()}},{passive:false});
+$('mm').addEventListener('mousedown',ev=>{const r=ev.target.getBoundingClientRect(),x=((ev.clientX-r.left)/r.width-.5)*HALF*2,z=((ev.clientY-r.top)/r.height-.5)*HALF*2;
+ if(S.mode==='rts'){if(ev.button===2&&sel.length)command({x,z});else{RC.x=x;RC.z=z+RC.h*.4}}});
+$('mm').addEventListener('contextmenu',e=>e.preventDefault());
+const marks=[];
+function marker(p,col){const m=new THREE.Mesh(G.ring,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,transparent:true}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.12,p.z);m.scale.setScalar(1.6);scene.add(m);marks.push({m,t:.8})}
+function command(p){if(!sel.length)return;let tg=null,bd=3;for(const e of ents)if(!e.dead&&e.fac!=='you'){const d=dist(e,p);if(d<bd&&(e.zed||FAC[e.fac]))bd=d,tg=e}
+ if(tg){sel.forEach(e=>e.order={t:'attack',tg});marker(tg,0xe0573f);return}
+ const b=bases.find(b=>dist(b,p)<6);if(b){sel.forEach(e=>{e.order={t:'guard',b};e.wp=null});log(`${sel.length} guarding the ${b.name}.`);marker(b,0x6fd36a);return}
+ const c=Math.ceil(Math.sqrt(sel.length));sel.forEach((e,i)=>e.order={t:'move',x:p.x+(i%c-(c-1)/2)*1.9,z:p.z+(Math.floor(i/c)-(c-1)/2)*1.9});marker(p,0x6fd36a)}
+
+/* ---------- AI ---------- */
+let DT=0,NIGHT=false;
+function moveTo(e,x,z,sp){let dx=x-e.x,dz=z-e.z;const d=Math.hypot(dx,dz);if(d<.08)return;dx/=d;dz/=d;
+ if(e.unst>0){const a=1.2*e.side,c=Math.cos(a),s=Math.sin(a);[dx,dz]=[dx*c-dz*s,dx*s+dz*c]}
+ const st=Math.min(d,sp*DT);e.x+=dx*st;e.z+=dz*st;e.face=Math.atan2(dx,dz);e.mv=1;e.want=true}
+function wgoal(e,cx,cz,rad){if(e.wait>0){e.wait-=DT;return null}
+ if(!e.wp||dist(e,e.wp)<1.2){if(e.wp){e.wp=null;e.wait=R(1,5);return null}e.wp=freePt(cx,cz,rad)}return e.wp}
+function zAI(e){const t=e.tgt,sp=e.spd*(NIGHT?1.3:1);
+ if(t){const d=dist(e,t);if(d<1.5){e.face=Math.atan2(t.x-e.x,t.z-e.z);if(e.cd<=0){e.cd=1.1;hurt(t,9,e)}}else moveTo(e,t.x,t.z,sp)}
+ else if(e.raid){moveTo(e,e.raid.x,e.raid.z,sp);if(dist(e,e.raid)<5)e.raid=null}
+ else{const g=wgoal(e,e.home.x,e.home.z,35);if(g)moveTo(e,g.x,g.z,sp*.45)}}
+function hAI(e){const t=e.tgt,d=t?dist(e,t):0;
+ if(t&&d<RNG&&e.cd<=0){e.cd=R(.75,1.15);fire(e,t,e.fac==='you'?24:20,.66)}
+ let o=e.order,g=null,sp=e.spd,chase=true,anc=e.home,leash=30;
+ if(o&&o.t==='attack'&&o.tg.dead)o=e.order={t:'hold',x:e.x,z:e.z};
+ if(o&&o.until&&S.clock>o.until)o=e.order=null;
+ switch(o&&o.t){
+  case'follow':{const a=e.slot*2.4,r=2.6+Math.sqrt(e.slot)*1.35,gx=P.x+Math.cos(a)*r,gz=P.z+Math.sin(a)*r;if(Math.hypot(gx-e.x,gz-e.z)>1.2)g={x:gx,z:gz};if(dist(e,P)>9)sp*=1.45;anc=P;leash=14;break}
+  case'move':g=o;chase=false;if(dist(e,o)<1)e.order={t:'hold',x:o.x,z:o.z};break;
+  case'hold':if(dist(e,o)>1.5)g=o;anc=o;leash=10;break;
+  case'attack':e.tgt=o.tg;if(d>RNG*.8||!los(e,o.tg))g=o.tg;chase=false;break;
+  case'guard':g=wgoal(e,o.b.x,o.b.z,brad(o.b)-2);anc=o.b;leash=25;break;
+  case'farm':if(!e.fp)e.fp=freePt(o.b.x,o.b.z,6,2);if(dist(e,e.fp)>1)g=e.fp;chase=false;break;
+  case'scav':{chase=false;const b=o.b;if(!e.sv)e.sv={st:'out',p:freePt(b.x,b.z,80,40)};const v=e.sv;
+   if(v.st==='out'){g=v.p;if(dist(e,v.p)<1.6){v.st='loot';v.t=3}}else if(v.st==='loot'){v.t-=DT;if(v.t<=0)v.st='back'}
+   else{g=b;if(dist(e,b)<4){S.scrap+=Math.round(R(2,4)+b.lvl*.5);if(Math.random()<.5)S.food+=1;e.sv=null}}break}
+  case'raid':g=o;leash=99;anc=e;if(dist(e,o)<4)e.order={t:'hold',x:o.x,z:o.z,until:S.clock+45};break;
+  case'wander':g=wgoal(e,e.home.x,e.home.z,o.r);break;
+  default:if(e.fac!=='you')g=wgoal(e,e.home.x,e.home.z,14);else chase=false}
+ if(t&&chase&&dist(t,anc)<leash+RNG){if(d>RNG*.8)g={x:t.x,z:t.z};if(t.zed&&d<2.6)g={x:e.x+(e.x-t.x)/d*3,z:e.z+(e.z-t.z)/d*3}}
+ if(g)moveTo(e,g.x,g.z,sp);if(t)e.face=Math.atan2(t.x-e.x,t.z-e.z)}
+
+/* ---------- world sim ---------- */
+function spawnZ(cx,cz,minR,maxR){const p=freePt(cx,cz,maxR,minR);if(Math.hypot(p.x-cx,p.z-cz)<minR*.8)return null;return spawn(true,'z',p.x,p.z)}
+function spawner(dt,cnt){S.spT-=dt;if(S.spT>0)return;S.spT=1;
+ const want=Math.min(170,45+S.day*10+cnt.you);for(let i=0;i<3&&cnt.z<want;i++,cnt.z++){const p=freePt(R(-HALF,HALF),R(-HALF,HALF),5);if(dist(p,P)>60&&!bases.some(b=>dist(b,p)<40))spawn(true,'z',p.x,p.z)}
+ if((cnt.drifters||0)<Math.min(40,8+S.day*2)){const p=freePt(R(-HALF,HALF),R(-HALF,HALF),5);if(dist(p,P)>30)spawn(false,'drifters',p.x,p.z,{t:'wander',r:30})}
+ S.facT-=1;if(S.facT<=0){S.facT=25;for(const f of FL.slice(0,3))if((cnt[f]||0)<Math.min(14,6+S.day)){const h=FAC[f].home,p=freePt(h.x,h.z,8);spawn(false,f,p.x,p.z)}}
+ if(crates.length<70)addCrate();
+ if(NIGHT&&S.time>.75&&S.hordeDay!==S.day){S.hordeDay=S.day;const tg=bases.length?bases[Math.floor(Math.random()*bases.length)]:P,n=Math.min(60,8+S.day*4+Math.floor(cnt.you*.4));
+  for(let i=0;i<n;i++){const z=spawnZ(tg.x,tg.z,65,85);if(z)z.raid={x:tg.x,z:tg.z}}log(`Night falls. A horde of ${n} is moving on ${tg===P?'your position':'the '+tg.name}!`,'#e0573f')}}
+function dawn(){S.day++;log(`Day ${S.day}. The city is quiet for now.`);
+ if(FAC.reavers.rep<-25&&S.day>=3&&Math.random()<.7){const tg=bases.length?bases[Math.floor(Math.random()*bases.length)]:null;if(tg){const h=FAC.reavers.home,n=Math.min(12,2+S.day);for(let i=0;i<n;i++){const p=freePt(h.x,h.z,10);spawn(false,'reavers',p.x,p.z,{t:'raid',x:tg.x,z:tg.z})}log(`Reaver raiders (${n}) spotted heading for the ${tg.name}.`,FAC.reavers.css)}}
+ if(Math.random()<.5){const h=FAC.reavers.home,w=FAC.wardens.home;for(let i=0;i<4;i++){const p=freePt(h.x,h.z,10);spawn(false,'reavers',p.x,p.z,{t:'raid',x:w.x,z:w.z})}log('Word on the radio: Reavers are hitting the Warden camp. Help them and they won\'t forget.',FAC.wardens.css)}}
+function economy(dt,cnt){const farm=colony().reduce((s,e)=>s+(e.order&&e.order.t==='farm'?.8+.35*e.order.b.lvl:0),0);
+ S.food+=(farm*2-cnt.you)*dt/DAYLEN;const starving=S.food<=0;if(starving)S.food=0;
+ const tgt=clamp(40+bases.length*8+(starving?-45:S.food>cnt.you?12:0)+(NIGHT?-6:0),0,100);S.morale+=(tgt-S.morale)*dt*.03;
+ S.desertT-=dt;if(S.morale<22&&S.desertT<=0){S.desertT=25;const c=colony().filter(e=>e!==P);if(c.length){const e=c[Math.floor(Math.random()*c.length)];setFac(e,'drifters');e.order={t:'wander',r:30};e.home={x:e.x,z:e.z};e.trust=-20;ring(e,false);sel=sel.filter(x=>x!==e);log(`${e.name} lost faith and walked out.`,'#e0573f')}}}
+
+function update(dt){DT=dt;S.clock+=dt;S.time+=dt/DAYLEN;if(S.time>=1){S.time-=1;dawn()}NIGHT=S.time<.22||S.time>.76;
+ const cnt={z:0,you:0};let slot=0;for(const e of ents)if(!e.dead){cnt[e.fac]=(cnt[e.fac]||0)+1;if(e.order&&e.order.t==='follow')e.slot=slot++}
+ economy(dt,cnt);spawner(dt,cnt);
+ if(S.mode==='tps')player(dt);
+ for(const e of ents){if(e.dead)continue;e.cd-=dt;e.tT-=dt;e.unst-=dt;e.mv=0;if(e.tgt&&e.tgt.dead)e.tgt=null;
+  if(e.tT<=0){e.tT=R(.25,.45);if(e!==P||S.mode==='rts')e.tgt=findTgt(e,NIGHT);if(e.want&&Math.hypot(e.x-e.lx,e.z-e.lz)<.35){e.unst=.7;e.side=Math.random()<.5?1:-1}e.lx=e.x;e.lz=e.z;e.want=false}
+  if(e===P&&S.mode==='tps')continue;if(e.zed)zAI(e);else hAI(e)}
+ // separation + collision
+ const L=ents.filter(e=>!e.dead);for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j],dx=b.x-a.x;if(dx>.9||dx<-.9)continue;const dz=b.z-a.z;if(dz>.9||dz<-.9)continue;const q=dx*dx+dz*dz;if(q<.81&&q>1e-5){const d=Math.sqrt(q),p=(.9-d)*.5/d;a.x-=dx*p;a.z-=dz*p;b.x+=dx*p;b.z+=dz*p}}}
+ for(const e of L){for(const b of near(e.x,e.z)){const r=.45,ox=b.hw+r-Math.abs(e.x-b.x),oz=b.hd+r-Math.abs(e.z-b.z);if(ox>0&&oz>0){if(ox<oz)e.x+=Math.sign(e.x-b.x||1)*ox;else e.z+=Math.sign(e.z-b.z||1)*oz}}
+  e.x=clamp(e.x,-HALF+1,HALF-1);e.z=clamp(e.z,-HALF+1,HALF-1);
+  if(!e.zed){e.hp=Math.min(e.max,e.hp+dt*(e.fac==='you'&&bases.some(b=>dist(b,e)<brad(b))?2.5:.4))}
+  e.hit-=dt;e.ph+=dt*(e.mv?(e.zed?6:11):1.5);const m=e.m;m.position.set(e.x,e.mv?Math.abs(Math.sin(e.ph))*.12:0,e.z);
+  let dr=e.face-m.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));m.rotation.y+=dr*Math.min(1,dt*12);
+  if(e.zed)m.rotation.z=Math.sin(e.ph*.5)*.12;const s=e.hit>0?1.15:1;m.scale.set(s,e.hit>0?.88:1,s);
+  if(e.sel&&e.ring)e.ring.material.color.setHSL(clamp(e.hp/e.max,0,1)*.33,.8,.55)}
+ for(let i=crates.length-1;i>=0;i--){const c=crates[i];if(Math.abs(c.x-P.x)<1.8&&Math.abs(c.z-P.z)<1.8){const s=Math.floor(R(2,5)),f=Math.floor(R(0,3));S.scrap+=s;S.food+=f;scene.remove(c.m);crates.splice(i,1);log(`Crate: +${s} scrap${f?`, +${f} food`:''}`)}}
+ if(ents.length>500||S.clock%10<dt)ents=ents.filter(e=>!e.dead)}
+
+function player(dt){if(P.order)P.order=null;const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
+ const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),sp=keys.ShiftLeft||keys.ShiftRight?10:6.4;
+ let mx=f*fx+s*rx,mz=f*fz+s*rz;const l=Math.hypot(mx,mz);if(l>0){P.x+=mx/l*sp*dt;P.z+=mz/l*sp*dt;P.mv=1}
+ P.face=yaw+Math.PI;
+ if(lmb&&P.cd<=0){P.cd=.2;let best=null,ba=46;for(const e of ents){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*fx+dz*fz;if(al<=0||al>ba)continue;if(Math.abs(dx*fz-dz*fx)<.9+al*.025&&los(P,e)){ba=al;best=e}}
+  bang(.9);if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,34,P)}else tracer(P,{x:P.x+fx*40,z:P.z+fz*40},0xfff0b0)}}
+
+/* ---------- camera, light, hud ---------- */
+const dayC=new THREE.Color(0x9a9483),duskC=new THREE.Color(0x8a5a3e),nightC=new THREE.Color(0x0c1118),tc=new THREE.Color();
+function camUpdate(dt){
+ if(S.mode==='tps'){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);P.m.visible=!S.fp;
+  if(S.fp){cam.position.set(P.x+fx*.3,1.7,P.z+fz*.3);cam.lookAt(P.x+fx*10,1.7-pitch*10,P.z+fz*10)}
+  else{let k=6.8;while(k>1.5&&solid(P.x-fx*k+rx*1.1,P.z-fz*k+rz*1.1))k-=.5;cam.position.set(P.x-fx*k+rx*1.2,2.9+pitch*4,P.z-fz*k+rz*1.2);cam.lookAt(P.x+fx*10+rx*1.1,1.6-pitch*7,P.z+fz*10+rz*1.1)}}
+ else{const sp=RC.h*1.1*dt;if(keys.KeyW)RC.z-=sp;if(keys.KeyS)RC.z+=sp;if(keys.KeyA)RC.x-=sp;if(keys.KeyD)RC.x+=sp;RC.x=clamp(RC.x,-HALF,HALF);RC.z=clamp(RC.z,-HALF,HALF+60);
+  cam.position.set(RC.x,RC.h,RC.z+RC.h*.55);cam.lookAt(RC.x,0,RC.z)}
+ const t=S.time,k=clamp(Math.sin((t-.25)*6.283)*1.5+.3,0,1),dusk=clamp(1-Math.abs(Math.sin((t-.25)*6.283))*3,0,1)*(k>0?1:0);
+ tc.copy(nightC).lerp(dayC,k).lerp(duskC,dusk*.5);scene.background.copy(tc);scene.fog.color.copy(tc);scene.fog.far=S.mode==='rts'?RC.h*4+120:120+k*140;
+ sun.intensity=.08+.85*k;hemi.intensity=.3+.6*k;sun.color.setHSL(.08,.6,.75+k*.15);
+ const cx=S.mode==='rts'?RC.x:P.x,cz=S.mode==='rts'?RC.z:P.z,sa=t*6.283;sun.position.set(cx+Math.cos(sa)*60,90,cz+Math.sin(sa)*40+30);sun.target.position.set(cx,0,cz);
+ const fx=-Math.sin(yaw),fz=-Math.cos(yaw);flash.intensity=(1-k)*2.2;flash.position.set(P.x,1.8,P.z);flash.target.position.set(P.x+fx*12,0,P.z+fz*12);
+ if(S.mode==='rts')flash.target.position.set(P.x+Math.sin(P.face)*12,0,P.z+Math.cos(P.face)*12);
+ for(let i=trc.length-1;i>=0;i--){trc[i].t-=dt;if(trc[i].t<=0){scene.remove(trc[i].l);trc[i].l.geometry.dispose();trc.splice(i,1)}}
+ for(let i=marks.length-1;i>=0;i--){const m=marks[i];m.t-=dt;m.m.material.opacity=m.t;m.m.scale.setScalar(1.6-m.t*.6);if(m.t<=0){scene.remove(m.m);marks.splice(i,1)}}}
+const mm=$('mm').getContext('2d'),mmBg=document.createElement('canvas');mmBg.width=mmBg.height=360;
+{const c=mmBg.getContext('2d'),k=360/(HALF*2);c.fillStyle='#2a2a26';c.fillRect(0,0,360,360);c.fillStyle='#55554d';for(const b of blds)c.fillRect((b.x-b.hw+HALF)*k,(b.z-b.hd+HALF)*k,b.hw*2*k,b.hd*2*k);
+ for(const f of FL.slice(0,3)){const h=FAC[f].home;c.strokeStyle=FAC[f].css;c.lineWidth=2;c.beginPath();c.arc((h.x+HALF)*k,(h.z+HALF)*k,9,0,7);c.stroke()}}
+let hudT=0;
+const MS=[[3,1,'Recruit 3 survivors and found a base'],[10,2,'Grow to 10 survivors across 2 bases'],[25,3,'25 survivors, 3 bases'],[50,4,'50 survivors, 4 bases'],[100,5,'100 survivors, 5 bases: you run this city']];
+function hud(dt){S.flash=Math.max(0,S.flash-dt);$('vig').style.opacity=S.flash;
+ $('cross').style.display=S.mode==='tps'&&!S.paused?'block':'none';
+ let pr='';if(S.mode==='tps'&&!S.paused){const n=nearestTalk();if(n)pr=`E · Talk to ${n.name} (${FAC[n.fac].name})`;else{const b=bases.find(b=>dist(b,P)<7);if(b)pr=`E · Manage the ${b.name}`;else if(!S.lockFail&&!locked()&&!S.bp)pr='Click to aim'}}
+ const pe=$('prompt');pe.style.display=pr?'block':'none';pe.textContent=pr;
+ hudT-=dt;if(hudT>0)return;hudT=.2;const c=colony(),k=360/(HALF*2);
+ $('dday').textContent='Day '+S.day;$('dtime').textContent=NIGHT?'Night':S.time<.35?'Morning':S.time<.62?'Afternoon':'Evening';
+ $('rfood').textContent=Math.floor(S.food)+(S.food<=0?' · starving':'');$('rscrap').textContent=S.scrap;$('rpop').textContent=`${c.length} / ${cap()}`;$('rbase').textContent=bases.length+' / 5';
+ $('rmor').textContent=Math.round(S.morale);$('bmor').style.width=S.morale+'%';$('bmor').style.background=S.morale<25?'#e0573f':'#6fd36a';
+ const j={follow:0,guard:0,farm:0,scav:0};c.forEach(e=>{if(e.order&&j[e.order.t]!==undefined)j[e.order.t]++});
+ $('jobs').textContent=`Following ${j.follow} · Guards ${j.guard} · Farmers ${j.farm} · Scavs ${j.scav}`;
+ const m=MS.find(m=>c.length<m[0]||bases.length<m[1]);$('goal').textContent=m?'Next: '+m[2]:'You run this city. Keep it alive.';
+ $('fac').innerHTML='<h2 style="margin:0 0 4px;font-size:16px">Factions</h2>'+FL.map(f=>{const r=FAC[f].rep,w=Math.abs(r)/2;return`<div class="f"><div><b style="color:${FAC[f].css}">${FAC[f].name}</b><span class="s">${status(f)}</span></div><div class="rep"><i style="${r<0?'right:50%':'left:50%'};width:${w}%;background:${r<-25?'#e0573f':FAC[f].css}"></i></div></div>`}).join('');
+ $('hpb').style.width=clamp(P.hp/P.max*100,0,100)+'%';$('hpn').textContent=P.name;
+ $('mode').textContent=S.mode==='rts'?`COMMAND · ${sel.length} selected`:S.fp?'ON FOOT · FIRST PERSON':'ON FOOT';
+ $('hint').textContent=S.mode==='rts'?'Drag select · Right-click move / attack / guard base · Q all · F follow · H hold · C take control · Tab back':`WASD move · Click shoot${S.lockFail?' · right-drag to look':''} · E talk · B base (10 scrap) · T rally · V view · Tab command`;
+ if(S.bp)renderBP();
+ mm.drawImage(mmBg,0,0);for(const b of bases){mm.fillStyle='#6fd36a';mm.fillRect((b.x+HALF)*k-6,(b.z+HALF)*k-6,12,12)}
+ for(const e of ents){if(e.dead)continue;mm.fillStyle=e.zed?'#9b3a30':e.fac==='you'?'#8ff07f':FAC[e.fac].css;const s=e.zed?2:3;mm.fillRect((e.x+HALF)*k-s/2,(e.z+HALF)*k-s/2,s,s)}
+ mm.fillStyle='#fff';mm.beginPath();mm.arc((P.x+HALF)*k,(P.z+HALF)*k,4,0,7);mm.fill();
+ if(S.mode==='rts'){mm.strokeStyle='#fff';const w=RC.h*1.2*k,h=RC.h*.9*k;mm.strokeRect((RC.x+HALF)*k-w/2,(RC.z+HALF)*k-h/2,w,h)}
+ else{mm.strokeStyle='#fff';mm.beginPath();mm.moveTo((P.x+HALF)*k,(P.z+HALF)*k);mm.lineTo((P.x-Math.sin(yaw)*20+HALF)*k,(P.z-Math.cos(yaw)*20+HALF)*k);mm.stroke()}}
+
+/* ---------- start ---------- */
+P=spawn(false,'you',0,0);P.name='You';P.hp=P.max=120;
+[[8,6],[-9,4],[4,-12]].forEach(([x,z])=>spawn(false,'drifters',x,z,{t:'wander',r:8}));
+for(const f of FL.slice(0,3)){const h=FAC[f].home;for(let i=0;i<7;i++){const p=freePt(h.x,h.z,10);spawn(false,f,p.x,p.z)}}
+for(let i=0;i<10;i++){const p=freePt(R(-HALF,HALF),R(-HALF,HALF),5);spawn(false,'drifters',p.x,p.z,{t:'wander',r:30})}
+for(let i=0;i<55;i++){const p=freePt(R(-HALF,HALF),R(-HALF,HALF),5);if(Math.hypot(p.x,p.z)>45)spawn(true,'z',p.x,p.z)}
+log('Three drifters are camped nearby. Walk up and press E.');log('You have 12 scrap. Press B to found your first base.');
+$('go').addEventListener('click',()=>{$('start').style.display='none';S.paused=false;initAudio();lockMouse()});
+addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;if(!S.paused)update(dt);camUpdate(dt);ren.render(scene,cam);hud(dt)}
+requestAnimationFrame(loop);
+}
+</script>
+</body></html>

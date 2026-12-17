@@ -1,0 +1,12 @@
+{
+  "name": "ground-zero",
+  "private": true,
+  "description": "Ground Zero: voxel zombie survival that grows into an RTS. Browser prototype (Three.js r128, no build step).",
+  "scripts": {
+    "smoke": "node tools/smoke.js",
+    "lineup": "node tools/lineup.js tools/lineup"
+  },
+  "devDependencies": {
+    "playwright": "^1.47.0"
+  }
+}

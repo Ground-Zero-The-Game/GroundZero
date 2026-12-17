@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Holdout: Logistics</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: grim, tactical, a quartermaster's clipboard in a dead city
+   IDEA: ledger sheets and supply tags pinned over the live game
+   PICTURE: the 3D city full screen; the colony window is the ledger
+   COLOUR and TYPE: ash ground, bone text, colony green, rust for danger, one colour per resource; Oswald + Barlow
+   LAYOUT: stats top-left, alerts under it, factions top-right, minimap bottom-right, ledger as a large centred sheet */
+:root{color-scheme:dark;--bone:#e9e4d6;--panel:rgba(20,21,18,.9);--line:#3c3d36;--you:#6fd36a;--rust:#e0573f;--dim:#a19d90}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#111;color:var(--bone);font:15px/1.45 Barlow,system-ui,sans-serif}
+#game canvas{display:block}
+.hud{position:fixed;pointer-events:none;z-index:2}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+h1,h2,h3{font-family:Oswald,Impact,sans-serif;letter-spacing:.02em}
+#res{top:12px;left:12px;width:270px}
+#res .day{font:700 22px Oswald,sans-serif;display:flex;justify-content:space-between;align-items:baseline}
+#res .day small{font:500 13px Barlow,sans-serif;color:var(--dim)}
+.row{display:flex;justify-content:space-between;gap:8px;padding:2px 0;border-bottom:1px dashed #33342e}
+.row b{font:500 15px Oswald,sans-serif}
+.bar{height:5px;background:#33342e;border-radius:3px;overflow:hidden;margin:3px 0}.bar i{display:block;height:100%;background:var(--you)}
+.sm{font-size:13px;color:var(--dim)}
+.needs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;font-size:12px;color:var(--dim)}
+#alerts{top:12px;left:294px;width:280px;display:flex;flex-direction:column;gap:3px}
+#alerts div{background:rgba(60,22,16,.85);border-left:3px solid var(--rust);padding:3px 8px;font-size:13px;border-radius:3px}
+#fac{top:12px;right:12px;width:220px}
+#fac .f{margin:4px 0 7px}#fac .f div{display:flex;justify-content:space-between;font-size:14px}
+#fac .f span.s{font-size:12px;color:var(--dim)}
+.rep{position:relative;height:6px;background:#33342e;border-radius:3px}.rep i{position:absolute;top:0;bottom:0;left:50%;border-radius:3px}.rep::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#777}
+#log{left:12px;bottom:46px;width:min(460px,60vw);display:flex;flex-direction:column;gap:3px}
+#log div{background:rgba(15,15,13,.75);padding:3px 8px;border-radius:4px;font-size:14px;transition:opacity 1.5s}#log div.old{opacity:.35}
+#hint{left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;color:var(--dim);background:rgba(15,15,13,.75);padding:5px 12px;border-radius:4px;white-space:nowrap;max-width:96vw;overflow:hidden;text-overflow:ellipsis}
+#mode{left:50%;top:12px;transform:translateX(-50%);font:700 14px Oswald,sans-serif;padding:4px 14px;border-radius:4px;background:var(--panel);border:1px solid var(--line);white-space:nowrap}
+#prompt{left:50%;top:60%;transform:translateX(-50%);font:500 17px Oswald,sans-serif;background:var(--panel);padding:5px 12px;border-radius:4px;display:none}
+#cross{left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px}
+#cross::before,#cross::after{content:"";position:absolute;background:var(--bone);opacity:.85}#cross::before{left:8px;top:0;width:2px;height:18px}#cross::after{top:8px;left:0;height:2px;width:18px}
+#mmw{right:12px;bottom:46px;padding:6px;pointer-events:auto}#mm{display:block;width:190px;height:190px;cursor:crosshair}
+#hpw{left:50%;bottom:40px;transform:translateX(-50%);width:280px;text-align:center;font-size:13px}
+#hpw .bar{height:8px}#hpw .bar i{background:var(--bone)}
+#vig{inset:0;box-shadow:inset 0 0 140px 30px rgba(190,30,20,.9);opacity:0}
+#crew{position:fixed;left:50%;bottom:74px;transform:translateX(-50%);z-index:3;display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:70vw}
+#crew button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:118px;max-width:150px;padding:4px 8px;text-align:left;background:rgba(20,21,18,.88)}
+#crew button small{font:400 11px Barlow,sans-serif;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:134px}
+#crew .nb{width:100%}
+#box{position:fixed;border:1px solid var(--you);background:rgba(111,211,106,.12);display:none;z-index:3;pointer-events:none}
+.blabel{position:fixed;z-index:1;pointer-events:none;transform:translate(-50%,-100%);background:rgba(15,15,13,.82);border:1px solid #4b6b45;border-radius:4px;padding:2px 7px;font-size:12px;white-space:nowrap;text-align:center}
+.blabel b{font:500 14px Oswald,sans-serif;color:var(--you)}
+.modal{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,94vw)}
+.modal h2{margin:0;font-size:24px;line-height:1.1}
+.modal .sub{color:var(--dim);font-size:14px;margin-bottom:8px}
+.modal q{display:block;font-style:italic;margin:8px 0;quotes:"“" "”"}
+.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button,select{font:600 14px Barlow,sans-serif;color:var(--bone);background:#2c2d27;border:1px solid #55564c;border-radius:4px;min-height:34px;padding:4px 10px;cursor:pointer}
+select{padding:2px 6px;min-height:30px}
+button:hover:not(:disabled){background:#3a3b33;border-color:var(--you)}button:focus-visible,select:focus-visible{outline:2px solid var(--you);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.go{background:#2f4a2c;border-color:var(--you)}button.on{background:#3d5a39;border-color:var(--you)}
+button.mini{min-height:26px;padding:0 8px;font-size:13px}
+#win{background:#1a1b18;position:fixed;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1060px,97vw);height:min(740px,94vh);display:flex;flex-direction:column;padding:0;overflow:hidden}
+#win[hidden]{display:none}
+.whead{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line);background:rgba(30,31,27,.95)}
+.whead h2{margin:0 10px 0 0;font-size:22px}
+.whead .sp{flex:1}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;padding:8px 12px 0;border-bottom:1px solid var(--line)}
+.tabs button{border-radius:4px 4px 0 0}
+.wbody{flex:1;overflow:auto;padding:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font:500 13px Oswald,sans-serif;color:var(--dim);text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);position:sticky;top:-12px;background:#1a1b18}
+td{padding:4px 6px;border-bottom:1px solid #2c2d28;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pos{color:#8fe07f}.neg{color:#f07a62}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:12px}
+.card{border:1px solid var(--line);border-radius:5px;padding:8px 10px;background:rgba(255,255,255,.02)}
+.card h3{margin:0 0 6px;font-size:16px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px}
+.slot{border:1px dashed #55564c;border-radius:5px;padding:8px;min-height:74px;font-size:13px}
+.slot.b{border-style:solid}
+.slot b{font:500 15px Oswald,sans-serif;display:block}
+.nb{display:inline-block;width:30px;height:5px;background:#33342e;border-radius:2px;overflow:hidden;margin-right:3px;vertical-align:middle}.nb i{display:block;height:100%}
+.alert{color:#f3a08e}
+#start{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,rgba(40,44,36,.6),rgba(8,9,8,.96) 70%);padding:16px;overflow:auto}
+#start .card0{max-width:840px}
+#start h1{font-size:clamp(52px,9vw,96px);line-height:.95;margin:0;text-shadow:0 4px 0 #000}
+#start h1 span{color:var(--rust)}
+#start .tag{font-size:18px;color:var(--dim);margin:8px 0 18px;max-width:64ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px}
+.cols h3{font:500 16px Oswald,sans-serif;margin:0 0 4px;color:var(--you)}
+.cols p{margin:0;font-size:14px;color:#cfcabb}
+kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;border-bottom-width:2px;border-radius:3px;padding:0 5px}
+#start .big{font-size:20px;padding:10px 28px;min-height:48px}
+#start small{display:block;color:var(--dim);margin-top:10px}
+@media(max-width:1000px){#alerts{left:12px;top:auto;bottom:240px}}
+@media(max-width:700px){#fac,#mmw{display:none}#res{width:220px}}
+</style></head><body>
+<div id="start"><div class="card0">
+<h1>HOLD<span>OUT</span></h1>
+<p class="tag">Logistics build. Every base keeps its own stockpile. Survivors eat, drink, sleep, work, and carry everything by hand. Haulers run the network between your bases like ants. The city's loot runs dry, so you push outward or learn to grow your own.</p>
+<div class="cols">
+<div class="panel"><h3>On foot</h3><p><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> shoot (melee when out of ammo)<br><kbd>E</kbd> talk · search a building · open a base<br><kbd>B</kbd> found a base (10 scrap from your pack) · <kbd>T</kbd> rally followers · <kbd>V</kbd> camera</p></div>
+<div class="panel"><h3>Colony</h3><p><kbd>M</kbd> colony ledger: stock, people, jobs, build<br><kbd>L</kbd> supply network across all bases<br>Crew bar: click anyone to play as them, <kbd>G</kbd> cycles<br><kbd>Space</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> game speed</p></div>
+<div class="panel"><h3>Command view <kbd>Tab</kbd></h3><p>Drag to select · <kbd>Right-click</kbd> move or attack; right-click a base to move them in<br>Right-click a building to loot it, <kbd>Shift</kbd> to queue more. Works on your own character too.<br><kbd>Q</kbd> all · <kbd>F</kbd> follow · <kbd>H</kbd> hold · <kbd>J</kbd> back to job · <kbd>C</kbd> take control · <kbd>K</kbd> mark as crew</p></div>
+<div class="panel"><h3>How supply works</h3><p>Each base sets a target for every resource. Haulers carry surplus to shortfalls. Builders pull scrap for construction, guards pull ammo, everyone eats and drinks from their home base.</p></div>
+</div>
+<button class="big go" id="go">Start surviving</button> <button class="big" id="late">Jump to late game</button>
+<small>Late game: day 8, four walled bases, about 40 survivors on jobs, a crew of six, haulers already running.<br>Systems prototype: function first, looks later. Needs a keyboard and mouse.</small>
+</div></div>
+
+<div id="game"></div>
+<div class="hud" id="vig"></div>
+<div class="hud panel" id="res"></div>
+<div class="hud" id="alerts"></div>
+<div class="hud panel" id="fac"></div>
+<div class="hud" id="log"></div>
+<div class="hud" id="mode">ON FOOT</div>
+<div class="hud" id="prompt"></div>
+<div class="hud" id="cross"></div>
+<div class="hud" id="hpw"><span id="hpn">You</span><div class="bar"><i id="hpb"></i></div></div>
+<div class="hud" id="hint"></div>
+<div class="hud panel" id="mmw"><canvas id="mm" width="380" height="380"></canvas></div>
+<div id="labels"></div>
+<div id="crew"></div>
+<div id="box"></div>
+<div class="modal panel" id="dlg" hidden></div>
+<div class="panel" id="win" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="game.js"></script>
+</body></html>
