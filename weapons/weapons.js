@@ -33,7 +33,7 @@ const WEAP={
  get(id){return this.W[id]||this.W.pistol},
  // Which gun an entity carries: e.gun if set, else a stable pick from its id (player: assault rifle).
  POOL:['ar','ak','bullpup','smg','ar','pistol2'],
- gunFor(e){return e&&e.gun||(e===P?'ar':this.POOL[((e&&e.id)|0)%this.POOL.length])},
+ gunFor(e){if(!e)return 'ar';if(e.gun)return e.gun;if(e===P)return 'ar';return this.loadout?this.loadout(e).gun:this.POOL[(e.id|0)%this.POOL.length]},
  // Final stats of an entity's gun with its attachments applied. e.gun='ar', e.att=['scope2','sil'].
  of(e){const b=this.get(this.gunFor(e)),s=Object.assign({},b);s.cd=60/b.rpm;s.loud=1;
   for(const a of (e&&e.att)||[]){const A=this.A[a];if(!A||!b.slots.includes(A.slot))continue;
@@ -120,7 +120,7 @@ const WEAP={
  // Fire hook (called by core combat/sim when e shoots): flashes the held gun's muzzle for ~60 ms. Suppressed guns barely flash.
  muzzle(e){const g=e&&e._wg;if(!g||!g.userData.fl)return;const loud=this.of(e).loud;g.userData.flT=performance.now()+60;g.userData.fl.scale.setScalar(.12+.3*loud);g.userData.fl.material.rotation=Math.random()*6},
  // --- first person: swap the Quaternius animated rifle for the player's own gun (from fpgun.js: fpUpdate each frame). Kick/ADS/bob stay in fpgun.js.
- fpUpdate(dt){if(typeof P!=='undefined'&&P.ammo!==undefined)this.tick(dt||0);if(!FPG.ready)return;const id=this.gunFor(P),key=id+'|'+((P.att||[]).join());
+ fpUpdate(dt){if(typeof P!=='undefined'&&P.ammo!==undefined)this.tick(dt||0);if(this.lootTick)this.lootTick();if(!FPG.ready)return;const id=this.gunFor(P),key=id+'|'+((P.att||[]).join());
   if(this._fpKey!==key){this._fpKey=key;if(this._fpG)FPG.root.remove(this._fpG);this._fpG=null;const g=this.build(id,P.att);g.userData.pend=true;this._fpPend=g}
   const g=this._fpPend;if(g&&g.userData.box){this._fpPend=null;const b=g.userData.box,piv=new THREE.Group();g.position.set(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
    piv.rotation.y=Math.PI;piv.add(g);g.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=999;o.castShadow=false}});piv.scale.setScalar(this.FPSCALE[this.get(id).cls]||1);FPG.root.add(piv);this._fpG=piv;

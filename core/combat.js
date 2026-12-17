@@ -14,7 +14,7 @@ function hurt(t,dmg,src){if(t.dead)return;t.hp-=dmg;t.hit=.15;if(t===P)S.flash=.
 function cancelTask(e){const t=e.task;if(!t)return;
  if(t.k==='haul'){if(t.st==='to')t.fr.reserved[t.r]-=t.amt;t.to.inbound[t.r]-=t.amt}
  if(t.k==='scav'&&t.s&&t.st!=='back')t.s.claim=Math.max(0,t.s.claim-1);e.task=null}
-function kill(t,src){t.dead=true;if(CORPSES.length>=260)CORPSES.shift();t.look=HUM.look(t);CORPSES.push({id:t.id,zed:t.zed,col:t.col,lk:t.lk,lkc:t.lkc,x:t.x,y:t.y,z:t.z,ry:t.ry+R(-.6,.6),lv:t.lv,B:t.B,t:0,down:Math.random()<.5,ph:0,hit:0});if(t.sel){t.sel=false;sel=sel.filter(x=>x!==t)}
+function kill(t,src){t.dead=true;WEAP.onKill(t);if(CORPSES.length>=260)CORPSES.shift();t.look=HUM.look(t);CORPSES.push({id:t.id,zed:t.zed,col:t.col,lk:t.lk,lkc:t.lkc,x:t.x,y:t.y,z:t.z,ry:t.ry+R(-.6,.6),lv:t.lv,B:t.B,t:0,down:Math.random()<.5,ph:0,hit:0});if(t.sel){t.sel=false;sel=sel.filter(x=>x!==t)}
  if(t.zed){S.kills++;if(src&&src.fac==='you'){const v=t.tgt;if(v&&!v.dead&&!v.zed&&v.fac!=='you'&&dist(v,t)<5){v.trust+=12;if(Math.random()<.4)log(`${v.name} (${FAC[v.fac].name}) saw you save them.`,FAC[v.fac].css)}
    const seen=new Set();for(const o of hQuery(t.x,t.z,25))if(!o.dead&&!o.zed&&o.fac!=='you'&&dist(o,t)<25)seen.add(o.fac);seen.forEach(f=>adjRep(f,1.2))}}
  else if(t.fac==='you'){cancelTask(t);if(t.home&&t.home.cap)t.home.deaths++;if(t.inv&&wt(t.inv)>=1)addCrate(t.x,t.z,{...t.inv,drop:1});
