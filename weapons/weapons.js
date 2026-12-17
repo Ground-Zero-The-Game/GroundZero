@@ -63,7 +63,7 @@ const WEAP={
  // Where each slot sits relative to the gun's bounding box (first pass; refined once a model is previewed).
  mountPoint(b,slot,pb){const c=b.getCenter(new THREE.Vector3()),s=b.getSize(new THREE.Vector3()),pc=pb.getCenter(new THREE.Vector3()),ps=pb.getSize(new THREE.Vector3());
   const P=slot==='scope'?[c.x,b.max.y+ps.y/2,c.z]:slot==='muzzle'?[c.x,c.y+s.y*.15,b.max.z+ps.z/2]:
-   slot==='grip'||slot==='bipod'?[c.x,c.y-s.y*.2-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
+   slot==='bipod'?[c.x,c.y-s.y*.12-ps.y/2,b.max.z-s.z*.28]:slot==='grip'?[c.x,c.y-s.y*.04-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
   return new THREE.Vector3(P[0]-pc.x,P[1]-pc.y,P[2]-pc.z)}
 ,
  // ---- Held guns (hook for characters/people.js `put`). The voxel rifle is bone 17 in the people shader; this reproduces its chain on the CPU
