@@ -35,11 +35,15 @@ All models are `.glb` or `.gltf` (one `.obj` pack is noted). Load them with `THR
 | `furniture-2019` | 20 | Furniture pack (2019 version) | World, Bases |
 | `junk-food` | 16 | Snacks, drinks, fast food | Loot & Economy |
 | `simple-nature` | 13 | Simple trees, rocks, bushes | World |
+| `ultimate-animals` | 12 | Animated deer, stag, wolf, fox, horses, cow, bull, donkey, alpaca, dogs (hunting, W8) | World, Loot & Economy |
+| `zombie` | 2 | Quaternius zombie (style reference; our zombies are Polyart) | Characters |
+| `tanks` | 4 | Tanks | Command & AI |
+| `train` | 14 | Steam locomotive, cargo and passenger wagons, high-speed train, rails (the train quest, Q6) | World, Quests |
 | `animation-library`, `animation-library-2` | 3 | Universal Animation Library 1 and 2: a rigged mannequin and hundreds of animations (walk, run, crouch, shoot, die…) | Characters |
 
 ## Not downloaded yet
 
-Ultimate Animated Animals (the deer), Animated Zombie, Animated Tanks, Modular Train, Ultimate Crops, and the newest Ultimate Furniture. Links are on quaternius.com; drop the unzipped files in and convert FBX with FBX2glTF.
+Ultimate Crops and the newest Ultimate Furniture (optional).
 
 ## Polyart (`assets/polyart/`)
 
