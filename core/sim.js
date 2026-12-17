@@ -65,7 +65,7 @@ function player(dt){if(P.order)P.order=null;if(P.sleeping){P.mv=0;return}const f
  P.face=yaw+Math.PI;
  if(lmb&&P.cd<=0&&!anyUI()){
   if(P.ammo<=0){P.cd=.6;let best=null,bd=2.4;for(const e of hQuery(P.x,P.z,3)){if(e.dead||e===P||e.fac==='you'||e.lv!==P.lv)continue;const d=dist(e,P);if(d<bd&&((e.x-P.x)*fx+(e.z-P.z)*fz)>0){bd=d;best=e}}if(best)hurt(best,28,P);else{const wh=rayWall(P.x,P.z,fx,fz,1.7,P.lv,1.2,0);if(wh){const m=MATS[wh.p.mat].melee,d=m>=1?Math.round(m):Math.random()<m?1:0;for(let k=-1;k<=1;k++)damageCell(wh.p,wh.c+k,wh.r,d,-fx,-fz);damageCell(wh.p,wh.c,wh.r+1,d,-fx,-fz);bang(.3)}}return}
-  P.cd=.2;P.ammo--;let best=null,ba=46;for(const e of hQuery(P.x+fx*23,P.z+fz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*fx+dz*fz;if(al<=0||al>ba)continue;if(Math.abs(dx*fz-dz*fx)<.9+al*.025&&e.lv===P.lv){ba=al;best=e}}
+  const WS=WEAP.of(P);P.cd=WS.cd;P.ammo--;let best=null,ba=46;for(const e of hQuery(P.x+fx*23,P.z+fz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*fx+dz*fz;if(al<=0||al>ba)continue;if(Math.abs(dx*fz-dz*fx)<.9+al*.025&&e.lv===P.lv){ba=al;best=e}}
   bang(.9);alertZ(P);const sl=(.1-.7*pitch)/10,sh=shootRay(P.x,P.z,fx,fz,best?ba:44,P.lv,1.5,sl,10);
-  if(sh.pow<=0)tracer(P,{x:P.x+fx*sh.d,z:P.z+fz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(34*sh.pow/10),P)}else tracer(P,{x:P.x+fx*40,z:P.z+fz*40},0xfff0b0)}}
+  if(sh.pow<=0)tracer(P,{x:P.x+fx*sh.d,z:P.z+fz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(WS.dmg*sh.pow/10),P)}else tracer(P,{x:P.x+fx*40,z:P.z+fz*40},0xfff0b0)}}
 
