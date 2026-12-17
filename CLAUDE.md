@@ -78,7 +78,6 @@ When a feature needs another thread's folder, add a small hook in your own code 
 ## Known open issues
 
 **Characters**
-- In the game, posed characters show single-pixel "pinhole" speckles. They show even with post-processing and shadows off. The static viewer (`tools/charview`) is clean, so the cause is in the GPU posing path in `people.js`.
 - The nearest detail level is heavy (about 75–93k triangles per person).
 
 **World**
