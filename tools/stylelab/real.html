@@ -1,0 +1,233 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+body{margin:0;overflow:hidden;font-family:Georgia,serif}
+#lbl{position:absolute;left:26px;top:18px;color:#fff;text-shadow:0 2px 6px #000a}
+#lbl b{font-size:32px;display:block}#lbl span{font-size:16px;opacity:.92;max-width:700px;display:block;margin-top:4px;font-family:Arial,sans-serif}
+</style></head><body><div id="lbl"></div>
+<script src="../../vendor/three.min.js"></script><script>
+'use strict';
+// Realistic character lab: a survivor modelled from anatomy (signed distance fields), meshed smooth or as fine voxels.
+// Standalone; the game does not use this. lab: real.html?s=0..9, renders: node tools/stylelab/shot.js real
+const LOOKS=[
+ {name:'1 · Sculpted soldier',note:'Smooth surfaces, real anatomy, clean kit, golden-hour light.',out:'soldier',mesh:'smooth',light:'golden'},
+ {name:'2 · Battle-worn soldier',note:'The same man after weeks outside: mud, dust, faded cloth.',out:'soldier',mesh:'smooth',light:'golden',grit:1.6},
+ {name:'3 · Cinematic overcast',note:'Cool, desaturated film look under grey sky; worn kit.',out:'soldier',mesh:'smooth',light:'overcast',grit:.7},
+ {name:'4 · Camouflage soldier',note:'Modern camouflage pattern and coyote plate carrier.',out:'soldier',mesh:'smooth',light:'golden',camo:1},
+ {name:'5 · Survivor with plate carrier',note:'Hoodie under a plate carrier, rifle and big pack: a civilian who armed up.',out:'civ',mesh:'smooth',light:'golden',grit:.5,vest:1,rifle:1},
+ {name:'6 · Charcoal kit',note:'Soldier in dark charcoal and black kit, like the silhouettes in the reference.',out:'soldier',mesh:'smooth',light:'golden',grit:.3,pal:{jacket:0x2a2c2a,pants:0x34352f,vest:0x262824,helmet:0x2e302a,pack:0x3a3a30,roll:0x4a463a}},
+ {name:'7 · Civilian survivor',note:'Hoodie, jeans and trainers; short hair, no helmet.',out:'civ',mesh:'smooth',light:'golden',grit:.4},
+ {name:'8 · Raider',note:'Leather jacket, beanie and beard; harder, darker look.',out:'raider',mesh:'smooth',light:'golden',grit:.6},
+ {name:'9 · Dusk rim light',note:'The soldier at dusk: cool sky, hot orange rim light.',out:'soldier',mesh:'smooth',light:'dusk',grit:.4},
+ {name:'10 · Realistic zombie',note:'Grey-green skin, clouded eyes, torn and bloodied clothes.',out:'zombie',mesh:'smooth',light:'overcast',grit:1}];
+const Q=new URLSearchParams(location.search),LK=LOOKS[+(Q.get('s')||0)],OUT=LK.out;
+document.getElementById('lbl').innerHTML='<b>'+LK.name+'</b><span>'+LK.note+'</span>';
+// ---------------- maths
+const ab=Math.abs,mx=Math.max,mn=Math.min,sq=Math.sqrt,hyp=Math.hypot,cl=(v,a,b)=>v<a?a:v>b?b:v;
+const smin=(a,b,k)=>{const h=cl(.5+.5*(b-a)/k,0,1);return b+(a-b)*h-k*h*(1-h)};
+const smax=(a,b,k)=>-smin(-a,-b,k);
+const sph=(x,y,z,c,r)=>hyp(x-c[0],y-c[1],z-c[2])-r;
+const ell=(x,y,z,c,r)=>{const px=(x-c[0])/r[0],py=(y-c[1])/r[1],pz=(z-c[2])/r[2],k0=hyp(px,py,pz),k1=hyp(px/r[0],py/r[1],pz/r[2]);return k1<1e-9?-mn(...r):k0*(k0-1)/k1};
+const cone=(x,y,z,a,b,ra,rb)=>{const px=x-a[0],py=y-a[1],pz=z-a[2],bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],t=cl((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1);return hyp(px-bx*t,py-by*t,pz-bz*t)-(ra+(rb-ra)*t)};
+const rbox=(x,y,z,c,h,r)=>{const qx=ab(x-c[0])-h[0]+r,qy=ab(y-c[1])-h[1]+r,qz=ab(z-c[2])-h[2]+r;return hyp(mx(qx,0),mx(qy,0),mx(qz,0))+mn(mx(qx,qy,qz),0)-r};
+// value noise
+const hs=(i,j,k)=>{let h=(i*374761393+j*668265263+k*2147483647)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296};
+const fade=t=>t*t*(3-2*t);
+function noise(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z),u=fade(x-i),v=fade(y-j),w=fade(z-k);
+ const L=(a,b,t)=>a+(b-a)*t;return L(L(L(hs(i,j,k),hs(i+1,j,k),u),L(hs(i,j+1,k),hs(i+1,j+1,k),u),v),L(L(hs(i,j,k+1),hs(i+1,j,k+1),u),L(hs(i,j+1,k+1),hs(i+1,j+1,k+1),u),v),w)}
+const fbm=(x,y,z)=>noise(x,y,z)*.5+noise(x*2.03,y*2.03,z*2.03)*.25+noise(x*4.1,y*4.1,z*4.1)*.125+noise(x*8.3,y*8.3,z*8.3)*.0625;
+const V=(a,b,c)=>[a,b,c],add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+ dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],nrm=a=>mul(a,1/hyp(...a)),crs=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+// ---------------- skeleton: standing at low ready, rifle in both hands. +z is forward, +x is the figure's left
+const SHL=V(.185,1.445,-.01),SHR=V(-.185,1.445,-.01),ELL=V(.215,1.205,.13),ELR=V(-.235,1.185,-.04),WRL=V(.075,1.13,.37),WRR=V(-.115,1.045,.17);
+const HPL=V(.092,.935,0),HPR=V(-.092,.935,0),KNL=V(.105,.51,.035),KNR=V(-.1,.505,.01),ANL=V(.125,.085,-.03),ANR=V(-.115,.085,-.025);
+const handC=(w,e,k)=>add(w,mul(nrm(sub(w,e)),k));
+const HL=handC(WRL,ELL,.045),HR=handC(WRR,ELR,.045);
+// ---------------- anatomy
+const HD=.035;// the head sits this much lower than the numbers in the head functions
+const EYE=[V(.031,1.689-HD,.0705),V(-.031,1.689-HD,.0705)],ER=.0118;
+function head(x,y,z){y+=HD;if(ab(x)>.13||y<1.5||y>1.83||ab(z-.01)>.15)return .05;
+ let d=ell(x,y,z,[0,1.698,-.008],[.077,.095,.097]);
+ d=smin(d,ell(x,y,z,[0,1.64,.028],[.056,.07,.072]),.03);
+ d=smin(d,cone(x,y,z,[0,1.618,.03],[0,1.598,.07],.045,.02),.025);
+ const ax=ab(x);
+ d=smin(d,ell(ax,y,z,[.045,1.666,.058],[.02,.014,.02]),.012);
+ d=smin(d,ell(x,y,z,[0,1.711,.074],[.058,.014,.02]),.012);
+ d=smin(d,cone(x,y,z,[0,1.703,.088],[0,1.664,.106],.007,.0115),.008);
+ d=smin(d,ell(ax,y,z,[.0115,1.661,.094],[.011,.008,.01]),.006);
+ d=smin(d,ell(x,y,z,[0,1.634,.088],[.021,.0055,.009]),.007);
+ d=smin(d,ell(x,y,z,[0,1.6245,.086],[.019,.0065,.009]),.007);
+ d=smax(d,-ell(x,y,z,[0,1.6293,.095],[.019,.001,.01]),.0015);
+ d=smin(d,ell(x,y,z,[0,1.6,.072],[.025,.019,.022]),.014);
+ d=smin(d,ell(ax,y,z,[.044,1.605,.03],[.016,.018,.03]),.016);
+ d=smax(d,-ell(ax,y,z,[.031,1.69,.092],[.02,.015,.02]),.007);
+ // eyelids wrap the top and bottom of each eyeball
+ const ex=ax-.031,ey=y-1.689,ez=z-.0705,er=hyp(ex,ey,ez);
+ d=smin(d,mx(er-(ER+.0022),-(er-ER-.0002),-(ey-.0032+ez*.05)),.002);d=smin(d,mx(er-(ER+.0016),-(er-ER-.0002),ey+.0085),.002);
+ d=smin(d,ell(ax,y,z,[.077,1.678,-.006],[.011,.029,.019]),.006);
+ return d}
+const eyes=(x,y,z)=>mn(sph(x,y,z,EYE[0],ER),sph(x,y,z,EYE[1],ER));
+function torso(x,y,z){let d=ell(x,y,z,[0,1.32,-.005],[.158,.17,.104]);
+ d=smin(d,ell(x,y,z,[0,1.13,.005],[.128,.14,.092]),.05);
+ d=smin(d,ell(x,y,z,[0,.975,-.005],[.165,.115,.105]),.05);d=smin(d,ell(ab(x),y,z,[.07,.94,-.06],[.075,.08,.06]),.04);
+ d=smin(d,ell(ab(x),y,z,[.09,1.36,.045],[.075,.06,.05]),.03);
+ d=smin(d,ell(ab(x),y,z,[.07,1.43,-.03],[.09,.05,.06]),.04);
+ d=smin(d,sph(ab(x),y,z,[.188,1.43,-.01],.054),.04);
+ d=smin(d,cone(x,y,z,[0,1.46,-.012],[0,1.6,.0],.062,.054),.04);
+ return d}
+const armL=(x,y,z,S,E,W)=>smin(smin(cone(x,y,z,S,E,.05,.04),ell(x,y,z,mul(add(S,E),.5),[.049,.08,.049]),.02),cone(x,y,z,E,W,.043,.029),.02);
+const arms=(x,y,z)=>mn(armL(x,y,z,SHL,ELL,WRL),armL(x,y,z,SHR,ELR,WRR));
+const legL=(x,y,z,H,K,A)=>smin(smin(cone(x,y,z,H,K,.088,.056),cone(x,y,z,K,A,.052,.034),.03),ell(x,y,z,add(mul(add(K,A),.5),V(0,.09,-.018)),[.045,.09,.045]),.02);
+const legs=(x,y,z)=>mn(legL(x,y,z,HPL,KNL,ANL),legL(x,y,z,HPR,KNR,ANR));
+const fist=(x,y,z,c,w,e)=>{const a=nrm(sub(c,e));return smin(rbox(x,y,z,c,[.038,.042,.036],.026),cone(x,y,z,w,c,.028,.03),.015)};
+const hands=(x,y,z)=>mn(fist(x,y,z,HL,WRL,ELL),fist(x,y,z,HR,WRR,ELR));
+// ---------------- clothing and gear
+const fold=(x,y,z,a)=>(fbm(x*11,y*5,z*11)-.47)*a*.7;
+const isZ=OUT==='zombie',isCiv=OUT==='civ',isRaid=OUT==='raider',isSol=OUT==='soldier';
+function jacket(x,y,z){if(y<.93)return 1;const t=isCiv?.016:.012;let d=smin(torso(x,y,z),arms(x,y,z),.03)-t+fold(x,y,z,isCiv?.012:.008);
+ d=mx(d,.97-y);d=mx(d,y-(ab(x)>.075?1.6:1.475));if(!isCiv)d=mn(d,mx(cone(x,y,z,[0,1.44,-.016],[0,1.505,-.012],.078,.072),-(cone(x,y,z,[0,1.4,-.012],[0,1.6,0],.064,.058)),1.44-y,y-1.505,z-.04));
+ if(isCiv)d=mn(d,mx(ell(x,y,z,[0,1.56,-.06],[.115,.09,.1])-.0,-(ell(x,y,z,[0,1.6,.0],[.08,.11,.1]))));
+ if(isZ){const h=fbm(x*30+3,y*30,z*30);if(h>.66)d=mx(d,-(h-.66)*.08)}
+ return d}
+function pants(x,y,z){if(y>1.1)return 1;let d=smin(smin(legs(x,y,z),ell(x,y,z,[0,.99,-.005],[.165,.12,.105]),.04),ell(ab(x),y,z,[.07,.94,-.06],[.075,.08,.06]),.04)-(y<.6?.02:.017)+fold(x,y,z,.012);d=mx(d,y-1.06);
+ for(const[K,H,s]of[[KNL,HPL,1],[KNR,HPR,-1]]){const c=add(mul(add(K,H),.5),V(s*.088,-.03,.0));d=smin(d,rbox(x,y,z,c,[.02,.06,.05],.012),.008)}return d}
+function boots(x,y,z){let d=1;for(const[A,s]of[[ANL,1],[ANR,-1]]){if(ab(x-A[0])>.1||y>.3)continue;
+ let b=smin(rbox(x,y,z,[A[0],.045,A[2]+.06],[.048,.04,.125],.035),cone(x,y,z,[A[0],.05,A[2]],[A[0],isCiv?.11:.2,A[2]],.05,.044),.03);
+ b=mn(b,rbox(x,y,z,[A[0],.009,A[2]+.06],[.05,.009,.122],.006));d=mn(d,b)}return d}
+function helmet(x,y,z){y+=HD;if(!isSol||y<1.6)return 1;let d=ell(x,y,z,[0,1.715,-.012],[.105,.098,.118]);d=mx(d,-ell(x,y,z,[0,1.712,-.012],[.094,.088,.106]));
+ const cut=y-(1.66+ (z>0?.05*cl(z/.08,0,1):0));d=mx(d,-cut);d=mn(d,mx(ell(x,y,z,[0,1.715,-.012],[.11,.102,.123])+.0,ab(cut-.004)-.006,-(ell(x,y,z,[0,1.712,-.012],[.094,.088,.106]))));return d}
+function hair(x,y,z){y+=HD;if(isSol){if(y<1.62||y>1.7)return 1;let d=ell(x,y,z,[0,1.698,-.008],[.077,.095,.097])-.004;d=mx(d,-(ell(x,y,z,[0,1.698,-.008],[.077,.095,.097])+.002));d=mx(d,z-.0);return d}
+ if(isRaid){if(y<1.7)return 1;let d=ell(x,y,z,[0,1.72,-.01],[.087,.092,.105])+fold(x,y,z,.004);d=mx(d,1.705-y);return d}
+ if(y<1.63)return 1;let d=ell(x,y,z,[0,1.702,-.012],[.083,.1,.104])+(fbm(x*60,y*60,z*60)-.5)*.008;
+ const front=z>.03?1.745-(ab(x)>.05?.015:0):1.64;d=mx(d,front-y);if(ab(x)>.06&&y<1.70&&z>-.02)d=mx(d,(ab(x)-.083));return d}
+function beard(x,y,z){y+=HD;if(!(isRaid||isZ&&false)||y>1.69||y<1.56||z<0)return 1;let d=head(x,y-HD,z)-.007+(fbm(x*80,y*80,z*80)-.5)*.006;
+ d=mx(d,y-1.665+(ab(x)>.05?0:.02)*(z>.07?1:0));d=mx(d,-(ell(x,y,z,[0,1.629,.1],[.022,.009,.02])));return d}
+function vest(x,y,z){if(!(isSol||LK.vest)||y<1.05||y>1.5)return 1;let d=smax(torso(x,y,z)-.034,ab(y-1.27)-.2,.01);
+ d=mx(d,-(torso(x,y,z)-.01));
+ d=smin(d,rbox(x,y,z,[0,1.29,.122],[.125,.15,.022],.012),.01);d=smin(d,rbox(x,y,z,[0,1.29,-.128],[.13,.16,.02],.012),.01);
+ for(const px of[-.068,0,.068])d=mn(d,rbox(x,y,z,[px,1.17,.158],[.031,.055,.02],.008));
+ d=mn(d,rbox(x,y,z,[0,1.3,.155],[.07,.035,.012],.006));
+ for(const s of[1,-1])d=mn(d,mx(torso(x,y,z)-.028,-(torso(x,y,z)-.012),ab(ab(x)-.1)-.028,1.4-y));
+ return d}
+function pack(x,y,z){if(OUT==='zombie'||z>0||y<.8||y>1.6)return 1;let d=rbox(x,y,z,[0,1.2,-.23],[.165,.25,.1],.06)+fold(x,y,z,.01);d=mn(d,rbox(x,y,z,[0,1.43,-.22],[.15,.05,.09],.04));
+ d=mn(d,rbox(x,y,z,[0,1.1,-.34],[.12,.1,.03],.02));for(const s of[1,-1])d=mn(d,rbox(x,y,z,[s*.18,1.15,-.23],[.03,.1,.06],.02));
+ if(isSol||isRaid)d=mn(d,mx(hyp(y-1.5,z+.22)-.065,ab(x)-.2));for(const s of[1,-1])d=mn(d,rbox(x,y,z,[s*.085,1.28,-.125],[.022,.19,.012],.006));return d}
+function hood(x,y,z){y+=HD;if(!isCiv||y<1.45||z>.04)return 1;let d=ell(x,y,z,[0,1.55,-.085],[.13,.075,.07])+fold(x,y,z,.01);return mx(d,-ell(x,y,z,[0,1.6,0],[.085,.11,.1]))}
+function beanie(x,y,z){y+=HD;if(!isRaid||y<1.68)return 1;let d=ell(x,y,z,[0,1.715,-.01],[.088,.095,.104])-.005;d=mx(d,1.695-y);return d}
+// rifle in its own frame: receiver above the right fist, handguard over the left
+const RO=add(HR,V(0,.06,0)),RA=nrm(sub(add(HL,V(0,.035,0)),RO)),RU0=V(0,1,0),RW=nrm(crs(RA,RU0)),RU=crs(RW,RA);
+function rifle(x,y,z){if(OUT==='zombie'||OUT==='civ'&&!LK.rifle)return 1;const p=V(x-RO[0],y-RO[1],z-RO[2]),s=dot(p,RA),h=dot(p,RU),w=dot(p,RW);
+ if(s<-.5||s>.75||ab(h)>.2||ab(w)>.08)return .05;
+ let d=rbox(s,h,w,[.04,0,0],[.16,.032,.017],.004);
+ d=mn(d,rbox(s,h,w,[.33,.003,0],[.13,.027,.022],.008));
+ d=mn(d,cone(s,h,w,[.44,.0,0],[.62,.0,0],.009,.008));d=mn(d,cone(s,h,w,[.6,0,0],[.65,0,0],.013,.013));
+ d=mn(d,rbox(s,h-(s-.08)*.25,w,[.085,-.08,0],[.024,.065,.011],.004));
+ d=mn(d,rbox(s+h*.3,h,w,[-.01,-.06,0],[.014,.045,.013],.005));
+ d=mn(d,rbox(s,h,w,[-.25,-.012,0],[.15,.03,.016],.01));d=mn(d,rbox(s,h,w,[-.39,-.025,0],[.016,.055,.02],.006));
+ d=mn(d,cone(s,h,w,[-.02,.06,0],[.1,.06,0],.017,.017));d=mn(d,rbox(s,h,w,[.04,.04,0],[.03,.012,.01],.003));
+ return d}
+const gloves=(x,y,z)=>hands(x,y,z)-.004;
+// ---------------- the layers, outermost wins the colour
+const LAY=[];const lay=(n,f)=>LAY.push({n,f});
+lay('skin',(x,y,z)=>{let d=mn(head(x,y,z),torso(x,y,z),arms(x,y,z),legs(x,y,z));if(isZ||isCiv)d=mn(d,hands(x,y,z));return d});
+lay('eye',eyes);lay('jacket',jacket);lay('pants',pants);lay('boot',boots);lay('helmet',helmet);lay('hair',hair);lay('beard',beard);lay('vest',vest);lay('pack',pack);lay('hood',hood);lay('beanie',beanie);lay('rifle',rifle);
+if(!isZ&&!isCiv)lay('glove',gloves);
+function sdfAll(x,y,z){let d=1;for(const L of LAY){const v=L.f(x,y,z);if(v<d)d=v}return d}
+let sdf=sdfAll;
+function which(x,y,z){let d=1e9,n='skin';for(const L of LAY){const v=L.f(x,y,z);if(v<d){d=v;n=L.n}}return n}
+// ---------------- colours
+const C=h=>new THREE.Color(h).convertSRGBToLinear();
+const PALS={soldier:{jacket:0x3b4030,pants:0x45473a,vest:0x3a3d2f,helmet:0x45473a,glove:0x222220,pack:0x4a4634},
+ civ:{jacket:0x4a4c50,pants:0x34405a,hood:0x4a4c50,pack:0x5a3a2a,boot:0x8a8478},raider:{jacket:0x2a2420,pants:0x3c3a34,glove:0x1e1a18,pack:0x4a3a2a,beanie:0x5a2a22},
+ zombie:{jacket:0x4a4036,pants:0x2e3036}};
+const P0={skin:isZ?0x6e7864:0xb07c60,eye:0xe8e2d8,boot:0x4a3424,hair:isZ?0x3a3630:0x2c2018,beard:0x2a1e16,rifle:0x1c1c1e,hood:0x6b6e72,beanie:0x3a3a3a,glove:0x2c2a26,pack:0x4a4634,helmet:0x45473a,vest:0x3a3d2f,roll:0x5a5444};
+const PAL=Object.assign({},P0,PALS[OUT],LK.pal||{});const COL={};for(const k in PAL)COL[k]=C(PAL[k]);
+const ROUGH={skin:.55,eye:.15,jacket:.92,pants:.9,boot:.6,helmet:.75,hair:.8,beard:.85,vest:.9,pack:.9,hood:.92,beanie:.95,rifle:.45,glove:.7};
+const camoC=[C(0x6a604a),C(0x4a4c36),C(0x2e2c24),C(0x857a5e)];
+const lipC=C(isZ?0x5a4a48:0xa0605a),browC=C(0x2a1e16),irisC=C(isZ?0xb8bcb0:0x4a6470),pupC=C(isZ?0x8a8e84:0x0e0c0a),mud=C(0x4a3a26),dust=C(0x9a8a70),blood=C(0x3a0806);
+function colour(x,y,z,n){let c=COL[n].clone();const ax=ab(x),y0=y;y+=n==='eye'?0:HD;
+ if(n==='eye'){const e=x>0?EYE[0]:EYE[1],v=nrm([x-e[0],y-e[1],z-e[2]]),f=v[2];if(f>.955)c=pupC.clone();else if(f>.82)c=irisC.clone().multiplyScalar(.75+.5*noise(x*900,y*900,z*900));else c.multiplyScalar(.92)}
+ if(n==='skin'){if(ell(x,y,z,[0,1.629,.088],[.021,.011,.012])<.0015&&z>.082)c.lerp(lipC,.55);
+  if(z>.06&&y>1.703&&y<1.717&&ax>.012&&ax<.058-(y-1.703)*.6)c.lerp(browC,.85);
+  if(isRaid||isSol){const st=y<1.665&&y>1.585&&z>.02&&!(ab(y-1.629)<.012&&ax<.025);if(st)c.lerp(C(0x5a4030),.22*(1-cl((y-1.64)/.03,0,1)))}
+  if(!isZ&&z>.05&&y>1.64&&y<1.68&&ax>.035&&ax<.06)c.lerp(C(0xc8705a),.18);
+  c.multiplyScalar(.94+.12*fbm(x*120,y*120,z*120));
+  if(isZ){c.lerp(C(0x5a6a50),.3*fbm(x*25,y*25,z*25));if(fbm(x*40+5,y*40,z*40)>.62)c.lerp(blood,.6)}}
+ if(LK.camo&&n==='vest')c=C(0x6b5c44);if(LK.camo&&(n==='jacket'||n==='pants')){const v=fbm(x*7+1,y*5,z*7);c=camoC[v<.42?1:v<.5?0:v<.58?3:2].clone()}
+ if(['jacket','pants','vest','pack','hood','beanie'].includes(n))c.multiplyScalar(.86+.28*fbm(x*90,y*90,z*90));
+ if(n==='rifle')c.multiplyScalar(.8+.4*fbm(x*60,y*60,z*60));
+ if(n==='hair'||n==='beard')c.multiplyScalar(.7+.6*noise(x*400,y*150,z*400));
+ const g=LK.grit||0;if(g&&n!=='eye'){if(y0<.55){const m=cl((.55-y0)/.45,0,1)*fbm(x*12,y*12,z*12)*1.6*g;c.lerp(mud,cl(m,0,.75))}
+  c.lerp(dust,.12*g*fbm(x*6+9,y*6,z*6));if(n!=='skin')c.multiplyScalar(1-.1*g);
+  if(isZ&&n!=='hair'&&fbm(x*18+2,y*18,z*18)>.6)c.lerp(blood,.55)}
+ if(LK.light==='overcast'){const l=c.r*.3+c.g*.59+c.b*.11;c.lerp(new THREE.Color(l,l,l),.3)}
+ return [c,ROUGH[n]??.85]}
+// ---------------- meshing
+const BB=[-.42,-.01,-.5,.42,1.86,.78];
+function grid(h,b,band){const nx=Math.ceil((b[3]-b[0])/h)+1,ny=Math.ceil((b[4]-b[1])/h)+1,nz=Math.ceil((b[5]-b[2])/h)+1,F=new Float32Array(nx*ny*nz),cs=4,ch=h*cs;
+ const cnx=Math.ceil(nx/cs)+1,cny=Math.ceil(ny/cs)+1,cnz=Math.ceil(nz/cs)+1,CF=new Float32Array(cnx*cny*cnz);
+ for(let k=0;k<cnz;k++)for(let j=0;j<cny;j++)for(let i=0;i<cnx;i++)CF[i+cnx*(j+cny*k)]=sdf(b[0]+i*ch,b[1]+j*ch,b[2]+k*ch);
+ const lim=ch*1.8+.004;
+ for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const ci=Math.round(i/cs),cj=Math.round(j/cs),ck=Math.round(k/cs),cv=CF[ci+cnx*(cj+cny*ck)];
+  F[i+nx*(j+ny*k)]=ab(cv)>lim?cv:sdf(b[0]+i*h,b[1]+j*h,b[2]+k*h)}
+ return {F,nx,ny,nz,h,b}}
+const out={pos:[],nor:[],col:[],rgh:[],idx:[]};
+function vattrs(x,y,z,nn){const n=which(x,y,z),[c,r]=colour(x,y,z,n);
+ let ao=1;for(let s=1;s<=5;s++){const t=s*.012;ao-=(t-sdf(x+nn[0]*t,y+nn[1]*t,z+nn[2]*t))*(1/(1<<s))*14}ao=cl(ao,.25,1);
+ out.col.push(c.r*ao,c.g*ao,c.b*ao);out.rgh.push(r)}
+function smooth(h,b){const g=grid(h,b),{F,nx,ny,nz}=g,VI=new Int32Array(nx*ny*nz).fill(-1),e=1e-4;
+ const id=(i,j,k)=>i+nx*(j+ny*k);
+ const E=[[0,0,0,1,0,0],[0,0,0,0,1,0],[0,0,0,0,0,1],[1,0,0,1,1,0],[1,0,0,1,0,1],[0,1,0,1,1,0],[0,1,0,0,1,1],[0,0,1,1,0,1],[0,0,1,0,1,1],[1,1,0,1,1,1],[1,0,1,1,1,1],[0,1,1,1,1,1]];
+ for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){let px=0,py=0,pz=0,c=0;
+  for(const q of E){const a=F[id(i+q[0],j+q[1],k+q[2])],bb=F[id(i+q[3],j+q[4],k+q[5])];if((a<0)===(bb<0))continue;const t=a/(a-bb);px+=q[0]+(q[3]-q[0])*t;py+=q[1]+(q[4]-q[1])*t;pz+=q[2]+(q[5]-q[2])*t;c++}
+  if(!c)continue;const x=b[0]+(i+px/c)*h,y=b[1]+(j+py/c)*h,z=b[2]+(k+pz/c)*h;
+  const gx=sdf(x+e,y,z)-sdf(x-e,y,z),gy=sdf(x,y+e,z)-sdf(x,y-e,z),gz=sdf(x,y,z+e)-sdf(x,y,z-e),gl=hyp(gx,gy,gz)||1,nn=[gx/gl,gy/gl,gz/gl];
+  VI[id(i,j,k)]=out.pos.length/3;out.pos.push(x,y,z);out.nor.push(...nn);vattrs(x,y,z,nn)}
+ for(let k=1;k<nz-1;k++)for(let j=1;j<ny-1;j++)for(let i=1;i<nx-1;i++){const a=F[id(i,j,k)];
+  for(let ax=0;ax<3;ax++){const o=[0,0,0];o[ax]=1;const bv=F[id(i+o[0],j+o[1],k+o[2])];if((a<0)===(bv<0))continue;
+   const u=[0,0,0],v=[0,0,0];u[(ax+1)%3]=1;v[(ax+2)%3]=1;
+   const c0=VI[id(i,j,k)],c1=VI[id(i-u[0],j-u[1],k-u[2])],c2=VI[id(i-u[0]-v[0],j-u[1]-v[1],k-u[2]-v[2])],c3=VI[id(i-v[0],j-v[1],k-v[2])];
+   if(c0<0||c1<0||c2<0||c3<0)continue;if(a<0)out.idx.push(c0,c1,c2,c0,c2,c3);else out.idx.push(c0,c2,c1,c0,c3,c2)}}}
+function voxel(h,b){const g=grid(h,b),{F,nx,ny,nz}=g,id=(i,j,k)=>i+nx*(j+ny*k),sol=(i,j,k)=>i>=0&&j>=0&&k>=0&&i<nx&&j<ny&&k<nz&&F[id(i,j,k)]<0;
+ const D=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];
+ for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){if(!sol(i,j,k))continue;let open=false;for(const d of D)if(!sol(i+d[0],j+d[1],k+d[2])){open=true;break}if(!open)continue;
+  const x=b[0]+i*h,y=b[1]+j*h,z=b[2]+k*h,n=which(x,y,z),[c,r]=colour(x,y,z,n);
+  for(const d of D){if(sol(i+d[0],j+d[1],k+d[2]))continue;const ax=d[0]?0:d[1]?1:2,ua=(ax+1)%3,va=(ax+2)%3,sg=d[0]+d[1]+d[2],b0=out.pos.length/3;
+   for(const[p,q]of[[0,0],[1,0],[1,1],[0,1]]){const o=[-.5,-.5,-.5];o[ax]=sg>0?.5:-.5;o[ua]+=p;o[va]+=q;out.pos.push(x+o[0]*h,y+o[1]*h,z+o[2]*h);out.nor.push(...d);
+    const t=[i+d[0],j+d[1],k+d[2]],du=[0,0,0],dv=[0,0,0];du[ua]=p?1:-1;dv[va]=q?1:-1;const s1=sol(t[0]+du[0],t[1]+du[1],t[2]+du[2]),s2=sol(t[0]+dv[0],t[1]+dv[1],t[2]+dv[2]),s3=sol(t[0]+du[0]+dv[0],t[1]+du[1]+dv[1],t[2]+du[2]+dv[2]);
+    const ao=1-.13*(s1&&s2?3:s1+s2+s3);out.col.push(c.r*ao,c.g*ao,c.b*ao);out.rgh.push(r)}
+   const e1=[0,0,0],e2=[0,0,0];e1[ua]=1;e2[va]=1;const ok=dot(crs(e1,e2),d)>0;if(ok)out.idx.push(b0,b0+1,b0+2,b0,b0+2,b0+3);else out.idx.push(b0,b0+2,b0+1,b0,b0+3,b0+2)}}}
+const T0=performance.now();
+if(LK.mesh==='voxel')voxel(LK.vs,BB);
+else{// fine grid for the face, normal grid for the body; the head mesh overlaps the body so there is no seam
+ const HB=[-.13,1.5,-.15,.13,1.81,.16];smooth(.0024,HB);
+ const cut=(x,y,z)=>{const d=sdfAll(x,y,z);const inHead=x>HB[0]+.012&&x<HB[3]-.012&&y>HB[1]+.03&&z>HB[2]+.012&&z<HB[5]-.012;return inHead?mx(d,.02):d};
+ sdf=cut;smooth(.0058,BB);sdf=sdfAll}
+// ---------------- scene
+const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(out.pos,3));geo.setAttribute('normal',new THREE.Float32BufferAttribute(out.nor,3));
+geo.setAttribute('color',new THREE.Float32BufferAttribute(out.col,3));geo.setAttribute('rgh',new THREE.Float32BufferAttribute(out.rgh,1));geo.setIndex(out.idx);
+const mat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,metalness:0,flatShading:LK.mesh==='voxel'});
+mat.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float rgh;varying float vRg;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRg=rgh;');
+ sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vRg;').replace('#include <roughnessmap_fragment>','float roughnessFactor=vRg;')};
+const LT={golden:{bg:[0xf0b070,0x6a7a90],gr:0x4a3e2c,sun:0xffb070,si:3.4,sp:[2.6,1.5,-1.2],sky:0x8aa0c0,gnd:0x5a4028,hi:.75,rim:0xffd8a8,ri:1.1,exp:1.05,rp:[-2.4,2.2,2.6]},
+ overcast:{bg:[0xa8adb2,0x7a8088],gr:0x55524c,sun:0xe0e6ee,si:1.5,sp:[-1.2,4,2.5],sky:0xd0d6de,gnd:0x4a4640,hi:1.5,rim:0xc0c8d0,ri:.5,exp:1},
+ dusk:{bg:[0x2a3450,0xd07a40],gr:0x2a2a30,sun:0xff8a3a,si:3.5,sp:[2.5,1.6,-2.5],sky:0x4a5a90,gnd:0x2a2420,hi:1.1,rim:0x8aa0ff,ri:1.4,exp:1.1}}[LK.light];
+const W=innerWidth,H=innerHeight,ren=new THREE.WebGLRenderer({antialias:true});ren.setSize(W,H);ren.setPixelRatio(devicePixelRatio);ren.outputEncoding=THREE.sRGBEncoding;
+ren.toneMapping=THREE.ACESFilmicToneMapping;ren.toneMappingExposure=LT.exp;ren.shadowMap.enabled=true;ren.shadowMap.type=THREE.PCFSoftShadowMap;ren.autoClear=false;document.body.appendChild(ren.domElement);
+const sc=new THREE.Scene();
+const m=new THREE.Mesh(geo,mat);m.castShadow=m.receiveShadow=true;sc.add(m);
+const gr=new THREE.Mesh(new THREE.CircleGeometry(3,64),new THREE.MeshStandardMaterial({color:LT.gr,roughness:1}));gr.rotation.x=-Math.PI/2;gr.receiveShadow=true;sc.add(gr);
+sc.add(new THREE.HemisphereLight(LT.sky,LT.gnd,LT.hi));
+const sun=new THREE.DirectionalLight(LT.sun,LT.si);sun.position.set(...LT.sp);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-.0002;sun.shadow.normalBias=.004;sun.shadow.radius=3;
+Object.assign(sun.shadow.camera,{left:-1.2,right:1.2,top:2.2,bottom:-.4,near:.1,far:10});sc.add(sun);
+const rim=new THREE.DirectionalLight(LT.rim,LT.ri);rim.position.set(...(LT.rp||[1.8,2.2,-2.5]));sc.add(rim);
+// background: vertical gradient
+const bgc=document.createElement('canvas');bgc.width=2;bgc.height=256;const bx=bgc.getContext('2d'),gd=bx.createLinearGradient(0,0,0,256);
+gd.addColorStop(0,'#'+new THREE.Color(LT.bg[1]).getHexString());gd.addColorStop(1,'#'+new THREE.Color(LT.bg[0]).getHexString());bx.fillStyle=gd;bx.fillRect(0,0,2,256);
+sc.background=new THREE.CanvasTexture(bgc);
+// two shots: full figure from the front three-quarter, and a close-up of the face
+const fw=.36,bw=.34,cw=1-fw-bw;
+const camA=new THREE.PerspectiveCamera(26,(W*fw)/H,.05,40);camA.position.set(-1.9,1.25,3.6);camA.lookAt(0,.9,0);
+const camC=new THREE.PerspectiveCamera(26,(W*bw)/H,.05,40);camC.position.set(1.7,1.4,-3.6);camC.lookAt(0,.9,0);
+const camB=new THREE.PerspectiveCamera(20,(W*cw)/H,.05,40);camB.position.set(-.36,1.69,.8);camB.lookAt(0,1.635,.02);
+ren.clear();ren.setScissorTest(true);let ox=0;for(const[c,f]of[[camA,fw],[camC,bw],[camB,cw]]){ren.setViewport(ox,0,W*f,H);ren.setScissor(ox,0,W*f,H);ren.render(sc,c);ox+=W*f}
+document.title='done '+(out.idx.length/3)+' tris '+Math.round(performance.now()-T0)+'ms';
+</script></body></html>
