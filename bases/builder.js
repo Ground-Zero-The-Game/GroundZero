@@ -15,7 +15,8 @@ const BUILD=(()=>{
  Object.assign(FT,{
   lab:{n:'Research bench',cost:22,work:30,col:0x6a6a5a,slots:2,job:'research',d:'Researchers here unlock new buildings and walls'},
   wall:{n:'Wall',cost:3,work:5,col:0x7a5a3a,d:'A 4 m wall piece. Zombies must break it; your people pass'},
-  gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'}});
+  gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'},
+  radio:{n:'Radio tower',cost:40,work:45,col:0x8a8a84,d:'Broadcasts day and night: survivors who hear it walk in and join. The signal sometimes draws a horde'}});
  FT.infirmary.n='Med tent';
  JOBS.research='Researcher';STATION.research='lab';
  const RS={
@@ -24,7 +25,8 @@ const BUILD=(()=>{
   drills:{n:'Military drills',pts:.75,req:'metal',d:'Barracks'},
   masonry:{n:'Masonry',pts:.75,req:'metal',d:'Cinder-block walls'},
   fortif:{n:'Field fortification',pts:1,req:'masonry',d:'HESCO barriers'},
-  concrete:{n:'Precast concrete',pts:1.5,req:'fortif',d:'Concrete T-walls'}};
+  concrete:{n:'Precast concrete',pts:1.5,req:'fortif',d:'Concrete T-walls'},
+  radio:{n:'Radio broadcasting',pts:1,d:'Radio tower: survivors hear it and come'}};
  const R={done:new Set(),cur:null,prog:{}};
  const WNEED=[null,null,'metal','masonry','fortif','concrete'];
  const CATS=['Living','Production','Medical','Defense','Tech'];
@@ -32,7 +34,7 @@ const BUILD=(()=>{
   {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
   {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
   {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},
-  {k:'lab',c:4}];
+  {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
  const label=it=>it.k==='wall'?TIER[it.tier]:FT[it.k].n;
  const locked=n=>n&&!R.done.has(n);
  const canConv=it=>CONV.TYPES.includes(it.k);
@@ -157,9 +159,19 @@ const BUILD=(()=>{
 
  /* ---- tick: research, finished wall pieces, the zone rings ---- */
  function researchers(){const out=[];for(const b of bases)for(const e of b.res)if(e.job==='research'&&!e.dead&&e.facRef&&e.facRef.t==='lab'&&e.facRef.built&&dist(e,e.facRef)<3.2)out.push(e);return out}
+ /* ---- radio tower: survivors hear the broadcast and walk in; sometimes a horde follows the signal ---- */
+ // per tower, about one survivor a day while there are beds (recruitCap); a raid at most every day and a half
+ function broadcast(b,dt){const n=Math.min(2,nBuilt(b,'radio')),k=dt/DAYLEN;
+  if(Math.random()<k*n*1.0){if(COL.length>=recruitCap()){if(S.clock>(b.radFull||0)){b.radFull=S.clock+DAYLEN;log(`${b.name}: someone answered the radio, but there are no free beds. Build more.`)}}
+   else{const p=freePt(b.x,b.z,85,60),e=spawn(false,'you',p.x,p.z);initCol(e);e.home=b;e.job='idle';e.order={t:'goto',b};e.radio=true;
+    log(`${e.name||'A survivor'} heard your broadcast and is walking to ${b.name}.`,'#6fd36a')}}
+  if(S.clock>(b.radRaid||DAYLEN*.5)&&Math.random()<k*.45){b.radRaid=S.clock+DAYLEN*1.5;const m=Math.min(30,4+Math.round(S.day*1.5));let c=0;
+   for(let i=0;i<m;i++){const z=spawnZ(b.x,b.z,70,90);if(z){z.raid={x:b.x,z:b.z};z.horde=1;c++}}
+   if(c)log(`The broadcast drew attention: ${c} zombies are following the signal to ${b.name}!`,'#e0573f')}}
  let last=0,rT=0;
  function tick(){const dt=S.clock-last;last=S.clock;
   for(const b of bases)for(const f of b.fac)if(f.seg&&f.built&&f.si==null)addSection(b,f);
+  if(dt>0&&dt<2)for(const b of bases)if(nBuilt(b,'radio'))broadcast(b,dt);
   if(dt>0&&dt<2){const rs=researchers();if(rs.length){const k=R.cur;
     for(const e of rs){e.status=k?`Researching ${RS[k].n}`:'Waiting for a research topic';if(k)R.prog[k]=(R.prog[k]||0)+dt/DAYLEN*eff(e)*(1+(e.sk.craft||0)*.05)}
     if(k&&R.prog[k]>=RS[k].pts){R.done.add(k);R.cur=null;log(`Research done: ${RS[k].n}. Unlocked: ${RS[k].d}.`,'#6fd36a');render()}
@@ -176,4 +188,4 @@ const BUILD=(()=>{
 #bhint{position:fixed;z-index:21;pointer-events:none;background:rgba(18,19,16,.9);border:1px solid #55564c;border-radius:4px;padding:3px 7px;font-size:12px;color:#e8e0c8}#bhint.bad{color:#f0a090}`;document.head.appendChild(css);
  // the research a building type still needs (conv: as a conversion), or ''
  function lockOf(t,conv){const it=ITEMS.find(i=>i.k===t);if(!it)return'';const n=locked(it.need)?it.need:conv&&locked(it.convNeed)?it.convNeed:'';return n?RS[n].n:''}
- return{lockOf,open,close,tick,RS,R,ITEMS,get st(){return st},pick,place:ev=>place(ev||{}),update,researchers}})();
+ return{broadcast,lockOf,open,close,tick,RS,R,ITEMS,get st(){return st},pick,place:ev=>place(ev||{}),update,researchers}})();
