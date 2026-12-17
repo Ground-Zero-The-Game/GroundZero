@@ -78,7 +78,11 @@ const FORT=(()=>{
     box(w*(j+.5),0,0,w-.05,.5,.9,c);box(w*(j+.5),0,0,w-.05,h,.3,c);if(hp>.5)box(w*(j+.5),2.3,.16,w-.05,.28,.01,fac);if(hs(k0,j+9)<.3)box(w*(j+.5),.5,.16,w*.5,.9,.01,0x6e685c)}
    if(hp>.6)razor(.25,L-.25,3.7,0)}}
 
+ // a trench piece (placeholder): the dark cut, spoil in front (parapet) and behind (parados), rising as it is dug
+ function trench(s,k){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);if(L<.05)return;const ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L,fs=s.fs||1,w=s.w;frame(s.x0,s.z0,Math.atan2(-uz,ux));
+  box(L/2,.01,0,L+.1,.05,w,k>=1?0x2a2218:0x8a7a58);if(s.par)box(L/2,0,fs*(w/2+.4),L+.1,s.par*k,.8,0x6a5a3e);if(s.pad)box(L/2,0,-fs*(w/2+.35),L+.1,s.pad*k,.7,0x6a5a3e)}
  function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(s,i,b.wb[i],b.wall[i]/wallMax(b)));
+  for(const f of b.fac)if(f.t==='trench')trench(f.seg,f.built?1:Math.max(.05,f.prog/FT.trench.work));
   // pieces still being built rise with their progress (seeded apart from built sections)
-  for(const f of b.fac)if(f.seg&&!f.built){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.t==='bags'?6:f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}
+  for(const f of b.fac)if(f.seg&&!f.built&&f.t!=='trench'){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.t==='bags'?6:f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}
  return{draw,harden,outN,get parts(){return K.n}}})();
