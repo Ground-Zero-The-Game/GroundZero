@@ -58,8 +58,8 @@ function siteAtScreen(cx,cy){ray.origin.copy(cam.position);ray.direction.set(cx/
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('mousedown',ev=>{if(S.menu)return;if(cmd.classList.contains('show')&&!talking)closeCmd();
  if(S.mode==='tps'){if(anyUI())return;if(ev.button===2)rmb=true;if(ev.button===0){if(!locked()&&!S.lockFail){lockMouse();return}lmb=true}}
- else{if(ev.button===1){ev.preventDefault();const g=groundAt(ev.clientX,ev.clientY);pan={gx:g.x,gz:g.z};return}if(ev.button===0)drag={x:ev.clientX,y:ev.clientY,x2:ev.clientX,y2:ev.clientY};if(ev.button===2)command(groundAt(ev.clientX,ev.clientY),ev)}});
-let pan=null;addEventListener('mouseup',ev=>{if(ev.button===1)pan=null;if(ev.button===2)rmb=false;if(ev.button===0)lmb=false;
+ else{if(ev.button===1){ev.preventDefault();const g=groundAt(ev.clientX,ev.clientY);pan={gx:g.x,gz:g.z};return}if(ev.button===0)drag={x:ev.clientX,y:ev.clientY,x2:ev.clientX,y2:ev.clientY};if(ev.button===2&&!hmPress(ev))command(groundAt(ev.clientX,ev.clientY),ev)}});
+let pan=null;addEventListener('mouseup',ev=>{if(ev.button===2)hmRelease(ev);if(ev.button===1)pan=null;if(ev.button===2)rmb=false;if(ev.button===0)lmb=false;
  if(drag&&ev.button===0){const d=drag;drag=null;$('box').style.display='none';if(!ev.shiftKey){sel.forEach(e=>e.sel=false);sel=[]}
   if(Math.abs(d.x2-d.x)+Math.abs(d.y2-d.y)<6){const p=groundAt(d.x,d.y);let best=null,bd=2.5;for(const e of COL){const k=dist(e,p);if(k<bd){bd=k;best=e}}
    if(best){if(!sel.includes(best))sel.push(best)}else{const b=bases.find(b=>dist(b,p)<6);if(b)openWin(b,'stock')}}
