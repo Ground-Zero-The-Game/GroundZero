@@ -59,3 +59,19 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 > 2. Smarter NPC and faction AI (cover, guerrilla tactics, faction goals).
 > 3. A map view for strategic control.
 > 4. Scaling toward very large unit counts.
+
+## Asset intake briefs (Dec 17, art direction v3)
+
+Send each one to its thread when the user says go. Every thread first reads `CLAUDE.md` and `docs/assets.md`.
+
+**Characters:** Put the Polyart people and zombies in the game, replacing the old characters (backlog C1 + C2), then mute their colours (C3). Bodies and clips are in `assets/polyart/`. Use the Universal Animation Library (`assets/quaternius/animation-library*`) for the clips Polyart lacks (crouch, aim, shoot, die), retargeted to the Polyart skeleton if feasible; say if it isn't. Keep hundreds of units smooth: share skeletons and animation, simple far detail levels. Plan first, get a yes.
+
+**World:** Start using Quaternius models for the town. First task: replace the street furniture and props with `modular-streets`, `public-transport`, `cars`, and fill house interiors from `house-interior` and `furniture*` (also solves W3: make them solid). `ultimate-buildings` is for nicer neighbourhoods. Keep real scale (W2) and instance repeated models. Plan first, get a yes.
+
+**Bases:** Furnish converted buildings and the HQ with `house-interior` and `furniture*` models that fit each role (bunks in the barracks, workbenches in the workshop, beds and cabinets in the infirmary). Replace the toy-like yard buildings with built-in-style models from those packs or Claude-built pieces in the same flat style. Plan first, get a yes.
+
+**Loot & Economy (new session):** Turn loot into real items: an item list (E1, first pass) using `survival` and `food` models, shown in crates and as world pickups. Keep `RES` working. Plan first, get a yes.
+
+**Weapons (new session, folder `weapons/`):** Put the `guns` pack in the game: a weapon list with real stats (damage, range, rate, mag), models held by characters, and attachments as separate parts (scopes, suppressors, grips) for the later weapon editor. Plan first, get a yes.
+
+**Gear (new session, folder `gear/`):** Claude builds worn gear in the Quaternius/Polyart flat style: plate carrier, helmet, backpack, pouches. Use `survival`'s backpack as the style reference. Fit it to the Polyart male and female bones. Build one item, show one picture, get a yes, then the rest.

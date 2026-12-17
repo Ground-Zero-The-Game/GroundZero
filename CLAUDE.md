@@ -33,6 +33,8 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` low-poly trees, bushes, grass and crops, instanced, with wind), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
+| Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
+| Gear | `gear/` | Worn gear: vests, helmets, packs, pouches, clothing layers on the Polyart bodies |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
 
 When a feature needs another thread's folder, add a small hook in your own code and describe the change you need in your merge summary. Don't rewrite their files.
@@ -58,18 +60,17 @@ When a feature needs another thread's folder, add a small hook in your own code 
   - The loop pauses when the tab is hidden or unfocused; keep it that way.
   - Stay inside the frame cap and the quality presets in `core/base.js`.
   - Use instancing for anything there are many of.
-- **Art direction (v2, decided Dec 17): grounded realism.** Everything should look real: characters, buildings, nature and props. Aim between DayZ / State of Decay 2 (third person) and Gates of Hell (RTS view), with slightly painterly, readable textures. Reference: `docs/concepts/art-direction-v2.png` (the full-size images are in the Figma file linked in `ROADMAP.md`).
-  - **No visible voxels and no blocky or toy look, anywhere.** Voxels stay only *under the hood* for destruction and building. Surfaces render as real brick, plaster, wood and concrete, and walls break into real chunks (bricks, planks, slabs).
-  - **Characters** have real human proportions, smooth bodies and real gear: helmets, plate carriers, hoodies, big packs, rifles. Zombies are realistic, in torn clothes. The voxel figurine characters (`characters/voxman.js`) are retired; replace them.
-  - **Scale through detail levels:** full models up close, simpler models in the middle distance, cheap impostors or flat sprites from RTS height. Hundreds of units on screen must stay smooth.
-  - **Mood:** warm golden-hour light, haze, long shadows, a war-torn small American town in rolling hills by a lake.
-  - The browser prototype can't hit final quality; final art comes with the engine move. Here, aim for the right look and proportions, and prefer clean, simple and believable over busy.
+- **Art direction (v3, decided Dec 17): clean low-poly, POLYGON-style.** Flat-shaded, simple, readable models with muted, realistic colours; mood comes from lighting (golden hour by day; at night a teal-green sky, purple haze, low warm lights and dim neon). Realistic scale: doors, cars and furniture sized to real people.
+  - **Assets: read `docs/assets.md` first.** Non-people come from Quaternius (`assets/quaternius/`); people and zombies are Polyart (`assets/polyart/`); anything missing, Claude builds in the same flat style. Never mix in other art styles.
+  - Load models with `THREE.GLTFLoader` (`vendor/GLTFLoader.js`); use instancing for anything repeated. Preview a pack with `node tools/assetview/shot.js <folder> out.png`.
+  - Voxels stay only under the hood for destruction; nothing should look blocky.
+  - **Scale through detail levels:** full models up close, simpler ones in the middle distance, impostors from RTS height.
 - Keep each commit small and working. Merge back to `main` often.
 - Before every merge, run `node tools/smoke.js`. It must print `OK: no errors`.
 
 ## Working cheaply (the budget is tight; this matters)
 
-- **One task per session.** Take one backlog item (`docs/backlog.md`), finish it, merge it, stop. Don't start the next task in the same session.
+- **One session per section, one task at a time.** Take one backlog item (`docs/backlog.md`), finish it, merge it, then stop and wait. The user types `/clear` before the next task, so don't rely on earlier conversation: what matters must be in the repo.
 - **Don't explore.** The map of the code is above. Use `grep` to find what you need and read only those line ranges, never whole files; lines in this codebase are long and dense.
 - **Plan briefly, then build.** For anything M-sized or bigger, state a short plan first and get a yes, so nothing gets rebuilt.
 - **Test once at the end:**
@@ -88,7 +89,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | `node tools/lineup.js tools/lineup` | One character of each faction plus a zombie, standing in the street. |
 | `node tools/charview/shot.js "out.png@a=soldier&shirt=8a7a5a"` | Renders one outfit from three angles without the game (see the file for options). |
 
-- To play, open `index.html` in a browser. It needs no server and no internet; three.js is in `vendor/`.
+- To play: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
 - Screenshots (`*.png`) are git-ignored.
 
 ## Known open issues
