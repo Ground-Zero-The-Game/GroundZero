@@ -29,14 +29,23 @@ const BUILD=(()=>{
   concrete:{n:'Precast concrete',pts:1.5,req:'fortif',d:'Concrete T-walls'},
   radio:{n:'Radio broadcasting',pts:1,d:'Radio tower: survivors hear it and come'}};
  const R={done:new Set(),cur:null,prog:{}};
+ /* sandbag build styles, after real field fortifications. Draw a line; the style decides what is built
+    along it: h height, th thickness (m), c scrap per 2 m piece. */
+ const BAGS={
+  low:{n:'Low sandbag wall',h:.5,th:.45,c:1,d:'Knee-high, one bag thick. Trips zombies, cover for prone shooters'},
+  brw:{n:'Breastwork',h:1.3,th:.9,c:3,d:'Chest-high, two bags thick: fire over it standing'},
+  rev:{n:'Revetment',h:1.9,th:1.2,c:5,d:'Head-high, three bags thick. Shields a building, gun or path'},
+  port:{n:'Breastwork, firing ports',h:1.3,th:.9,c:3,gap:3,d:'A breastwork with a gap every few metres to shoot through'},
+  pos:{n:'Fighting position',h:1.3,th:.9,c:3,arms:2.2,d:'Draw the front: it wraps round at both ends into a U, open at the back'},
+  nest:{n:'MG nest',h:1.3,th:.9,c:3,ring:true,d:'Draw across it: a horseshoe round that line, open toward your HQ'}};
  const WNEED=[null,null,'metal','masonry','fortif','concrete'];
  const CATS=['Living','Production','Medical','Defense','Tech'];
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
   {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
   {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
-  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},{k:'bags',c:3},
+  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
- const label=it=>it.k==='wall'?TIER[it.tier]:FT[it.k].n;
+ const label=it=>it.k==='wall'?TIER[it.tier]:it.sty?BAGS[it.sty].n:FT[it.k].n;
  const locked=n=>n&&!R.done.has(n);
  const canConv=it=>CONV.TYPES.includes(it.k);
  const bestTier=()=>{let t=1;for(let i=2;i<=5;i++)if(!locked(WNEED[i]))t=i;return t};
@@ -87,6 +96,15 @@ const BUILD=(()=>{
    while(acc+d>=2){const t=(2-acc)/d,c={x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t};out.push({x0:a.x,z0:a.z,x1:c.x,z1:c.z});a=c;p=c;d=Math.hypot(q.x-p.x,q.z-p.z);acc=0}
    acc+=d;prev=q}
   if(Math.hypot(prev.x-a.x,prev.z-a.z)>.8)out.push({x0:a.x,z0:a.z,x1:prev.x,z1:prev.z});return out}
+ // what a sandbag style builds along a drawn path
+ function shape(Y,path,b){const a=path[0],z=path[path.length-1],L=Math.hypot(z.x-a.x,z.z-a.z);
+  if(Y.ring){const cx=(a.x+z.x)/2,cz=(a.z+z.z)/2,r=clamp(L/2,1.6,5),back=Math.atan2(b.z-cz,b.x-cx),n=Math.max(5,Math.round(r*4.4/2)),out=[];
+   for(let i=0;i<n;i++){const t0=back+.9+(i/n)*(Math.PI*2-1.8),t1=back+.9+((i+1)/n)*(Math.PI*2-1.8);out.push({x0:cx+Math.cos(t0)*r,z0:cz+Math.sin(t0)*r,x1:cx+Math.cos(t1)*r,z1:cz+Math.sin(t1)*r})}return out}
+  let out=trace(path);
+  if(Y.gap)out=out.filter((s,i)=>i%Y.gap!==Y.gap-1);
+  if(Y.arms&&L>1){let nx=-(z.z-a.z)/L,nz=(z.x-a.x)/L;const mx=(a.x+z.x)/2,mz=(a.z+z.z)/2;if(nx*(b.x-mx)+nz*(b.z-mz)<0){nx=-nx;nz=-nz}
+   for(const e of[a,z])out.push({x0:e.x,z0:e.z,x1:e.x+nx*Y.arms,z1:e.z+nz*Y.arms})}
+  return out}
  // wall ends snap onto the ends of walls already planned, so runs join up
  function snapEnd(p){let best=null,bd=1.6;for(const b of bases)for(const f of b.fac)if(f.seg)for(const q of[{x:f.seg.x0,z:f.seg.z0},{x:f.seg.x1,z:f.seg.z1}]){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q}}return best?{x:best.x,z:best.z}:p}
  const gateSeg=(x,z)=>{const a=st.rot*Math.PI/2,ux=Math.cos(a)*2,uz=-Math.sin(a)*2;return{x0:x-ux,z0:z-uz,x1:x+ux,z1:z+uz}};
@@ -105,12 +123,12 @@ const BUILD=(()=>{
    st.ok=!st.why;return hint(`${st.why?'⚠ '+st.why:`Convert to ${it.convN||FT[it.k].n}`} · ${cost} scrap`)}
   if(it.k==='bags'){st.ps=[];let n=0;
    if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}
-   const ps=st.path?trace(st.path.concat([{x:g.x,z:g.z}])):[];
+   const Y=BAGS[it.sty],ps=st.path?shape(Y,st.path.concat([{x:g.x,z:g.z}]),b):[];
    if(!ps.length){const m=ghost(0);m.material=OK;m.position.set(g.x,groundY(g.x,g.z)+.4,g.z);m.scale.set(.6,.8,.6);m.rotation.set(0,0,0);m.visible=true}
    for(const s2 of ps){const why=segFree(b,s2),m=ghost(n++),L=Math.hypot(s2.x1-s2.x0,s2.z1-s2.z0),mx=(s2.x0+s2.x1)/2,mz=(s2.z0+s2.z1)/2;
-    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+.4,mz);m.scale.set(L,.8,.6);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true;if(!why)st.ps.push(s2)}
-   cost=st.ps.length*FT.bags.cost;st.ok=true;st.why='';
-   return hint(st.path?`Sandbags: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:'Sandbags · drag a line')}
+    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+Y.h/2,mz);m.scale.set(L,Y.h,Y.th);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true;if(!why)st.ps.push(s2)}
+   cost=st.ps.length*Y.c;st.ok=true;st.why='';
+   return hint(st.path?`${Y.n}: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:`${Y.n} · drag a line`)}
   if(it.k==='wall'){const a=st.drag?st.drag:snapEnd({x,z}),c=st.drag?snapEnd({x,z}):a;const ps=st.drag?pieces(a,c):[];st.ps=[];let n=0;
    if(!ps.length){const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(a.x,groundY(a.x,a.z)+1,a.z);m.scale.set(.5,2,.5);m.rotation.set(0,0,0);m.visible=true}
    for(const s of ps){const why=st.why||segFree(b,s),m=ghost(n++),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2;
@@ -129,7 +147,7 @@ const BUILD=(()=>{
  const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
  function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
   if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
-  else if(it.k==='bags'){for(const s of st.ps)fac(b,{t:'bags',tier:6,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`Sandbags planned at ${b.name}: ${st.ps.length} pieces, ${st.ps.length*FT.bags.cost} scrap.`)}
+  else if(it.k==='bags'){const Y=BAGS[it.sty];for(const s of st.ps)fac(b,{t:'bags',tier:6,cost:Y.c,seg:Object.assign({h:Y.h,th:Y.th},s),x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${Y.n} planned at ${b.name}: ${st.ps.length} pieces, ${st.ps.length*Y.c} scrap.`)}
   else if(it.k==='wall'){for(const s of st.ps)fac(b,{t:'wall',tier:it.tier,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${TIER[it.tier]} planned at ${b.name}: ${st.ps.length} pieces. Builders need ${st.ps.length*FT.wall.cost*it.tier} scrap.`)}
   else if(it.k==='gate'){const s=gateSeg(st.x,st.z),t=bestTier();fac(b,{t:'gate',tier:t,seg:s,x:st.x,z:st.z});log(`Gate planned at ${b.name}.`)}
   else{fac(b,{t:it.k,x:st.x,z:st.z,ry:st.rot*Math.PI/2});log(`${FT[it.k].n} planned at ${b.name}. Builders need ${FT[it.k].cost} scrap there.`)}
@@ -144,9 +162,9 @@ const BUILD=(()=>{
  function render(){if(!st.on)return;const b=nearBase();if(!b){EL.innerHTML='';return}
   let h=`<div class="bh"><b>${b.name}</b> · level ${b.lvl} · ${Math.round(b.stock.scrap)} scrap · ${nBuildings(b)}/${slotsOf(b)} buildings<span class="sp"></span>`+
    CATS.map((c,i)=>`<button class="mini ${st.cat===i?'on':''}" data-k="cat:${i}">${c}</button>`).join('')+`<button class="mini" data-k="close">✕</button></div><div class="bi">`;
-  for(const it of ITEMS.filter(i=>i.c===st.cat)){const lk=locked(it.need),i=ITEMS.indexOf(it),cost=it.k==='wall'?`${FT.wall.cost*it.tier} scrap a piece`:it.k==='gate'?`${FT.gate.cost*bestTier()} scrap`:`${FT[it.k].cost} scrap`;
+  for(const it of ITEMS.filter(i=>i.c===st.cat)){const lk=locked(it.need),i=ITEMS.indexOf(it),cost=it.sty?`${BAGS[it.sty].c} scrap per 2 m`:it.k==='wall'?`${FT.wall.cost*it.tier} scrap a piece`:it.k==='gate'?`${FT.gate.cost*bestTier()} scrap`:`${FT[it.k].cost} scrap`;
    const cv=canConv(it)?`<i>Hover a house: ${it.convN||'convert'} · ${Math.ceil(FT[it.k].cost*1.5)}${locked(it.convNeed)?` (needs ${RS[it.convNeed].n})`:''}</i>`:'';
-   h+=`<div class="bc ${lk?'lk':''} ${st.it===it?'on':''}" data-k="it:${i}"><b>${label(it)}</b><span>${lk?`🔒 Research ${RS[it.need].n}`:cost}</span><small>${it.k==='wall'?FT.wall.d:FT[it.k].d}</small>${cv}</div>`}
+   h+=`<div class="bc ${lk?'lk':''} ${st.it===it?'on':''}" data-k="it:${i}"><b>${label(it)}</b><span>${lk?`🔒 Research ${RS[it.need].n}`:cost}</span><small>${it.d||(it.k==='wall'?FT.wall.d:FT[it.k].d)}</small>${cv}</div>`}
   if(st.cat===4){h+=`</div><div class="bh" style="margin-top:6px"><b>Research</b> · ${labN()?`${researchers().length} researcher${researchers().length===1?'':'s'} at work. Give colonists the Researcher job`:'Build a research bench first'}</div><div class="bi">`;
    for(const k in RS){const r=RS[k],dn=R.done.has(k),rq=locked(r.req),p=Math.min(1,(R.prog[k]||0)/r.pts);
     h+=`<div class="bc ${dn?'dn':rq?'lk':''} ${R.cur===k?'on':''}" data-k="rs:${k}"><b>${r.n}</b><span>${dn?'✓ Done':rq?`🔒 Needs ${RS[r.req].n}`:R.cur===k?`Researching · ${Math.round(p*100)}%`:p?`${Math.round(p*100)}% · click to resume`:'Click to research'}</span><small>${r.d}</small></div>`}}
