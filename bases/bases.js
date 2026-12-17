@@ -48,7 +48,7 @@ function segD(s,x,z){const vx=s.x1-s.x0,vz=s.z1-s.z0,L2=vx*vx+vz*vz||1,t=clamp((
 function wallPt(b,i){const s=b.secs[i],q=segD(s,b.x,b.z),k=q.side*1.2;return{x:(s.x0+s.x1)/2+q.nx*k,z:(s.z0+s.z1)/2+q.nz*k}}
 // dug trench pieces (refreshed by builder.js); inTrench(x,z) says whether a point is down in one (a hook for cover in combat)
 const TRL=[];
-function inTrench(x,z){for(const s of TRL){if(Math.abs(x-s.x0)>3&&Math.abs(x-s.x1)>3||Math.abs(z-s.z0)>3&&Math.abs(z-s.z1)>3)continue;if(segD(s,x,z).d<s.w/2)return true}return false}
+function inTrench(x,z){return TRL.length>0&&TRENCH.depth(x,z)>.4}
 // zombies stop at a standing wall section; they stand on their side of it and batter it (sets e.blk for ai.js)
 function baseBlock(e){e.blk=null;
   // zombies wade through trenches at under half speed

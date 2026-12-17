@@ -95,12 +95,24 @@ const BLD=(()=>{
   return p};
  // research bench: a plank desk under a tin lean-to, a chalkboard, a radio set, books and a microscope
  // trench emplacement centre pieces (placeholders: the asset pass replaces these keys)
- M.mortar=()=>[B(0,0,0,2.6,.06,2.6,0x2a2218),B(0,.06,.1,.5,.06,.5,TIN2),B(0,.12,.25,.12,1.1,.12,DARK,-.55),B(.1,.06,-.15,.04,.5,.04,DARK,.3),B(-.1,.06,-.15,.04,.5,.04,DARK,.3),
-   B(.8,.06,-.6,.5,.3,.35,0x4a5236),B(-.8,.06,-.6,.5,.3,.35,0x4a5236)];
- M.mgpit=()=>[B(0,0,0,2.0,.06,2.0,0x2a2218),B(0,.06,0,.06,.7,.06,DARK),B(.2,.06,-.15,.04,.7,.04,DARK,.25,0,-.25),B(-.2,.06,-.15,.04,.7,.04,DARK,.25,0,.25),
-   B(0,.74,.15,.14,.16,1.1,DARK),B(0,.7,-.35,.1,.18,.25,0x3a2a1a),B(.5,.06,-.5,.4,.25,.3,0x4a5236)];
- M.bunker=()=>[B(0,0,0,3.0,.06,2.4,0x2a2218),B(-1.35,.06,1.05,.15,1.9,.15,WDD),B(1.35,.06,1.05,.15,1.9,.15,WDD),B(-1.35,.06,-1.05,.15,1.9,.15,WDD),B(1.35,.06,-1.05,.15,1.9,.15,WDD),
-   B(0,1.95,0,3.9,.22,3.2,WDD),B(0,2.17,0,3.7,.35,3.0,0xb09a70),B(0,2.52,0,3.3,.25,2.6,0xa08a62)];
+ // (emplacement models stand on their pit floor, local +z toward the enemy; trench.js digs and lines the pit)
+ M.mortar=()=>[B(0,0,.1,.55,.07,.55,TIN2),B(0,.07,.32,.13,1.15,.13,0x2e322e,-.62),B(0,.07,.32,.16,.1,.16,0x2e322e,-.62),B(.14,0,-.2,.045,.62,.045,DARK,.35,0,-.2),B(-.14,0,-.2,.045,.62,.045,DARK,.35,0,.2),
+   B(0,.55,-.12,.22,.08,.08,DARK),B(.85,0,-.55,.55,.3,.35,0x4a5236),B(.85,.3,-.55,.55,.3,.35,0x535c3c),B(-.8,0,-.6,.5,.28,.34,0x4a5236),B(-.6,0,.8,.18,.45,.18,0x6a6a5a)];
+ M.mgpit=()=>[B(0,1.0,.85,1.2,.15,.42,0xb09a70),B(0,1.15,.85,1.0,.15,.4,0xa08a62),B(0,1.3,.75,.12,.14,1.15,0x26282a),B(0,1.34,1.25,.05,.05,.5,0x1e1e1e),B(.08,1.15,1.1,.03,.18,.03,DARK,.3),B(-.08,1.15,1.1,.03,.18,.03,DARK,.3),
+   B(.12,1.34,.55,.14,.16,.18,0x3a3e36),B(0,1.32,.25,.1,.1,.3,0x3a2a1a),B(.55,0,-.3,.36,.24,.26,0x4a5236),B(-.5,0,.2,.4,.6,.4,0x5e5038)];
+ // bunker: posts, a log roof at ground level with a firing slit at the front, earth heaped over it
+ M.bunker=()=>{const p=[];for(const sx of[-1.3,1.3])for(const sz of[-1.0,1.0])p.push(B(sx,0,sz,.18,2.3,.18,0x4a3c2e));
+  p.push(B(0,2.12,1.05,2.9,.18,.18,0x4a3c2e),B(0,2.12,-1.05,2.9,.18,.18,0x4a3c2e));
+  for(let x=-1.6;x<=1.61;x+=.27)p.push(B(x,2.3,0,.26,.24,3.3,[0x5a4a38,0x6a5642,0x4e4032][Math.round((x+2)*3.7)%3]));
+  p.push(B(0,2.0,1.3,3.0,.3,.06,0x1a1612),B(0,2.0,1.55,3.4,.3,.5,0x5e5038));
+  // earth heaped on the roof: a flat top and four sloped sides
+  const E1=0x5e5038,E2=0x66603c,Hm=.75,tw=1.5,td=1.3,ow=2.1,od=1.95,yb=2.5;
+  p.push(B(0,yb,-.15,ow*2,.18,od*2,E1),B(0,yb+Hm-.1,-.15,tw*2,.2,td*2,E2));
+  const sl=(run,ang)=>Math.hypot(run,Hm);
+  p.push(B(0,yb+Hm/2-.15,-.15+(td+od)/2,ow*2-.2,.3,sl(od-td),E2,Math.atan2(Hm,od-td)),B(0,yb+Hm/2-.15,-.15-(td+od)/2,ow*2-.2,.3,sl(od-td),E2,-Math.atan2(Hm,od-td)));
+  p.push(B((tw+ow)/2,yb+Hm/2-.15,-.15,sl(ow-tw),.3,od*2-.2,E1,0,0,-Math.atan2(Hm,ow-tw)),B(-(tw+ow)/2,yb+Hm/2-.15,-.15,sl(ow-tw),.3,od*2-.2,E1,0,0,Math.atan2(Hm,ow-tw)));
+  p.push(B(0,.3,-.8,1.6,.08,.5,0x7a6a50),B(-.9,0,.6,.5,.35,.35,0x4a5236),B(.95,.5,.85,.6,.04,.3,0x7a6a50));
+  return p};
  M.lab=()=>{const p=[PAD(4.4,3.8),B(0,.12,0,4.0,.08,3.4,WDD),
    B(-1.9,.2,-1.5,.14,2.6,.14,WDD),B(1.9,.2,-1.5,.14,2.6,.14,WDD),B(-1.9,.2,1.4,.14,2.0,.14,WDD),B(1.9,.2,1.4,.14,2.0,.14,WDD),
    B(0,2.45,-.05,4.3,.06,3.4,TIN,-.18),B(0,.2,-1.6,3.8,2.3,.06,TIN2),
@@ -156,7 +168,7 @@ const BLD=(()=>{
  const SCAF=ccol(0xc8a870);
  // angle that turns local +z (the front) toward the base's flag
  const facing=(b,f)=>f.ry!=null?f.ry:Math.atan2(b.x-f.x,b.z-f.z);
- function drawOne(b,f){if(f.conv||f.seg)return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,groundY(f.x,f.z),f.z);
+ function drawOne(b,f){if(f.conv||f.seg||(f.emp&&!f.built))return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,f.emp?GY0(f.x,f.z)-(f.pit?f.pit.dep:0):groundY(f.x,f.z),f.z);
   if(f.built){for(const q of md.parts)put(q,q.col);return}
   const k=clamp(f.prog/FT[f.t].work,0,1),cut=.12+k*(md.top-.12);
   for(const q of md.parts){if(q.y>=cut&&q.y>.01)continue;
