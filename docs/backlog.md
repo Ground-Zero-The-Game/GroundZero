@@ -58,6 +58,8 @@ This is the master list. It stays whether or not a thread exists for each sectio
 | W4 | Drywall is concealment: bullets punch small holes and pass through | M |
 | W5 | Ambient soundscape: distant gunfire, screams, zombie groans, jets flying bombing runs | M |
 | W6 | Huge streamed maps (bigger than DayZ and Zomboid) | XL |
+| W7 | Night mood preset: teal-green sky, purple haze, low warm street lights and dim neon signs (look reference: POLYGON apocalypse key art) | S |
+| W8 | Animals: deer and others to hunt (may need an asset pack) | L |
 
 ## Command & AI (`command/`): about $350–1,000
 
@@ -70,6 +72,7 @@ This is the master list. It stays whether or not a thread exists for each sectio
 | A5 | Faction vehicle patrols (soldiers beside technicals) on routes shown on the map, also met in solo survival | L |
 | A6 | RTS map: front lines, territory borders, fog of war, "?" factions until first contact | M |
 | A7 | Radios as loot that unlock communication and remote orders | S |
+| A8 | Rescue gratitude: save an NPC from zombies and they gain respect for you, think twice before shooting, and say so out loud (voice, not text; needs A2) | M |
 
 Note on A2: talking to an LLM *inside the shipped game* also costs money **per player, per conversation**. That needs a plan before launch: a small cheap model, a local model, or limits on talk.
 
@@ -84,6 +87,8 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 | E5 | Workshops and production chains (blacksmith, gunsmith, ammo) | L |
 | E6 | Regional markets and trade routes (Bannerlord-style) | L |
 | E7 | Outpost supply chains: hunting and fishing outposts, porters, smokehouse spoilage | M |
+| E8 | Bulk building materials as loot: lumber pallets behind the hardware store, hauled to base and spent on building or converting houses | M |
+| E9 | Production outposts (Manor Lords style): logging camp and sawmill make wood; hunting camp makes meat and leather, which go to a smokehouse and tanner and become food and clothing; logistics carry goods to the main base | L |
 
 ## Bases (`bases/`): about $150–450
 
@@ -93,6 +98,7 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 | B2 | Rooftop and yard upgrades: water catchers, solar, antenna and dish, sandbagged .50 cals, helipad, greenhouse, electrified fence, watchtowers, generator | L |
 | B3 | Generated base templates around any chosen building, using its surroundings | XL |
 | B4 | 10 base tiers, up to a national HQ (Total War and Bannerlord style) | M |
+| B5 | Founding a base needs a key item or achievement (like a bed in Minecraft or a radio in Squad); each building needs specific loot (an anvil for the blacksmith, bunks for the barracks) plus materials | M |
 
 ## Quests (a later thread): about $250–700
 
@@ -107,6 +113,11 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 ## Totals
 - **About $1,400–4,000** of Claude usage for everything above, spread over the build. On the Max plan that's roughly 7–20 months at $200/month if usage fits the plan.
 - Cheapest high-impact order: F1–F5 → C1–C3 → W2–W3 → C4–C5 → W1 → E1–E3 → A1 → the rest.
+
+## Design rules
+
+- **Detail by zoom level:** the lower you are, the deeper the detail (hauling single planks); the higher you go, the simpler (a city just "makes wood" on the world map).
+- **Claude-built art kit:** hard-surface assets (vehicles, weapons, gear, props, building parts) are built by Claude in code, one at a time, sharing one colour-palette texture and flat shading so everything matches. Characters stay Polyart.
 
 ## Process
 - Treat production as an assembly line: many small threads, each owning one objective. Run as many in parallel as the budget allows.
