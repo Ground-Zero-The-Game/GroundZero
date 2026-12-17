@@ -37,7 +37,12 @@ const BUILD=(()=>{
   rev:{n:'Revetment',h:1.9,th:1.2,c:5,d:'Head-high, three bags thick. Shields a building, gun or path'},
   port:{n:'Breastwork, firing ports',h:1.3,th:.9,c:3,gap:3,d:'A breastwork with a gap every few metres to shoot through'},
   pos:{n:'Fighting position',h:1.3,th:.9,c:3,arms:2.2,d:'Draw the front: it wraps round at both ends into a U, open at the back'},
-  nest:{n:'MG nest',h:1.3,th:.9,c:3,ring:true,d:'Draw across it: a horseshoe round that line, open toward your HQ'}};
+  nest:{n:'MG nest',h:1.3,th:.9,c:3,ring:true,d:'Draw across it: a horseshoe round that line, open toward your HQ'},
+  zig:{n:'Zigzag traverse',h:1.3,th:.9,c:3,zig:2,d:'A breastwork that zigzags along your line, so one blast or burst cannot sweep it'},
+  pit:{n:'Mortar pit',h:1.0,th:.9,c:3,pit:true,d:'Draw across it: a closed ring round that line with a narrow way in at the back'},
+  bunk:{n:'Sandbag bunker',h:1.9,th:1.2,c:5,bunk:3,d:'Your line is the front: a closed box 3 m deep, with a firing slit in front and a door at the back'},
+  chic:{n:'Checkpoint chicane',h:1.3,th:.9,c:3,chic:3.2,d:'Draw along the road: short walls alternate left and right, so anything coming through has to weave'},
+  dbl:{n:'Covered walkway',h:1.6,th:.9,c:5,dbl:1.4,d:'Two walls either side of your line: a protected path between buildings or positions'}};
  const WNEED=[null,null,'metal','masonry','fortif','concrete'];
  const CATS=['Living','Production','Medical','Defense','Tech'];
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
@@ -83,7 +88,7 @@ const BUILD=(()=>{
   if(TER.wet(x,z))return'In the water';if(TER.rough(x,z,Math.max(hw,hd))>.9)return'Too steep';return''}
  function segFree(b,s){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);
   for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
-   if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water'}
+   if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(solid(x,z,.2))return'Something is in the way'}
   for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<1)return'A wall is already there';continue}
    if(f.conv)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
   return L<.5?'Too short':''}
@@ -100,7 +105,18 @@ const BUILD=(()=>{
  function shape(Y,path,b){const a=path[0],z=path[path.length-1],L=Math.hypot(z.x-a.x,z.z-a.z);
   if(Y.ring){const cx=(a.x+z.x)/2,cz=(a.z+z.z)/2,r=clamp(L/2,1.6,5),back=Math.atan2(b.z-cz,b.x-cx),n=Math.max(5,Math.round(r*4.4/2)),out=[];
    for(let i=0;i<n;i++){const t0=back+.9+(i/n)*(Math.PI*2-1.8),t1=back+.9+((i+1)/n)*(Math.PI*2-1.8);out.push({x0:cx+Math.cos(t0)*r,z0:cz+Math.sin(t0)*r,x1:cx+Math.cos(t1)*r,z1:cz+Math.sin(t1)*r})}return out}
+ if(Y.pit){const cx=(a.x+z.x)/2,cz=(a.z+z.z)/2,r=clamp(L/2,1.6,4),back=Math.atan2(b.z-cz,b.x-cx),n=Math.max(6,Math.round(r*6.28/2)),out=[];
+   for(let i=0;i<n;i++){const t0=back+.35+(i/n)*(Math.PI*2-.7),t1=back+.35+((i+1)/n)*(Math.PI*2-.7);out.push({x0:cx+Math.cos(t0)*r,z0:cz+Math.sin(t0)*r,x1:cx+Math.cos(t1)*r,z1:cz+Math.sin(t1)*r})}return out}
+  // side of the line facing away from the HQ (the front)
+  let nx=L?-(z.z-a.z)/L:0,nz=L?(z.x-a.x)/L:1;{const mx=(a.x+z.x)/2,mz=(a.z+z.z)/2;if(nx*(b.x-mx)+nz*(b.z-mz)>0){nx=-nx;nz=-nz}}
+  if(Y.bunk&&L>1){const d=Y.bunk,ux=(z.x-a.x)/L,uz=(z.z-a.z)/L,A={x:a.x,z:a.z},Bp={x:z.x,z:z.z},C={x:z.x-nx*d,z:z.z-nz*d},D={x:a.x-nx*d,z:a.z-nz*d},out=[];
+   const m=(p,q,t)=>({x:p.x+(q.x-p.x)*t,z:p.z+(q.z-p.z)*t}),sg=(p,q)=>out.push({x0:p.x,z0:p.z,x1:q.x,z1:q.z});
+   // front with a firing slit in the middle, two sides, back with a door
+   sg(A,m(A,Bp,.42));sg(m(A,Bp,.58),Bp);sg(Bp,C);sg(D,A);sg(C,m(C,D,.4));sg(m(C,D,.65),D);return out}
   let out=trace(path);
+  if(Y.zig)out=out.map((s,i)=>{const o=i%2?Y.zig/2:-Y.zig/2,q=(i+1)%2?Y.zig/2:-Y.zig/2;return{x0:s.x0+nx*o,z0:s.z0+nz*o,x1:s.x1+nx*q,z1:s.z1+nz*q}});
+  if(Y.chic){const o=[];for(const s of trace(path).filter((s,i)=>i%2===0)){const k=o.length%2?1:-1,mx=s.x0,mz=s.z0;o.push({x0:mx,z0:mz,x1:mx+nx*k*Y.chic,z1:mz+nz*k*Y.chic})}return o}
+  if(Y.dbl){const o=[];for(const s of out)for(const k of[-1,1])o.push({x0:s.x0+nx*k*Y.dbl,z0:s.z0+nz*k*Y.dbl,x1:s.x1+nx*k*Y.dbl,z1:s.z1+nz*k*Y.dbl});return o}
   if(Y.gap)out=out.filter((s,i)=>i%Y.gap!==Y.gap-1);
   if(Y.arms&&L>1){let nx=-(z.z-a.z)/L,nz=(z.x-a.x)/L;const mx=(a.x+z.x)/2,mz=(a.z+z.z)/2;if(nx*(b.x-mx)+nz*(b.z-mz)<0){nx=-nx;nz=-nz}
    for(const e of[a,z])out.push({x0:e.x,z0:e.z,x1:e.x+nx*Y.arms,z1:e.z+nz*Y.arms})}
