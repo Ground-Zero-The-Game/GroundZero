@@ -71,6 +71,7 @@ const TABS=[
   ${row('Pause in background','Stops the game while another window is in front.',onoff('bgPause'))}`},
  {id:'aud',n:'Audio',html:()=>`<h2>Audio</h2><p class="pm-lead">Sound levels and voice.</p>
   ${row('Master volume','Gunfire and explosions.',slider('vol',0,1,.05,v=>Math.round(v*100)+'%'))}
+  ${row('Microphone',VOX.mic?'Hold R in game and speak. The browser asks permission the first time. Chrome and Edge need an internet connection.':'Your browser has no speech recognition. Use Chrome or Edge, or type orders with Enter.',`<span class="sm" style="color:${VOX.mic?'var(--you)':'var(--rust)'}">${VOX.mic?'Available':'Not supported'}</span>`)}
   ${row('Spoken replies','Your people answer your voice commands out loud.',onoff('voice'))}`},
  {id:'play',n:'Gameplay',html:()=>`<h2>Gameplay</h2><p class="pm-lead">Controls feel and on-screen help.</p>
   ${row('Mouse sensitivity','How fast the camera turns on foot.',slider('sens',.3,2.5,.05,v=>(+v).toFixed(2)+'×'))}
