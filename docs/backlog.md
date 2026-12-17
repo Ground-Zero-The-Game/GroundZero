@@ -67,7 +67,7 @@ This is the master list. It stays whether or not a thread exists for each sectio
 |---|---|---|
 | A1 | CQB: soldiers stack up and clear uncleared buildings with real US doctrine; no stack-up for cleared buildings; untrained civilians clear rooms scared | L |
 | A2 | Living AI people: each NPC has a name, backstory, personality, needs and goals; free voice conversations; tone matters; enemies shout before firing | XL |
-| A2b | NPC brain built on real psychology: research and use the best human traits, starting with mirroring (match the player's tone and humour, e.g. trade dark jokes back, always within content limits). Realistic, not perfect: flaws, moods, grudges, bad days. Memorable characters with their own storylines; the goal is that talking to them keeps the player hooked. Rogue-AI framing: the title screen warns they're uncontrolled AI (done) | L |
+| A2b | NPC brain built on real psychology: research and use the best human traits, starting with mirroring (match the player's tone and humour, e.g. trade dark jokes back, always within content limits). Keep it lighthearted and fun, not deep or serious: they are NPCs, not relationships. Realistic, not perfect: flaws, moods, grudges, bad days. Memorable characters with their own storylines; the goal is that talking to them keeps the player hooked. Rogue-AI framing: the title screen warns they're uncontrolled AI (done) | L |
 | A3 | AI learns from AI: skills spread through time together; trained civilians teach others | L |
 | A4 | Emergent factions: NPCs band together on their own, then ambush, rob and raid | XL |
 | A5 | Faction vehicle patrols (soldiers beside technicals) on routes shown on the map, also met in solo survival | L |
