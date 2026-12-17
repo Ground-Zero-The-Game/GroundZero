@@ -129,18 +129,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <div id="box"></div>
 <div class="modal panel" id="dlg" hidden></div>
 <div class="panel" id="win" hidden></div>
-<div id="menu" hidden><div class="card0 panel">
-<h2 style="margin:0">Paused</h2>
-<div class="cols">
-<div><h3>Talk to your people</h3><p>Hold <kbd>R</kbd> and speak, or <kbd>Enter</kbd> to type. Name someone (“Zed”), a team (“Team Alpha”), “crew” or “everyone”.<br>“on me” · “hold down the fort” · “get ammo at home base” · “logistic runs from home base to FOB Alpha” · “loot the nearest pharmacy” · “check the kitchens” · “farm at FOB Bravo” · “back to work” · “Zed, Mara, you’re Team Bravo” · “switch to Zed”</p></div>
-<div><h3>On foot</h3><p><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> shoot<br>Doors open as you walk up; take the stairs to upper floors. Inside, the floors above you lift off. Zombies smash windows, break doors down and beat holes through walls<br><kbd>F</kbd> throw a grenade. Buildings are made of real materials: bullets go through wood and drywall, brick and cinder block stop them. Grenades blow holes in walls and floors. Masonry with nothing under it falls, and when a storey loses enough of its walls, everything above it comes down<br><kbd>E</kbd> talk · search the room you're in · open a base<br><kbd>B</kbd> found a base · <kbd>T</kbd> rally · <kbd>V</kbd> camera · <kbd>G</kbd> next crew member</p></div>
-<div><h3>Command view <kbd>Tab</kbd></h3><p>Drag to select · <kbd>Right-click</kbd> move, attack, loot a building (<kbd>Shift</kbd> queues), or move into a base<br><kbd>Middle-drag</kbd> pans the map · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> scroll · wheel zooms<br>Roofs stay on; a building opens when your people are inside or the mouse is over it. <kbd>↑</kbd> <kbd>↓</kbd> pick the floor<br><kbd>Q</kbd> all · <kbd>F</kbd> follow · <kbd>H</kbd> hold · <kbd>J</kbd> back to job · <kbd>C</kbd> take control · <kbd>K</kbd> crew</p></div>
-<div><h3>Colony</h3><p><kbd>M</kbd> base ledger · <kbd>L</kbd> supply network · <kbd>I</kbd> detail panel<br><kbd>Space</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> speed · <kbd>N</kbd> minimap</p></div>
-</div>
-<h3 style="margin:0 0 6px;font:500 16px Oswald,sans-serif">Settings</h3>
-<div class="set" id="sets"></div>
-<div class="acts"><button class="go" id="resume">Resume</button></div>
-</div></div>
+<div id="menu" hidden></div>
 
 <script src="vendor/three.min.js"></script>
 <script src="core/base.js"></script>
@@ -166,6 +155,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <script src="core/sim.js"></script>
 <script src="command/orders.js"></script>
 <script src="core/input.js"></script>
+<script src="core/pause.js"></script>
 <script src="economy/ledger.js"></script>
 <script src="core/main.js"></script>
 </body></html>
