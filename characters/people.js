@@ -163,11 +163,12 @@ function gaitTick(e,dt){const mx=e.x-(e.gx??e.x),mz=e.z-(e.gz??e.z);e.gx=e.x;e.g
  let dr=e.face-e.ry;dr=Math.atan2(Math.sin(dr),Math.cos(dr));const tr=Math.min(1,dt*(e.zed?5:9));e.ry+=dr*tr}
 // the dead stay where they fall for a while
 const CORPSES=[];
-function drawEnts(dt=0){HUM.begin();POLY.begin(dt);MARKS.begin();let nr=0;
+const RSV=new THREE.Vector3();
+function drawEnts(dt=0){HUM.begin();POLY.begin(dt);MARKS.begin();let nr=0;const rsc=S.mode==='rts'?1+TERR.strength()*(RC.h/55-1):1; // rings grow when zoomed out so units read as dots
  for(const e of ents){if(e.dead||(e===P&&S.fp&&S.mode==='tps')||(e.lv>0&&e.B&&cutHid(e.B,e.lv)))continue;if(S.mode==='rts'&&e.lv>=0&&rtsHid(e))continue;
   if(e.sleeping||!POLY.put(e,e.x,e.y,e.z,e.ry))HUM.put(e,e.x,e.y,e.z,e.ry,e.sleeping?1:0,0,e===P&&S.mode==='tps'?0:undefined);
   // team-coloured ring: bright when selected; in RTS view everyone gets a dim one so factions read at a glance
-  if((e.sel||(S.mode==='rts'&&!e.zed))&&nr<890){M4.makeTranslation(e.x,e.y,e.z);T4.multiplyMatrices(M4,RINGM);IR.setMatrixAt(nr,T4);IR.setColorAt(nr,MARKS.ring(e,RC2));nr++}
+  if((e.sel||(S.mode==='rts'&&!e.zed))&&nr<890){M4.makeTranslation(e.x,e.y,e.z);T4.multiplyMatrices(M4,RINGM);if(rsc>1)T4.scale(RSV.set(rsc,rsc,rsc));IR.setMatrixAt(nr,T4);IR.setColorAt(nr,MARKS.ring(e,RC2));nr++}
   MARKS.bar(e,e.y)}
  for(let i=CORPSES.length-1;i>=0;i--){const c=CORPSES[i];c.t+=dt;if(c.t>240){CORPSES.splice(i,1);continue}if(c.lv>0&&c.B&&cutHid(c.B,c.lv))continue;if(S.mode==='rts'&&rtsHid(c))continue;HUM.put(c,c.x,c.y-Math.max(0,c.t-200)*.006,c.z,c.ry,2,c.down)}
  POLY.end();HUM.end(dt);MARKS.end();IR.count=nr;IR.instanceMatrix.needsUpdate=true;if(IR.instanceColor)IR.instanceColor.needsUpdate=true}

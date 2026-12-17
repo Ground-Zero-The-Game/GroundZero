@@ -110,7 +110,7 @@ addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=in
 let last=performance.now();
 function step(dt){if(S.menu||S.pausedU||S.talk||!$('menu').hidden)return;const total=dt*S.speed,n=Math.max(1,Math.ceil(total/.05-1e-9));for(let i=0;i<n;i++)update(total/n)}
 S.fp=SET.fp;applyFacColour();
-function frame(dt){step(dt);hmTick();camUpdate(dt);fpgunUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
+function frame(dt){step(dt);hmTick();camUpdate(dt);fpgunUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();TERR.update(dt);drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
 function loop(now){RUN.raf=0;const go=wantLoop();if(!go&&!RUN.need){RUN.prev=0;RUN.lastDraw=0;return}
  if(go)RUN.raf=requestAnimationFrame(loop);
  const iv=SET.cap?1000/SET.cap:0,d=RUN.prev?Math.min(250,now-RUN.prev):iv;RUN.prev=now;
