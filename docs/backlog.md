@@ -99,6 +99,7 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 | B2 | Rooftop and yard upgrades: water catchers, solar, antenna and dish, sandbagged .50 cals, helipad, greenhouse, electrified fence, watchtowers, generator | L |
 | B3 | Generated base templates around any chosen building, using its surroundings | XL |
 | B4 | 10 base tiers, up to a national HQ (Total War and Bannerlord style) | M |
+| B5 | Building takeover ladder: RTS right-click menu (assault, loot, barricade, set up outpost, upgrade). Animated clearing and boarding up, a radio table that starts the outpost and unlocks the base builder. Needs Command & AI (menu, orders) and Characters (animations) | L |
 | B5 | Founding a base needs a key item or achievement (like a bed in Minecraft or a radio in Squad); each building needs specific loot (an anvil for the blacksmith, bunks for the barracks) plus materials | M |
 
 ## Quests (a later thread): about $250–700

@@ -36,6 +36,12 @@
 - Convert existing buildings into base buildings: click a house, choose "blacksmith", bring materials (wood, concrete, cinder blocks…). It costs less than building new, and the building visibly changes (chimney, forge…).
 - New buildings are built from materials (wood, cinder block, concrete) in tiers, and higher tiers look different. Several styles per building type later; keep it simple first.
 - It must look realistic, not like Roblox. Buildings at real size.
+- Taking a building is a ladder, driven by right-clicking a building in the RTS view with a squad selected:
+  1. **Assault building** if enemies are inside; **Loot building** if it's empty (more options later).
+  2. **Barricade building:** the squad walks in, clears it room by room (animated), then boards up the windows (animated hammering). No fence at this stage.
+  3. **Set up outpost:** they place a table with a radio inside (like the radio that starts a HAB in Squad). That creates the base and unlocks the base builder menu.
+  4. **Upgrade:** right-click again to upgrade, up to 10 levels. Fences and walls are not free: you build them yourself with the base builder.
+  - Later in the game, a base can be built from a template.
 
 ## Map
 - A smaller test map. Not a street grid.

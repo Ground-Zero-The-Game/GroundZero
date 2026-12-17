@@ -33,7 +33,7 @@ const WEAP={
  get(id){return this.W[id]||this.W.pistol},
  // Which gun an entity carries: e.gun if set, else a stable pick from its id (player: assault rifle).
  POOL:['ar','ak','bullpup','smg','ar','pistol2'],
- gunFor(e){return e&&e.gun||(e===P?'ar':this.POOL[((e&&e.id)|0)%this.POOL.length])},
+ gunFor(e){if(!e)return 'ar';if(e.gun)return e.gun;if(e===P)return 'ar';return this.loadout?this.loadout(e).gun:this.POOL[(e.id|0)%this.POOL.length]},
  // Final stats of an entity's gun with its attachments applied. e.gun='ar', e.att=['scope2','sil'].
  of(e){const b=this.get(this.gunFor(e)),s=Object.assign({},b);s.cd=60/b.rpm;s.loud=1;
   for(const a of (e&&e.att)||[]){const A=this.A[a];if(!A||!b.slots.includes(A.slot))continue;
@@ -94,7 +94,62 @@ const WEAP={
   T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
   M.makeRotationY(yaw);M.setPosition(x,y,z);const S=T1.makeScale(sc,sc,sc);M.multiply(S).multiply(B).multiply(T0);
   g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true);g.userData.used=1;return true},
+ // Polyart people (POLY, baked clips). No rifle clips exist yet, so the gun is carried at an anchor in front of the body (low ready, or raised when aiming)
+ // and pulled 85% toward (low ready; 0% when aiming) the baked right hand so it still bobs with the stride. Hook: POLY.put calls this for near people.
+ ANCHOR:{low:[-.1,1.02,.32],aim:[-.1,1.4,.3]},
+ mountPoly(e,x,y,z,ry){if(e.zed||(e!==P&&!(HUM.look(e).f&2))||this._n>=this.MAXHELD)return;
+  const g=this.heldGroup(e);if(!g)return;const b=g.userData.box,aim=Math.min(1,e.aimW||0),a0=this.ANCHOR.low,a1=this.ANCHOR.aim,
+   h=POLY.hand(e,this._H),hp=this._V.set(a0[0],a0[1],a0[2]);
+  const px=a0[0]+(a1[0]-a0[0])*aim,py=a0[1]+(a1[1]-a0[1])*aim,pz=a0[2]+(a1[2]-a0[2])*aim;
+  let X=px,Y=py,Z=pz;if(h){const k=.85*(1-aim),hx=h.elements[12],hy=h.elements[13],hz=h.elements[14];X+=(hx+.04-px)*k;Y+=(hy+.08-py)*k;Z+=(hz+.12-pz)*k}
+  const M=this._M;T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  M.makeRotationY(ry);M.setPosition(x,y,z);M.multiply(T1.makeTranslation(X,Y,Z)).multiply(T2.makeRotationX(.28*(1-aim))).multiply(T0);
+  g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true)},
+ // The cached gun group for an entity (built on demand, null while its model loads). Counts it as held this frame.
+ heldGroup(e){const id=this.gunFor(e),key=id+'|'+((e.att||[]).join());let g=e._wg;
+  if(!g||g.userData.key!==key){if(g)scene.remove(g);g=e._wg=this.build(id,e.att);g.userData.key=key;g.userData.e=e;g.visible=false;scene.add(g)}
+  if(!g.userData.box)return null;
+  if(!g.userData.fl){const b=g.userData.box,fl=new THREE.Sprite(new THREE.SpriteMaterial({map:this.flashTex(),color:0xffd890,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true,fog:false}));
+   fl.position.set((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2+.02,b.max.z+.06);fl.scale.setScalar(.3);fl.visible=false;fl.renderOrder=5;g.add(fl);g.userData.fl=fl}
+  if(g.userData.f!==this._f){g.userData.f=this._f;this._held.push(g);this._n=(this._n|0)+1}return g},
+ _H:new THREE.Matrix4(),
+ // Small soft star used for muzzle flashes (drawn once).
+ flashTex(){if(this._ft)return this._ft;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'#fff');g.addColorStop(.25,'rgba(255,220,140,.9)');g.addColorStop(1,'rgba(255,160,60,0)');x.fillStyle=g;x.fillRect(0,0,64,64);
+  x.strokeStyle='rgba(255,230,170,.9)';x.lineWidth=3;for(let i=0;i<6;i++){const a=i*Math.PI/3;x.beginPath();x.moveTo(32,32);x.lineTo(32+Math.cos(a)*31,32+Math.sin(a)*31);x.stroke()}
+  return this._ft=new THREE.CanvasTexture(c)},
+ // Fire hook (called by core combat/sim when e shoots): flashes the held gun's muzzle for ~60 ms. Suppressed guns barely flash.
+ muzzle(e){const g=e&&e._wg;if(!g||!g.userData.fl)return;const loud=this.of(e).loud;g.userData.flT=performance.now()+60;g.userData.fl.scale.setScalar(.12+.3*loud);g.userData.fl.material.rotation=Math.random()*6},
+ // --- first person: swap the Quaternius animated rifle for the player's own gun (from fpgun.js: fpUpdate each frame). Kick/ADS/bob stay in fpgun.js.
+ fpUpdate(dt){if(typeof P!=='undefined'&&P.ammo!==undefined)this.tick(dt||0);if(this.lootTick)this.lootTick();if(!FPG.ready)return;const id=this.gunFor(P),key=id+'|'+((P.att||[]).join());
+  if(this._fpKey!==key){this._fpKey=key;if(this._fpG)FPG.root.remove(this._fpG);this._fpG=null;const g=this.build(id,P.att);g.userData.pend=true;this._fpPend=g}
+  const g=this._fpPend;if(g&&g.userData.box){this._fpPend=null;const b=g.userData.box,piv=new THREE.Group();g.position.set(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+   piv.rotation.y=Math.PI;piv.add(g);g.traverse(o=>{if(o.isMesh){o.frustumCulled=false;o.renderOrder=999;o.castShadow=false}});piv.scale.setScalar(this.FPSCALE[this.get(id).cls]||1);FPG.root.add(piv);this._fpG=piv;
+   FPG.fl.position.set(0,.02,-(b.max.z-(b.min.z+b.max.z)/2*.6)*(piv.scale.x)-.08)}
+  if(FPG.g)FPG.g.visible=!this._fpG;
+  if(this._fpG){const k=P.rel>0&&P.relT?Math.sin(Math.min(1,1-P.rel/P.relT)*Math.PI):0;this._fpG.position.y=-.22*k;this._fpG.rotation.x=.5*k}
+  if(!FPG.fl.material.map){FPG.fl.material.map=this.flashTex();FPG.fl.material.needsUpdate=true}FPG.fl.material.depthTest=false;FPG.fl.renderOrder=1000;
+  const loud=this.of(P).loud;FPG.fl.scale.setScalar((.2+.55*loud)*(1-FPG.ads*.4));FPG.fl.material.opacity=loud<.4?.25:.95},
+ // ---- magazines and reload. P.ammo stays the TOTAL rounds carried (loot/trade code unchanged); P.mag is the part loaded in the gun.
+ RELOAD:{pistol:1.3,smg:1.8,rifle:2.2,shotgun:.5,sniper:2.8}, // seconds; the shotgun is per shell
+ // Called before every player shot. False while reloading or when the magazine is empty (which starts a reload).
+ canFire(e,WS){if(e._mg!==this.gunFor(e)){e._mg=this.gunFor(e);e.mag=Math.min(WS.mag,e.ammo);e.rel=0}
+  if(e.rel>0)return false;if(e.mag<=0){this.reload(e,WS);return false}return true},
+ reload(e,WS){WS=WS||this.of(e);if(e.rel>0||e.mag>=WS.mag||e.ammo<=e.mag)return;const need=Math.min(WS.mag,e.ammo)-e.mag;
+  e.relT=WS.cls==='shotgun'?this.RELOAD.shotgun*need:this.RELOAD[WS.cls]||2;e.rel=e.relT;e.relN=need},
+ // Per-frame: finish reloads, show the ammo readout. Called from fpUpdate.
+ tick(dt){const WS=this.of(P);if(P._mg!==this.gunFor(P)){P._mg=this.gunFor(P);P.mag=Math.min(WS.mag,P.ammo);P.rel=0}
+  if(P.rel>0){P.rel-=dt;if(P.rel<=0){P.rel=0;P.mag=Math.min(WS.mag,P.ammo)}}
+  if(P.mag>P.ammo)P.mag=P.ammo;
+  let h=this._hud;if(!h){h=this._hud=document.createElement('div');h.style.cssText='position:fixed;right:22px;bottom:22px;z-index:5;pointer-events:none;font:500 15px Oswald,sans-serif;color:#eee;text-shadow:0 1px 3px #000;text-align:right;background:rgba(20,22,24,.55);padding:8px 12px;border-radius:6px;min-width:120px';document.body.appendChild(h)}
+  const show=S.mode==='tps'&&!S.menu&&!anyUI();h.style.display=show?'block':'none';if(!show)return;
+  const key=this.get(this.gunFor(P)).n+'|'+P.mag+'|'+P.ammo+'|'+(P.rel>0?Math.ceil(P.rel*5):0);if(h._k===key)return;h._k=key;
+  h.innerHTML='<div style="font-size:11px;opacity:.7;letter-spacing:.08em">'+this.get(this.gunFor(P)).n.toUpperCase()+'</div><div style="font-size:24px">'+P.mag+' <span style="font-size:14px;opacity:.7">/ '+Math.max(0,P.ammo-P.mag)+'</span></div>'+(P.rel>0?'<div style="font-size:11px;color:#e8c070">RELOADING</div>':P.mag<=0&&P.ammo>0?'<div style="font-size:11px;color:#e8c070">PRESS X</div>':'')},
+ FPSCALE:{pistol:.75,smg:.55,rifle:.5,shotgun:.5,sniper:.42},
+ // Test/gameplay keys: Y cycles the player's gun, U cycles attachment sets.
+ _keys(){addEventListener('keydown',e=>{if(e.repeat||typeof P==='undefined')return;if(e.code==='KeyY'){const ids=Object.keys(this.W),i=ids.indexOf(this.gunFor(P));P.gun=ids[(i+1)%ids.length];P.att=[]}
+   if(e.code==='KeyX'&&!anyUI())this.reload(P);if(e.code==='KeyU'){const sets=[[],['scope1'],['scope2','sil'],['sil'],['scope3','silLong','grip']],i=sets.findIndex(a=>a.join()===(P.att||[]).join());P.att=sets[(i+1)%sets.length]}})},
  // After all people are drawn: hide guns that were not claimed this frame.
- end(){const keep=new Set();for(const g of this._held)if(g.userData.f===this._f)keep.add(g);else g.visible=false;this._held=[...keep];this._n=keep.size}
+ end(){const now=performance.now();const keep=new Set();for(const g of this._held){if(g.userData.f===this._f){keep.add(g);if(g.userData.fl)g.userData.fl.visible=now<(g.userData.flT||0)}else g.visible=false}this._held=[...keep];this._n=keep.size}
 };
-const T0=new THREE.Matrix4(),T1=new THREE.Matrix4();
+WEAP._keys();
+const T0=new THREE.Matrix4(),T1=new THREE.Matrix4(),T2=new THREE.Matrix4();

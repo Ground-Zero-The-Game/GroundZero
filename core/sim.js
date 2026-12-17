@@ -65,18 +65,19 @@ function player(dt){if(P.order)P.order=null;if(P.sleeping){P.mv=0;return}const f
  P.face=yaw+Math.PI;
  if(lmb&&P.cd<=0&&!anyUI()){
   if(P.ammo<=0){P.cd=.6;let best=null,bd=2.4;for(const e of hQuery(P.x,P.z,3)){if(e.dead||e===P||e.fac==='you'||e.lv!==P.lv)continue;const d=dist(e,P);if(d<bd&&((e.x-P.x)*fx+(e.z-P.z)*fz)>0){bd=d;best=e}}if(best)hurt(best,28,P);else{const wh=rayWall(P.x,P.z,fx,fz,1.7,P.lv,1.2,0);if(wh){const m=MATS[wh.p.mat].melee,d=m>=1?Math.round(m):Math.random()<m?1:0;for(let k=-1;k<=1;k++)damageCell(wh.p,wh.c+k,wh.r,d,-fx,-fz);damageCell(wh.p,wh.c,wh.r+1,d,-fx,-fz);bang(.3)}}return}
-  const WS=WEAP.of(P);P.cd=WS.cd;P.ammo--;
+  const WS=WEAP.of(P);if(!WEAP.canFire(P,WS))return;P.cd=WS.cd;P.ammo--;P.mag--;WEAP.muzzle(P);
   // aim at what the crosshair points at: march the camera ray to the first target/ground, then fire from the muzzle toward that point
   const my=1.5+P.y;let sl=(.1-.7*pitch)/10,afx=fx,afz=fz;
   let ox=P.x,oz=P.z,oy=1.5;
-  if(S.mode==='tps'&&S.fp){cam.updateMatrixWorld();const cd=cam.getWorldDirection(new THREE.Vector3()),hl=Math.hypot(cd.x,cd.z)||1e-3,ads=FPG.ads||0,sp=(.012*(1-ads*.8)+(P.mv?.012:0)),rr=()=>(Math.random()-.5)*2*sp;
+  if(S.mode==='tps'&&S.fp){cam.updateMatrixWorld();const cd=cam.getWorldDirection(new THREE.Vector3()),hl=Math.hypot(cd.x,cd.z)||1e-3,ads=FPG.ads||0,sp=(.012*(1-ads*.8)+(P.mv?.012:0))*WS.spr/2,rr=()=>(Math.random()-.5)*2*sp;
    const dx=cd.x+rr(),dy=cd.y+rr(),dz=cd.z+rr(),dl=Math.hypot(dx,dz);ox=cam.position.x;oz=cam.position.z;oy=cam.position.y;afx=dx/dl;afz=dz/dl;sl=dy/dl;
    fpgunFire();pitch=clamp(pitch-.012*(1-ads*.4),-.5,.7);yaw+=(Math.random()-.5)*.006}
   else if(S.mode==='tps'){cam.updateMatrixWorld();const o=cam.position,cd=cam.getWorldDirection(new THREE.Vector3());let tx=o.x+cd.x*60,ty=o.y+cd.y*60,tz=o.z+cd.z*60;
    for(let t=2;t<=60;t+=1){const x=o.x+cd.x*t,y=o.y+cd.y*t,z=o.z+cd.z*t;if(y<=0){tx=x;ty=0;tz=z;break}
     if(t%2===0){let hit=false;for(const e of hQuery(x,z,1.6)){if(e.dead||e===P||e.fac==='you'||e.lv!==P.lv)continue;if(Math.hypot(e.x-x,e.z-z)<.8&&y>(e.y||0)&&y<(e.y||0)+2.1){hit=true;break}}if(hit){tx=x;ty=y;tz=z;break}}}
    const hx=tx-P.x,hz=tz-P.z,hl=Math.hypot(hx,hz);if(hl>1.2){afx=hx/hl;afz=hz/hl;sl=(ty-my)/hl}}
-  let best=null,ba=46;const fpm=S.fp&&S.mode==='tps';for(const e of hQuery(ox+afx*23,oz+afz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-ox,dz=e.z-oz,al=dx*afx+dz*afz;if(al<=0||al>ba)continue;const w=fpm?.45+al*.004:.9+al*.025,yy=oy+sl*al-(e.y||0);if(Math.abs(dx*afz-dz*afx)<w&&e.lv===P.lv&&(!fpm||(yy>-.1&&yy<2.1))){ba=al;best=e}}
-  bang(.9);alertZ(P);const sh=shootRay(ox,oz,afx,afz,best?ba:44,P.lv,oy,sl,10);
-  if(sh.pow<=0)tracer(P,{x:ox+afx*sh.d,z:oz+afz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(WS.dmg*sh.pow/10),P)}else tracer(P,{x:ox+afx*40,z:oz+afz*40},0xfff0b0)}}
+  const a0x=afx,a0z=afz,s0=sl;for(let pi=0;pi<WS.pel;pi++){if(WS.pel>1){const r=WS.spr*Math.PI/180,an=(Math.random()-.5)*2*r,c=Math.cos(an),sn=Math.sin(an);afx=a0x*c-a0z*sn;afz=a0x*sn+a0z*c;sl=s0+(Math.random()-.5)*2*r}
+  let best=null,ba=Math.min(46,WS.rng);const fpm=S.fp&&S.mode==='tps';for(const e of hQuery(ox+afx*23,oz+afz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-ox,dz=e.z-oz,al=dx*afx+dz*afz;if(al<=0||al>ba)continue;const w=fpm?.45+al*.004:.9+al*.025,yy=oy+sl*al-(e.y||0);if(Math.abs(dx*afz-dz*afx)<w&&e.lv===P.lv&&(!fpm||(yy>-.1&&yy<2.1))){ba=al;best=e}}
+  if(!pi){bang(.9*WS.loud);if(WS.loud>.5)alertZ(P)}const sh=shootRay(ox,oz,afx,afz,best?ba:Math.min(44,WS.rng),P.lv,oy,sl,10);
+  if(sh.pow<=0)tracer(P,{x:ox+afx*sh.d,z:oz+afz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(WS.dmg*sh.pow/10),P)}else tracer(P,{x:ox+afx*40,z:oz+afz*40},0xfff0b0)}}}
 
