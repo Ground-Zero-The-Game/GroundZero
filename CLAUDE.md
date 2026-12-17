@@ -67,6 +67,18 @@ When a feature needs another thread's folder, add a small hook in your own code 
 - Keep each commit small and working. Merge back to `main` often.
 - Before every merge, run `node tools/smoke.js`. It must print `OK: no errors`.
 
+## Working cheaply (the budget is tight; this matters)
+
+- **One task per session.** Take one backlog item (`docs/backlog.md`), finish it, merge it, stop. Don't start the next task in the same session.
+- **Don't explore.** The map of the code is above. Use `grep` to find what you need and read only those line ranges, never whole files; lines in this codebase are long and dense.
+- **Plan briefly, then build.** For anything M-sized or bigger, state a short plan first and get a yes, so nothing gets rebuilt.
+- **Test once at the end:**
+  - run `node tools/smoke.js` once;
+  - take at most one or two screenshots per task, to show the result;
+  - no screenshot-tweak-screenshot loops.
+- **No subagents.** Don't fan work out to other agents.
+- **Keep replies short.** Report what changed and the test result in a few lines.
+
 ## Testing
 
 | Command | What it does |
