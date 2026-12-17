@@ -8,6 +8,30 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 
 ---
 
+## Thread map (Dec 17)
+
+Sessions are named `GZ · <group> · <thread>` so they sort together. One session per thread; `/clear` between tasks.
+
+| Group | Thread | Folder | State |
+|---|---|---|---|
+| HQ | Main: planning, assets, merges, status | docs, assets, this file | running |
+| Art | Characters: bodies, looks, colours, detail levels | `characters/` | running |
+| Art | **Animations**: clips, retargeting, blending, movement states | `anim/` | new |
+| Art | Gear: vests, helmets, packs on the bodies | `gear/` | later |
+| Combat | Weapons: guns, attachments, reload, loot guns | `weapons/` | running |
+| Combat | Combat & Health: damage, wounds, healing, death | see its brief | later |
+| World | World: map, town, interiors, nature | `world/` | running |
+| Bases | Bases: takeover ladder, base buildings, defences | `bases/` | running |
+| Economy | Loot: items, spawns, inventory | `economy/` | running |
+| Systems | Core: camera, input, sim, settings | `core/` | running |
+| Systems | Quality of Life: menus, loading screen, UI polish | `core/` (UI files) | running |
+| Command | Command & AI: NPC brains, factions, RTS orders | `command/` | later |
+| Story | Quests: set pieces, the train | `quests/` | later |
+
+## Animations (new thread, folder `anim/`)
+
+Read `CLAUDE.md` and `docs/assets.md` first. You own how every person and animal moves: the clip library (Polyart clips in `assets/polyart/`, the Universal Animation Library 1 and 2 in `assets/quaternius/animation-library*`), retargeting onto the Polyart skeleton, blending between clips, and the movement states (idle, walk, jog, sprint, crouch, aim, shoot, reload, hit, death, plus zombie shamble, lunge and attack). Characters (`characters/polyman.js`) has just retargeted crouch, aim, shoot, die and hit; start by reading that, take it over into `anim/`, and agree any hooks with Characters in your merge summary. Everything must stay instanced and smooth with hundreds of people on screen. First task: a short plan of the animation set and state machine; get a yes, then build.
+
 ## 1. Characters
 > You're the **Characters** thread for Ground Zero. Read `CLAUDE.md` (especially **Art direction v2**) and `docs/vision-notes.md`. Work only in `characters/` (small hooks in `core/` are OK if listed when merging), on a branch named `characters`.
 >

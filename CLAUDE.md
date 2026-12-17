@@ -33,6 +33,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` trees, bushes, grass and crops, instanced, with wind; `props.js` Quaternius street furniture and vehicles, instanced), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
+| Animations | `anim/` | Clip library, retargeting onto the Polyart skeleton, blending, movement states for people, zombies and animals |
 | Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
 | Gear | `gear/` | Worn gear: vests, helmets, packs, pouches, clothing layers on the Polyart bodies |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
