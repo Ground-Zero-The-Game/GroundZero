@@ -1,0 +1,179 @@
+'use strict';
+/* ================= the base builder (RTS view) =================
+ Unlocked once you have an outpost (takeover.js). Press B in the command view (or pick "Base builder"
+ on the HQ's right-click menu) for the build bar: tabs of buildings, with what each costs and does.
+ Pick one and a ghost follows the mouse, snapped to a 2 m grid that shows inside the build zone, a
+ circle round the HQ (zoneR in bases.js). R turns it, left click places it, shift keeps placing,
+ right click or Esc stops. Hover an existing house inside the zone with a convertible building and
+ it becomes a conversion instead: dearer than building new, but it counts double (a med tent built
+ new; a hospital in a house). Walls are dragged out and cut into 4 m pieces; a gate is one piece.
+ Builders put everything up and haul the scrap, like any yard building.
+ Some buildings are locked until researched at a research bench, where colonists with the
+ Researcher job work (like Kenshi's research bench). */
+const BUILD=(()=>{
+ /* ---- data: new building types, the research job, the tech tree ---- */
+ Object.assign(FT,{
+  lab:{n:'Research bench',cost:22,work:30,col:0x6a6a5a,slots:2,job:'research',d:'Researchers here unlock new buildings and walls'},
+  wall:{n:'Wall',cost:3,work:5,col:0x7a5a3a,d:'A 4 m wall piece. Zombies must break it; your people pass'},
+  gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'}});
+ FT.infirmary.n='Med tent';
+ JOBS.research='Researcher';STATION.research='lab';
+ const RS={
+  metal:{n:'Metalworking',pts:.5,d:'Blacksmith and scrap-metal walls'},
+  medicine:{n:'Field medicine',pts:.5,d:'Turn a house into a hospital'},
+  drills:{n:'Military drills',pts:.75,req:'metal',d:'Barracks'},
+  masonry:{n:'Masonry',pts:.75,req:'metal',d:'Cinder-block walls'},
+  fortif:{n:'Field fortification',pts:1,req:'masonry',d:'HESCO barriers'},
+  concrete:{n:'Precast concrete',pts:1.5,req:'fortif',d:'Concrete T-walls'}};
+ const R={done:new Set(),cur:null,prog:{}};
+ const WNEED=[null,null,'metal','masonry','fortif','concrete'];
+ const CATS=['Living','Production','Medical','Defense','Tech'];
+ const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
+  {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
+  {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
+  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},
+  {k:'lab',c:4}];
+ const label=it=>it.k==='wall'?TIER[it.tier]:FT[it.k].n;
+ const locked=n=>n&&!R.done.has(n);
+ const canConv=it=>CONV.TYPES.includes(it.k);
+ const bestTier=()=>{let t=1;for(let i=2;i<=5;i++)if(!locked(WNEED[i]))t=i;return t};
+
+ /* ---- state ---- */
+ const st={on:false,cat:0,it:null,rot:0,drag:null,g:null,ok:false,why:'',conv:null,b:null,hover:false};
+ const G=2,snap=v=>Math.round(v/G)*G;
+ const baseFor=(x,z)=>{let best=null,bd=1e9;for(const b of bases){const d=Math.hypot(x-b.x,z-b.z);if(d<zoneR(b)&&d<bd){bd=d;best=b}}return best};
+ const nearBase=()=>{let best=null,bd=1e9;for(const b of bases){const d=Math.hypot(RC.x-b.x,RC.z-b.z);if(d<bd){bd=d;best=b}}return best};
+
+ /* ---- scene: zone rings, grid, ghosts ---- */
+ const RING=new THREE.LineBasicMaterial({color:0xa8d87a,transparent:true,opacity:.75,depthTest:false});
+ const GRID=new THREE.LineBasicMaterial({color:0xe8e0c0,transparent:true,opacity:.22,depthTest:false});
+ const OK=new THREE.MeshBasicMaterial({color:0x7ad86a,transparent:true,opacity:.35,depthWrite:false}),BAD=new THREE.MeshBasicMaterial({color:0xe0573f,transparent:true,opacity:.35,depthWrite:false});
+ const rings=new Map();let grid=null,gridKey='';
+ const ghosts=[];const ghost=i=>{while(ghosts.length<=i){const m=new THREE.Mesh(BOX,OK);m.visible=false;m.renderOrder=5;scene.add(m);ghosts.push(m)}return ghosts[i]};
+ function ring(b){const R0=zoneR(b);let r=rings.get(b);if(r&&r.R===R0)return r.l;if(r)scene.remove(r.l);
+  const pts=[];for(let i=0;i<=160;i++){const a=i/160*Math.PI*2,x=b.x+Math.cos(a)*R0,z=b.z+Math.sin(a)*R0;pts.push(new THREE.Vector3(x,groundY(x,z)+.35,z))}
+  const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),RING);l.renderOrder=4;scene.add(l);rings.set(b,{R:R0,l});return l}
+ // grid lines in a square round the cursor, clipped to the zone, following the ground
+ function drawGrid(b,cx,cz){const key=b.id+':'+cx+':'+cz;if(key===gridKey){grid.visible=true;return}gridKey=key;if(grid){scene.remove(grid);grid.geometry.dispose()}
+  const v=[],R0=zoneR(b),N=14,inZ=(x,z)=>Math.hypot(x-b.x,z-b.z)<R0;
+  for(let i=-N;i<=N;i+=G)for(let j=-N;j<N;j+=G){const x=cx+i,z=cz+j;
+   if(inZ(x,z)&&inZ(x,z+G))v.push(x-G/2,groundY(x-G/2,z-G/2)+.06,z-G/2,x-G/2,groundY(x-G/2,z+G/2)+.06,z+G/2);
+   if(inZ(x,z)&&inZ(x+G,z))v.push(x-G/2,groundY(x-G/2,z-G/2)+.06,z-G/2,x+G/2,groundY(x+G/2,z-G/2)+.06,z-G/2)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));grid=new THREE.LineSegments(g,GRID);grid.renderOrder=4;scene.add(grid)}
+
+ /* ---- validity ---- */
+ const fp=it=>{if(it.k==='wall'||it.k==='gate')return{hw:2,hd:.4};const m=BLD.model(it.k);return st.rot%2?{hw:m.fd,hd:m.fw}:{hw:m.fw,hd:m.fd}};
+ function boxFree(b,x,z,hw,hd,skip){const R0=zoneR(b);
+  for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])if(Math.hypot(x+sx*hw-b.x,z+sz*hd-b.z)>R0)return'Outside the build zone';
+  for(const H of houses)if(Math.abs(x-H.x)<H.hw+hw+.6&&Math.abs(z-H.z)<H.hd+hd+.6)return'A building is in the way';
+  for(const B2 of bases)for(const f of B2.fac){if(f===skip||f.conv)continue;if(f.seg){const q=segD(f.seg,x,z);if(q.d<Math.min(hw,hd)+.3)return'A wall is in the way';continue}
+   const m=BLD.model(f.t),r=Math.abs(Math.sin(f.ry||0))>.5,fw=r?m.fd:m.fw,fd=r?m.fw:m.fd;if(Math.abs(x-f.x)<fw+hw+.4&&Math.abs(z-f.z)<fd+hd+.4)return'Another building is in the way'}
+  if(TER.wet(x,z))return'In the water';if(TER.rough(x,z,Math.max(hw,hd))>.9)return'Too steep';return''}
+ function segFree(b,s){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);
+  for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
+   if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water'}
+  for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<1)return'A wall is already there';continue}
+   if(f.conv)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
+  return L<.5?'Too short':''}
+ // a dragged wall line cut into pieces of about 4 m
+ function pieces(a,c){const L=Math.hypot(c.x-a.x,c.z-a.z),n=Math.max(1,Math.round(L/SEC)),out=[];if(L<.5)return out;
+  for(let i=0;i<n;i++)out.push({x0:a.x+(c.x-a.x)*i/n,z0:a.z+(c.z-a.z)*i/n,x1:a.x+(c.x-a.x)*(i+1)/n,z1:a.z+(c.z-a.z)*(i+1)/n});return out}
+ // wall ends snap onto the ends of walls already planned, so runs join up
+ function snapEnd(p){let best=null,bd=1.6;for(const b of bases)for(const f of b.fac)if(f.seg)for(const q of[{x:f.seg.x0,z:f.seg.z0},{x:f.seg.x1,z:f.seg.z1}]){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q}}return best?{x:best.x,z:best.z}:p}
+ const gateSeg=(x,z)=>{const a=st.rot*Math.PI/2,ux=Math.cos(a)*2,uz=-Math.sin(a)*2;return{x0:x-ux,z0:z-uz,x1:x+ux,z1:z+uz}};
+
+ /* ---- the ghost: what would be placed under the cursor ---- */
+ function update(){ghosts.forEach(m=>m.visible=false);if(grid)grid.visible=false;st.conv=null;const it=st.it;
+  if(!st.on||!it||S.mode!=='rts'||!st.hover){hint('');return}
+  const g=groundAt(S.mx,S.my),x=snap(g.x),z=snap(g.z),b=baseFor(g.x,g.z)||nearBase();st.b=b;if(!b)return hint('');drawGrid(b,x,z);
+  st.why='';let cost=0;
+  if(locked(it.need)){st.why=`Research ${RS[it.need].n} first`}
+  // convert the house under the cursor
+  const H=canConv(it)?houseAt(g.x,g.z):null;
+  if(H&&!bases.some(o=>o.hq===H)){const cb=baseFor(H.x,H.z);st.conv=H;cost=Math.ceil(FT[it.k].cost*1.5);
+   if(!cb)st.why=st.why||'That building is outside the build zone';else if(CONV.convOf(H))st.why=st.why||'Already converted';else if(locked(it.convNeed))st.why=`Research ${RS[it.convNeed].n} to convert houses`;
+   st.b=cb||b;const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(H.x,H.nf*FH/2,H.z);m.scale.set(H.hw*2+.4,H.nf*FH+.4,H.hd*2+.4);m.rotation.set(0,0,0);m.visible=true;
+   st.ok=!st.why;return hint(`${st.why?'⚠ '+st.why:`Convert to ${it.convN||FT[it.k].n}`} · ${cost} scrap`)}
+  if(it.k==='wall'){const a=st.drag?st.drag:snapEnd({x,z}),c=st.drag?snapEnd({x,z}):a;const ps=st.drag?pieces(a,c):[];st.ps=[];let n=0;
+   if(!ps.length){const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(a.x,groundY(a.x,a.z)+1,a.z);m.scale.set(.5,2,.5);m.rotation.set(0,0,0);m.visible=true}
+   for(const s of ps){const why=st.why||segFree(b,s),m=ghost(n++),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2;
+    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+1.1,mz);m.scale.set(L,2.2,.35);m.rotation.set(0,Math.atan2(-(s.z1-s.z0),s.x1-s.x0),0);m.visible=true;if(!why)st.ps.push(s)}
+   cost=st.ps.length*FT.wall.cost*it.tier;st.ok=!st.why;
+   return hint(st.why?'⚠ '+st.why:st.drag?`${TIER[it.tier]}: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:`${TIER[it.tier]} · drag to lay a wall`)}
+  const f=fp(it);let why=st.why;
+  if(it.k==='gate'){const s=gateSeg(x,z);why=why||segFree(b,s);cost=FT.gate.cost*bestTier()}
+  else{why=why||boxFree(b,x,z,f.hw,f.hd)||(nBuildings(b)>=slotsOf(b)?`${b.name} has no free building slots: upgrade it`:'');cost=FT[it.k].cost}
+  const m=ghost(0),h=it.k==='gate'?2.4:Math.min(4,BLD.model(it.k).top||2.5);m.material=why?BAD:OK;m.position.set(x,groundY(x,z)+h/2,z);m.scale.set(f.hw*2,h,f.hd*2);m.rotation.set(0,0,0);m.visible=true;
+  // an arrow-ish marker for the front
+  if(it.k!=='gate'){const a=st.rot*Math.PI/2,fm=ghost(1);fm.material=m.material;fm.position.set(x+Math.sin(a)*(st.rot%2?f.hw:f.hd),groundY(x,z)+.2,z+Math.cos(a)*(st.rot%2?f.hw:f.hd));fm.scale.set(.6,.4,.6);fm.visible=true}
+  st.ok=!why;st.why=why;st.x=x;st.z=z;hint(`${why?'⚠ '+why:label(it)} · ${cost} scrap · R to turn`)}
+
+ /* ---- placing ---- */
+ const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
+ function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
+  if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
+  else if(it.k==='wall'){for(const s of st.ps)fac(b,{t:'wall',tier:it.tier,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${TIER[it.tier]} planned at ${b.name}: ${st.ps.length} pieces. Builders need ${st.ps.length*FT.wall.cost*it.tier} scrap.`)}
+  else if(it.k==='gate'){const s=gateSeg(st.x,st.z),t=bestTier();fac(b,{t:'gate',tier:t,seg:s,x:st.x,z:st.z});log(`Gate planned at ${b.name}.`)}
+  else{fac(b,{t:it.k,x:st.x,z:st.z,ry:st.rot*Math.PI/2});log(`${FT[it.k].n} planned at ${b.name}. Builders need ${FT[it.k].cost} scrap there.`)}
+  if(!ev.shiftKey&&it.k!=='wall')pick(null);render()}
+ function pick(it){st.it=it;st.drag=null;render();update()}
+
+ /* ---- the build bar ---- */
+ const EL=document.createElement('div');EL.id='bbar';EL.hidden=true;document.body.appendChild(EL);
+ const HINT=document.createElement('div');HINT.id='bhint';HINT.hidden=true;document.body.appendChild(HINT);
+ function hint(s){HINT.hidden=!s;if(s){HINT.textContent=s;HINT.style.left=(S.mx+16)+'px';HINT.style.top=(S.my+14)+'px';HINT.className=s.startsWith('⚠')?'bad':''}}
+ const labN=()=>bases.reduce((n,b)=>n+nBuilt(b,'lab'),0);
+ function render(){if(!st.on)return;const b=nearBase();if(!b){EL.innerHTML='';return}
+  let h=`<div class="bh"><b>${b.name}</b> · level ${b.lvl} · ${Math.round(b.stock.scrap)} scrap · ${nBuildings(b)}/${slotsOf(b)} buildings<span class="sp"></span>`+
+   CATS.map((c,i)=>`<button class="mini ${st.cat===i?'on':''}" data-k="cat:${i}">${c}</button>`).join('')+`<button class="mini" data-k="close">✕</button></div><div class="bi">`;
+  for(const it of ITEMS.filter(i=>i.c===st.cat)){const lk=locked(it.need),i=ITEMS.indexOf(it),cost=it.k==='wall'?`${FT.wall.cost*it.tier} scrap a piece`:it.k==='gate'?`${FT.gate.cost*bestTier()} scrap`:`${FT[it.k].cost} scrap`;
+   const cv=canConv(it)?`<i>Hover a house: ${it.convN||'convert'} · ${Math.ceil(FT[it.k].cost*1.5)}${locked(it.convNeed)?` (needs ${RS[it.convNeed].n})`:''}</i>`:'';
+   h+=`<div class="bc ${lk?'lk':''} ${st.it===it?'on':''}" data-k="it:${i}"><b>${label(it)}</b><span>${lk?`🔒 Research ${RS[it.need].n}`:cost}</span><small>${it.k==='wall'?FT.wall.d:FT[it.k].d}</small>${cv}</div>`}
+  if(st.cat===4){h+=`</div><div class="bh" style="margin-top:6px"><b>Research</b> · ${labN()?`${researchers().length} researcher${researchers().length===1?'':'s'} at work. Give colonists the Researcher job`:'Build a research bench first'}</div><div class="bi">`;
+   for(const k in RS){const r=RS[k],dn=R.done.has(k),rq=locked(r.req),p=Math.min(1,(R.prog[k]||0)/r.pts);
+    h+=`<div class="bc ${dn?'dn':rq?'lk':''} ${R.cur===k?'on':''}" data-k="rs:${k}"><b>${r.n}</b><span>${dn?'✓ Done':rq?`🔒 Needs ${RS[r.req].n}`:R.cur===k?`Researching · ${Math.round(p*100)}%`:p?`${Math.round(p*100)}% · click to resume`:'Click to research'}</span><small>${r.d}</small></div>`}}
+  EL.innerHTML=h+'</div>'}
+ EL.addEventListener('mousedown',ev=>{const t=ev.target.closest('[data-k]');if(!t)return;ev.stopPropagation();const[k,a]=t.dataset.k.split(':');
+  if(k==='close')return close();if(k==='cat'){st.cat=+a;return render()}
+  if(k==='it'){const it=ITEMS[+a];if(locked(it.need))return log(`Research ${RS[it.need].n} first.`);return pick(st.it===it?null:it)}
+  if(k==='rs'){const r=RS[a];if(R.done.has(a)||locked(r.req))return;R.cur=R.cur===a?null:a;if(R.cur)log(`Research: ${r.n}.${labN()?'':' Build a research bench to start.'}`);render()}});
+ EL.addEventListener('mouseenter',()=>{st.hover=false;update()});
+ function open(b){if(!bases.length)return log('Take a building first: barricade it, then set up an outpost.');if(S.mode!=='rts')toggleMode();
+  if(b){RC.x=b.x;RC.z=b.z}st.on=true;EL.hidden=false;render()}
+ function close(){st.on=false;EL.hidden=true;pick(null);for(const{l}of rings.values())l.visible=false}
+
+ /* ---- input: captured before the command view's own handlers, only while building ---- */
+ const typing=ev=>ev.target&&/INPUT|TEXTAREA|SELECT/.test(ev.target.tagName);
+ addEventListener('keydown',ev=>{if(S.mode!=='rts'||typing(ev)||S.menu)return;
+  if(ev.code==='KeyB'&&!ev.repeat){ev.stopImmediatePropagation();st.on?close():open();return}
+  if(!st.on)return;if(ev.code==='Escape'){ev.stopImmediatePropagation();st.it?pick(null):close()}
+  else if(ev.code==='KeyR'&&st.it){ev.stopImmediatePropagation();ev.preventDefault();if(!ev.repeat){st.rot=(st.rot+1)%4;update()}}},true);
+ addEventListener('mousemove',ev=>{st.hover=ev.target===cvs;if(st.on&&st.it)update()},true);
+ addEventListener('mousedown',ev=>{if(!st.on||!st.it||S.mode!=='rts'||ev.target!==cvs)return;
+  if(ev.button===2){ev.stopImmediatePropagation();pick(null);return}if(ev.button!==0)return;ev.stopImmediatePropagation();
+  if(st.it.k==='wall'&&!st.conv){const g=groundAt(ev.clientX,ev.clientY);st.drag=snapEnd({x:snap(g.x),z:snap(g.z)});update()}else place(ev)},true);
+ addEventListener('mouseup',ev=>{if(!st.on||S.mode!=='rts')return;
+  if(ev.button===0&&st.drag){ev.stopImmediatePropagation();update();place(ev);st.drag=null;update()}},true);
+
+ /* ---- tick: research, finished wall pieces, the zone rings ---- */
+ function researchers(){const out=[];for(const b of bases)for(const e of b.res)if(e.job==='research'&&!e.dead&&e.facRef&&e.facRef.t==='lab'&&e.facRef.built&&dist(e,e.facRef)<3.2)out.push(e);return out}
+ let last=0,rT=0;
+ function tick(){const dt=S.clock-last;last=S.clock;
+  for(const b of bases)for(const f of b.fac)if(f.seg&&f.built&&f.si==null)addSection(b,f);
+  if(dt>0&&dt<2){const rs=researchers();if(rs.length){const k=R.cur;
+    for(const e of rs){e.status=k?`Researching ${RS[k].n}`:'Waiting for a research topic';if(k)R.prog[k]=(R.prog[k]||0)+dt/DAYLEN*eff(e)*(1+(e.sk.craft||0)*.05)}
+    if(k&&R.prog[k]>=RS[k].pts){R.done.add(k);R.cur=null;log(`Research done: ${RS[k].n}. Unlocked: ${RS[k].d}.`,'#6fd36a');render()}
+    if(st.on&&S.clock>rT){rT=S.clock+1;render()}}}
+  const show=S.mode==='rts';for(const b of bases)ring(b).visible=show
+  for(const[b,{l}]of rings)if(!bases.includes(b)){scene.remove(l);rings.delete(b)}
+  if(S.mode!=='rts'&&st.on)close()}
+
+ const css=document.createElement('style');css.textContent=`#bbar{position:fixed;z-index:9;left:50%;bottom:64px;transform:translateX(-50%);width:min(860px,96vw);background:rgba(18,19,16,.94);border:1px solid #55564c;border-radius:6px;padding:6px 8px;box-shadow:0 6px 24px #000a}#bbar[hidden],#bhint[hidden]{display:none}
+#bbar .bh{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim)}#bbar .bh b{color:#e8e0c8;font:600 15px Oswald,sans-serif}#bbar .sp{flex:1}
+#bbar .bi{display:flex;gap:6px;overflow-x:auto;margin-top:6px;padding-bottom:2px}#bbar .bc{flex:0 0 148px;padding:6px 8px;border:1px solid #44453c;border-radius:4px;cursor:pointer;background:#24251f}
+#bbar .bc:hover{background:#3a3b33}#bbar .bc.on{border-color:var(--you);background:#2e3527}#bbar .bc.lk{opacity:.5}#bbar .bc.dn{opacity:.6;border-color:#4a6a3a}
+#bbar .bc b{display:block;font:600 14px Oswald,sans-serif}#bbar .bc span{display:block;font-size:12px;color:#d8b25a}#bbar .bc small{display:block;font-size:11px;color:var(--dim);line-height:1.25;margin-top:2px}#bbar .bc i{display:block;font-size:11px;color:#9ac8d8;margin-top:3px}
+#bhint{position:fixed;z-index:21;pointer-events:none;background:rgba(18,19,16,.9);border:1px solid #55564c;border-radius:4px;padding:3px 7px;font-size:12px;color:#e8e0c8}#bhint.bad{color:#f0a090}`;document.head.appendChild(css);
+ // the research a building type still needs (conv: as a conversion), or ''
+ function lockOf(t,conv){const it=ITEMS.find(i=>i.k===t);if(!it)return'';const n=locked(it.need)?it.need:conv&&locked(it.convNeed)?it.convNeed:'';return n?RS[n].n:''}
+ return{lockOf,open,close,tick,RS,R,ITEMS,get st(){return st},pick,place:ev=>place(ev||{}),update,researchers}})();

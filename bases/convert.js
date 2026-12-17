@@ -2,12 +2,13 @@
 /* ================= converting houses into base buildings =================
  Any building within reach of one of your HQs can be converted: stand at it and press B.
  A conversion is an ordinary facility in b.fac (so builders, workers and the colony screen treat it
- like any other) with f.conv = the house. It costs half the scrap of a new building, because the
+ like any other) with f.conv = the house. It costs half again a new building's scrap and counts double, because the
  walls and roof are already there. As builders work, the house changes piece by piece: a blacksmith
  grows a brick chimney and a forge under a lean-to, barracks get a rifle rack, cots under camo
  netting and a training yard, and so on. Each house picks its own sides: the props go on the side
  with the most open ground and no door, and the sign goes by the front door. */
 const CONV=(()=>{
+ const CNAME={infirmary:'Hospital'},cn=t=>CNAME[t]||FT[t].n;
  const REACH=55,TYPES=['beds','storage','workshop','blacksmith','barracks','infirmary'];
  const K=KIT(9000,900);
  const WDD=0x5a4230,WD=0x7a5a3a,WDL=0x9a7a52,RUST=0x7c5038,TIN=0x7e7f76,DARK=0x2a2622,STEEL=0x454a46,BLACK=0x1e1e1c,
@@ -15,7 +16,7 @@ const CONV=(()=>{
  // reveal: while a conversion is being built only the first share of its parts is drawn
  let cnt=0,lim=1e9;const box=(...a)=>{if(cnt++<lim)K.box(...a)},cyl=(...a)=>{if(cnt++<lim)K.cyl(...a)},bags=(cx,cz,L,rows,y0,seed)=>{if(cnt++<lim)K.bags(cx,cz,L,rows,y0,seed)};
 
- const baseOf=H=>bases.some(b=>b.hq===H)?null:bases.find(b=>(insideRect(b,H.x,H.z)||dist(b,H)<REACH))||null;
+ const baseOf=H=>bases.some(b=>b.hq===H)?null:bases.find(b=>insideRect(b,H.x,H.z))||null;
  const convOf=H=>{for(const b of bases)for(const f of b.fac)if(f.conv===H)return{b,f};return null};
  const roofOf=H=>{const M=MODELS.find(m=>m.name===H.model)||{},gab=M.roof==='gable';return{top:H.nf*FH,gab,rise:gab?Math.min(2.4,Math.min(H.hw,H.hd)*.5):0}};
  // the house's four sides: the front has an outside door; the annex side has no door and the most open ground
@@ -93,9 +94,9 @@ const CONV=(()=>{
   lim=Math.floor(total*k);run()}
  function draw(){K.begin();K.ground(false);for(const b of bases)for(const f of b.fac)if(f.conv)drawConv(b,f);lim=1e9;K.end()}
 
- function convert(b,H,t){if(convOf(H))return null;if(!FT[t])return null;
+ function convert(b,H,t){if(convOf(H))return null;if(!FT[t])return null;const lk=BUILD.lockOf(t,true);if(lk){log(`Research ${lk} first.`);return null}
   const f={t,conv:H,slot:-1,x:H.x,z:H.z,built:false,prog:0,paid:0,wk:0};b.fac.push(f);H.known=true;facDirty=true;
-  log(`The ${H.model||'building'} at ${b.name} will become a ${FT[t].n}. Builders need ${facCost(f)} scrap there.`,'#6fd36a');return f}
+  log(`The ${H.model||'building'} at ${b.name} will become a ${cn(t)}. Builders need ${facCost(f)} scrap there.`,'#6fd36a');return f}
  function undo(b,f){const i=b.fac.indexOf(f);if(i<0)return;b.fac.splice(i,1);b.stock.scrap+=f.paid;for(const e of COL)if(e.facRef===f)e.facRef=null;recap(b);facDirty=wallDirty=true;
   log(`${FT[f.t].n} conversion at ${b.name} undone. ${Math.round(f.paid)} scrap returned.`)}
 
@@ -104,10 +105,10 @@ const CONV=(()=>{
  EL.style.cssText='position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);width:min(680px,94vw);max-height:90vh;overflow:auto;background:#1a1b18;padding:14px 16px';
  document.body.appendChild(EL);let cur=null;
  function render(){if(!cur)return;const{b,H}=cur,c=convOf(H);let h=`<h2 style="margin:0 0 4px">${H.model||'Building'}</h2><p class="sm">Part of ${b.name}.`;
-  if(c){const f=c.f;h+=` Now the <b>${FT[f.t].n}</b>: ${f.built?'finished':`converting, ${Math.round(f.prog/FT[f.t].work*100)}%, ${Math.round(f.paid)} of ${facCost(f)} scrap in`}.</p>
+  if(c){const f=c.f;h+=` Now the <b>${cn(f.t)}</b>: ${f.built?'finished':`converting, ${Math.round(f.prog/FT[f.t].work*100)}%, ${Math.round(f.paid)} of ${facCost(f)} scrap in`}.</p>
    <p class="sm">${FT[f.t].d}</p><div class="acts"><button class="mini" data-k="undo">Undo the conversion (returns the scrap paid)</button><button class="mini" data-k="close">Close</button></div>`}
-  else{h+=` Converting reuses its walls and roof, so it costs about half of a new building. Builders at ${b.name} do the work.</p><div class="slots" style="margin-top:10px">`;
-   for(const t of TYPES)h+=`<div class="slot b"><b>${FT[t].n}</b>${FT[t].d}<div class="acts"><button class="mini go" data-k="conv:${t}">Convert (${Math.ceil(FT[t].cost*.5)} scrap)</button></div></div>`;
+  else{h+=` A converted house costs half again as much as a new yard building, but counts double. Builders at ${b.name} do the work.</p><div class="slots" style="margin-top:10px">`;
+   for(const t of TYPES)h+=`<div class="slot b"><b>${cn(t)}</b>${FT[t].d}<div class="acts"><button class="mini go" data-k="conv:${t}">Convert (${Math.ceil(FT[t].cost*1.5)} scrap)</button></div></div>`;
    h+=`</div><div class="acts"><button class="mini" data-k="close">Cancel</button></div>`}
   EL.innerHTML=h}
  EL.addEventListener('click',ev=>{const k=ev.target.dataset&&ev.target.dataset.k;if(!k||!cur)return;
