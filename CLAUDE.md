@@ -55,6 +55,17 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
+## Rule 1: placeholders only (decided Dec 17)
+
+**Don't make anything look good. Make it work.** All final art comes later from asset packs and AI-generated models, so every thread builds **simple placeholders**: plain boxes, cylinders or the existing models, flat colours, a text label if that helps. Spend the effort on functionality: it does what it should, with no bugs, no glitches and good performance.
+
+- **No art passes:** no modelling, texturing, lighting or visual polish, no screenshot-tweak loops. One screenshot to prove it works is enough.
+- **Keep it swappable.** Every visual goes through one place, so the later asset pass is a data change, not a rewrite:
+  - give each thing a stable art key (e.g. `'prop.crate'`, `'veh.pickup'`, `'gun.ak'`) and build its look in one function per system;
+  - keep size, pivot (the base, at real-world scale), the attachment points (hand, muzzle, seat, door) and collision as data next to the key, separate from the mesh;
+  - animation states are named (idle, walk, aim…) even if the placeholder just slides or bobs.
+- When the real asset arrives, only the look function and the data for that key change.
+
 ## Rules
 
 - **Performance matters.** The user's browser lagged before.
