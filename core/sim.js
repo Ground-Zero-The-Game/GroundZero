@@ -65,7 +65,14 @@ function player(dt){if(P.order)P.order=null;if(P.sleeping){P.mv=0;return}const f
  P.face=yaw+Math.PI;
  if(lmb&&P.cd<=0&&!anyUI()){
   if(P.ammo<=0){P.cd=.6;let best=null,bd=2.4;for(const e of hQuery(P.x,P.z,3)){if(e.dead||e===P||e.fac==='you'||e.lv!==P.lv)continue;const d=dist(e,P);if(d<bd&&((e.x-P.x)*fx+(e.z-P.z)*fz)>0){bd=d;best=e}}if(best)hurt(best,28,P);else{const wh=rayWall(P.x,P.z,fx,fz,1.7,P.lv,1.2,0);if(wh){const m=MATS[wh.p.mat].melee,d=m>=1?Math.round(m):Math.random()<m?1:0;for(let k=-1;k<=1;k++)damageCell(wh.p,wh.c+k,wh.r,d,-fx,-fz);damageCell(wh.p,wh.c,wh.r+1,d,-fx,-fz);bang(.3)}}return}
-  P.cd=.2;P.ammo--;let best=null,ba=46;for(const e of hQuery(P.x+fx*23,P.z+fz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*fx+dz*fz;if(al<=0||al>ba)continue;if(Math.abs(dx*fz-dz*fx)<.9+al*.025&&e.lv===P.lv){ba=al;best=e}}
-  bang(.9);alertZ(P);const sl=(.1-.7*pitch)/10,sh=shootRay(P.x,P.z,fx,fz,best?ba:44,P.lv,1.5,sl,10);
-  if(sh.pow<=0)tracer(P,{x:P.x+fx*sh.d,z:P.z+fz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(34*sh.pow/10),P)}else tracer(P,{x:P.x+fx*40,z:P.z+fz*40},0xfff0b0)}}
+  P.cd=.2;P.ammo--;
+  // aim at what the crosshair points at: march the camera ray to the first target/ground, then fire from the muzzle toward that point
+  const my=1.5+P.y;let sl=(.1-.7*pitch)/10,afx=fx,afz=fz;
+  if(S.mode==='tps'){cam.updateMatrixWorld();const o=cam.position,cd=cam.getWorldDirection(new THREE.Vector3());let tx=o.x+cd.x*60,ty=o.y+cd.y*60,tz=o.z+cd.z*60;
+   for(let t=2;t<=60;t+=1){const x=o.x+cd.x*t,y=o.y+cd.y*t,z=o.z+cd.z*t;if(y<=0){tx=x;ty=0;tz=z;break}
+    if(t%2===0){let hit=false;for(const e of hQuery(x,z,1.6)){if(e.dead||e===P||e.fac==='you'||e.lv!==P.lv)continue;if(Math.hypot(e.x-x,e.z-z)<.8&&y>(e.y||0)&&y<(e.y||0)+2.1){hit=true;break}}if(hit){tx=x;ty=y;tz=z;break}}}
+   const hx=tx-P.x,hz=tz-P.z,hl=Math.hypot(hx,hz);if(hl>1.2){afx=hx/hl;afz=hz/hl;sl=(ty-my)/hl}}
+  let best=null,ba=46;for(const e of hQuery(P.x+afx*23,P.z+afz*23,26)){if(e.dead||e===P||e.fac==='you')continue;const dx=e.x-P.x,dz=e.z-P.z,al=dx*afx+dz*afz;if(al<=0||al>ba)continue;if(Math.abs(dx*afz-dz*afx)<.9+al*.025&&e.lv===P.lv){ba=al;best=e}}
+  bang(.9);alertZ(P);const sh=shootRay(P.x,P.z,afx,afz,best?ba:44,P.lv,1.5,sl,10);
+  if(sh.pow<=0)tracer(P,{x:P.x+afx*sh.d,z:P.z+afz*sh.d},0xfff0b0);else if(best){tracer(P,best,0xfff0b0);if(Math.random()<.9)hurt(best,Math.round(34*sh.pow/10),P)}else tracer(P,{x:P.x+afx*40,z:P.z+afz*40},0xfff0b0)}}
 
