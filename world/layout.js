@@ -148,14 +148,8 @@ const LAYOUT=(()=>{
  // walking a road: a point and heading every 'step' metres
  const along=(r,step,fn,s0=0,s1=r.len)=>{for(let s=s0+step*.5;s<s1;s+=step){const p=at(r,s);fn(p.x,p.z,p.tx,p.tz,s)}};
 
- /* ---- plants (forest and park trees come from flora.js when it is loaded) ---- */
- const LEAF=[[0x3e5a24,0x4f6a2c,0x5e7430,0x6e8236],[0x46622a,0x56702e,0x66803a,0x7a8a3a],[0x56582a,0x6a6a2a,0x7a7230,0x8a7a34],[0x34502a,0x3e5a2a,0x4a6a30,0x587838],[0x6a4a24,0x7a5a2a,0x8a6a30,0x5a5a28]];
- const tree=(X,Z,sc,o={})=>{if(window.FLORA)return FLORA.tree(X,Z,sc,o);const g=groundY(X,Z),h=R(2.3,3.4)*sc,tw=R(.34,.46)*sc,pine=Math.random()<(o.pine??.25);
-  MID=7;sAdd(STAT,CYL,X,g+h/2-.1,Z,tw,h+.2,tw,0x4a3826);addCol({x:X,z:Z,hw:.25,hd:.25});MID=10;
-  if(pine){for(let j=0;j<4;j++){const rr=(2.3-j*.5)*sc;sAdd(STAT,PINE,X,g+h*.45+j*1.05*sc+.75*sc,Z,rr,1.5*sc,rr,0x2e4a2c,R(0,6))}}
-  else{const pal=pick(LEAF.slice(0,4)),r=R(1.7,2.5)*sc;for(let k=0;k<4;k++){const a=k*1.6,d=k?r*.5:0;sAdd(STAT,BLOB[2+k%4],X+Math.cos(a)*d,g+h+r*.5+R(-.3,.4),Z+Math.sin(a)*d,r*.7,r*.6,r*.7,pal[k%4],R(0,6))}}};
- const bush=(X,Z,r,o={})=>{if(window.FLORA)return FLORA.bush(X,Z,r,o);const pal=pick(LEAF.slice(0,4)),g=groundY(X,Z);MID=10;for(let k=0;k<3;k++){const a=R(0,6.28),d=k?r*.4:0,s2=r*(k?.6:.85);sAdd(STAT,BLOB[2+k],X+Math.cos(a)*d,g+s2*.6,Z+Math.sin(a)*d,s2,s2*.75,s2,pal[k],R(0,6))}};
- const grass=(X,Z,n,o={})=>{if(window.FLORA)return FLORA.grass(X,Z,n,o)};
+ /* ---- plants come from flora.js ---- */
+ const tree=(X,Z,sc,o={})=>FLORA.tree(X,Z,sc,o),bush=(X,Z,r,o={})=>FLORA.bush(X,Z,r,o),grass=(X,Z,n,o={})=>FLORA.grass(X,Z,n,o);
  const rock=(X,Z,s)=>{const g=groundY(X,Z);MID=13;sAdd(STAT,BLOB[2+Math.floor(R(0,4))],X,g+s*.2,Z,s,s*R(.45,.7),s*R(.7,1),pick([0x7a766c,0x6a665e,0x8a8478,0x5e5a52]),R(0,6));if(s>1.2)addCol({x:X,z:Z,hw:s*.6,hd:s*.6})};
 
  /* ---- cars ---- */
@@ -309,5 +303,5 @@ const LAYOUT=(()=>{
   for(let i=0;i<260;i++){const x=R(-HALF+5,HALF-5),z=R(-HALF+5,HALF-5);if(TER.inTown(x,z,-2)||TER.roadW(x,z)>.05||TER.inField(x,z)||solid(x,z,.8)||houseAt(x,z))continue;
    const t=Math.random();if(t<.4)bush(x,z,R(.5,1.1));else if(t<.55)rock(x,z,R(.5,1.8));else grass(x,z,1,{tall:true})}
   for(const f of TER.fields)for(let i=0;i<10;i++){const t=Math.random(),sd=Math.floor(R(0,4)),x=sd===0?f.x0-1.5:sd===1?f.x1+1.5:f.x0+(f.x1-f.x0)*t,z=sd===2?f.z0-1.5:sd===3?f.z1+1.5:f.z0+(f.z1-f.z0)*t;if(!solid(x,z,.8)&&TER.roadW(x,z)<.1)bush(x,z,R(.6,1.1))}
-  MID=0;LAYOUT.trees=nt}
+  FLORA.finish();MID=0;LAYOUT.trees=nt}
  return{townPlan,dressLand,lots,bldgs,props,roads,near,at,trees:0}})();

@@ -30,7 +30,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 |---|---|---|
 | Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
 | Characters | `characters/` | People and zombies (`people.js` poses them on the GPU and picks outfits; `voxman.js` is the retired voxel builder), animation, customization, squad loadouts |
-| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting), navigation (`nav.js`) |
+| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` low-poly trees, bushes, grass and crops, instanced, with wind), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
