@@ -59,7 +59,7 @@ function baseBlock(e){e.blk=null;for(const b of bases){const r=b.rect;if(!r||e.x
 function yardSpots(b){const r=b.rect,H=b.hq,out=[],g=b.secs[b.gate],gx=(g.x0+g.x1)/2,gz=(g.z0+g.z1)/2,hx=H?H.x:b.x,hz=H?H.z:b.z;
  const road=(x,z)=>{const vx=hx-gx,vz=hz-gz,L2=vx*vx+vz*vz||1,t=clamp(((x-gx)*vx+(z-gz)*vz)/L2,0,1);return Math.hypot(x-gx-vx*t,z-gz-vz*t)<4.2};
  for(let x=r.x0+3.4;x<=r.x1-3.4;x+=5.2)for(let z=r.z0+3.4;z<=r.z1-3.4;z+=5.2){
-  if(H&&Math.abs(x-H.x)<H.hw+3.6&&Math.abs(z-H.z)<H.hd+3.6)continue;if(road(x,z)||solid(x,z,2.4))continue;
+  if(H&&Math.abs(x-H.x)<H.hw+3.6&&Math.abs(z-H.z)<H.hd+3.6)continue;if(road(x,z)||solid(x,z,2.4)||TER.wet(x,z)||TER.rough(x,z,2.5)>.8)continue;
   out.push({x,z,d:Math.hypot(x-hx,z-hz)})}
  return out.sort((p,q)=>p.d-q.d)}
 // turn a yard building's front toward the HQ, square to the compound
@@ -69,7 +69,7 @@ function faceHQ(b,x,z){const dx=b.x-x,dz=b.z-z;return Math.abs(dx)>Math.abs(dz)?
 let wallT=0;
 function drawBases(){const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw()}}
 function buildBase(b){layout(b);if(!b.wall||b.wall.length!==wallN(b))b.wall=Array(wallN(b)).fill(wallMax(b));recap(b);FORT.harden(b);wallDirty=facDirty=true}
-function newBase(x,z,hq){const H=hq||hqNear(x,z,35);if(H){x=H.x;z=H.z}
+function newBase(x,z,hq){const H=hq||hqNear(x,z,60);if(H){x=H.x;z=H.z}
  const b={id:bid++,name:BNAMES[bases.length]||'Outpost '+(bases.length+1),x,z,hq:H,lvl:1,stock:Z(),tgt:Z(),man:Z(),auto:{food:true,water:true,scrap:true,ammo:true,meds:true},lock:{food:false,water:false,scrap:false,ammo:false,meds:false},
  reserved:Z(),inbound:Z(),rate:Z(),prev:Z(),fac:[],pri:1,scavPri:'any',recipe:'ammo',morale:60,deaths:0,alerts:[],siege:0,medUse:0,res:[]};bases.push(b);if(H)H.known=true;buildBase(b);return b}
 const clearSpot=(x,z)=>!solid(x,z,4)&&[0,1,2,3,4,5,6,7].filter(i=>solid(x+Math.cos(i*.785)*7,z+Math.sin(i*.785)*7,1)).length<=3;

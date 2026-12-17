@@ -6,7 +6,8 @@
  height and missing pieces follow its health. Everything shares two instanced meshes. */
 const FORT=(()=>{
  const MAXB=14000,MAXC=600,IB=instanced(BOX,MAXB,true),IC=instanced(CYL,MAXC,true);
- const D=new THREE.Object3D(),MF=new THREE.Matrix4(),MP=new THREE.Matrix4();let nb=0,nc=0;
+ const D=new THREE.Object3D(),MF=new THREE.Matrix4(),MP=new THREE.Matrix4();let nb=0,nc=0,GR=false;
+ const lift=()=>{if(GR)MP.elements[13]+=groundY(MP.elements[12],MP.elements[14])};
  const WDD=0x5a4230,WD=0x7a5a3a,WDL=0x9a7a52,RUST=0x7c5038,TIN=0x7e7f76,DARK=0x2a2622,STEEL=0x454a46,CONC=0xa8a296,BLOCK=0x9a968c,
   BAGS=[0xb09a70,0xa08a62,0xbca67a,0x988258],SHEETS=[0x7c5038,0x7e7f76,0x5e3c2a,0x4f6a66,0x8a7a5a,0x6e706a],GREEN=0x3f6a3a,HESCO=[0xb4a27a,0xae9c74,0xb9a780];
  const hs=(a,k)=>{const s=Math.sin(a*12.9898+k*78.233)*43758.5453;return s-Math.floor(s)};
@@ -14,9 +15,9 @@ const FORT=(()=>{
  const frame=(x,z,a,y=0)=>{MF.makeRotationY(a);MF.setPosition(x,y,z)};
  const yawOut=(nx,nz)=>Math.atan2(nx,nz);
  function box(x,y,z,w,h,d,c,rx=0,ry=0,rz=0){if(nb>=MAXB||h<=0)return;D.position.set(x,y+h/2,z);D.rotation.set(rx,ry,rz);D.scale.set(w,h,d);D.updateMatrix();
-  MP.multiplyMatrices(MF,D.matrix);IB.setMatrixAt(nb,MP);IB.setColorAt(nb,ccol(c));nb++}
+  MP.multiplyMatrices(MF,D.matrix);lift();IB.setMatrixAt(nb,MP);IB.setColorAt(nb,ccol(c));nb++}
  function cyl(x,y,z,r,h,c,rx=0,rz=0){if(nc>=MAXC)return;D.position.set(x,y,z);D.rotation.set(rx,0,rz);D.scale.set(r*2,h,r*2);D.updateMatrix();
-  MP.multiplyMatrices(MF,D.matrix);IC.setMatrixAt(nc,MP);IC.setColorAt(nc,ccol(c));nc++}
+  MP.multiplyMatrices(MF,D.matrix);lift();IC.setMatrixAt(nc,MP);IC.setColorAt(nc,ccol(c));nc++}
  // a sandbag wall along local x, centred on (cx,cz), rows of bags in running bond
  function bags(cx,cz,L,rows,y0=0,seed=0){const bw=.56,n=Math.max(1,Math.round(L/bw)),w=L/n;
   for(let r=0;r<rows;r++){const off=r%2?w/2:0,m=n-(r%2?1:0);for(let i=0;i<m;i++){const k=seed+r*31+i;
@@ -81,6 +82,6 @@ const FORT=(()=>{
 
  let last=0;
  function draw(){const now=performance.now();nb=nc=0;
-  for(const b of bases){if(!b.secs)continue;hq(b);b.secs.forEach((s,i)=>section(b,s,i))}
+  for(const b of bases){if(!b.secs)continue;GR=false;hq(b);GR=true;b.secs.forEach((s,i)=>section(b,s,i))}GR=false;
   IB.count=nb;IC.count=nc;for(const I of[IB,IC]){I.instanceMatrix.needsUpdate=true;if(I.instanceColor)I.instanceColor.needsUpdate=true}last=now}
  return{draw,harden,get parts(){return nb+nc}}})();
