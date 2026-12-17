@@ -105,3 +105,8 @@ When a feature needs another thread's folder, add a small hook in your own code 
 **Bases**
 - A base is a claimed building (HQ) fortified to its own shape, inside a tiered compound wall; nearby houses can be converted (B). Yard buildings are still small and toy-like, costs are still scrap (waiting on E1 materials), and your people walk through walls (gates need `nav.js`).
 - Hooks for other threads: `wallPt(b,i)` gives the repair spot for wall section i (`economy/colony.js` still uses the old circle angle); `BLD.spot(b,f,e)` gives a work spot in front of a yard building.
+
+## Core files added (Dec 17)
+- `core/fpgun.js`: first-person rifle viewmodel and aim-down-sights (RMB). First-person shots start at the camera and follow the crosshair (`core/sim.js`, `player()`). `SET.fp` is the default view; V toggles.
+- `core/housemenu.js`: RTS building menu. Quick right-click = default order; hold = option list (loot, barricade, base/HQ, garrison; combat options only while hostiles are inside). `door.barr` / `win.barr` slow zombie breaking 5x.
+- Settings (`SET`): `autoView` (bird's-eye inside buildings), `fp`, `fcol` (colony colour; `applyFacColour()` in `core/input.js`).

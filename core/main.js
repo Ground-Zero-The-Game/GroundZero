@@ -6,7 +6,7 @@ const haulLines=new THREE.LineSegments(haulGeo,new THREE.LineBasicMaterial({vert
 function camUpdate(dt){
  if(S.mode==='tps'){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   if(S.fp){cam.position.set(P.x+fx*.3,1.7+P.y,P.z+fz*.3);cam.lookAt(P.x+fx*10,1.7+P.y-pitch*10,P.z+fz*10)}
-  else{const inB=P.lv>0||houseAt(P.x,P.z);S.inT=(S.inT||0)+((inB?1:0)-(S.inT||0))*Math.min(1,dt*5);const u=S.inT;
+  else{const inB=SET.autoView&&(P.lv>0||houseAt(P.x,P.z));S.inT=(S.inT||0)+((inB?1:0)-(S.inT||0))*Math.min(1,dt*5);const u=S.inT;
    let k=6.8;if(u<.5)while(k>1.5&&solid(P.x-fx*k+rx*1.2,P.z-fz*k+rz*1.2))k-=.5;
    const ox=P.x-fx*k+rx*1.2,oz=P.z-fz*k+rz*1.2,oy=2.9+pitch*4,ix=P.x-fx*4.5,iz=P.z-fz*4.5,iy=10.5+pitch*3;
    cam.position.set(ox+(ix-ox)*u,P.y+oy+(iy-oy)*u,oz+(iz-oz)*u);
@@ -61,7 +61,7 @@ function hud(dt){fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN;fpsN=0;fpsT=0}
  crewBar();
  mmT-=.25;if(mmT<=0&&SET.minimap){mmT=.5;const k=300/(HALF*2);mm.drawImage(mmBg,0,0);for(const B of houses){const any=B.rooms.some(s=>siteLeft(s)>=.5);mm.fillStyle=!B.known?'#4a4942':any?(!SITE[B.kind]?'#7d6f52':'#'+SITE[B.kind].col.toString(16).padStart(6,'0')):'#34342f';mm.fillRect((B.x-B.hw+HALF)*k,(B.z-B.hd+HALF)*k,B.hw*2*k,B.hd*2*k)}
   for(const b of bases){mm.fillStyle='#6fd36a';mm.fillRect((b.x+HALF)*k-5,(b.z+HALF)*k-5,10,10)}
-  for(const e of ents){if(e.dead)continue;mm.fillStyle=e.zed?'#9b3a30':e.fac==='you'?(e.task&&e.task.k==='haul'?RI[e.task.r].css:'#8ff07f'):FAC[e.fac].css;mm.fillRect((e.x+HALF)*k-1,(e.z+HALF)*k-1,e.zed?2:3,e.zed?2:3)}
+  for(const e of ents){if(e.dead)continue;mm.fillStyle=e.zed?'#9b3a30':e.fac==='you'?(e.task&&e.task.k==='haul'?RI[e.task.r].css:FAC.you.css):FAC[e.fac].css;mm.fillRect((e.x+HALF)*k-1,(e.z+HALF)*k-1,e.zed?2:3,e.zed?2:3)}
   mm.fillStyle='#fff';mm.beginPath();mm.arc((P.x+HALF)*k,(P.z+HALF)*k,3.5,0,7);mm.fill();
   mm.strokeStyle='#fff';if(S.mode==='rts'){const w=RC.h*1.2*k,h=RC.h*.9*k;mm.strokeRect((RC.x+HALF)*k-w/2,(RC.z+HALF)*k-h/2,w,h)}else{mm.beginPath();mm.moveTo((P.x+HALF)*k,(P.z+HALF)*k);mm.lineTo((P.x-Math.sin(yaw)*20+HALF)*k,(P.z-Math.cos(yaw)*20+HALF)*k);mm.stroke()}}}
 function crewBar(){const c=crew();htm('crew',c.map(e=>`<button data-c="${e.id}" class="${e===P?'on':''}"><b>${e===P&&e.name==='You'?'You':first(e)}${e.team?' · '+cap1(e.team):''}</b><span class="bar"><i style="width:${clamp(e.hp/e.max*100,0,100)}%;background:${ncol(e.hp/e.max*100)}"></i></span><small>${e===P?`${e.ammo} ammo${P.ammo<=0?' · melee':''}`:e.order&&e.order.t==='loot'?'Looting':e.status||JOBS[e.job]}</small></button>`).join(''))}
@@ -105,6 +105,7 @@ $('late').addEventListener('click',()=>{lateGame();begin()});
 addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(SET.post&&POST.ok)POST.size();redraw()});
 let last=performance.now();
 function step(dt){if(S.menu||S.pausedU||S.talk||!$('menu').hidden)return;const total=dt*S.speed,n=Math.max(1,Math.ceil(total/.05-1e-9));for(let i=0;i<n;i++)update(total/n)}
+S.fp=SET.fp;applyFacColour();
 function frame(dt){step(dt);hmTick();camUpdate(dt);fpgunUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
 function loop(now){RUN.raf=0;const go=wantLoop();if(!go&&!RUN.need){RUN.prev=0;RUN.lastDraw=0;return}
  if(go)RUN.raf=requestAnimationFrame(loop);

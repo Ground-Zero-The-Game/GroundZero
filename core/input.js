@@ -18,7 +18,7 @@ addEventListener('keydown',ev=>{if(S.menu||ev.target===cmdi)return;
  if(S.talk)return;
  if(ev.code==='KeyG'){cycleCrew();return}
  if(ev.code==='Tab'){toggleMode();return}
- if(S.mode==='tps'){if(ev.code==='KeyF')throwGren();if(ev.code==='KeyE')interact();if(ev.code==='KeyB')foundBase();if(ev.code==='KeyV')S.fp=!S.fp;if(ev.code==='KeyT')rally()}
+ if(S.mode==='tps'){if(ev.code==='KeyF')throwGren();if(ev.code==='KeyE')interact();if(ev.code==='KeyB')foundBase();if(ev.code==='KeyV'){S.fp=!S.fp;SET.fp=S.fp;saveSet()}if(ev.code==='KeyT')rally()}
  else{if(ev.code==='KeyQ'){sel.forEach(e=>e.sel=false);sel=COL.slice();sel.forEach(e=>e.sel=true)}
   if(ev.code==='KeyF')sel.forEach(e=>{if(e!==P){clearFor(e);e.job='follow'}});if(ev.code==='KeyH')sel.forEach(e=>e.order={t:'hold',x:e.x,z:e.z,lv:e.lv});
   if(ev.code==='KeyJ')sel.forEach(e=>{if(e!==P)e.order=null});
@@ -31,16 +31,20 @@ const bName=B=>B.kind==='house'||B.kind==='apartment'?B.model:BK[B.kind].n;
 const nearestBase=()=>bases.length?bases.slice().sort((a,b)=>dist(a,P)-dist(b,P))[0]:null;
 const crew=()=>COL.filter(e=>e.crew||e===P).sort((a,b)=>a.id-b.id);
 function cycleCrew(){const c=crew();if(c.length<2)return log('Your crew is just you. Mark people as crew in the ledger, or with K in the command view.');const n=c[(c.indexOf(P)+1)%c.length];possess(n);log(`You are now ${n.name}.`,'#6fd36a')}
-function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z+10;P.order={t:'hold',x:P.x,z:P.z,lv:P.lv};unlock()}
+function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z;S.viewL=P.lv||0;P.order={t:'hold',x:P.x,z:P.z,lv:P.lv};unlock()}
  else{S.mode='tps';P.order=null;sel.forEach(e=>e.sel=false);sel=[]}}
 function toggleMenu(){const m=$('menu');m.hidden=!m.hidden;if(!m.hidden){unlock();renderSets()}else resume()}
 $('resume').addEventListener('click',()=>{$('menu').hidden=true;resume()});
+const FCOLS=[0x6fd36a,0x3fc7c0,0x9a6fe0,0xe06fb0,0xe0d24a,0xe8e8e8];
+function applyFacColour(){FAC.you.col=SET.fcol;FAC.you.css='#'+SET.fcol.toString(16).padStart(6,'0');for(const e of ents)if(e.fac==='you')e.col=SET.fcol}
 const QN={auto:'Auto',low:'Low',med:'Medium',high:'High'};
-function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies'};
+function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies',autoView:'Bird’s-eye view inside buildings (third person)'};
  const fps=Math.round(1000/Math.max(1,RUN.ft));
- $('sets').innerHTML=`<button class="mini on" data-q="1">Quality: ${QN[SET.q]||'Auto'}${SET.q==='auto'?' ('+QN[RUN.pre]+')':''}</button><button class="mini on" data-cap="1">Frame cap: ${SET.cap?SET.cap+' fps':'off'}</button>`+
+ $('sets').innerHTML=`<button class="mini on" data-q="1">Quality: ${QN[SET.q]||'Auto'}${SET.q==='auto'?' ('+QN[RUN.pre]+')':''}</button><button class="mini on" data-cap="1">Frame cap: ${SET.cap?SET.cap+' fps':'off'}</button><button class="mini on" data-fp="1">Start in: ${SET.fp?'First person':'Third person'} (V)</button><span class="sm" style="align-self:center">Colony colour:</span>`+FCOLS.map(c=>`<button class="mini ${SET.fcol===c?'on':''}" data-fc="${c}" style="border-left:14px solid #${c.toString(16).padStart(6,'0')}">${SET.fcol===c?'●':'○'}</button>`).join('')+
   Object.keys(L).map(k=>`<button class="mini ${SET[k]?'on':''}" data-set="${k}">${L[k]}: ${SET[k]?'on':'off'}</button>`).join('')+`<span class="sm" style="align-self:center">About ${fps} fps at ${Math.round(RUN.scale*100)}% resolution. Auto lowers the resolution by itself when frames run long.</span>`}
 $('sets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
+ if(b.dataset.fp){SET.fp=!SET.fp;S.fp=SET.fp;saveSet();renderSets();return}
+ if(b.dataset.fc){SET.fcol=+b.dataset.fc;saveSet();applyFacColour();renderSets();return}
  if(b.dataset.q){const o=['auto','low','med','high'];SET.q=o[(o.indexOf(SET.q)+1)%o.length];if(SET.q==='auto')RUN.pre='med';RUN.scale=1;RUN.bad=9;saveSet();applyQuality();renderSets();return}
  if(b.dataset.cap){const o=[60,30,0];SET.cap=o[(o.indexOf(SET.cap)+1)%o.length];saveSet();renderSets();return}
  const k=b.dataset.set;if(!k)return;SET[k]=!SET[k];saveSet();if(k==='shadows')applyQuality();renderSets()});

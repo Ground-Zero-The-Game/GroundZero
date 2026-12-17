@@ -42,11 +42,11 @@ This is the master list. It stays whether or not a thread exists for each sectio
 
 | # | Task | Size |
 |---|---|---|
-| F1 | Crosshair accuracy: bullets go where the crosshair points | S |
-| F2 | First-person camera option | M |
-| F3 | Automatic bird's-eye view inside buildings, on by default, toggled in settings | S |
-| F4 | Tab into RTS puts the camera above the last controlled character | S |
-| F5 | Settings page: faction colour and camera options | S |
+| F1 | Crosshair accuracy: bullets go where the crosshair points | S · done |
+| F2 | First-person camera option | M · done |
+| F3 | Automatic bird's-eye view inside buildings, on by default, toggled in settings | S · done |
+| F4 | Tab into RTS puts the camera above the last controlled character | S · done |
+| F5 | Settings page: faction colour and camera options | S · done |
 
 ## World (`world/`): about $250–700
 
