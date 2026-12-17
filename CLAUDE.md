@@ -33,6 +33,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` trees, bushes, grass and crops, instanced, with wind; `props.js` Quaternius street furniture and vehicles, instanced), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
+| Animations | `anim/` | Clip library, retargeting onto the Polyart skeleton, blending, movement states for people, zombies and animals |
 | Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
 | Gear | `gear/` | Worn gear: vests, helmets, packs, pouches, clothing layers on the Polyart bodies |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
@@ -53,6 +54,17 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Global state | `S` | Clock, mode (`tps` or `rts`), speed. |
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
+
+## Rule 1: placeholders only (decided Dec 17)
+
+**Don't make anything look good. Make it work.** All final art comes later from asset packs and AI-generated models, so every thread builds **simple placeholders**: plain boxes, cylinders or the existing models, flat colours, a text label if that helps. Spend the effort on functionality: it does what it should, with no bugs, no glitches and good performance.
+
+- **No art passes:** no modelling, texturing, lighting or visual polish, no screenshot-tweak loops. One screenshot to prove it works is enough.
+- **Keep it swappable.** Every visual goes through one place, so the later asset pass is a data change, not a rewrite:
+  - give each thing a stable art key (e.g. `'prop.crate'`, `'veh.pickup'`, `'gun.ak'`) and build its look in one function per system;
+  - keep size, pivot (the base, at real-world scale), the attachment points (hand, muzzle, seat, door) and collision as data next to the key, separate from the mesh;
+  - animation states are named (idle, walk, aim…) even if the placeholder just slides or bobs.
+- When the real asset arrives, only the look function and the data for that key change.
 
 ## Rules
 

@@ -15,7 +15,7 @@ Object.assign(WEAP,{
  LOOT:[['pistol',5],['revolver',3],['sawedoff',3],['shotgun',2.5],['smg',2],['pistol2',2],['ak',1.5],['ar',1.2],['bullpup',1],['smg2',1],['sniper',.4]],
  _pick(tab){let t=0;for(const x of tab)t+=x[1];let r=Math.random()*t;for(const x of tab){if((r-=x[1])<0)return x[0]}return tab[0][0]},
  _roll(id,scope,sil){const d=this.get(id),att=[];if(d.slots.includes('scope')&&Math.random()<scope)att.push(['scope1','scope1','scope2'][(Math.random()*3)|0]);
-  if(d.slots.includes('muzzle')&&Math.random()<sil)att.push('sil');return att},
+  if(d.slots.includes('muzzle')&&Math.random()<sil)att.push(this.ATT_MUZZLE[(Math.random()*this.ATT_MUZZLE.length)|0]);return att},
  // Assign (once) a gun and attachments to an NPC from its archetype. Until the look exists (first draw) a stable id-based pick is used.
  loadout(e){const arch=e.lk&&e.lk.arch,L=arch&&this.LOADOUT[arch];
   if(!L){const id=this.POOL[((e.id|0))%this.POOL.length];return {gun:id,att:[]}}

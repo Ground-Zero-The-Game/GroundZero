@@ -1,23 +1,28 @@
 'use strict';
 /* ================= bases =================
- A base starts from a real building you claim as its HQ. The HQ is fortified around its own doors,
- windows and roof (fort.js). Around it is a rectangular compound: the HQ's footprint plus a yard that
- grows with the base level, cut back where it would run into a neighbouring building. Its wall is a
- run of sections with health (b.wall[i]) that you build tier by tier (b.wb[i], takeover.js); zombies must
- break a built section to get in, while your people pass. Yard buildings (FT, buildings.js) stand in the compound. */
+ A base starts from a real building you claim as its HQ (takeover.js: barricade, then set up an outpost).
+ The HQ is fortified around its own doors, windows and roof (fort.js). Around it is a round build zone
+ (zoneR) that grows with the base level: everything you build goes inside it (builder.js).
+ Nothing is built for you: walls, gates and towers are pieces you place. A placed wall or gate is a
+ b.fac entry with f.seg (builders put it up like any building); once built it becomes a wall section:
+ b.secs[i] (its ends), b.wall[i] (health), b.wb[i] (tier). Zombies must break a section to get in;
+ your people pass. */
 const bases=[];let bid=0;
-const TIER=['','Wooden palisade','Scrap-metal wall','Cinder-block wall','HESCO barrier','Concrete T-wall'];
-const YARD=b=>8+3*b.lvl;                       // yard depth around the HQ, in metres
+const TIER=['','Wooden palisade','Scrap-metal wall','Cinder-block wall','HESCO barrier','Concrete T-wall','Sandbags'];
 const SEC=4;                                   // wall section length
-// "radius" of the base for inside/near checks elsewhere: the compound's larger half-size
-const brad=b=>b.rect?Math.max(b.rect.x1-b.rect.x0,b.rect.z1-b.rect.z0)/2:9+b.lvl*2;
-const wallN=b=>b.secs?b.secs.length:10;
+const zoneR=b=>30+4.5*(b.lvl-1);               // build zone radius: 30 m at level 1, 70 m at level 10
+// "radius" of the base proper (deposit, guard, siege checks elsewhere): the HQ plus a short yard
+const brad=b=>b.hq?Math.max(b.hq.hw,b.hq.hd)+9:12;
+const wallN=b=>b.secs?b.secs.length:0;
 // a finished blacksmith forges reinforcements: +30% wall health
-const wallMax=b=>Math.round((60+40*b.lvl)*(nBuilt(b,'blacksmith')?1.3:1));
-const insideRect=(b,x,z,m=0)=>b.rect&&x>b.rect.x0-m&&x<b.rect.x1+m&&z>b.rect.z0-m&&z<b.rect.z1+m;
-// yard slots grow with the walls; converted buildings take no yard slot
-const slotsOf=b=>2+b.lvl*2+b.fac.filter(f=>f.conv).length;
-const nBuilt=(b,t)=>{let n=0;for(const f of b.fac)if(f.t===t&&f.built)n++;return n};
+const wallMax=b=>Math.round((60+40*Math.min(b.lvl,5))*(nBuilt(b,'blacksmith')?1.3:1));
+// inside the build zone (kept under its old name: other threads call it)
+const insideRect=(b,x,z,m=0)=>!!b.secs&&Math.hypot(x-b.x,z-b.z)<zoneR(b)+m;
+const isPiece=f=>!!f.seg;
+const nBuildings=b=>b.fac.filter(f=>!f.seg).length;
+// building slots grow with the level; converted buildings and wall pieces take no slot
+const slotsOf=b=>4+b.lvl*2+b.fac.filter(f=>f.conv).length;
+const nBuilt=(b,t)=>{let n=0;for(const f of b.fac)if(f.t===t&&f.built)n+=f.conv?2:1;return n};   // a converted building counts double
 const bedsOf=b=>3+6*nBuilt(b,'beds')+10*nBuilt(b,'barracks');
 function recap(b){const s=nBuilt(b,'storage');b.cap={food:60+s*80,water:60+s*80,scrap:60+s*80,ammo:300+s*800,meds:60+s*80};b.tower=nBuilt(b,'tower')>0;wallDirty=true}
 const residents=b=>COL.filter(e=>e.home===b);
@@ -27,43 +32,33 @@ const recruitCap=()=>4+totalBeds();
 function baseAt(e){const h=e.home;if(h&&h.cap&&insideRect(h,e.x,e.z))return h;for(const b of bases)if(insideRect(b,e.x,e.z))return b;return null}
 let wallDirty=true,facDirty=true;
 
-/* ---- layout: compound rectangle and wall sections ---- */
+/* ---- layout: the build zone, and wall sections from built pieces ---- */
 // the building to claim at (x,z): the one you stand in, or the nearest within reach
 function hqNear(x,z,reach){const h=houseAt(x,z);if(h)return h;let best=null,bd=reach;
  for(const H of houses){if(bases.some(b=>b.hq===H))continue;const d=Math.hypot(Math.max(0,Math.abs(x-H.x)-H.hw),Math.max(0,Math.abs(z-H.z)-H.hd));if(d<bd){bd=d;best=H}}return best}
-function layout(b){const H=b.hq,m=YARD(b),c=H?{x0:H.x-H.hw,x1:H.x+H.hw,z0:H.z-H.hd,z1:H.z+H.hd}:{x0:b.x-3,x1:b.x+3,z0:b.z-3,z1:b.z+3};
- const r={x0:c.x0-m,x1:c.x1+m,z0:c.z0-m,z1:c.z1+m},MIN=4.5;
- // pull a side in to clear each neighbouring building or compound it would cut through
- const obst=houses.filter(o=>o!==H).map(o=>({x0:o.x-o.hw,x1:o.x+o.hw,z0:o.z-o.hd,z1:o.z+o.hd})).concat(bases.filter(o=>o!==b&&o.rect).map(o=>o.rect));
- for(const o of obst){if(o.x1<r.x0-1||o.x0>r.x1+1||o.z1<r.z0-1||o.z0>r.z1+1)continue;
-  const opts=[];if(o.x0-1.5>=c.x1+MIN)opts.push(['x1',o.x0-1.5]);if(o.x1+1.5<=c.x0-MIN)opts.push(['x0',o.x1+1.5]);
-  if(o.z0-1.5>=c.z1+MIN)opts.push(['z1',o.z0-1.5]);if(o.z1+1.5<=c.z0-MIN)opts.push(['z0',o.z1+1.5]);
-  if(!opts.length)continue;opts.sort((p,q)=>Math.abs(r[p[0]]-p[1])-Math.abs(r[q[0]]-q[1]));r[opts[0][0]]=opts[0][1]}
- const L=HALF-3;r.x0=Math.max(r.x0,-L);r.x1=Math.min(r.x1,L);r.z0=Math.max(r.z0,-L);r.z1=Math.min(r.z1,L);b.rect=r;
- // sections, walked so that each one's outward side is on its left: north (x1→x0), west, south, east
- const sides=[[r.x1,r.z0,r.x0,r.z0],[r.x0,r.z0,r.x0,r.z1],[r.x0,r.z1,r.x1,r.z1],[r.x1,r.z1,r.x1,r.z0]];b.secs=[];
- for(const[ax,az,bx,bz]of sides){const len=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(len/SEC));
-  for(let i=0;i<n;i++)b.secs.push({x0:ax+(bx-ax)*i/n,z0:az+(bz-az)*i/n,x1:ax+(bx-ax)*(i+1)/n,z1:az+(bz-az)*(i+1)/n})}
- // the gate: the section in front of the HQ's main door (or the one nearest the street side)
- const dr=H&&doors.find(d=>d.B===H&&d.ext&&d.lv===0);const g=dr?{x:dr.x+(dr.horiz?0:Math.sign(dr.x-H.x))*30,z:dr.z+(dr.horiz?Math.sign(dr.z-H.z):0)*30}:{x:b.x,z:r.z1+30};
- let gi=0,gd=1e9;b.secs.forEach((s,i)=>{const d=Math.hypot((s.x0+s.x1)/2-g.x,(s.z0+s.z1)/2-g.z);if(d<gd){gd=d;gi=i}});b.gate=gi;b.secs[gi].gate=true}
+function layout(b){const R=zoneR(b);b.rect={x0:b.x-R,x1:b.x+R,z0:b.z-R,z1:b.z+R};if(!b.secs){b.secs=[];b.wb=[]}if(!b.wall||b.wall.length!==b.secs.length)b.wall=b.secs.map(()=>wallMax(b))}
+// a finished wall or gate piece becomes a wall section
+function addSection(b,f){f.si=b.secs.length;b.secs.push({x0:f.seg.x0,z0:f.seg.z0,x1:f.seg.x1,z1:f.seg.z1,h:f.seg.h,th:f.seg.th,gate:f.t==='gate'});b.wall.push(wallMax(b));b.wb.push(f.tier||1);wallDirty=true}
 // index of the wall section nearest (x,z)
-function segOf(b,x,z){let bi=0,bd=1e9;b.secs.forEach((s,i)=>{const d=Math.hypot((s.x0+s.x1)/2-x,(s.z0+s.z1)/2-z);if(d<bd){bd=d;bi=i}});return bi}
-// a point just inside wall section i, for repairers (hook for colony.js)
-function wallPt(b,i){const s=b.secs[i],mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2,dx=b.x-mx,dz=b.z-mz,d=Math.hypot(dx,dz)||1;return{x:mx+dx/d*1.2,z:mz+dz/d*1.2}}
-// zombies stop at a standing wall section; they stand outside it and batter it (sets e.blk for ai.js)
-function baseBlock(e){e.blk=null;for(const b of bases){const r=b.rect;if(!r||e.x<r.x0-1||e.x>r.x1+1||e.z<r.z0-1||e.z>r.z1+1)continue;
-  const dW=e.x-r.x0,dE=r.x1-e.x,dN=e.z-r.z0,dS=r.z1-e.z,m=Math.min(dW,dE,dN,dS);if(m>1.4)continue;
-  const i=segOf(b,e.x,e.z);if(!b.wb||!b.wb[i]||b.wall[i]<=0)continue;
-  if(m===dW)e.x=r.x0-.6;else if(m===dE)e.x=r.x1+.6;else if(m===dN)e.z=r.z0-.6;else e.z=r.z1+.6;e.blk={b,i}}}
+function segOf(b,x,z){let bi=0,bd=1e9;b.secs.forEach((s,i)=>{const d=segD(s,x,z).d;if(d<bd){bd=d;bi=i}});return bi}
+// distance from (x,z) to a section, and which side of it the point is on
+function segD(s,x,z){const vx=s.x1-s.x0,vz=s.z1-s.z0,L2=vx*vx+vz*vz||1,t=clamp(((x-s.x0)*vx+(z-s.z0)*vz)/L2,0,1),px=s.x0+vx*t,pz=s.z0+vz*t;
+ return{d:Math.hypot(x-px,z-pz),px,pz,side:Math.sign(vx*(z-s.z0)-vz*(x-s.x0))||1,nx:-vz/Math.sqrt(L2),nz:vx/Math.sqrt(L2)}}
+// a point beside wall section i on the HQ's side, for repairers (hook for colony.js)
+function wallPt(b,i){const s=b.secs[i],q=segD(s,b.x,b.z),k=q.side*1.2;return{x:(s.x0+s.x1)/2+q.nx*k,z:(s.z0+s.z1)/2+q.nz*k}}
+// zombies stop at a standing wall section; they stand on their side of it and batter it (sets e.blk for ai.js)
+function baseBlock(e){e.blk=null;for(const b of bases){if(!b.secs||!b.secs.length||Math.abs(e.x-b.x)>zoneR(b)+3||Math.abs(e.z-b.z)>zoneR(b)+3)continue;
+  for(let i=0;i<b.secs.length;i++){if(!b.wb[i]||b.wall[i]<=0)continue;const s=b.secs[i],q=segD(s,e.x,e.z);if(q.d>.7)continue;
+   const sd=e.pside&&e.pside.i===i&&e.pside.b===b?e.pside.s:q.side;e.x=q.px+q.nx*sd*.7;e.z=q.pz+q.nz*sd*.7;e.blk={b,i};return}
+  // remember which side of the nearest section it is on, so it can't be pushed through
+  if(b.secs.length){const i=segOf(b,e.x,e.z),q=segD(b.secs[i],e.x,e.z);if(q.d<2.5)e.pside={b,i,s:q.side};else e.pside=null}}}
 
-/* ---- yard building spots: a grid over the yard, clear of the HQ, the walls and the gate road ---- */
-function yardSpots(b){const r=b.rect,H=b.hq,out=[],g=b.secs[b.gate],gx=(g.x0+g.x1)/2,gz=(g.z0+g.z1)/2,hx=H?H.x:b.x,hz=H?H.z:b.z;
- const road=(x,z)=>{const vx=hx-gx,vz=hz-gz,L2=vx*vx+vz*vz||1,t=clamp(((x-gx)*vx+(z-gz)*vz)/L2,0,1);return Math.hypot(x-gx-vx*t,z-gz-vz*t)<4.2};
- for(let x=r.x0+3.4;x<=r.x1-3.4;x+=5.2)for(let z=r.z0+3.4;z<=r.z1-3.4;z+=5.2){
+/* ---- yard building spots (colony screen's Build tab): a grid near the HQ, inside the zone ---- */
+function yardSpots(b){const H=b.hq,out=[],hx=H?H.x:b.x,hz=H?H.z:b.z,R=Math.min(zoneR(b),34);
+ for(let x=hx-R;x<=hx+R;x+=4)for(let z=hz-R;z<=hz+R;z+=4){if(Math.hypot(x-b.x,z-b.z)>zoneR(b)-3)continue;
   if(H&&Math.abs(x-H.x)<H.hw+3.6&&Math.abs(z-H.z)<H.hd+3.6)continue;
   // keep clear of other buildings in the compound: they may be converted, with props around them
-  if(houses.some(o=>o!==H&&Math.abs(x-o.x)<o.hw+6&&Math.abs(z-o.z)<o.hd+6))continue;if(road(x,z)||solid(x,z,2.4)||TER.wet(x,z)||TER.rough(x,z,2.5)>.8)continue;
+  if(houses.some(o=>o!==H&&Math.abs(x-o.x)<o.hw+6&&Math.abs(z-o.z)<o.hd+6))continue;if(solid(x,z,2.4)||TER.wet(x,z)||TER.rough(x,z,2.5)>.8)continue;
   out.push({x,z,d:Math.hypot(x-hx,z-hz)})}
  return out.sort((p,q)=>p.d-q.d)}
 // turn a yard building's front toward the HQ, square to the compound
@@ -71,13 +66,9 @@ function faceHQ(b,x,z){const dx=b.x-x,dz=b.z-z;return Math.abs(dx)>Math.abs(dz)?
 
 // walls redraw at most four times a second: zombies batter them every frame in a siege
 let wallT=0;
-function drawBases(){TKO.tick();TKO.draw();const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw();CONV.draw()}}
-// walls are built, not free: b.wb[i] is the tier standing on section i (0 = none). When the compound
-// grows, each new section keeps the tier of the old section in the same direction from the HQ.
-function buildBase(b){const old=b.secs,owb=b.wb;layout(b);
- if(!owb||!old)b.wb=b.secs.map(()=>0);else if(old.length!==b.secs.length||b.wb.length!==b.secs.length){const ang=s=>Math.atan2((s.z0+s.z1)/2-b.z,(s.x0+s.x1)/2-b.x);
-  b.wb=b.secs.map(s=>{const a=ang(s);let bi=0,bd=9;old.forEach((o,i)=>{const d=Math.abs(Math.atan2(Math.sin(ang(o)-a),Math.cos(ang(o)-a)));if(d<bd){bd=d;bi=i}});return owb[bi]||0})}
- if(!b.wall||b.wall.length!==wallN(b))b.wall=Array(wallN(b)).fill(wallMax(b));recap(b);FORT.harden(b);wallDirty=facDirty=true}
+function drawBases(){TKO.tick();TKO.draw();BUILD.tick();const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw();CONV.draw();if(bases.some(b=>b.fac.some(f=>f.seg&&!f.built)))wallDirty=true}}
+// (re)builds a base's zone and fortification; b.wall=null first fully repairs its walls (colony screen upgrade)
+function buildBase(b){layout(b);recap(b);FORT.harden(b);wallDirty=facDirty=true}
 function newBase(x,z,hq){const H=hq||hqNear(x,z,60);if(H){x=H.x;z=H.z}
  const b={id:bid++,name:BNAMES[bases.length]||'Outpost '+(bases.length+1),x,z,hq:H,lvl:1,stock:Z(),tgt:Z(),man:Z(),auto:{food:true,water:true,scrap:true,ammo:true,meds:true},lock:{food:false,water:false,scrap:false,ammo:false,meds:false},
  reserved:Z(),inbound:Z(),rate:Z(),prev:Z(),fac:[],pri:1,scavPri:'any',recipe:'ammo',morale:60,deaths:0,alerts:[],siege:0,medUse:0,res:[]};bases.push(b);if(H)H.known=true;buildBase(b);return b}
@@ -88,13 +79,13 @@ function foundBase(){if(CONV.tryOpen(hqNear(P.x,P.z,4)))return;
  if(bases.some(b=>b.hq===H))return log('That building is already a base.');
  if(bases.some(b=>dist(b,H)<60))return log('Too close to another base. Spread out.');
  if(P.inv.scrap<10)return log('Claiming a building needs 10 scrap in your pack to fortify it. Search crates and buildings.');
- P.inv.scrap-=10;const b=newBase(H.x,H.z,H);log(`Claimed the ${H.model||'building'} as ${b.name}. Your people board it up. Build its walls from the right-click menu. Your pack gets unloaded into its stockpile when you walk in.`,'#6fd36a');
+ P.inv.scrap-=10;const b=newBase(H.x,H.z,H);log(`Claimed the ${H.model||'building'} as ${b.name}. Your people board it up. Press B in the command view to build. Your pack gets unloaded into its stockpile when you walk in.`,'#6fd36a');
  COL.forEach(e=>{if(!e.home)e.home=b});P.inside=null}
-function placeFac(b,t,quiet){if(b.fac.length>=slotsOf(b)){if(!quiet)log(`${b.name} has no free building slots. Upgrade its walls.`);return null}
+function placeFac(b,t,quiet){if(nBuildings(b)>=slotsOf(b)){if(!quiet)log(`${b.name} has no free building slots. Upgrade the base.`);return null}
  const sp=yardSpots(b).find(p=>b.fac.every(f=>Math.hypot(f.x-p.x,f.z-p.z)>4.6));if(!sp){if(!quiet)log(`No clear ground left inside ${b.name}.`);return null}
  const f={t,slot:b.fac.length,x:sp.x,z:sp.z,ry:faceHQ(b,sp.x,sp.z),built:false,prog:0,paid:0,wk:0};b.fac.push(f);facDirty=true;if(!quiet)log(`${FT[t].n} planned at ${b.name}. Builders need ${FT[t].cost} scrap there.`);return f}
-// converting a building reuses its walls and roof: half the scrap
-const facCost=f=>f.conv?Math.ceil(FT[f.t].cost*.5):FT[f.t].cost;
+// converting a house costs more than a new yard building, and counts double (bigger, stronger: nBuilt)
+const facCost=f=>f.seg?(f.cost||FT[f.t].cost*(f.tier||1)):f.conv?Math.ceil(FT[f.t].cost*1.5):FT[f.t].cost;
 function computeTargets(b){const res=b.res,n=res.length;let g=0;for(const e of res)if(e.job==='guard')g++;
  let site=0;for(const f of b.fac)if(!f.built)site+=facCost(f)-f.paid;let wl=0;b.wall.forEach((h,i)=>{if(b.wb&&b.wb[i])wl+=(wallMax(b)-h)/20});
  const auto={food:Math.ceil(n*4+4),water:Math.ceil(n*5+4),scrap:Math.ceil(site+(nBuilt(b,'workshop')?20:6)+wl),ammo:20+g*40+n*10,meds:Math.ceil(3+n*.4)};
