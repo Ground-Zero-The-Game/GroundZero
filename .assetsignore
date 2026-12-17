@@ -1,0 +1,14 @@
+.git
+node_modules
+archive
+docs
+tools
+*.md
+netlify.toml
+wrangler.jsonc
+package.json
+package-lock.json
+*.bat
+.gitignore
+.assetsignore
+.wrangler

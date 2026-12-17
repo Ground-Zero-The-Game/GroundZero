@@ -6,12 +6,16 @@ const haulLines=new THREE.LineSegments(haulGeo,new THREE.LineBasicMaterial({vert
 function camUpdate(dt){
  if(S.mode==='tps'){const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
   if(S.fp){cam.position.set(P.x+fx*.3,1.7+P.y,P.z+fz*.3);cam.lookAt(P.x+fx*10,1.7+P.y-pitch*10,P.z+fz*10)}
-  else{const inB=P.lv>0||houseAt(P.x,P.z);S.inT=(S.inT||0)+((inB?1:0)-(S.inT||0))*Math.min(1,dt*5);const u=S.inT;
+  else{const inB=SET.autoView&&(P.lv>0||houseAt(P.x,P.z));S.inT=(S.inT||0)+((inB?1:0)-(S.inT||0))*Math.min(1,dt*5);const u=S.inT;
    let k=6.8;if(u<.5)while(k>1.5&&solid(P.x-fx*k+rx*1.2,P.z-fz*k+rz*1.2))k-=.5;
    const ox=P.x-fx*k+rx*1.2,oz=P.z-fz*k+rz*1.2,oy=2.9+pitch*4,ix=P.x-fx*4.5,iz=P.z-fz*4.5,iy=10.5+pitch*3;
    cam.position.set(ox+(ix-ox)*u,P.y+oy+(iy-oy)*u,oz+(iz-oz)*u);
    const lx=P.x+fx*10+rx*1.1,lz=P.z+fz*10+rz*1.1,ly=1.6-pitch*7,jx=P.x+fx*3,jz=P.z+fz*3;cam.lookAt(lx+(jx-lx)*u,P.y+ly*(1-u),lz+(jz-lz)*u)}}
- else{const sp=RC.h*1.1*dt;if(!anyUI()){if(keys.KeyW)RC.z-=sp;if(keys.KeyS)RC.z+=sp;if(keys.KeyA)RC.x-=sp;if(keys.KeyD)RC.x+=sp}RC.x=clamp(RC.x,-HALF,HALF);RC.z=clamp(RC.z,-HALF,HALF+60);
+ else{const sp=RC.h*1.1*dt;if(!anyUI()){if(keys.KeyW)RC.z-=sp;if(keys.KeyS)RC.z+=sp;if(keys.KeyA)RC.x-=sp;if(keys.KeyD)RC.x+=sp}if(!anyUI()&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)||pan)RC.man=performance.now();
+  // follow the selected squad when zoomed in: only pulls once they near the edge of the view, so it stays subtle; panning by hand pauses it
+  if(SET.follow&&RC.h<=120&&performance.now()-(RC.man||0)>1200){const m=sel.filter(e=>!e.dead);if(m.length){let cx=0,cz=0;for(const e of m){cx+=e.x;cz+=e.z}cx/=m.length;cz/=m.length;
+   const dx=cx-RC.x,dz=cz-RC.z,d=Math.hypot(dx,dz),dead=RC.h*.18;if(d>dead&&d<RC.h*1.4){const k=1-Math.exp(-dt*3),pull=(d-dead)*k/d;RC.x+=dx*pull;RC.z+=dz*pull}}}
+  RC.x=clamp(RC.x,-HALF,HALF);RC.z=clamp(RC.z,-HALF,HALF+60);
   cam.position.set(RC.x,RC.h,RC.z+RC.h*.55);cam.lookAt(RC.x,0,RC.z)}
  const t=S.time,k=clamp(Math.sin((t-.25)*6.283)*1.5+.3,0,1),dusk=clamp(1-Math.abs(Math.sin((t-.25)*6.283))*3,0,1)*(k>0?1:0);
  const nt=clamp(1-k*1.8,0,1);
@@ -43,7 +47,7 @@ function hud(dt){fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN;fpsN=0;fpsT=0}
    tCol.setHex(cl);const q=n*6;pa[q]=e.x;pa[q+1]=.4;pa[q+2]=e.z;pa[q+3]=d.x;pa[q+4]=.4;pa[q+5]=d.z;ca[q]=tCol.r;ca[q+1]=tCol.g;ca[q+2]=tCol.b;ca[q+3]=tCol.r*.4;ca[q+4]=tCol.g*.4;ca[q+5]=tCol.b*.4;n++}
   haulGeo.setDrawRange(0,n*2);haulGeo.attributes.position.needsUpdate=haulGeo.attributes.color.needsUpdate=true}
  hudT-=dt;if(hudT>0)return;hudT=.25;
- const ui=anyUI();show('cross',S.mode==='tps'&&!S.menu&&!ui);
+ const ui=anyUI();show('cross',S.mode==='tps'&&!S.menu&&!ui&&FPG.ads<.5);
  let pr='';if(S.mode==='tps'&&!S.menu&&!ui){if(S.search)pr=`Searching… ${Math.ceil(S.search.t)}s`;else{const n=nearestTalk();if(n)pr=`E · Talk to ${n.name}`;else{const s=nearSite();if(s){const nm=`${bName(s.B)} · ${['','2nd floor · ','3rd floor · '][s.lv]}${SITE[s.t].n}`;pr=siteLeft(s)>=.5?`${nm}<span>E · search</span>`:`${nm}<span>searched</span>`}else{const b=bases.find(b=>dist(b,P)<brad(b));if(b&&!P.mv)pr=`E · ${b.name}`;else if(!S.lockFail&&!locked())pr='Click to aim'}}}}
  show('prompt',!!pr);htm('prompt',pr);
  htm('day',`Day ${S.day}<span>${NIGHT?'Night':S.time<.35?'Morning':S.time<.62?'Afternoon':'Evening'}${S.pausedU?' · PAUSED':S.speed>1?' · '+S.speed+'x':''}</span>`);
@@ -61,7 +65,7 @@ function hud(dt){fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN;fpsN=0;fpsT=0}
  crewBar();
  mmT-=.25;if(mmT<=0&&SET.minimap){mmT=.5;const k=300/(HALF*2);mm.drawImage(mmBg,0,0);for(const B of houses){const any=B.rooms.some(s=>siteLeft(s)>=.5);mm.fillStyle=!B.known?'#4a4942':any?(!SITE[B.kind]?'#7d6f52':'#'+SITE[B.kind].col.toString(16).padStart(6,'0')):'#34342f';mm.fillRect((B.x-B.hw+HALF)*k,(B.z-B.hd+HALF)*k,B.hw*2*k,B.hd*2*k)}
   for(const b of bases){mm.fillStyle='#6fd36a';mm.fillRect((b.x+HALF)*k-5,(b.z+HALF)*k-5,10,10)}
-  for(const e of ents){if(e.dead)continue;mm.fillStyle=e.zed?'#9b3a30':e.fac==='you'?(e.task&&e.task.k==='haul'?RI[e.task.r].css:'#8ff07f'):FAC[e.fac].css;mm.fillRect((e.x+HALF)*k-1,(e.z+HALF)*k-1,e.zed?2:3,e.zed?2:3)}
+  for(const e of ents){if(e.dead)continue;mm.fillStyle=e.zed?'#9b3a30':e.fac==='you'?(e.task&&e.task.k==='haul'?RI[e.task.r].css:FAC.you.css):FAC[e.fac].css;mm.fillRect((e.x+HALF)*k-1,(e.z+HALF)*k-1,e.zed?2:3,e.zed?2:3)}
   mm.fillStyle='#fff';mm.beginPath();mm.arc((P.x+HALF)*k,(P.z+HALF)*k,3.5,0,7);mm.fill();
   mm.strokeStyle='#fff';if(S.mode==='rts'){const w=RC.h*1.2*k,h=RC.h*.9*k;mm.strokeRect((RC.x+HALF)*k-w/2,(RC.z+HALF)*k-h/2,w,h)}else{mm.beginPath();mm.moveTo((P.x+HALF)*k,(P.z+HALF)*k);mm.lineTo((P.x-Math.sin(yaw)*20+HALF)*k,(P.z-Math.cos(yaw)*20+HALF)*k);mm.stroke()}}}
 function crewBar(){const c=crew();htm('crew',c.map(e=>`<button data-c="${e.id}" class="${e===P?'on':''}"><b>${e===P&&e.name==='You'?'You':first(e)}${e.team?' · '+cap1(e.team):''}</b><span class="bar"><i style="width:${clamp(e.hp/e.max*100,0,100)}%;background:${ncol(e.hp/e.max*100)}"></i></span><small>${e===P?`${e.ammo} ammo${P.ammo<=0?' · melee':''}`:e.order&&e.order.t==='loot'?'Looting':e.status||JOBS[e.job]}</small></button>`).join(''))}
@@ -105,7 +109,8 @@ $('late').addEventListener('click',()=>{lateGame();begin()});
 addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(SET.post&&POST.ok)POST.size();redraw()});
 let last=performance.now();
 function step(dt){if(S.menu||S.pausedU||S.talk||!$('menu').hidden)return;const total=dt*S.speed,n=Math.max(1,Math.ceil(total/.05-1e-9));for(let i=0;i<n;i++)update(total/n)}
-function frame(dt){step(dt);camUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
+S.fp=SET.fp;applyFacColour();
+function frame(dt){step(dt);hmTick();camUpdate(dt);fpgunUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
 function loop(now){RUN.raf=0;const go=wantLoop();if(!go&&!RUN.need){RUN.prev=0;RUN.lastDraw=0;return}
  if(go)RUN.raf=requestAnimationFrame(loop);
  const iv=SET.cap?1000/SET.cap:0,d=RUN.prev?Math.min(250,now-RUN.prev):iv;RUN.prev=now;
@@ -124,4 +129,4 @@ document.addEventListener('visibilitychange',()=>{RUN.hid=document.hidden;if(RUN
 PZ.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();RUN.blur=false;PZ.hidden=true;try{window.focus()}catch(e){}resume();if(S.mode==='tps'&&$('menu').hidden&&!S.menu)lockMouse()});
 if('IntersectionObserver'in window)new IntersectionObserver(es=>{const e=es[es.length-1];RUN.off=!(e.isIntersecting||e.intersectionRatio>0);if(!RUN.off)resume()}).observe(cvs);
 kick();
-if(location.hash==='#debug')window.__H={MATS,collapse,shootRay,floorOK,RUB,settle,WPAL,aim(y,p){yaw=y;pitch=p},set lmb(v){lmb=v},PCS,CHK,DB,GRN,explode,throwGren,damageCell,rayWall,batter,voxTick,pieceCols,spawn,doors,wins,stairs,MODELS,astar,houseAt,stairFor,PORT,get badStairs(){return badStairs},get movedSites(){return movedSites},get lostSites(){return lostSites},NG,GN,GN2,cX,cZ,cIdx,solid,levelUpdate,CUTU,LOGALL,S,get P(){return P},get ents(){return ents},COL,bases,sites,houses,roomAt,FAC,newBase,placeFac,buildBase,BLD,update,residents,initCol,setFac,openWin,computeTargets,toggleMode,runCommand,lateGame,frame,setSel:a=>{sel=a},ren,SET,POST,sun,hemi,scene,cam,SKYU,VU,LAMPS,lmSplat,HUM,POLY,CORPSES,RUN,applyQuality,setScale};
+if(location.hash==='#debug')window.__H={HM,FPG,set rmb(v){rmb=v},MATS,collapse,shootRay,floorOK,RUB,settle,WPAL,aim(y,p){yaw=y;pitch=p},set lmb(v){lmb=v},PCS,CHK,DB,GRN,explode,throwGren,damageCell,rayWall,batter,voxTick,pieceCols,spawn,doors,wins,stairs,MODELS,astar,houseAt,stairFor,PORT,get badStairs(){return badStairs},get movedSites(){return movedSites},get lostSites(){return lostSites},NG,GN,GN2,cX,cZ,cIdx,solid,levelUpdate,CUTU,LOGALL,S,get P(){return P},get ents(){return ents},COL,bases,sites,houses,roomAt,FAC,newBase,placeFac,buildBase,BLD,update,residents,initCol,setFac,openWin,computeTargets,toggleMode,runCommand,lateGame,frame,setSel:a=>{sel=a},ren,SET,POST,sun,hemi,scene,cam,SKYU,VU,LAMPS,lmSplat,HUM,CORPSES,RUN,applyQuality,setScale,POLY};

@@ -5,7 +5,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const DAYLEN=360,HALF=230,CELL=46,ROAD=12,RNG=20,BG=20;
 
 /* ================= settings ================= */
-const SET={shadows:true,hires:true,post:true,detail:false,minimap:true,voice:true,q:'auto',cap:60,bgPause:true};let HUMLOD=1;
+const SET={shadows:true,hires:true,post:true,detail:false,minimap:true,voice:true,autoView:true,follow:true,fp:true,fcol:0x6fd36a,q:'auto',cap:60,bgPause:true,sens:1,vol:1};let HUMLOD=1;
 try{Object.assign(SET,JSON.parse(localStorage.getItem('holdout.set')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('holdout.set',JSON.stringify(SET))}catch(e){}};
 
@@ -46,10 +46,10 @@ const SITE={
 };
 const BK={house:{n:'House',w:14},grocery:{n:'Grocery',w:1.4},pharmacy:{n:'Pharmacy',w:1},gunshop:{n:'Gun shop',w:.8},hardware:{n:'Hardware store',w:1.2},warehouse:{n:'Warehouse',w:0},apartment:{n:'Apartment block',w:0}};
 const TEAMS=['alpha','bravo','charlie','delta'];
-const S={time:.3,day:1,mode:'tps',fp:false,menu:true,speed:1,pausedU:false,clock:0,hordeDay:0,spT:0,facT:0,kills:0,flash:0,lockFail:false,pathBudget:0,
+const S={time:.3,day:1,mode:'tps',fp:true,menu:true,speed:1,pausedU:false,clock:0,hordeDay:0,spT:0,facT:0,kills:0,flash:0,lockFail:false,pathBudget:0,
  viewL:0,today:{looted:0,hauled:0,grown:0,water:0,crafted:0,eaten:0,drunk:0},yday:null,search:null,sleepFF:false};
 const FAC={
- you:{name:'Your colony',col:0x6fd36a},
+ you:{name:'Your colony',col:0x6fd36a,css:'#6fd36a'},
  wardens:{name:'Wardens',col:0x4a7fe0,rep:10,need:40,home:{x:-165,z:-165},cost:'',css:'#7aa7f0'},
  scrappers:{name:'Scrappers',col:0xe0902e,rep:0,need:25,home:{x:165,z:-160},cost:'4 scrap',css:'#f0aa5a'},
  reavers:{name:'Reavers',col:0xc8352d,rep:-50,need:55,home:{x:160,z:165},cost:'',css:'#ef6a5f'},

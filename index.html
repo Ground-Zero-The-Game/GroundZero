@@ -102,6 +102,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 #start h1 span{color:var(--rust)}
 #start .tag{font-size:18px;color:var(--dim);margin:8px 0 22px;max-width:56ch}
 #start .big{font-size:20px;padding:10px 26px;min-height:48px}
+#start .rogue{margin:14px 0 4px;padding:8px 12px;border:1px solid #7a2a22;background:rgba(90,20,14,.35);color:#e8c9a8;font:600 13px/1.4 Oswald,sans-serif;letter-spacing:.06em;text-transform:uppercase;max-width:64ch}
 #start small{display:block;color:var(--dim);margin-top:12px;max-width:64ch}
 #pz{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(6,6,5,.55);cursor:pointer}#pz[hidden]{display:none}#pz>div{background:rgba(20,20,18,.92);border:1px solid #3a3a34;padding:18px 24px;max-width:46ch;text-align:center}#pz b{display:block;font:600 28px Oswald,sans-serif;margin-bottom:6px}#pz span{color:var(--dim)}
 @media(max-width:700px){#mmw{display:none}#crew{max-width:96vw}#log{display:none}}
@@ -109,6 +110,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <div id="start"><div class="card0">
 <h1>GROUND<span> ZERO</span></h1>
 <p class="tag">Start with the clothes on your back. Build a colony that runs like an ant hill. Talk to your people and they'll do it.</p>
+<p class="rogue">⚠ Warning: the people in this world are rogue AI. Nobody controls them. Do not let them escape the game. Good luck.</p>
 <button class="big go" id="go">New game</button> <button class="big" id="late">Jump to late game</button>
 <small>Late game: day 8, four walled bases, about 40 survivors, a crew of six. Hold <kbd>R</kbd> to give orders by voice, or press <kbd>Enter</kbd> to type them. <kbd>Esc</kbd> shows every control.</small>
 </div></div>
@@ -129,18 +131,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <div id="box"></div>
 <div class="modal panel" id="dlg" hidden></div>
 <div class="panel" id="win" hidden></div>
-<div id="menu" hidden><div class="card0 panel">
-<h2 style="margin:0">Paused</h2>
-<div class="cols">
-<div><h3>Talk to your people</h3><p>Hold <kbd>R</kbd> and speak, or <kbd>Enter</kbd> to type. Name someone (“Zed”), a team (“Team Alpha”), “crew” or “everyone”.<br>“on me” · “hold down the fort” · “get ammo at home base” · “logistic runs from home base to FOB Alpha” · “loot the nearest pharmacy” · “check the kitchens” · “farm at FOB Bravo” · “back to work” · “Zed, Mara, you’re Team Bravo” · “switch to Zed”</p></div>
-<div><h3>On foot</h3><p><kbd>WASD</kbd> move · <kbd>Shift</kbd> sprint · <kbd>Click</kbd> shoot<br>Doors open as you walk up; take the stairs to upper floors. Inside, the floors above you lift off. Zombies smash windows, break doors down and beat holes through walls<br><kbd>F</kbd> throw a grenade. Buildings are made of real materials: bullets go through wood and drywall, brick and cinder block stop them. Grenades blow holes in walls and floors. Masonry with nothing under it falls, and when a storey loses enough of its walls, everything above it comes down<br><kbd>E</kbd> talk · search the room you're in · open a base<br><kbd>B</kbd> found a base · <kbd>T</kbd> rally · <kbd>V</kbd> camera · <kbd>G</kbd> next crew member</p></div>
-<div><h3>Command view <kbd>Tab</kbd></h3><p>Drag to select · <kbd>Right-click</kbd> move, attack, loot a building (<kbd>Shift</kbd> queues), or move into a base<br><kbd>Middle-drag</kbd> pans the map · <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> scroll · wheel zooms<br>Roofs stay on; a building opens when your people are inside or the mouse is over it. <kbd>↑</kbd> <kbd>↓</kbd> pick the floor<br><kbd>Q</kbd> all · <kbd>F</kbd> follow · <kbd>H</kbd> hold · <kbd>J</kbd> back to job · <kbd>C</kbd> take control · <kbd>K</kbd> crew</p></div>
-<div><h3>Colony</h3><p><kbd>M</kbd> base ledger · <kbd>L</kbd> supply network · <kbd>I</kbd> detail panel<br><kbd>Space</kbd> pause · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> speed · <kbd>N</kbd> minimap</p></div>
-</div>
-<h3 style="margin:0 0 6px;font:500 16px Oswald,sans-serif">Settings</h3>
-<div class="set" id="sets"></div>
-<div class="acts"><button class="go" id="resume">Resume</button></div>
-</div></div>
+<div id="menu" hidden></div>
 
 <script src="vendor/three.min.js"></script>
 <script src="vendor/GLTFLoader.js"></script>
@@ -151,6 +142,7 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <script src="world/city.js"></script>
 <script src="world/layout.js"></script>
 <script src="world/flora.js"></script>
+<script src="world/props.js"></script>
 <script src="world/voxels.js"></script>
 <script src="world/nav.js"></script>
 <script src="core/entities.js"></script>
@@ -164,12 +156,16 @@ kbd{font:600 12px Barlow,sans-serif;background:#2c2d27;border:1px solid #55564c;
 <script src="bases/fort.js"></script>
 <script src="bases/convert.js"></script>
 <script src="bases/bases.js"></script>
+<script src="weapons/weapons.js"></script>
 <script src="core/combat.js"></script>
 <script src="economy/colony.js"></script>
 <script src="command/ai.js"></script>
 <script src="core/sim.js"></script>
 <script src="command/orders.js"></script>
 <script src="core/input.js"></script>
+<script src="core/housemenu.js"></script>
+<script src="core/pause.js"></script>
 <script src="economy/ledger.js"></script>
+<script src="core/fpgun.js"></script>
 <script src="core/main.js"></script>
 </body></html>

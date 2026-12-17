@@ -1,0 +1,6 @@
+// Cloudflare Workers: serve the game as static files (no server code). Deploys on every push to main.
+{
+  "name": "groundzero",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "." }
+}

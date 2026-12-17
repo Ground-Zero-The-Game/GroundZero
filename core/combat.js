@@ -67,7 +67,7 @@ function levelUpdate(e){const st=stairFor(e.x,e.z,e.lv);
 // doors open for people and swing shut behind them; zombies have to break them down, or come through the glass
 function doorTick(dt){for(const e of ents){if(e.dead||e.zed)continue;for(const d of bucket(dmap,e.x,e.z)){if(d.open||d.broken||d.lv!==e.lv)continue;if(Math.abs(e.x-d.x)<1.5&&Math.abs(e.z-d.z)<1.5){d.open=true;d.hold=2.5;openDoors.add(d);doorDirty=true}}}
  for(const d of openDoors){d.hold-=dt;if(d.hold>0)continue;if(hQuery(d.x,d.z,1.6).some(o=>!o.dead&&o.lv===d.lv&&Math.abs(o.x-d.x)<1.3&&Math.abs(o.z-d.z)<1.3)){d.hold=.8;continue}d.open=false;openDoors.delete(d);doorDirty=true}}
-function bashHit(o,e){o.hp-=o.kd==='door'?9:6;e.face=Math.atan2(o.x-e.x,o.z-e.z);if(o.hp>0||o.broken)return;o.broken=true;
+function bashHit(o,e){o.hp-=(o.kd==='door'?9:6)*(o.barr?.2:1);e.face=Math.atan2(o.x-e.x,o.z-e.z);if(o.hp>0||o.broken)return;o.broken=true;
  if(o.kd==='win'){winDirty=true;if(o.lv===0)navPatch(o.x-1,o.z-1,o.x+1,o.z+1,0)}else{doorDirty=true;o.open=false;openDoors.delete(o)}
  const d=Math.hypot(o.x-P.x,o.z-P.z);bang(Math.max(0,1-d/40)*.7);if(d<30&&S.clock>(S.brkT||0)){S.brkT=S.clock+4;log(o.kd==='win'?'Glass shatters nearby. They are coming in through a window.':'A door splinters nearby. They are inside.','#e0573f')}}
 

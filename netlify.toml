@@ -1,0 +1,7 @@
+# Netlify: the game is plain static files, nothing to build.
+[build]
+  publish = "."
+  command = "echo static site, no build"
+
+[build.environment]
+  PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1"

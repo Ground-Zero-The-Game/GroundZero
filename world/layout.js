@@ -154,7 +154,13 @@ const LAYOUT=(()=>{
 
  /* ---- cars ---- */
  const CARC=[0x8a3a2a,0x3a5a7a,0x9a8a5a,0x4a5a3a,0x6a2e2e,0xb8b4a8,0x2a2a2c,0xd8d4cc,0x5a6a7a,0x7a5a3a,0x9aa0a4,0x3a4a6a];
- const car=(x,z,ry,burnt,force)=>{if(!force&&(solid(x,z,1.15)||houseAt(x,z)))return false;const c=Math.cos(ry),s=Math.sin(ry),k=Math.floor(R(0,5)),L=k===1?3.9:k===4?4.9:4.5,W=1.85;
+ // a vehicle: a Quaternius model when the models can load (big ones, buses, only where o.big), else a built one
+ const VEH=[['sedan',.56],['pickup',.28],['taxi',.05],['ambulance',.04],['schoolbus',.035],['bus',.035]];
+ const car=(x,z,ry,burnt,force,big)=>{if(!force&&(solid(x,z,1.15)||houseAt(x,z)))return false;
+  if(PROPS.ok){let k='sedan',u=Math.random();for(const[n,w]of VEH)if((u-=w)<0){k=n;break}if(!big&&/bus/.test(k))k='sedan';
+   const[W,L]=PROPS.SIZE[k],c=Math.cos(ry),s=Math.sin(ry),g=groundY(x,z);PROPS.add(k,x,g,z,ry,{paint:pick(CARC),burnt});
+   if(burnt){GY=g;F3(x,.06,z,W+1.4,.01,L+1.4,0x141210,5);GY=null;if(Math.random()<.35)flames(x,g+.75,z,1.3);if(Math.random()<.3)for(let i=0;i<3;i++)PROPS.add('cone',x+R(-4,4),groundY(x,z),z+R(-4,4),R(0,6))}
+   addCol({x,z,hw:Math.abs(c)*W/2+Math.abs(s)*L/2,hd:Math.abs(s)*W/2+Math.abs(c)*L/2,h:/bus/.test(k)?3.2:2});return true}const c=Math.cos(ry),s=Math.sin(ry),k=Math.floor(R(0,5)),L=k===1?3.9:k===4?4.9:4.5,W=1.85;
   const body=burnt?pick([0x2a2622,0x3a2e26,0x24201c,0x4a3424]):pick(CARC),gl=burnt?0x0c0b0a:0x1a222a,y0=burnt?0:.16;GY=groundY(x,z);
   const P=(u,y,v,w,h,l,col,m)=>B3(x+c*u+s*v,y,z-s*u+c*v,w,h,l,col,m||9,ry);
   P(0,y0+.42,0,W,.5,L,body);P(0,y0+.28,L/2+.05,W-.08,.2,.12,0x262626);P(0,y0+.28,-L/2-.05,W-.08,.2,.12,0x262626);
@@ -249,16 +255,19 @@ const LAYOUT=(()=>{
   for(const p of props)drawProp(p);
   // street furniture: lamps and benches downtown, utility poles and wires on the side streets, street trees, stop signs
   along(MAIN,24,(x,z,tx,tz,s)=>{for(const sd of[-1,1]){const o=MAIN.w/2+.6,px=x-tz*sd*o,pz=z+tx*sd*o;if(solid(px,pz,.4)||roads.some(r=>r!==MAIN&&near(r,px,pz)<r.w/2+1.5))continue;
-   GY=groundY(px,pz)+.16;B3(px,2.6,pz,.14,5.2,.14,0x2e2e2c,9);B3(px+tz*sd*.6,5.2,pz-tx*sd*.6,.6,.08,.6,0x2e2e2c,9);MID=18;B3(px+tz*sd*.8,5.1,pz-tx*sd*.8,.45,.14,.3,0xe8dcb0,18);LAMPS.push([px+tz*sd*.8,pz-tx*sd*.8]);GY=null;addCol({x:px,z:pz,hw:.12,hd:.12});
+   if(PROPS.ok){PROPS.add('lamp',px,groundY(px,pz)+.16,pz,R(0,6.28));LAMPS.push([px,pz]);addCol({x:px,z:pz,hw:.12,hd:.12})}else{
+   GY=groundY(px,pz)+.16;B3(px,2.6,pz,.14,5.2,.14,0x2e2e2c,9);B3(px+tz*sd*.6,5.2,pz-tx*sd*.6,.6,.08,.6,0x2e2e2c,9);MID=18;B3(px+tz*sd*.8,5.1,pz-tx*sd*.8,.45,.14,.3,0xe8dcb0,18);LAMPS.push([px+tz*sd*.8,pz-tx*sd*.8]);GY=null;addCol({x:px,z:pz,hw:.12,hd:.12})}
    if(Math.random()<.4){const bx=x-tz*sd*(MAIN.w/2+2.2),bz=z+tx*sd*(MAIN.w/2+2.2);if(!solid(bx,bz,.6)){GY=groundY(bx,bz)+.16;const ry=Math.atan2(tx,tz)+Math.PI/2;B3(bx,.45,bz,1.6,.08,.45,0x4a3a2a,7,ry);B3(bx,.22,bz,1.4,.44,.4,0x2a2a2a,9,ry);GY=null}}
-   if(Math.random()<.3){const bx=x+tx*3-tz*sd*(MAIN.w/2+.7),bz=z+tz*3+tx*sd*(MAIN.w/2+.7);if(!solid(bx,bz,.4)){GY=groundY(bx,bz)+.16;MID=9;sAdd(STAT,CYL,bx,GY+.45,bz,.55,.9,.55,0x3a4a3a);GY=null}}}});
+   if(Math.random()<.3){const bx=x+tx*3-tz*sd*(MAIN.w/2+.7),bz=z+tz*3+tx*sd*(MAIN.w/2+.7);if(!solid(bx,bz,.4)){if(PROPS.ok)PROPS.add('bin',bx,groundY(bx,bz)+.16,bz,R(0,6));else{GY=groundY(bx,bz)+.16;MID=9;sAdd(STAT,CYL,bx,GY+.45,bz,.55,.9,.55,0x3a4a3a);GY=null}addCol({x:bx,z:bz,hw:.3,hd:.3})}}}});
   for(const r of[CHURCH,MILL,ELM,OAK,PINECT]){let prev=null;along(r,36,(x,z,tx,tz)=>{const o=r.walk?r.w/2+r.walk.gap*.5:r.w/2+1,px=x+tz*o,pz=z-tx*o,ry=Math.atan2(tx,tz);
     if(solid(px,pz,.4)||roads.some(q=>q!==r&&near(q,px,pz)<q.edge+1)){prev=null;return}const g=groundY(px,pz);GY=g;B3(px,4.6,pz,.24,9.2,.24,0x5a4632,7);B3(px,8.5,pz,1.8,.12,.12,0x4a3a2a,7,ry);GY=null;addCol({x:px,z:pz,hw:.15,hd:.15});
     const tips=[-.8,.8].map(u=>[px+Math.cos(ry)*u,g+8.62,pz-Math.sin(ry)*u]);if(prev)for(let k=0;k<2;k++)sag(prev[k],tips[k],.5);prev=tips});
    if(r.walk)along(r,R(11,15),(x,z,tx,tz)=>{for(const sd of[-1,1]){if(Math.random()<.45)continue;const o=r.w/2+r.walk.gap*.5,px=x-tz*sd*o,pz=z+tx*sd*o;if(solid(px,pz,1.4)||roads.some(q=>q!==r&&near(q,px,pz)<q.edge+2))continue;tree(px,pz,R(1,1.3),{street:true})}})}
   for(const r of roads){if(r.k==='dirt'||r===MAIN||r===BULB)continue;for(const end of[0,r.len]){const p=at(r,end);if(!roads.some(q=>q!==r&&near(q,p.x,p.z)<q.w/2+1))continue;
     const vx=p.tx*(end?1:-1),vz=p.tz*(end?1:-1),bx=p.x-vx*(r.edge+.6)-vz*(r.w/2+.7),bz=p.z-vz*(r.edge+.6)+vx*(r.w/2+.7);
-    if(!solid(bx,bz,.3)){GY=groundY(bx,bz)+.1;B3(bx,1.2,bz,.07,2.4,.07,0x7a7a76,9);B3(bx,2.35,bz,.62,.62,.04,0x9a2a22,12,Math.atan2(p.tx,p.tz));GY=null}}}
+    if(!solid(bx,bz,.3)&&PROPS.add('stop',bx,groundY(bx,bz)+.1,bz,Math.atan2(-vx,-vz))){}else if(!solid(bx,bz,.3)){GY=groundY(bx,bz)+.1;B3(bx,1.2,bz,.07,2.4,.07,0x7a7a76,9);B3(bx,2.35,bz,.62,.62,.04,0x9a2a22,12,Math.atan2(p.tx,p.tz));GY=null}}}
+  // traffic lights at the two junctions on Main
+  if(PROPS.ok)for(const r of[CHURCH,MILL]){const p=at(r,0),sd=r===CHURCH?-1:1;for(const u of[-1,1]){const x=p.x+u*(r.w/2+1.2),z=p.z+sd*(MAIN.w/2+.9);if(!solid(x,z,.3)){PROPS.add('tlight',x,groundY(x,z)+.16,z,sd>0?Math.PI:0);addCol({x,z,hw:.15,hd:.15})}}}
   // parked cars along the curbs, some burnt out
   along(MAIN,7,(x,z,tx,tz)=>{for(const sd of[-1,1])if(Math.random()<.28){const o=MAIN.w/2-1.3,px=x-tz*sd*o,pz=z+tx*sd*o;if(!roads.some(q=>q!==MAIN&&near(q,px,pz)<q.w/2+3))car(px,pz,Math.atan2(tx,tz)+(sd>0?0:Math.PI),Math.random()<.15)}});
   for(const r of[CHURCH,MILL,ELM,OAK])along(r,9,(x,z,tx,tz)=>{for(const sd of[-1,1])if(Math.random()<.12){const o=r.w/2-1.1,px=x-tz*sd*o,pz=z+tx*sd*o;if(!roads.some(q=>q!==r&&near(q,px,pz)<q.w/2+4))car(px,pz,Math.atan2(tx,tz)+(sd>0?0:Math.PI),Math.random()<.1)}});
@@ -276,7 +285,7 @@ const LAYOUT=(()=>{
     const g=groundY(px,pz),ry=Math.atan2(tx,tz);GY=g;B3(px,4.5,pz,.26,9,.26,0x5a4632,7);B3(px,8.4,pz,2.2,.14,.14,0x4a3a2a,7,ry);GY=null;addCol({x:px,z:pz,hw:.15,hd:.15});
     const tips=[-.9,0,.9].map(o=>[px+Math.cos(ry)*o,g+8.62,pz-Math.sin(ry)*o]);if(prev)for(let k=0;k<3;k++)sag(prev[k],tips[k],.9);prev=tips})}
   for(const r of roads){if(r.k!=='highway'&&r.k!=='dirt')continue;along(r,28,(x,z,tx,tz)=>{if(TER.inTown(x,z,8)||Math.random()<.6)return;const sd=Math.random()<.5?-1:1,o=Math.random()<.4?R(0,1.5):r.w/2+R(.8,2.2),px=x-tz*o*sd,pz=z+tx*o*sd;
-    car(px,pz,Math.atan2(tx,tz)+R(-.5,.5)+(Math.random()<.5?Math.PI:0),Math.random()<.3)})}
+    car(px,pz,Math.atan2(tx,tz)+R(-.5,.5)+(Math.random()<.5?Math.PI:0),Math.random()<.3,false,r.k==='highway')})}
 
   // ---- fields: rail fences, hay bales on the stubble, a scarecrow
   for(const f of TER.fields){const gate=Math.floor(R(0,4));
@@ -303,5 +312,5 @@ const LAYOUT=(()=>{
   for(let i=0;i<260;i++){const x=R(-HALF+5,HALF-5),z=R(-HALF+5,HALF-5);if(TER.inTown(x,z,-2)||TER.roadW(x,z)>.05||TER.inField(x,z)||solid(x,z,.8)||houseAt(x,z))continue;
    const t=Math.random();if(t<.4)bush(x,z,R(.5,1.1));else if(t<.55)rock(x,z,R(.5,1.8));else grass(x,z,1,{tall:true})}
   for(const f of TER.fields)for(let i=0;i<10;i++){const t=Math.random(),sd=Math.floor(R(0,4)),x=sd===0?f.x0-1.5:sd===1?f.x1+1.5:f.x0+(f.x1-f.x0)*t,z=sd===2?f.z0-1.5:sd===3?f.z1+1.5:f.z0+(f.z1-f.z0)*t;if(!solid(x,z,.8)&&TER.roadW(x,z)<.1)bush(x,z,R(.6,1.1))}
-  FLORA.finish();MID=0;LAYOUT.trees=nt}
+  FLORA.finish();PROPS.finish();MID=0;LAYOUT.trees=nt}
  return{townPlan,dressLand,lots,bldgs,props,roads,near,at,trees:0}})();

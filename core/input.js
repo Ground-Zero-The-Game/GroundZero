@@ -18,7 +18,7 @@ addEventListener('keydown',ev=>{if(S.menu||ev.target===cmdi)return;
  if(S.talk)return;
  if(ev.code==='KeyG'){cycleCrew();return}
  if(ev.code==='Tab'){toggleMode();return}
- if(S.mode==='tps'){if(ev.code==='KeyF')throwGren();if(ev.code==='KeyE')interact();if(ev.code==='KeyB')foundBase();if(ev.code==='KeyV')S.fp=!S.fp;if(ev.code==='KeyT')rally()}
+ if(S.mode==='tps'){if(ev.code==='KeyF')throwGren();if(ev.code==='KeyE')interact();if(ev.code==='KeyB')foundBase();if(ev.code==='KeyV'){S.fp=!S.fp;SET.fp=S.fp;saveSet()}if(ev.code==='KeyT')rally()}
  else{if(ev.code==='KeyQ'){sel.forEach(e=>e.sel=false);sel=COL.slice();sel.forEach(e=>e.sel=true)}
   if(ev.code==='KeyF')sel.forEach(e=>{if(e!==P){clearFor(e);e.job='follow'}});if(ev.code==='KeyH')sel.forEach(e=>e.order={t:'hold',x:e.x,z:e.z,lv:e.lv});
   if(ev.code==='KeyJ')sel.forEach(e=>{if(e!==P)e.order=null});
@@ -31,19 +31,11 @@ const bName=B=>B.kind==='house'||B.kind==='apartment'?B.model:BK[B.kind].n;
 const nearestBase=()=>bases.length?bases.slice().sort((a,b)=>dist(a,P)-dist(b,P))[0]:null;
 const crew=()=>COL.filter(e=>e.crew||e===P).sort((a,b)=>a.id-b.id);
 function cycleCrew(){const c=crew();if(c.length<2)return log('Your crew is just you. Mark people as crew in the ledger, or with K in the command view.');const n=c[(c.indexOf(P)+1)%c.length];possess(n);log(`You are now ${n.name}.`,'#6fd36a')}
-function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z+10;P.order={t:'hold',x:P.x,z:P.z,lv:P.lv};unlock()}
+function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z;S.viewL=P.lv||0;P.order={t:'hold',x:P.x,z:P.z,lv:P.lv};unlock()}
  else{S.mode='tps';P.order=null;sel.forEach(e=>e.sel=false);sel=[]}}
-function toggleMenu(){const m=$('menu');m.hidden=!m.hidden;if(!m.hidden){unlock();renderSets()}else resume()}
-$('resume').addEventListener('click',()=>{$('menu').hidden=true;resume()});
-const QN={auto:'Auto',low:'Low',med:'Medium',high:'High'};
-function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies'};
- const fps=Math.round(1000/Math.max(1,RUN.ft));
- $('sets').innerHTML=`<button class="mini on" data-q="1">Quality: ${QN[SET.q]||'Auto'}${SET.q==='auto'?' ('+QN[RUN.pre]+')':''}</button><button class="mini on" data-cap="1">Frame cap: ${SET.cap?SET.cap+' fps':'off'}</button>`+
-  Object.keys(L).map(k=>`<button class="mini ${SET[k]?'on':''}" data-set="${k}">${L[k]}: ${SET[k]?'on':'off'}</button>`).join('')+`<span class="sm" style="align-self:center">About ${fps} fps at ${Math.round(RUN.scale*100)}% resolution. Auto lowers the resolution by itself when frames run long.</span>`}
-$('sets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
- if(b.dataset.q){const o=['auto','low','med','high'];SET.q=o[(o.indexOf(SET.q)+1)%o.length];if(SET.q==='auto')RUN.pre='med';RUN.scale=1;RUN.bad=9;saveSet();applyQuality();renderSets();return}
- if(b.dataset.cap){const o=[60,30,0];SET.cap=o[(o.indexOf(SET.cap)+1)%o.length];saveSet();renderSets();return}
- const k=b.dataset.set;if(!k)return;SET[k]=!SET[k];saveSet();if(k==='shadows')applyQuality();renderSets()});
+function toggleMenu(){PAUSE.toggle()}
+const FCOLS=[0x6fd36a,0x3fc7c0,0x9a6fe0,0xe06fb0,0xe0d24a,0xe8e8e8];
+function applyFacColour(){FAC.you.col=SET.fcol;FAC.you.css='#'+SET.fcol.toString(16).padStart(6,'0');for(const e of ents)if(e.fac==='you')e.col=SET.fcol}
 function rally(){const g=COL.filter(e=>e!==P&&(e.job==='follow'||e.order)&&dist(e,P)<45);if(!g.length)return log('Nobody nearby to rally.');
  if(g.some(e=>!e.order)){g.forEach(e=>e.order={t:'hold',x:e.x,z:e.z,lv:e.lv});log(`${g.length} holding position.`)}else{g.forEach(e=>e.order=null);log(`${g.length} following you.`)}}
 function nearSite(){return roomAt(P.x,P.z,P.lv)}
@@ -58,8 +50,8 @@ function siteAtScreen(cx,cy){ray.origin.copy(cam.position);ray.direction.set(cx/
 cvs.addEventListener('contextmenu',e=>e.preventDefault());
 cvs.addEventListener('mousedown',ev=>{if(S.menu)return;if(cmd.classList.contains('show')&&!talking)closeCmd();
  if(S.mode==='tps'){if(anyUI())return;if(ev.button===2)rmb=true;if(ev.button===0){if(!locked()&&!S.lockFail){lockMouse();return}lmb=true}}
- else{if(ev.button===1){ev.preventDefault();const g=groundAt(ev.clientX,ev.clientY);pan={gx:g.x,gz:g.z};return}if(ev.button===0)drag={x:ev.clientX,y:ev.clientY,x2:ev.clientX,y2:ev.clientY};if(ev.button===2)command(groundAt(ev.clientX,ev.clientY),ev)}});
-let pan=null;addEventListener('mouseup',ev=>{if(ev.button===1)pan=null;if(ev.button===2)rmb=false;if(ev.button===0)lmb=false;
+ else{if(ev.button===1){ev.preventDefault();const g=groundAt(ev.clientX,ev.clientY);pan={gx:g.x,gz:g.z};return}if(ev.button===0)drag={x:ev.clientX,y:ev.clientY,x2:ev.clientX,y2:ev.clientY};if(ev.button===2&&!hmPress(ev))command(groundAt(ev.clientX,ev.clientY),ev)}});
+let pan=null;addEventListener('mouseup',ev=>{if(ev.button===2)hmRelease(ev);if(ev.button===1)pan=null;if(ev.button===2)rmb=false;if(ev.button===0)lmb=false;
  if(drag&&ev.button===0){const d=drag;drag=null;$('box').style.display='none';if(!ev.shiftKey){sel.forEach(e=>e.sel=false);sel=[]}
   if(Math.abs(d.x2-d.x)+Math.abs(d.y2-d.y)<6){const p=groundAt(d.x,d.y);let best=null,bd=2.5;for(const e of COL){const k=dist(e,p);if(k<bd){bd=k;best=e}}
    if(best){if(!sel.includes(best))sel.push(best)}else{const b=bases.find(b=>dist(b,p)<6);if(b)openWin(b,'stock')}}
@@ -67,11 +59,11 @@ let pan=null;addEventListener('mouseup',ev=>{if(ev.button===1)pan=null;if(ev.but
    for(const e of COL){v.set(e.x,1,e.z).project(cam);const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;if(sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2&&!sel.includes(e))sel.push(e)}}
   sel.forEach(e=>e.sel=true)}});
 addEventListener('mousemove',ev=>{S.mx=ev.clientX;S.my=ev.clientY;if(pan&&S.mode==='rts'){const g=groundAt(ev.clientX,ev.clientY);RC.x=clamp(RC.x+pan.gx-g.x,-HALF,HALF);RC.z=clamp(RC.z+pan.gz-g.z,-HALF,HALF+60);cam.position.set(RC.x,RC.h,RC.z+RC.h*.55);cam.lookAt(RC.x,0,RC.z);cam.updateMatrixWorld();}
- if(S.mode==='tps'&&(locked()||rmb)&&!anyUI()){yaw-=ev.movementX*.0026;pitch=clamp(pitch+ev.movementY*.002,-.5,.7)}
+ if(S.mode==='tps'&&(locked()||rmb)&&!anyUI()){yaw-=ev.movementX*.0026*SET.sens;pitch=clamp(pitch+ev.movementY*.002*SET.sens,-.5,.7)}
  if(drag){drag.x2=ev.clientX;drag.y2=ev.clientY;const b=$('box').style;b.display='block';b.left=Math.min(drag.x,drag.x2)+'px';b.top=Math.min(drag.y,drag.y2)+'px';b.width=Math.abs(drag.x2-drag.x)+'px';b.height=Math.abs(drag.y2-drag.y)+'px'}});
 cvs.addEventListener('wheel',ev=>{if(S.mode==='rts'){RC.h=clamp(RC.h*(ev.deltaY>0?1.12:.89),20,260);ev.preventDefault()}},{passive:false});
 $('mm').addEventListener('mousedown',ev=>{const r=ev.target.getBoundingClientRect(),x=((ev.clientX-r.left)/r.width-.5)*HALF*2,z=((ev.clientY-r.top)/r.height-.5)*HALF*2;
- if(S.mode==='rts'){if(ev.button===2&&sel.length)command({x,z});else{RC.x=x;RC.z=z}}});
+ if(S.mode==='rts'){if(ev.button===2&&sel.length)command({x,z});else{RC.x=x;RC.z=z;RC.man=performance.now()}}});
 $('mm').addEventListener('contextmenu',e=>e.preventDefault());
 const marks=[];
 function marker(p,col){const m=new THREE.Mesh(IR.geometry,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,transparent:true}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.12,p.z);m.scale.setScalar(1.6);scene.add(m);marks.push({m,t:.8})}

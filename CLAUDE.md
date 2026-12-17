@@ -30,7 +30,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 |---|---|---|
 | Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
 | Characters | `characters/` | People and zombies (`people.js` poses them on the GPU and picks outfits; `voxman.js` is the retired voxel builder), animation, customization, squad loadouts |
-| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` low-poly trees, bushes, grass and crops, instanced, with wind), navigation (`nav.js`) |
+| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` trees, bushes, grass and crops, instanced, with wind; `props.js` Quaternius street furniture and vehicles, instanced), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
 | Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
@@ -89,7 +89,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | `node tools/lineup.js tools/lineup` | One character of each faction plus a zombie, standing in the street. |
 | `node tools/charview/shot.js "out.png@a=soldier&shirt=8a7a5a"` | Renders one outfit from three angles without the game (see the file for options). |
 
-- To play: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
+- To play on Windows, double-click `Play Ground Zero.bat`. Elsewhere: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
 - Screenshots (`*.png`) are git-ignored.
 
 ## Known open issues
@@ -105,3 +105,8 @@ When a feature needs another thread's folder, add a small hook in your own code 
 **Bases**
 - A base is a claimed building (HQ) fortified to its own shape, inside a tiered compound wall; nearby houses can be converted (B). Yard buildings are still small and toy-like, costs are still scrap (waiting on E1 materials), and your people walk through walls (gates need `nav.js`).
 - Hooks for other threads: `wallPt(b,i)` gives the repair spot for wall section i (`economy/colony.js` still uses the old circle angle); `BLD.spot(b,f,e)` gives a work spot in front of a yard building.
+
+## Core files added (Dec 17)
+- `core/fpgun.js`: first-person rifle viewmodel and aim-down-sights (RMB). First-person shots start at the camera and follow the crosshair (`core/sim.js`, `player()`). `SET.fp` is the default view; V toggles.
+- `core/housemenu.js`: RTS building menu. Quick right-click = default order; hold = option list (loot, barricade, base/HQ, garrison; combat options only while hostiles are inside). `door.barr` / `win.barr` slow zombie breaking 5x.
+- Settings (`SET`): `autoView` (bird's-eye inside buildings), `fp`, `fcol` (colony colour; `applyFacColour()` in `core/input.js`).
