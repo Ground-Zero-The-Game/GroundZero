@@ -23,6 +23,14 @@
 - The current ring walls are placeholders. A base should be made of real buildings.
 - You place buildings like in a base-building game: workshop, blacksmith, barracks, training ground, defenses.
 - It has to scale to the global map: pre-built base templates later in the game, with custom building still allowed.
+- No circular bases. Think State of Decay, done better: you pick a real building (house, shop, warehouse) and claim it as your HQ or FOB.
+  - Claiming fortifies that building to fit its own shape: boarded or plated windows, sandbags, a fortified door, roof nests, a flag.
+  - A walled compound grows around it. Walls are tiered and each tier looks different (wooden palisade, scrap metal, cinder block, HESCO, concrete T-walls).
+  - Bases should be able to get big: this game is about conquering the world.
+- A territory around the HQ (the user said 100–200 m; scale to the map) where you can build and fortify freely.
+- Convert existing buildings into base buildings: click a house, choose "blacksmith", bring materials (wood, concrete, cinder blocks…). It costs less than building new, and the building visibly changes (chimney, forge…).
+- New buildings are built from materials (wood, cinder block, concrete) in tiers, and higher tiers look different. Several styles per building type later; keep it simple first.
+- It must look realistic, not like Roblox. Buildings at real size.
 
 ## Map
 - A smaller test map. Not a street grid.
