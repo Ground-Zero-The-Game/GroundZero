@@ -18,6 +18,9 @@ const BUILD=(()=>{
   gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'},
   trench:{n:'Trench',cost:1,work:8,col:0x4a3a28,d:'Dug by builders along the line you draw'},
   bags:{n:'Sandbags',cost:2,work:3,col:0xb09a70,d:'Draw a line of sandbags: it follows the ground and breaks round buildings. Low cover; zombies must break it'},
+  mortar:{n:'Mortar pit',cost:12,work:12,col:0x3a3e3a,d:'A mortar in a sandbag pit'},
+  mgpit:{n:'MG pit',cost:10,work:10,col:0x2a2a28,d:'A machine gun in a sandbag pit'},
+  bunker:{n:'Bunker',cost:14,work:16,col:0x5a4230,d:'A roofed bunker'},
   radio:{n:'Radio tower',cost:40,work:45,col:0x8a8a84,d:'Broadcasts day and night: survivors who hear it walk in and join. The signal sometimes draws a horde'}});
  FT.infirmary.n='Med tent';
  JOBS.research='Researcher';STATION.research='lab';
@@ -52,17 +55,24 @@ const BUILD=(()=>{
   fire:{n:'Fire trench',w:1.2,par:.55,pad:.3,c:1,h:.35,th:2.6,d:'Chest-deep, spoil piled into a parapet in front. Fight from it'},
   bays:{n:'Fire trench with bays',w:1.2,par:.55,pad:.3,c:1,h:.35,th:2.6,bay:1.8,d:'Bays stepped forward with traverses between, so one burst or shell cannot sweep the line'},
   comm:{n:'Communication trench',w:.9,par:.25,pad:.25,c:1,h:.25,th:2.0,d:'Narrow, low spoil both sides. Links positions so people move under cover'},
-  fox:{n:'Foxhole',w:1.4,par:.5,pad:.3,c:1,h:.35,th:2.6,fox:true,d:'Click, or drag to aim it: a two-man hole facing away from the HQ'},
-  mg:{n:'MG pit',w:1.0,par:.6,pad:0,c:1,h:.4,th:2.0,pit:true,d:'Draw across it: a ring trench round a gun platform, parapet outward, way in at the back'}};
+  fox:{n:'Foxhole',w:1.4,par:.5,pad:.3,c:1,h:.35,th:2.6,fox:true,d:'Click, or drag to aim it: a two-man hole facing away from the HQ'}};
  const sty=it=>it.k==='trench'?TRN[it.sty]:BAGS[it.sty];
+ /* trench emplacements: hover near a trench and one snaps out in front of it (away from the HQ), with a short
+    communication trench back to the line. off: how far out its centre sits; R: ring radius (pits) or half size
+    (bunker); bh/bth: sandbag height and thickness; cov: radius that counts as cover (inTrench). The centre piece
+    (mortar, gun, bunker roof) is a placeholder model in buildings.js under the same key. */
+ const EMP={
+  mortar:{n:'Mortar pit',off:3.2,R:1.7,bh:.9,bth:.8,gap:1.1,cov:1.6,d:'A sandbag ring round a mortar, joined to the trench behind it'},
+  mgpit:{n:'MG pit',off:2.6,R:1.3,bh:1.1,bth:.8,gap:1.6,cov:1.2,d:'A horseshoe of sandbags round a machine gun, facing out, open to the trench'},
+  bunker:{n:'Bunker',off:3.2,hw:1.6,hd:1.3,bh:1.9,bth:.9,cov:1.4,d:'A roofed sandbag bunker with a firing slit, entered from the trench'}};
  const WNEED=[null,null,'metal','masonry','fortif','concrete'];
  const CATS=['Living','Production','Medical','Defense','Tech','Trenches'];
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
   {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
   {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
-  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
+  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(EMP).map(k=>({k:'emp',e:k,c:5,d:EMP[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
- const label=it=>it.k==='wall'?TIER[it.tier]:it.sty?sty(it).n:FT[it.k].n;
+ const label=it=>it.e?EMP[it.e].n:it.k==='wall'?TIER[it.tier]:it.sty?sty(it).n:FT[it.k].n;
  const locked=n=>n&&!R.done.has(n);
  const canConv=it=>CONV.TYPES.includes(it.k);
  const bestTier=()=>{let t=1;for(let i=2;i<=5;i++)if(!locked(WNEED[i]))t=i;return t};
@@ -103,12 +113,22 @@ const BUILD=(()=>{
  function segFree(b,s,dig){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);
   for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
    if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(dig&&paved(x,z))return'Paved: cannot dig here';if(solid(x,z,.2))return'Something is in the way'}
-  for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<1)return'A wall is already there';continue}
+  for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<.6)return'A wall is already there';continue}
    if(f.conv)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
   return L<.5?'Too short':''}
  // a dragged wall line cut into pieces of about 4 m
  function pieces(a,c){const L=Math.hypot(c.x-a.x,c.z-a.z),n=Math.max(1,Math.round(L/SEC)),out=[];if(L<.5)return out;
   for(let i=0;i<n;i++)out.push({x0:a.x+(c.x-a.x)*i/n,z0:a.z+(c.z-a.z)*i/n,x1:a.x+(c.x-a.x)*(i+1)/n,z1:a.z+(c.z-a.z)*(i+1)/n});return out}
+ // an emplacement snapped to the trench nearest (x,z): its sandbag pieces, the link trench and the centre piece
+ function empLayout(b,E,key,x,z){let best=null,bd=7;for(const f of b.fac)if(f.t==='trench'){const q=segD(f.seg,x,z);if(q.d<bd){bd=q.d;best={f,q}}}if(!best)return null;
+  const s=best.f.seg,fs=s.fs||1,L=Math.hypot(s.x1-s.x0,s.z1-s.z0)||1,nx=-(s.z1-s.z0)/L*fs,nz=(s.x1-s.x0)/L*fs,rx=nz,rz=-nx;
+  const px=best.q.px+nx*s.w/2,pz=best.q.pz+nz*s.w/2,cx=best.q.px+nx*E.off,cz=best.q.pz+nz*E.off,W=(lx,lf)=>({x:cx+rx*lx+nx*lf,z:cz+rz*lx+nz*lf});
+  const sg=(a,c)=>({x0:a.x,z0:a.z,x1:c.x,z1:c.z,h:E.bh,th:E.bth}),bags=[];let back;
+  if(E.R){const n=8,ba=Math.atan2(-nz,-nx),g=E.gap/E.R;for(let i=0;i<n;i++){const a0=ba+g/2+(i/n)*(Math.PI*2-g),a1=ba+g/2+((i+1)/n)*(Math.PI*2-g);bags.push(sg({x:cx+Math.cos(a0)*E.R,z:cz+Math.sin(a0)*E.R},{x:cx+Math.cos(a1)*E.R,z:cz+Math.sin(a1)*E.R}))}back=W(0,-E.R)}
+  else{const w=E.hw,d=E.hd;bags.push(sg(W(-w,d),W(-.4,d)),sg(W(.4,d),W(w,d)),sg(W(w,d),W(w,-d)),sg(W(-w,-d),W(-w,d)),sg(W(w,-d),W(.5,-d)),sg(W(-.5,-d),W(-w,-d)));back=W(0,-d)}
+  const lk={x0:px,z0:pz,x1:back.x,z1:back.z},Ll=Math.hypot(back.x-px,back.z-pz);
+  let why='';for(const q of bags){why=segFree(b,q);if(why)break}if(!why&&Ll>.6)why=segFree(b,lk,true);if(!why&&Math.hypot(cx-b.x,cz-b.z)>zoneR(b)-1)why='Outside the build zone';
+  return{bags,link:Ll>.6?lk:null,cx,cz,ry:Math.atan2(nx,nz),why,cost:bags.length*3+1+FT[key].cost}}
  // a freehand path resampled into pieces about 2 m long that follow its bends (sandbag lines)
  function trace(path){const out=[];let a=path[0],acc=0,prev=a;
   for(let i=1;i<path.length;i++){let p=prev,q=path[i],d=Math.hypot(q.x-p.x,q.z-p.z);
@@ -154,6 +174,11 @@ const BUILD=(()=>{
    if(!cb)st.why=st.why||'That building is outside the build zone';else if(CONV.convOf(H))st.why=st.why||'Already converted';else if(locked(it.convNeed))st.why=`Research ${RS[it.convNeed].n} to convert houses`;
    st.b=cb||b;const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(H.x,H.nf*FH/2,H.z);m.scale.set(H.hw*2+.4,H.nf*FH+.4,H.hd*2+.4);m.rotation.set(0,0,0);m.visible=true;
    st.ok=!st.why;return hint(`${st.why?'⚠ '+st.why:`Convert to ${it.convN||FT[it.k].n}`} · ${cost} scrap`)}
+  if(it.k==='emp'){const E=EMP[it.e],L=empLayout(b,E,it.e,g.x,g.z);st.emp=L;let n=0;
+   if(!L){const m=ghost(0);m.material=BAD;m.position.set(g.x,groundY(g.x,g.z)+.5,g.z);m.scale.set(1.5,1,1.5);m.rotation.set(0,0,0);m.visible=true;st.ok=false;st.why='Point at a trench: it goes in front of it';return hint('⚠ '+st.why)}
+   for(const q of L.bags.concat(L.link?[L.link]:[])){const m=ghost(n++),Ln=Math.hypot(q.x1-q.x0,q.z1-q.z0),mx=(q.x0+q.x1)/2,mz=(q.z0+q.z1)/2,h=q===L.link?.3:E.bh;
+    m.material=L.why?BAD:OK;m.position.set(mx,groundY(mx,mz)+h/2,mz);m.scale.set(Ln,h,q===L.link?.9:E.bth);m.rotation.set(0,Math.atan2(-(q.z1-q.z0),q.x1-q.x0),0);m.visible=true}
+   st.ok=!L.why;st.why=L.why;return hint(`${L.why?'⚠ '+L.why:E.n} · ${L.cost} scrap`)}
   if(it.k==='bags'||it.k==='trench'){st.ps=[];let n=0;
    if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}
    const Y=sty(it),ps=st.path?shape(Y,st.path.concat([{x:g.x,z:g.z}]),b):[];
@@ -184,6 +209,9 @@ const BUILD=(()=>{
  const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
  function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
   if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
+  else if(it.k==='emp'){const E=EMP[it.e],L=st.emp;for(const q of L.bags)fac(b,{t:'bags',tier:6,cost:3,seg:q,x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2});
+   if(L.link){const q=L.link,ux=q.x1-q.x0,uz=q.z1-q.z0;fac(b,{t:'trench',cost:1,seg:Object.assign({w:.9,par:.25,pad:.25,fs:1},q),x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2})}
+   fac(b,{t:it.e,emp:true,cov:E.cov,x:L.cx,z:L.cz,ry:L.ry});log(`${E.n} planned at ${b.name}.`)}
   else if(it.k==='trench'){const Y=TRN[it.sty];for(const s of st.ps){const mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2,ux=s.x1-s.x0,uz=s.z1-s.z0;
     // which side is the front (away from the HQ): +1 = the piece's left normal
     let fs=Math.sign(-uz*(mx-b.x)+ux*(mz-b.z))||1;if(Y.pit){const cx=st.ps.reduce((a,q)=>a+q.x0,0)/st.ps.length,cz=st.ps.reduce((a,q)=>a+q.z0,0)/st.ps.length;fs=Math.sign(-uz*(mx-cx)+ux*(mz-cz))||1}
@@ -204,7 +232,7 @@ const BUILD=(()=>{
  function render(){if(!st.on)return;const b=nearBase();if(!b){EL.innerHTML='';return}
   let h=`<div class="bh"><b>${b.name}</b> · level ${b.lvl} · ${Math.round(b.stock.scrap)} scrap · ${nBuildings(b)}/${slotsOf(b)} buildings<span class="sp"></span>`+
    CATS.map((c,i)=>`<button class="mini ${st.cat===i?'on':''}" data-k="cat:${i}">${c}</button>`).join('')+`<button class="mini" data-k="close">✕</button></div><div class="bi">`;
-  for(const it of ITEMS.filter(i=>i.c===st.cat)){const lk=locked(it.need),i=ITEMS.indexOf(it),cost=it.sty?`${sty(it).c} scrap per 2 m${it.k==='trench'?' · dug by builders':''}`:it.k==='wall'?`${FT.wall.cost*it.tier} scrap a piece`:it.k==='gate'?`${FT.gate.cost*bestTier()} scrap`:`${FT[it.k].cost} scrap`;
+  for(const it of ITEMS.filter(i=>i.c===st.cat)){const lk=locked(it.need),i=ITEMS.indexOf(it),cost=it.e?'Place it next to a trench':it.sty?`${sty(it).c} scrap per 2 m${it.k==='trench'?' · dug by builders':''}`:it.k==='wall'?`${FT.wall.cost*it.tier} scrap a piece`:it.k==='gate'?`${FT.gate.cost*bestTier()} scrap`:`${FT[it.k].cost} scrap`;
    const cv=canConv(it)?`<i>Hover a house: ${it.convN||'convert'} · ${Math.ceil(FT[it.k].cost*1.5)}${locked(it.convNeed)?` (needs ${RS[it.convNeed].n})`:''}</i>`:'';
    h+=`<div class="bc ${lk?'lk':''} ${st.it===it?'on':''}" data-k="it:${i}"><b>${label(it)}</b><span>${lk?`🔒 Research ${RS[it.need].n}`:cost}</span><small>${it.d||(it.k==='wall'?FT.wall.d:FT[it.k].d)}</small>${cv}</div>`}
   if(st.cat===4){h+=`</div><div class="bh" style="margin-top:6px"><b>Research</b> · ${labN()?`${researchers().length} researcher${researchers().length===1?'':'s'} at work. Give colonists the Researcher job`:'Build a research bench first'}</div><div class="bi">`;
@@ -249,7 +277,7 @@ const BUILD=(()=>{
  let last=0,rT=0;
  function tick(){const dt=S.clock-last;last=S.clock;
   for(const b of bases)for(const f of b.fac)if(f.seg&&f.built&&f.si==null&&f.t!=='trench')addSection(b,f);
-  TRL.length=0;for(const b of bases)for(const f of b.fac)if(f.t==='trench'&&f.built)TRL.push(f.seg);
+  TRL.length=0;for(const b of bases)for(const f of b.fac)if(f.t==='trench'&&f.built)TRL.push(f.seg);else if(f.emp&&f.built)TRL.push({x0:f.x,z0:f.z,x1:f.x+.01,z1:f.z,w:f.cov*2});
   for(const e of COL)e.trench=TRL.length?inTrench(e.x,e.z):false;
   if(dt>0&&dt<2)for(const b of bases)if(nBuilt(b,'radio'))broadcast(b,dt);
   if(dt>0&&dt<2){const rs=researchers();if(rs.length){const k=R.cur;
