@@ -38,7 +38,7 @@ function hqNear(x,z,reach){const h=houseAt(x,z);if(h)return h;let best=null,bd=r
  for(const H of houses){if(bases.some(b=>b.hq===H))continue;const d=Math.hypot(Math.max(0,Math.abs(x-H.x)-H.hw),Math.max(0,Math.abs(z-H.z)-H.hd));if(d<bd){bd=d;best=H}}return best}
 function layout(b){const R=zoneR(b);b.rect={x0:b.x-R,x1:b.x+R,z0:b.z-R,z1:b.z+R};if(!b.secs){b.secs=[];b.wb=[]}if(!b.wall||b.wall.length!==b.secs.length)b.wall=b.secs.map(()=>wallMax(b))}
 // a finished wall or gate piece becomes a wall section
-function addSection(b,f){f.si=b.secs.length;b.secs.push({x0:f.seg.x0,z0:f.seg.z0,x1:f.seg.x1,z1:f.seg.z1,gate:f.t==='gate'});b.wall.push(wallMax(b));b.wb.push(f.tier||1);wallDirty=true}
+function addSection(b,f){f.si=b.secs.length;b.secs.push({x0:f.seg.x0,z0:f.seg.z0,x1:f.seg.x1,z1:f.seg.z1,h:f.seg.h,th:f.seg.th,gate:f.t==='gate'});b.wall.push(wallMax(b));b.wb.push(f.tier||1);wallDirty=true}
 // index of the wall section nearest (x,z)
 function segOf(b,x,z){let bi=0,bd=1e9;b.secs.forEach((s,i)=>{const d=segD(s,x,z).d;if(d<bd){bd=d;bi=i}});return bi}
 // distance from (x,z) to a section, and which side of it the point is on
@@ -85,7 +85,7 @@ function placeFac(b,t,quiet){if(nBuildings(b)>=slotsOf(b)){if(!quiet)log(`${b.na
  const sp=yardSpots(b).find(p=>b.fac.every(f=>Math.hypot(f.x-p.x,f.z-p.z)>4.6));if(!sp){if(!quiet)log(`No clear ground left inside ${b.name}.`);return null}
  const f={t,slot:b.fac.length,x:sp.x,z:sp.z,ry:faceHQ(b,sp.x,sp.z),built:false,prog:0,paid:0,wk:0};b.fac.push(f);facDirty=true;if(!quiet)log(`${FT[t].n} planned at ${b.name}. Builders need ${FT[t].cost} scrap there.`);return f}
 // converting a house costs more than a new yard building, and counts double (bigger, stronger: nBuilt)
-const facCost=f=>f.seg?FT[f.t].cost*(f.t==='bags'?1:f.tier||1):f.conv?Math.ceil(FT[f.t].cost*1.5):FT[f.t].cost;
+const facCost=f=>f.seg?(f.cost||FT[f.t].cost*(f.tier||1)):f.conv?Math.ceil(FT[f.t].cost*1.5):FT[f.t].cost;
 function computeTargets(b){const res=b.res,n=res.length;let g=0;for(const e of res)if(e.job==='guard')g++;
  let site=0;for(const f of b.fac)if(!f.built)site+=facCost(f)-f.paid;let wl=0;b.wall.forEach((h,i)=>{if(b.wb&&b.wb[i])wl+=(wallMax(b)-h)/20});
  const auto={food:Math.ceil(n*4+4),water:Math.ceil(n*5+4),scrap:Math.ceil(site+(nBuilt(b,'workshop')?20:6)+wl),ammo:20+g*40+n*10,meds:Math.ceil(3+n*.4)};

@@ -56,7 +56,7 @@ const FORT=(()=>{
   frame(s.x0,s.z0,Math.atan2(-uz,ux));const f=Math.max(.18,hp),gone=k=>hs(i*97+k,9)<(1-hp)*.65,k0=i*131;
   if(hp<=0){for(let j=0;j<4;j++)box(L*(j+.5)/4,0,(hs(k0,j)-.5)*.6,.7,.25,.5,[WDD,BLOCK,RUST,CONC][t%4],0,hs(k0,j+5)*3,0);return}
   // sandbags (tier 6): a placeholder box until the sandbag asset arrives
-  if(t===6){box(L/2,0,0,L+.05,.85*f,.6,BAGS[i%4]);return}
+  if(t===6){box(L/2,0,0,L+.05,(s.h||.85)*f,s.th||.6,BAGS[i%4]);return}
   if(s.gate){const post=[WDD,WDD,STEEL,BLOCK,BAGS[0],CONC][t];for(const x of[0,L])box(x,0,0,t>=3?.6:.28,t>=3?3.1:2.6,t>=3?.6:.28,post);
    const lc=t===1?WD:t===2?RUST:0x3f4a3a;for(const sd of[0,1]){const x0=sd?L/2+.04:.2,x1=sd?L-.2:L/2-.04,w=x1-x0;box((x0+x1)/2,.08,0,w,2.2*f,.08,lc);
     if(t===1){box((x0+x1)/2,.3,.06,Math.hypot(w,1.6),.12,.04,WDD,0,0,Math.atan2(1.6,w)*(sd?1:-1));box((x0+x1)/2,1.9*f,.06,w,.12,.05,WDD)}
