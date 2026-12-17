@@ -30,7 +30,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 |---|---|---|
 | Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
 | Characters | `characters/` | Voxel people and zombies (`voxman.js` builds them, `people.js` poses them on the GPU and picks outfits), animation, customization, squad loadouts |
-| World | `world/` | Terrain, map, nature, city and buildings (`voxels.js` is the destructible voxel world, `city.js` the layout, `render.js` post-processing and lighting), navigation (`nav.js`) |
+| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
@@ -49,6 +49,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Bases | `bases`, `newBase(x,z)`, `placeFac(b,type)` in `bases/bases.js` | Building types are `FT` in `core/base.js`. |
 | Characters | `HUM.put(e,...)` draws a person, `HUM.look(e)` gives their outfit | |
 | Global state | `S` | Clock, mode (`tps` or `rts`), speed. |
+| Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
 ## Rules
@@ -81,7 +82,9 @@ When a feature needs another thread's folder, add a small hook in your own code 
 - The nearest detail level is heavy (about 75–93k triangles per person).
 
 **World**
-- The current map is a big street grid. The plan is a smaller natural map: hills, a lake, a small town, a DayZ feel.
+- The map is now natural: hills, a lake, fields, forests and one small town (about 27 buildings). Buildings can only stand on flat ground at y=0.
+- Bullets and line of sight ignore hills for now.
+- Loot crates (`economy/crates.js`, `drawCrates`) and base props (`bases/bases.js`) are still drawn at a fixed height, so on hills they sink into the ground. They should add `groundY(x,z)` to their y.
 
 **Bases**
 - Bases are still ring walls plus box "facilities". They should become real buildings.

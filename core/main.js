@@ -28,7 +28,7 @@ function camUpdate(dt){
  for(let i=marks.length-1;i>=0;i--){const m=marks[i];m.t-=dt;m.m.material.opacity=m.t;m.m.scale.setScalar(1.6-m.t*.6);if(m.t<=0){scene.remove(m.m);m.m.material.dispose();marks.splice(i,1)}}
  for(const e of ents){if(e.dead)continue;e.hit-=dt;gaitTick(e,dt)}}
 const mm=$('mm').getContext('2d'),mmBg=document.createElement('canvas');mmBg.width=mmBg.height=300;
-{const c=mmBg.getContext('2d'),k=300/(HALF*2);c.fillStyle='#2a2a26';c.fillRect(0,0,300,300);c.fillStyle='#55554d';for(const b of blds)if(!b.lv&&!b.door&&!b.win)c.fillRect((b.x-b.hw+HALF)*k,(b.z-b.hd+HALF)*k,b.hw*2*k,b.hd*2*k);
+{const c=mmBg.getContext('2d'),k=300/(HALF*2);c.fillStyle='#2a2a26';c.fillRect(0,0,300,300);TER.paintMap(c,k);c.fillStyle='#55554d';for(const b of blds)if(!b.lv&&!b.door&&!b.win)c.fillRect((b.x-b.hw+HALF)*k,(b.z-b.hd+HALF)*k,b.hw*2*k,b.hd*2*k);
  for(const f of FL.slice(0,3)){const h=FAC[f].home;c.strokeStyle=FAC[f].css;c.lineWidth=2;c.beginPath();c.arc((h.x+HALF)*k,(h.z+HALF)*k,7,0,7);c.stroke()}}
 let hudT=0,lineT=0,mmT=0,fpsN=0,fpsT=0,fps=0;const labels={};const tCol=new THREE.Color(),PV=new THREE.Vector3();
 const txt=(id,v)=>{const el=$(id);if(el.textContent!==v)el.textContent=v};
