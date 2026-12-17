@@ -75,3 +75,13 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 **Weapons (new session, folder `weapons/`):** Put the `guns` pack in the game: a weapon list with real stats (damage, range, rate, mag), models held by characters, and attachments as separate parts (scopes, suppressors, grips) for the later weapon editor. Plan first, get a yes.
 
 **Gear (new session, folder `gear/`):** Claude builds worn gear in the Quaternius/Polyart flat style: plate carrier, helmet, backpack, pouches. Use `survival`'s backpack as the style reference. Fit it to the Polyart male and female bones. Build one item, show one picture, get a yes, then the rest.
+
+## Combat & Health (new thread, handed off from Weapons)
+> You're the **Combat & Health** thread for Ground Zero. Read `CLAUDE.md` and `docs/vision-notes.md`. Work in a new folder `combat/` (small hooks in `core/combat.js` and `core/sim.js` are OK if listed when merging), on a branch named `combat`.
+>
+> Start here (handed off by the Weapons thread):
+> 1. **NPC combat uses gun stats.** `fire(a,t,dmg,acc)` in `core/combat.js` still takes fixed damage and accuracy. Use `WEAP.of(e)` (`weapons/weapons.js`) for damage, range, fire rate, spread and pellets, and give NPCs magazines and reload like the player (`WEAP.canFire`, `WEAP.reload`, `e.mag`, `e.rel`; the player's ammo is the total `P.ammo`).
+> 2. **Health:** wounds, bleeding, bandaging and medical items, armour absorbing damage (Gear thread supplies worn armour), and a proper death/downed state.
+> 3. Later: morale, suppression, cover, friendly fire.
+>
+> What Weapons already provides: `WEAP.gunFor(e)` and `e.gun`/`e.att` loadouts by archetype, `WEAP.muzzle(e)` for flashes, `WEAP.onKill(t)` drops guns on death. Run `node tools/smoke.js` before every merge to main.
