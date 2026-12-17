@@ -52,19 +52,19 @@ const BUILD=(()=>{
     revetting). h/th size the placement ghost. People in a trench are in cover (inTrench, a hook for combat);
     zombies wade through it at under half speed. */
  const TRN={
-  fire:{n:'Fire trench',w:1.2,par:.55,pad:.3,c:1,h:.35,th:2.6,d:'Chest-deep, spoil piled into a parapet in front. Fight from it'},
-  bays:{n:'Fire trench with bays',w:1.2,par:.55,pad:.3,c:1,h:.35,th:2.6,bay:1.8,d:'Bays stepped forward with traverses between, so one burst or shell cannot sweep the line'},
-  comm:{n:'Communication trench',w:.9,par:.25,pad:.25,c:1,h:.25,th:2.0,d:'Narrow, low spoil both sides. Links positions so people move under cover'},
-  fox:{n:'Foxhole',w:1.4,par:.5,pad:.3,c:1,h:.35,th:2.6,fox:true,d:'Click, or drag to aim it: a two-man hole facing away from the HQ'}};
+  fire:{n:'Fire trench',dep:1.8,w:1.0,par:.55,pad:.3,c:1,h:.35,th:2.6,d:'Chest-deep, spoil piled into a parapet in front. Fight from it'},
+  bays:{n:'Fire trench with bays',dep:1.8,w:1.0,par:.55,pad:.3,c:1,h:.35,th:2.6,bay:1.8,d:'Bays stepped forward with traverses between, so one burst or shell cannot sweep the line'},
+  comm:{n:'Communication trench',dep:1.7,w:.8,par:.25,pad:.25,c:1,h:.25,th:2.0,d:'Narrow, low spoil both sides. Links positions so people move under cover'},
+  fox:{n:'Foxhole',dep:1.5,w:1.2,par:.5,pad:.3,c:1,h:.35,th:2.6,fox:true,d:'Click, or drag to aim it: a two-man hole facing away from the HQ'}};
  const sty=it=>it.k==='trench'?TRN[it.sty]:BAGS[it.sty];
  /* trench emplacements: hover near a trench and one snaps out in front of it (away from the HQ), with a short
     communication trench back to the line. off: how far out its centre sits; R: ring radius (pits) or half size
     (bunker); bh/bth: sandbag height and thickness; cov: radius that counts as cover (inTrench). The centre piece
     (mortar, gun, bunker roof) is a placeholder model in buildings.js under the same key. */
  const EMP={
-  mortar:{n:'Mortar pit',off:3.2,R:1.7,bh:.9,bth:.8,gap:1.1,cov:1.6,d:'A sandbag ring round a mortar, joined to the trench behind it'},
-  mgpit:{n:'MG pit',off:2.6,R:1.3,bh:1.1,bth:.8,gap:1.6,cov:1.2,d:'A horseshoe of sandbags round a machine gun, facing out, open to the trench'},
-  bunker:{n:'Bunker',off:3.2,hw:1.6,hd:1.3,bh:1.9,bth:.9,cov:1.4,d:'A roofed sandbag bunker with a firing slit, entered from the trench'}};
+  mortar:{n:'Mortar pit',off:3.0,r:1.4,dep:1.3,lip:1.95,bh:.55,bth:.6,gap:1.2,d:'A round pit dug in front of the trench, lined with boards and ringed with sandbags, with a mortar in it'},
+  mgpit:{n:'MG pit',off:2.3,r:1.0,dep:1.1,lip:1.45,bh:.5,bth:.6,front:true,d:'A small pit pushed out in front of the trench; the gun rests on sandbags at the lip'},
+  bunker:{n:'Bunker',off:3.0,hw:1.5,hd:1.2,dep:2.0,d:'A dugout: a boarded pit under a log roof buried in earth, with a firing slit, entered from the trench'}};
  const WNEED=[null,null,'metal','masonry','fortif','concrete'];
  const CATS=['Living','Production','Medical','Defense','Tech','Trenches'];
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
@@ -124,11 +124,15 @@ const BUILD=(()=>{
   const s=best.f.seg,fs=s.fs||1,L=Math.hypot(s.x1-s.x0,s.z1-s.z0)||1,nx=-(s.z1-s.z0)/L*fs,nz=(s.x1-s.x0)/L*fs,rx=nz,rz=-nx;
   const px=best.q.px+nx*s.w/2,pz=best.q.pz+nz*s.w/2,cx=best.q.px+nx*E.off,cz=best.q.pz+nz*E.off,W=(lx,lf)=>({x:cx+rx*lx+nx*lf,z:cz+rz*lx+nz*lf});
   const sg=(a,c)=>({x0:a.x,z0:a.z,x1:c.x,z1:c.z,h:E.bh,th:E.bth}),bags=[];let back;
-  if(E.R){const n=8,ba=Math.atan2(-nz,-nx),g=E.gap/E.R;for(let i=0;i<n;i++){const a0=ba+g/2+(i/n)*(Math.PI*2-g),a1=ba+g/2+((i+1)/n)*(Math.PI*2-g);bags.push(sg({x:cx+Math.cos(a0)*E.R,z:cz+Math.sin(a0)*E.R},{x:cx+Math.cos(a1)*E.R,z:cz+Math.sin(a1)*E.R}))}back=W(0,-E.R)}
-  else{const w=E.hw,d=E.hd;bags.push(sg(W(-w,d),W(-.4,d)),sg(W(.4,d),W(w,d)),sg(W(w,d),W(w,-d)),sg(W(-w,-d),W(-w,d)),sg(W(w,-d),W(.5,-d)),sg(W(-.5,-d),W(-w,-d)));back=W(0,-d)}
-  const lk={x0:px,z0:pz,x1:back.x,z1:back.z},Ll=Math.hypot(back.x-px,back.z-pz);
-  let why='';for(const q of bags){why=segFree(b,q);if(why)break}if(!why&&Ll>.6)why=segFree(b,lk,true);if(!why&&Math.hypot(cx-b.x,cz-b.z)>zoneR(b)-1)why='Outside the build zone';
-  return{bags,link:Ll>.6?lk:null,cx,cz,ry:Math.atan2(nx,nz),why,cost:bags.length*3+1+FT[key].cost}}
+  const ba=Math.atan2(-nz,-nx);let pit;
+  if(E.r){const arc=(f0,f1,n)=>{for(let i=0;i<n;i++){const a0=f0+(f1-f0)*i/n,a1=f0+(f1-f0)*(i+1)/n;bags.push(sg({x:cx+Math.cos(a0)*E.lip,z:cz+Math.sin(a0)*E.lip},{x:cx+Math.cos(a1)*E.lip,z:cz+Math.sin(a1)*E.lip}))}};
+   if(E.front)arc(ba+Math.PI/2+.25,ba+Math.PI*1.5-.25,5);else{const g=E.gap/E.lip;arc(ba+g/2,ba+Math.PI*2-g/2,10)}
+   pit={c:true,x:cx,z:cz,r:E.r,dep:E.dep,ga:ba};back=W(0,-E.r+.15)}
+  else{const bk=W(0,-E.hd),fr=W(0,E.hd);pit={x0:bk.x,z0:bk.z,x1:fr.x,z1:fr.z,w:E.hw*2,dep:E.dep,box:true};back=W(0,-E.hd+.15)}
+  const lk={x0:px,z0:pz,x1:back.x,z1:back.z,link:true},Ll=Math.hypot(back.x-px,back.z-pz);
+  let why='';for(const q of bags){why=segFree(b,q);if(why)break}if(!why&&Ll>.4)why=segFree(b,lk,true);if(!why&&Math.hypot(cx-b.x,cz-b.z)>zoneR(b)-1)why='Outside the build zone';
+  if(!why)for(const H of houses)if(Math.abs(cx-H.x)<H.hw+2.5&&Math.abs(cz-H.z)<H.hd+2.5){why='Too close to a building';break}
+  return{bags,link:Ll>.4?lk:null,pit,cx,cz,ry:Math.atan2(nx,nz),why,cost:bags.length*3+1+FT[key].cost}}
  // a freehand path resampled into pieces about 2 m long that follow its bends (sandbag lines)
  function trace(path){const out=[];let a=path[0],acc=0,prev=a;
   for(let i=1;i<path.length;i++){let p=prev,q=path[i],d=Math.hypot(q.x-p.x,q.z-p.z);
@@ -178,6 +182,8 @@ const BUILD=(()=>{
    if(!L){const m=ghost(0);m.material=BAD;m.position.set(g.x,groundY(g.x,g.z)+.5,g.z);m.scale.set(1.5,1,1.5);m.rotation.set(0,0,0);m.visible=true;st.ok=false;st.why='Point at a trench: it goes in front of it';return hint('⚠ '+st.why)}
    for(const q of L.bags.concat(L.link?[L.link]:[])){const m=ghost(n++),Ln=Math.hypot(q.x1-q.x0,q.z1-q.z0),mx=(q.x0+q.x1)/2,mz=(q.z0+q.z1)/2,h=q===L.link?.3:E.bh;
     m.material=L.why?BAD:OK;m.position.set(mx,groundY(mx,mz)+h/2,mz);m.scale.set(Ln,h,q===L.link?.9:E.bth);m.rotation.set(0,Math.atan2(-(q.z1-q.z0),q.x1-q.x0),0);m.visible=true}
+   {const p=L.pit,m=ghost(n++);m.material=L.why?BAD:OK;if(p.c){m.position.set(p.x,GY0(p.x,p.z)-.1,p.z);m.scale.set(p.r*2,.5,p.r*2);m.rotation.set(0,0,0)}
+    else{const mx=(p.x0+p.x1)/2,mz=(p.z0+p.z1)/2;m.position.set(mx,GY0(mx,mz)+.4,mz);m.scale.set(Math.hypot(p.x1-p.x0,p.z1-p.z0),1,p.w);m.rotation.set(0,Math.atan2(-(p.z1-p.z0),p.x1-p.x0),0)}m.visible=true}
    st.ok=!L.why;st.why=L.why;return hint(`${L.why?'⚠ '+L.why:E.n} · ${L.cost} scrap`)}
   if(it.k==='bags'||it.k==='trench'){st.ps=[];let n=0;
    if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}
@@ -209,13 +215,13 @@ const BUILD=(()=>{
  const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
  function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
   if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
-  else if(it.k==='emp'){const E=EMP[it.e],L=st.emp;for(const q of L.bags)fac(b,{t:'bags',tier:6,cost:3,seg:q,x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2});
-   if(L.link){const q=L.link,ux=q.x1-q.x0,uz=q.z1-q.z0;fac(b,{t:'trench',cost:1,seg:Object.assign({w:.9,par:.25,pad:.25,fs:1},q),x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2})}
-   fac(b,{t:it.e,emp:true,cov:E.cov,x:L.cx,z:L.cz,ry:L.ry});log(`${E.n} planned at ${b.name}.`)}
+  else if(it.k==='emp'){const E=EMP[it.e],L=st.emp;for(const q of L.bags)fac(b,{t:'bags',tier:6,cost:2,seg:q,x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2});
+   if(L.link){const q=L.link,ux=q.x1-q.x0,uz=q.z1-q.z0;fac(b,{t:'trench',cost:1,seg:Object.assign({w:.8,dep:1.7,par:.25,pad:.25,fs:1},q),x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2})}
+   fac(b,{t:it.e,emp:true,pit:L.pit,x:L.cx,z:L.cz,ry:L.ry});log(`${E.n} planned at ${b.name}.`)}
   else if(it.k==='trench'){const Y=TRN[it.sty];for(const s of st.ps){const mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2,ux=s.x1-s.x0,uz=s.z1-s.z0;
     // which side is the front (away from the HQ): +1 = the piece's left normal
     let fs=Math.sign(-uz*(mx-b.x)+ux*(mz-b.z))||1;if(Y.pit){const cx=st.ps.reduce((a,q)=>a+q.x0,0)/st.ps.length,cz=st.ps.reduce((a,q)=>a+q.z0,0)/st.ps.length;fs=Math.sign(-uz*(mx-cx)+ux*(mz-cz))||1}
-    fac(b,{t:'trench',cost:Y.c,seg:Object.assign({w:Y.w,par:Y.par,pad:Y.pad,fs},s),x:mx,z:mz})}
+    fac(b,{t:'trench',cost:Y.c,seg:Object.assign({w:Y.w,dep:Y.dep,par:Y.par,pad:Y.pad,fs},s),x:mx,z:mz})}
    if(st.ps.length)log(`${Y.n} planned at ${b.name}: ${st.ps.length} pieces to dig.`)}
   else if(it.k==='bags'){const Y=BAGS[it.sty];for(const s of st.ps)fac(b,{t:'bags',tier:6,cost:Y.c,seg:Object.assign({h:Y.h,th:Y.th},s),x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${Y.n} planned at ${b.name}: ${st.ps.length} pieces, ${st.ps.length*Y.c} scrap.`)}
   else if(it.k==='wall'){for(const s of st.ps)fac(b,{t:'wall',tier:it.tier,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${TIER[it.tier]} planned at ${b.name}: ${st.ps.length} pieces. Builders need ${st.ps.length*FT.wall.cost*it.tier} scrap.`)}
@@ -277,7 +283,7 @@ const BUILD=(()=>{
  let last=0,rT=0;
  function tick(){const dt=S.clock-last;last=S.clock;
   for(const b of bases)for(const f of b.fac)if(f.seg&&f.built&&f.si==null&&f.t!=='trench')addSection(b,f);
-  TRL.length=0;for(const b of bases)for(const f of b.fac)if(f.t==='trench'&&f.built)TRL.push(f.seg);else if(f.emp&&f.built)TRL.push({x0:f.x,z0:f.z,x1:f.x+.01,z1:f.z,w:f.cov*2});
+  TRENCH.rebuild();
   for(const e of COL)e.trench=TRL.length?inTrench(e.x,e.z):false;
   if(dt>0&&dt<2)for(const b of bases)if(nBuilt(b,'radio'))broadcast(b,dt);
   if(dt>0&&dt<2){const rs=researchers();if(rs.length){const k=R.cur;

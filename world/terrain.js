@@ -85,7 +85,7 @@ const TER=(()=>{
    if(vn(x*.11+5,z*.11)>.78&&!onPlot(x,z,2))C.lerp(DIRT,.35);
    if(h<lake.lvl+.9)C.lerp(MU,sst(lake.lvl+.9,lake.lvl+.2,h));if(h<lake.lvl-.2)C.lerp(BED,sst(lake.lvl-.2,lake.lvl-1.4,h));
    return 25}
-  const VMAT=voxMat(),CH=48,meshes=[];
+  const VMAT=voxMat(),CH=48,meshes=[];TER.mat=VMAT;   // hook: bases/trench.js cuts dug trenches out of the land
   for(let ci=0;ci<N-1;ci+=CH)for(let cj=0;cj<N-1;cj+=CH){const ni=Math.min(CH,N-1-ci)+1,nj=Math.min(CH,N-1-cj)+1,n=ni*nj;
    const pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),vox=new Float32Array(n*3),cut=new Float32Array(n).fill(-1),mt=new Float32Array(n);
    for(let a=0;a<ni;a++)for(let b=0;b<nj;b++){const i=ci+a,j=cj+b,o=a*nj+b,x=X(i),z=X(j),h=H[idx(i,j)];

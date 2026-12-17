@@ -5,7 +5,7 @@
  plus every wall section, whose look depends on its tier (b.wb, TIER in bases.js) and whose
  height and missing pieces follow its health. Everything shares two instanced meshes. */
 const FORT=(()=>{
- const K=KIT(14000,600),{box,cyl,frame}=K,bags=K.bags;
+ const K=KIT(40000,600),{box,cyl,frame}=K,bags=K.bags;
  const WDD=0x5a4230,WD=0x7a5a3a,WDL=0x9a7a52,RUST=0x7c5038,TIN=0x7e7f76,DARK=0x2a2622,STEEL=0x454a46,CONC=0xa8a296,BLOCK=0x9a968c,
   BAGS=BAGC,SHEETS=[0x7c5038,0x7e7f76,0x5e3c2a,0x4f6a66,0x8a7a5a,0x6e706a],GREEN=0x3f6a3a,HESCO=[0xb4a27a,0xae9c74,0xb9a780];
  const yawOut=(nx,nz)=>Math.atan2(nx,nz),hs=bhash;
@@ -56,7 +56,7 @@ const FORT=(()=>{
   frame(s.x0,s.z0,Math.atan2(-uz,ux));const f=Math.max(.18,hp),gone=k=>hs(i*97+k,9)<(1-hp)*.65,k0=i*131;
   if(hp<=0){for(let j=0;j<4;j++)box(L*(j+.5)/4,0,(hs(k0,j)-.5)*.6,.7,.25,.5,[WDD,BLOCK,RUST,CONC][t%4],0,hs(k0,j+5)*3,0);return}
   // sandbags (tier 6): a placeholder box until the sandbag asset arrives
-  if(t===6){box(L/2,0,0,L+.05,(s.h||.85)*f,s.th||.6,BAGS[i%4]);return}
+  if(t===6){const rows=Math.max(1,Math.round((s.h||.85)*f/.15)),th=s.th||.6,nz=th>.75?2:1;for(let j=0;j<nz;j++)bags(L/2,nz>1?(j-.5)*th/2:0,L+.1,rows,0,i*7+j*3);return}
   if(s.gate){const post=[WDD,WDD,STEEL,BLOCK,BAGS[0],CONC][t];for(const x of[0,L])box(x,0,0,t>=3?.6:.28,t>=3?3.1:2.6,t>=3?.6:.28,post);
    const lc=t===1?WD:t===2?RUST:0x3f4a3a;for(const sd of[0,1]){const x0=sd?L/2+.04:.2,x1=sd?L-.2:L/2-.04,w=x1-x0;box((x0+x1)/2,.08,0,w,2.2*f,.08,lc);
     if(t===1){box((x0+x1)/2,.3,.06,Math.hypot(w,1.6),.12,.04,WDD,0,0,Math.atan2(1.6,w)*(sd?1:-1));box((x0+x1)/2,1.9*f,.06,w,.12,.05,WDD)}
@@ -78,13 +78,8 @@ const FORT=(()=>{
     box(w*(j+.5),0,0,w-.05,.5,.9,c);box(w*(j+.5),0,0,w-.05,h,.3,c);if(hp>.5)box(w*(j+.5),2.3,.16,w-.05,.28,.01,fac);if(hs(k0,j+9)<.3)box(w*(j+.5),.5,.16,w*.5,.9,.01,0x6e685c)}
    if(hp>.6)razor(.25,L-.25,3.7,0)}}
 
- // a trench piece (placeholder): the dark cut, spoil in front (parapet) and behind (parados), rising as it is dug
- function trench(s,k){const L=Math.hypot(s.x1-s.x0,s.z1-s.z0);if(L<.05)return;const ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L,fs=s.fs||1,w=s.w;frame(s.x0,s.z0,Math.atan2(-uz,ux));
-  box(L/2,.01,0,L+.1,.05,w,k>=1?0x2a2218:0x8a7a58);if(s.par)box(L/2,0,fs*(w/2+.4),L+.1,s.par*k,.8,0x6a5a3e);if(s.pad)box(L/2,0,-fs*(w/2+.35),L+.1,s.pad*k,.7,0x6a5a3e);
-  // ends: a sandbag wall across a closed end, a dirt ramp at an open one
-  for(const[c,x,d]of[[s.c0,0,1],[s.c1,L,-1]]){if(c==='bags')box(x+d*.3,0,0,.6,.75*k,w+.5,BAGS[1]);else if(c==='ramp')box(x+d*.7,-.12,0,1.5,.08,w*.9,0x9a8a62,0,0,-d*.22)}}
  function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(s,i,b.wb[i],b.wall[i]/wallMax(b)));
-  for(const f of b.fac)if(f.t==='trench')trench(f.seg,f.built?1:Math.max(.05,f.prog/FT.trench.work));
+  K.ground(false);TRENCH.draw(K,b,b.id*977);K.ground(true);
   // pieces still being built rise with their progress (seeded apart from built sections)
   for(const f of b.fac)if(f.seg&&!f.built&&f.t!=='trench'){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.t==='bags'?6:f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}
  return{draw,harden,outN,get parts(){return K.n}}})();
