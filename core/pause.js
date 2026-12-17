@@ -77,6 +77,7 @@ const TABS=[
   ${row('Start view','Camera when a game starts. Shortcut to switch: V.',seg('fp',[['1','First person'],['0','Third person']],SET.fp?'1':'0'))}
   ${row('Bird’s-eye view inside buildings','In third person, lift the camera above you when you go indoors.',onoff('autoView'))}
   ${row('Colony colour','Colour of your people and buildings.',seg('fcol',FCOLS.map(c=>[c,`<span style="display:inline-block;width:14px;height:14px;border-radius:2px;background:#${c.toString(16).padStart(6,'0')}"></span>`]),SET.fcol))}
+  ${row('Follow the squad','In command view, the camera follows the selected squad when zoomed in.',onoff('follow'))}
   ${row('Minimap','Top-right map. Shortcut: N.',onoff('minimap'))}
   ${row('Detail panel','Extra numbers about the selected unit. Shortcut: I.',onoff('detail'))}`},
  {id:'keys',n:'Controls',html:()=>`<h2>Controls</h2><p class="pm-lead">Every key in one place.</p>${KEYS}`},
