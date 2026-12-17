@@ -17,17 +17,24 @@ const POLY=(()=>{
   'mat4 kmat(float bone,float row){int x=int(bone)*4,y=int(row);return mat4(texelFetch(uAnim,ivec2(x,y),0),texelFetch(uAnim,ivec2(x+1,y),0),texelFetch(uAnim,ivec2(x+2,y),0),texelFetch(uAnim,ivec2(x+3,y),0));}\n'+
   'mat4 skinAt(float row){return skinWeight.x*kmat(skinIndex.x,row)+skinWeight.y*kmat(skinIndex.y,row)+skinWeight.z*kmat(skinIndex.z,row)+skinWeight.w*kmat(skinIndex.w,row);}\n'+
   'mat4 humanSkin(){float ra=iA.x+min(iA.y-1.,floor(fract(iA.z)*iA.y)),rb=iB.x+min(iB.y-1.,floor(fract(iB.z)*iB.y));return skinAt(ra)*(1.-iA.w)+skinAt(rb)*iA.w;}\n';
- function mats(map,tex,tint){const u={uAnim:{value:tex}},fix=sh=>{sh.uniforms.uAnim=u.uAnim;sh.vertexShader='precision highp sampler2D;\n'+DECL+sh.vertexShader};
+// ---- per-person colours on the Polyart male: every vertex has a class (1 skin, 2 shirt, 3 trousers, 4 hair, 5 shoes) found from the palette texture; the fragment shader
+ // multiplies that class's palette colour by (wanted colour / palette colour), so shading and detail in the texture survive.
+ const REF={skin:[253,196,164],shirt:[155,184,220],pants:[6,30,50]},lin=c=>c.map(v=>Math.pow(v/255,2.2)),ref=k=>lin(REF[k]).map(v=>Math.max(v,.004)).join(',');
+ const CDECL='attribute float cls;attribute vec4 iC;attribute vec4 iD;attribute vec4 iE;flat varying float vCls;varying vec3 vShirt;varying vec3 vPants;varying vec3 vSkin;varying float vHair;\n';
+ const FDECL='flat varying float vCls;varying vec3 vShirt;varying vec3 vPants;varying vec3 vSkin;varying float vHair;\n';
+ const FCODE='{float k=vCls;vec3 c=diffuseColor.rgb;if(k>.5&&k<1.5)c*=vSkin/max(vec3('+ref('skin')+'),vec3(.004));else if(k<2.5)c*=vShirt/vec3('+ref('shirt')+');else if(k<3.5)c*=vPants/vec3('+ref('pants')+');else if(k<4.5)c=vec3(vHair)*(.6+.8*dot(c,vec3(.3,.5,.2))*6.);else if(k>4.5)c*=vec3(.2,.17,.14);diffuseColor.rgb=c;}\n';
+ function mats(map,tex,tint,colours){const u={uAnim:{value:tex}},fix=sh=>{sh.uniforms.uAnim=u.uAnim;sh.vertexShader='precision highp sampler2D;\n'+DECL+(colours?CDECL:'')+sh.vertexShader};
   const mat=new THREE.MeshStandardMaterial({map,color:tint,roughness:.9,metalness:0});
-  mat.onBeforeCompile=sh=>{fix(sh);sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','mat4 hSk=humanSkin();vec3 objectNormal=normalize(mat3(hSk)*normal);').replace('#include <begin_vertex>','vec3 transformed=(hSk*vec4(position,1.)).xyz;')};
+  mat.onBeforeCompile=sh=>{fix(sh);sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>','mat4 hSk=humanSkin();vec3 objectNormal=normalize(mat3(hSk)*normal);').replace('#include <begin_vertex>','vec3 transformed=(hSk*vec4(position,1.)).xyz;'+(colours?'vCls=cls;vShirt=iC.xyz;vPants=iD.xyz;vSkin=iE.xyz;vHair=iE.w;':''));
+   if(colours)sh.fragmentShader=FDECL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n'+FCODE)};
   const dep=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dep.onBeforeCompile=sh=>{fix(sh);sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','mat4 hSk=humanSkin();vec3 transformed=(hSk*vec4(position,1.)).xyz;')};
   return {mat,dep}}
  const texOf=(data,W,Hh)=>{const t=new THREE.DataTexture(data,W,Hh,THREE.RGBAFormat,THREE.FloatType);t.minFilter=t.magFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;return t};
  // one set = geometry + instanced mesh + the two per-instance animation attributes
- function mkSet(geo,mm,cap,shadow){geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),1.5);
-  const IA=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4),IB=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);IA.setUsage(THREE.DynamicDrawUsage);IB.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('iA',IA);geo.setAttribute('iB',IB);
+ function mkSet(geo,mm,cap,shadow,colours){geo.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.9,0),1.5);
+  const IA=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4),IB=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);IA.setUsage(THREE.DynamicDrawUsage);IB.setUsage(THREE.DynamicDrawUsage);geo.setAttribute('iA',IA);geo.setAttribute('iB',IB);let CA=null;if(colours){CA=['iC','iD','iE'].map(n=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(cap*4),4);a.setUsage(THREE.DynamicDrawUsage);geo.setAttribute(n,a);return a})}
   const im=new THREE.InstancedMesh(geo,mm.mat,cap);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;im.castShadow=shadow;im.receiveShadow=true;if(shadow)im.customDepthMaterial=mm.dep;im.count=0;scene.add(im);
-  return {im,IA,IB,n:0,cap,tris:geo.index.count/3,A:null}}
+  return {im,IA,IB,CA,n:0,cap,tris:geo.index.count/3,A:null}}
  // a mini figure for far away: head, torso, legs as boxes (no animation)
  function figure(cs,cp,ck,cap){const pos=[],col=[],idx=[],box=(x0,y0,z0,x1,y1,z1,c)=>{const b=pos.length/3,V=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];for(const p of V){pos.push(...p);col.push(c.r,c.g,c.b)}
    for(const f of[[0,2,1,0,3,2],[4,5,6,4,6,7],[0,1,5,0,5,4],[3,6,2,3,7,6],[0,4,7,0,7,3],[1,2,6,1,6,5]])idx.push(...f.map(i=>b+i))};
@@ -55,7 +62,13 @@ const POLY=(()=>{
     const mx=new THREE.AnimationMixer(m),act=mx.clipAction(clip);act.play();
     for(let f=0;f<n;f++){act.time=clip.duration*f/n;mx.update(0);root.updateMatrixWorld(true);bakeFrame(sk,data,row,nb,TT);row++}mx.stopAllAction()}
    const g=new THREE.BufferGeometry();for(const n of['position','normal','uv','skinIndex','skinWeight'])g.setAttribute(n,sk.geometry.getAttribute(n));g.setIndex(sk.geometry.index);
-   H=mkSet(g,mats(sk.material.map,texOf(data,nb*4,total),new THREE.Color(1,1,1)),MAXN,true);H.A=info;P.tris=H.tris;
+   // class of each vertex from the palette pixel under its uv
+   {const img=sk.material.map.image,cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const cx=cv.getContext('2d');cx.drawImage(img,0,0);const px=cx.getImageData(0,0,cv.width,cv.height).data,uv=g.getAttribute('uv'),cls=new Float32Array(uv.count);
+    const C=[[1,253,196,164],[1,252,188,153],[1,251,180,142],[2,155,184,220],[2,120,160,208],[2,214,222,238],[3,6,30,50],[3,5,45,76],[3,8,14,19],[5,242,245,250],[4,0,0,0],[4,40,40,40]];
+    for(let i=0;i<uv.count;i++){const x=Math.min(cv.width-1,Math.floor((uv.getX(i)%1)*cv.width)),y=Math.min(cv.height-1,Math.floor((uv.getY(i)%1)*cv.height)),o=(y*cv.width+x)*4;let best=0,bd=60*60*3;
+     for(const c of C){const d=(px[o]-c[1])**2+(px[o+1]-c[2])**2+(px[o+2]-c[3])**2;if(d<bd){bd=d;best=c[0]}}cls[i]=best}
+    g.setAttribute('cls',new THREE.BufferAttribute(cls,1))}
+   H=mkSet(g,mats(sk.material.map,texOf(data,nb*4,total),new THREE.Color(1,1,1),true),MAXN,true,true);H.A=info;P.tris=H.tris;
    farH=figure(0x6a7e98,0x242a38,0xc89a7c,MAXN)}
   // ---------- zombies: ten skeletons in one file, one shared clip; each is baked relative to its own centre
   {const root=new THREE.Group(),m=THREE.SkeletonUtils.clone(G.zomb.scene);root.add(m);root.scale.setScalar(P.scale);root.updateMatrixWorld(true);
@@ -71,6 +84,7 @@ const POLY=(()=>{
    farZ=figure(0x4a4a3c,0x2a2c2a,0x7a8a68,MAXN)}}
  const FR=new THREE.Frustum(),FM=new THREE.Matrix4(),FS=new THREE.Sphere(),Q=new THREE.Quaternion(),YA=new THREE.Vector3(0,1,0),P3=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1),MM=new THREE.Matrix4();
  const all=()=>[H,...(Z||[])].filter(Boolean),figs=()=>[farH,farZ].filter(Boolean);
+ const mute=v=>v*.85;// colours from HUM.look are muted a little so the palette reads as one game
  P.begin=dt=>{P.dt=dt||0;P.time+=P.dt;if(!P.ready)return;FM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(FM);for(const s of all())s.n=0;for(const f of figs())f.n=0};
  // returns true when this person was drawn here (the caller then skips HUM)
  P.put=(e,x,y,z,ry)=>{if(!P.ready||(e.zed&&!P.zombies))return false;FS.center.set(x,y+.9,z);FS.radius=1.2;if(!FR.intersectsSphere(FS))return true;
@@ -83,11 +97,12 @@ const POLY=(()=>{
   if(H.n>=H.cap)return false;const i=H.n++;H.im.setMatrixAt(i,MM);
   const g=e.gait||0,mv=Math.min(1,g),run=Math.min(1,Math.max(0,g-1)),cyc=(e.ph||0)/6.2831853,A=H.A;
   const ia=H.IA.array,ib=H.IB.array,o=i*4,idle=P.time/A.idle.dur+seed;
+  {const lk=HUM.look(e),a=H.CA[0].array,b=H.CA[1].array,c=H.CA[2].array,m=mute;a[o]=m(lk.shirt.r);a[o+1]=m(lk.shirt.g);a[o+2]=m(lk.shirt.b);b[o]=m(lk.pants.r);b[o+1]=m(lk.pants.g);b[o+2]=m(lk.pants.b);c[o]=m(lk.skin.r);c[o+1]=m(lk.skin.g);c[o+2]=m(lk.skin.b);c[o+3]=lk.hair.r*.8+.01}
   if(g<=1){ia[o]=A.idle.start;ia[o+1]=A.idle.count;ia[o+2]=idle;ia[o+3]=mv;ib[o]=A.walk.start;ib[o+1]=A.walk.count;ib[o+2]=cyc}
   else{ia[o]=A.walk.start;ia[o+1]=A.walk.count;ia[o+2]=cyc;ia[o+3]=run;ib[o]=A.run.start;ib[o+1]=A.run.count;ib[o+2]=cyc}
   return true};
  P.end=()=>{if(!P.ready)return;let nn=0,nf=0;
-  for(const s of all()){s.im.count=s.n;s.im.visible=s.n>0;s.im.instanceMatrix.needsUpdate=true;s.IA.needsUpdate=s.IB.needsUpdate=true;s.im.instanceMatrix.updateRange.count=Math.max(1,s.n)*16;s.IA.updateRange.count=s.IB.updateRange.count=Math.max(1,s.n)*4;nn+=s.n}
+  for(const s of all()){s.im.count=s.n;s.im.visible=s.n>0;s.im.instanceMatrix.needsUpdate=true;s.IA.needsUpdate=s.IB.needsUpdate=true;if(s.CA)for(const a of s.CA){a.needsUpdate=true;a.updateRange.count=Math.max(1,s.n)*4}s.im.instanceMatrix.updateRange.count=Math.max(1,s.n)*16;s.IA.updateRange.count=s.IB.updateRange.count=Math.max(1,s.n)*4;nn+=s.n}
   for(const f of figs()){f.im.count=f.n;f.im.visible=f.n>0;f.im.instanceMatrix.needsUpdate=true;f.im.instanceMatrix.updateRange.count=Math.max(1,f.n)*16;nf+=f.n}
   P.near=nn;P.far=nf};
  P.sets=()=>({H,Z});
