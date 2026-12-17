@@ -68,8 +68,8 @@ const POLY=(()=>{
   for(const[tk,sk2]of MAP){const sbn=sb.get(sk2.replace(/\./g,''));const b=tb.find(x=>nn(x.name).replace(/^bip/,'').startsWith(tk.toLowerCase())&&!(tk==='spine0'&&/spine1/.test(nn(x.name)))&&!(tk==='finger0'&&/finger0[1-9]/.test(nn(x.name)))&&!(tk==='finger1'&&/finger1[1-9]/.test(nn(x.name))));
    if(b&&sbn)pairs.push({t:b,s:sbn})}
   if(pairs.length<20)throw new Error('retarget: only '+pairs.length+' bones matched');
-  const pel=pairs.find(p=>/pelvis/.test(nn(p.t.name))),ratio=Math.max(.3,tr.get(pel.t).p.clone().applyMatrix4(root.matrixWorld).y/Math.max(.1,pel.s.rest.p.y));
-  const restWorldP=tr.get(pel.t).p.clone().applyMatrix4(root.matrixWorld),restLocalQ=new Map(),by=new Map(pairs.map(p=>[p.t,p]));
+  const pel=pairs.find(p=>/pelvis/.test(nn(p.t.name))),ratio=Math.max(.3,tr.get(pel.t).p.y/Math.max(.1,pel.s.rest.p.y));
+  const restWorldP=tr.get(pel.t).p.clone(),restLocalQ=new Map(),by=new Map(pairs.map(p=>[p.t,p]));
   // rest local rotations of every target bone, from the bind pose
   tb.forEach(b=>{const par=tb.indexOf(b.parent);const pq=par>=0?tr.get(b.parent).q:new THREE.Quaternion().setFromRotationMatrix(b.parent?b.parent.matrixWorld:new THREE.Matrix4());restLocalQ.set(b,pq.clone().invert().multiply(tr.get(b).q))});
   const info={};let row=row0;
@@ -104,7 +104,7 @@ const POLY=(()=>{
     for(let i=0;i<uv.count;i++){const x=Math.min(cv.width-1,Math.floor((uv.getX(i)%1)*cv.width)),y=Math.min(cv.height-1,Math.floor((uv.getY(i)%1)*cv.height)),o=(y*cv.width+x)*4;let best=0,bd=60*60*3;
      for(const c of C){const d=(px[o]-c[1])**2+(px[o+1]-c[2])**2+(px[o+2]-c[3])**2;if(d<bd){bd=d;best=c[0]}}cls[i]=best}
     g.setAttribute('cls',new THREE.BufferAttribute(cls,1))}
-   H=mkSet(g,mats(sk.material.map,texOf(data,nb*4,total+extraRows),new THREE.Color(1,1,1),true),MAXN,true,true);H.A=info;P.tris=H.tris;
+   P.data=data;P.dW=nb*4;H=mkSet(g,mats(sk.material.map,texOf(data,nb*4,total+extraRows),new THREE.Color(1,1,1),true),MAXN,true,true);H.A=info;P.tris=H.tris;
    farH=figure(0x6a7e98,0x242a38,0xc89a7c,MAXN)}
   // ---------- zombies: ten skeletons in one file, one shared clip; each is baked relative to its own centre
   {const root=new THREE.Group(),m=THREE.SkeletonUtils.clone(G.zomb.scene);root.add(m);root.scale.setScalar(P.scale);root.updateMatrixWorld(true);
@@ -144,7 +144,7 @@ const POLY=(()=>{
   else set(A.walk,cyc,A.run,cyc,run);
   colours(i,HUM.look(e),o);return true};
  // a dead person: Quaternius death clip played once from the moment of death (c.t seconds) and held on its last frame
- P.corpse=(c,x,y,z,ry)=>{if(!P.ready||c.zed||!H.A.die||H.n>=H.cap)return false;FS.center.set(x,y+.5,z);FS.radius=1.4;if(!FR.intersectsSphere(FS))return true;
+ P.corpse=(c,x,y,z,ry)=>{if(!P.ready||!P.extraOK||c.zed||!H.A.die||H.n>=H.cap)return false;FS.center.set(x,y+.5,z);FS.radius=1.4;if(!FR.intersectsSphere(FS))return true;
   const dx=x-cam.position.x,dy=y-cam.position.y,dz=z-cam.position.z;if(dx*dx+dy*dy+dz*dz>NEAR*NEAR*P.nearScale*P.nearScale*.5)return false;
   Q.setFromAxisAngle(YA,ry);P3.set(x,y,z);MM.compose(P3,Q,ONE);const i=H.n++,o=i*4,A=H.A.die,ia=H.IA.array,ib=H.IB.array,ph=Math.min(.999,(c.t||0)/A.dur);H.im.setMatrixAt(i,MM);
   ia[o]=ib[o]=A.start;ia[o+1]=ib[o+1]=A.count;ia[o+2]=ib[o+2]=ph;ia[o+3]=0;colours(i,HUM.look(c),o);return true};
