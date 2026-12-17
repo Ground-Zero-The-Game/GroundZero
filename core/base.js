@@ -5,7 +5,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const DAYLEN=360,HALF=230,CELL=46,ROAD=12,RNG=20,BG=20;
 
 /* ================= settings ================= */
-const SET={shadows:true,hires:true,post:true,detail:false,minimap:true,voice:true,autoView:true,fp:true,fcol:0x6fd36a,q:'auto',cap:60,bgPause:true};let HUMLOD=1;
+const SET={shadows:true,hires:true,post:true,detail:false,minimap:true,voice:true,autoView:true,follow:true,fp:true,fcol:0x6fd36a,q:'auto',cap:60,bgPause:true};let HUMLOD=1;
 try{Object.assign(SET,JSON.parse(localStorage.getItem('holdout.set')||'{}'))}catch(e){}
 const saveSet=()=>{try{localStorage.setItem('holdout.set',JSON.stringify(SET))}catch(e){}};
 

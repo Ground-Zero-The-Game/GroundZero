@@ -11,7 +11,11 @@ function camUpdate(dt){
    const ox=P.x-fx*k+rx*1.2,oz=P.z-fz*k+rz*1.2,oy=2.9+pitch*4,ix=P.x-fx*4.5,iz=P.z-fz*4.5,iy=10.5+pitch*3;
    cam.position.set(ox+(ix-ox)*u,P.y+oy+(iy-oy)*u,oz+(iz-oz)*u);
    const lx=P.x+fx*10+rx*1.1,lz=P.z+fz*10+rz*1.1,ly=1.6-pitch*7,jx=P.x+fx*3,jz=P.z+fz*3;cam.lookAt(lx+(jx-lx)*u,P.y+ly*(1-u),lz+(jz-lz)*u)}}
- else{const sp=RC.h*1.1*dt;if(!anyUI()){if(keys.KeyW)RC.z-=sp;if(keys.KeyS)RC.z+=sp;if(keys.KeyA)RC.x-=sp;if(keys.KeyD)RC.x+=sp}RC.x=clamp(RC.x,-HALF,HALF);RC.z=clamp(RC.z,-HALF,HALF+60);
+ else{const sp=RC.h*1.1*dt;if(!anyUI()){if(keys.KeyW)RC.z-=sp;if(keys.KeyS)RC.z+=sp;if(keys.KeyA)RC.x-=sp;if(keys.KeyD)RC.x+=sp}if(!anyUI()&&(keys.KeyW||keys.KeyS||keys.KeyA||keys.KeyD)||pan)RC.man=performance.now();
+  // follow the selected squad when zoomed in: only pulls once they near the edge of the view, so it stays subtle; panning by hand pauses it
+  if(SET.follow&&RC.h<=120&&performance.now()-(RC.man||0)>1200){const m=sel.filter(e=>!e.dead);if(m.length){let cx=0,cz=0;for(const e of m){cx+=e.x;cz+=e.z}cx/=m.length;cz/=m.length;
+   const dx=cx-RC.x,dz=cz-RC.z,d=Math.hypot(dx,dz),dead=RC.h*.18;if(d>dead&&d<RC.h*1.4){const k=1-Math.exp(-dt*3),pull=(d-dead)*k/d;RC.x+=dx*pull;RC.z+=dz*pull}}}
+  RC.x=clamp(RC.x,-HALF,HALF);RC.z=clamp(RC.z,-HALF,HALF+60);
   cam.position.set(RC.x,RC.h,RC.z+RC.h*.55);cam.lookAt(RC.x,0,RC.z)}
  const t=S.time,k=clamp(Math.sin((t-.25)*6.283)*1.5+.3,0,1),dusk=clamp(1-Math.abs(Math.sin((t-.25)*6.283))*3,0,1)*(k>0?1:0);
  const nt=clamp(1-k*1.8,0,1);

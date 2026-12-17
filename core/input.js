@@ -38,7 +38,7 @@ $('resume').addEventListener('click',()=>{$('menu').hidden=true;resume()});
 const FCOLS=[0x6fd36a,0x3fc7c0,0x9a6fe0,0xe06fb0,0xe0d24a,0xe8e8e8];
 function applyFacColour(){FAC.you.col=SET.fcol;FAC.you.css='#'+SET.fcol.toString(16).padStart(6,'0');for(const e of ents)if(e.fac==='you')e.col=SET.fcol}
 const QN={auto:'Auto',low:'Low',med:'Medium',high:'High'};
-function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies',autoView:'Bird’s-eye view inside buildings (third person)'};
+function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies',autoView:'Bird’s-eye view inside buildings (third person)',follow:'Command view follows the selected squad when zoomed in'};
  const fps=Math.round(1000/Math.max(1,RUN.ft));
  $('sets').innerHTML=`<button class="mini on" data-q="1">Quality: ${QN[SET.q]||'Auto'}${SET.q==='auto'?' ('+QN[RUN.pre]+')':''}</button><button class="mini on" data-cap="1">Frame cap: ${SET.cap?SET.cap+' fps':'off'}</button><button class="mini on" data-fp="1">Start in: ${SET.fp?'First person':'Third person'} (V)</button><span class="sm" style="align-self:center">Colony colour:</span>`+FCOLS.map(c=>`<button class="mini ${SET.fcol===c?'on':''}" data-fc="${c}" style="border-left:14px solid #${c.toString(16).padStart(6,'0')}">${SET.fcol===c?'●':'○'}</button>`).join('')+
   Object.keys(L).map(k=>`<button class="mini ${SET[k]?'on':''}" data-set="${k}">${L[k]}: ${SET[k]?'on':'off'}</button>`).join('')+`<span class="sm" style="align-self:center">About ${fps} fps at ${Math.round(RUN.scale*100)}% resolution. Auto lowers the resolution by itself when frames run long.</span>`}
@@ -75,7 +75,7 @@ addEventListener('mousemove',ev=>{S.mx=ev.clientX;S.my=ev.clientY;if(pan&&S.mode
  if(drag){drag.x2=ev.clientX;drag.y2=ev.clientY;const b=$('box').style;b.display='block';b.left=Math.min(drag.x,drag.x2)+'px';b.top=Math.min(drag.y,drag.y2)+'px';b.width=Math.abs(drag.x2-drag.x)+'px';b.height=Math.abs(drag.y2-drag.y)+'px'}});
 cvs.addEventListener('wheel',ev=>{if(S.mode==='rts'){RC.h=clamp(RC.h*(ev.deltaY>0?1.12:.89),20,260);ev.preventDefault()}},{passive:false});
 $('mm').addEventListener('mousedown',ev=>{const r=ev.target.getBoundingClientRect(),x=((ev.clientX-r.left)/r.width-.5)*HALF*2,z=((ev.clientY-r.top)/r.height-.5)*HALF*2;
- if(S.mode==='rts'){if(ev.button===2&&sel.length)command({x,z});else{RC.x=x;RC.z=z}}});
+ if(S.mode==='rts'){if(ev.button===2&&sel.length)command({x,z});else{RC.x=x;RC.z=z;RC.man=performance.now()}}});
 $('mm').addEventListener('contextmenu',e=>e.preventDefault());
 const marks=[];
 function marker(p,col){const m=new THREE.Mesh(IR.geometry,new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,transparent:true}));m.rotation.x=-Math.PI/2;m.position.set(p.x,.12,p.z);m.scale.setScalar(1.6);scene.add(m);marks.push({m,t:.8})}
