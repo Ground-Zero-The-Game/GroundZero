@@ -1,5 +1,10 @@
 # Ground Zero: vision notes (Dec 17)
 
+## Art direction v2 (decided Dec 17)
+- Grounded realism everywhere: DayZ / State of Decay 2 up close, Gates of Hell from the RTS camera. The user liked the RTS battle and base images best (`docs/concepts/art-direction-v2.png`).
+- No Roblox or blocky look. Voxels stay hidden under the hood for destruction.
+- Characters are realistic. Detail drops with distance so hundreds of units stay smooth.
+
 ## Loot and markets (a nod to Bannerlord)
 - Lots of loot. All of it feeds a live marketplace that every colony trades through.
 - **Old world gear**: things that exist today (store guns, tools, fuel and so on). It's rarer and runs out.
