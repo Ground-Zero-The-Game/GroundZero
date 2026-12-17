@@ -242,7 +242,7 @@ function voxTick(dt){if(VDIRTY.size){for(const p of SETTLE)settle(p);SETTLE.clea
 function voxFrame(dt){for(let i=BOOMS.length-1;i>=0;i--){const b=BOOMS[i];b.t+=dt;if(b.t>.6)BOOMS.splice(i,1)}
  const b=BOOMS[BOOMS.length-1];if(b){const s=b.t/.6;FIRE.visible=true;FIRE.position.set(b.x,b.y+.3,b.z);FIRE.scale.setScalar(b.rad*(.35+.65*Math.sqrt(s)));FIRE.material.opacity=.85*(1-s);
   FIRE.material.color.setHex(s<.3?0xffd070:0xff7a30);BOOM.position.set(b.x,b.y+1.5,b.z);BOOM.intensity=8*(1-s)}else{FIRE.visible=false;BOOM.intensity=0}
- VU.uTime.value+=dt;for(let i=FLM.length-1;i>=0;i--){const q=FLM[i];q.t+=dt;if(q.t>q.life){FLM.splice(i,1);continue}q.y+=q.vy*dt;q.x+=q.vx*dt;q.z+=q.vz*dt}
+ VU.uTime.value+=dt;FLORA.frame(dt);for(let i=FLM.length-1;i>=0;i--){const q=FLM[i];q.t+=dt;if(q.t>q.life){FLM.splice(i,1);continue}q.y+=q.vy*dt;q.x+=q.vx*dt;q.z+=q.vz*dt}
  for(const f of FIRES){if(Math.abs(f.x-cam.position.x)>110||Math.abs(f.z-cam.position.z)>110)continue;f.fa+=dt*16*f.s;while(f.fa>1&&FLM.length<690){f.fa-=1;FLM.push({x:f.x+R(-.22,.22)*f.s,y:f.y+R(0,.15),z:f.z+R(-.22,.22)*f.s,vx:R(-.15,.15),vy:R(1.1,2)*f.s,vz:R(-.15,.15),s:R(.45,.8)*f.s,t:0,life:R(.45,.85)})}f.acc+=dt;if(f.acc>.4){f.acc=0;if(SMK.length<370&&Math.abs(f.x-cam.position.x)<140&&Math.abs(f.z-cam.position.z)<140)SMK.push({x:f.x+R(-.3,.3)*f.s,y:f.y+1.1*f.s,z:f.z+R(-.3,.3)*f.s,vx:R(-.25,.25)+.35,vy:R(1.2,2),vz:R(-.25,.25),s:R(.35,.6)*f.s,t:.26,life:R(5,8)})}}
  let n=0;for(let i=SMK.length-1;i>=0;i--){const s=SMK[i];s.t+=dt;if(s.t>s.life){SMK.splice(i,1);continue}s.x+=s.vx*dt;s.y+=s.vy*dt;s.z+=s.vz*dt;s.vy*=.985}
  SPR.draw();
