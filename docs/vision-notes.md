@@ -45,3 +45,8 @@
 ## Carried over from earlier
 - Voxel characters at concept-art quality. A new 1.5 cm voxel builder is in the game. **Open bug**: pinhole speckles on characters in game. They show even with post-processing and shadows off, so the cause is in the geometry. The test was paused mid-investigation; the test script is t34.js in the scratchpad.
 - Still to do: team-colored outlines, golden-hour lighting, a war-torn city, voxel vehicles and props, interiors like the kitchen concept, the artifact update and the roadmap update.
+
+
+## Lore: the train (Dec 17)
+
+The game starts on the East Coast. A train is the way out: it carries great loot, and the player rebuilds and customizes it until it can make it across the country. Reaching the West Coast unlocks new regions and brings first contact with the military: the Marines and an aircraft carrier.

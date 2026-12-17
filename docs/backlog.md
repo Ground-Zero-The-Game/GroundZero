@@ -108,6 +108,7 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 | Q2 | Bus roof: a survivor surrounded by zombies; save them and they join | M |
 | Q3 | Dawn of the Dead rooftop: snipers drinking beer, recruited by talking (needs A2) | M |
 | Q4 | World War Z skyscraper: zombies piling up to the roof, LMG defenders, a Black Hawk rescue with a door gun; their base joins you as a vassal | XL |
+| Q6 | The train: find it, loot it (top-tier loot aboard), then upgrade it step by step until it can cross the country. It unlocks the other regions: start on the East Coast, reach the West Coast, meet the military (Marines, an aircraft carrier). Story spine for the late game | XL |
 | Q5 | Story milestones, e.g. unlocking the custom faction flag and colour | M |
 
 ## Totals

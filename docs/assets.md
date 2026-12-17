@@ -30,11 +30,16 @@ All models are `.glb` or `.gltf` (one `.obj` pack is noted). Load them with `THR
 | `farm-animals` | 7 | Cow, horse, pig, sheep, llama, dog, zebra (animated) | World, Loot & Economy |
 | `nature` | 13 | Simple trees and rocks | World |
 | `stylized-nature` | 68 | Trees, bushes, flowers, grass, rocks (textured) | World |
+| `downtown-city` | 153 | Downtown City MegaKit: modular city blocks, brick, trim, roofs, street decals (textured; heavier, use with care) | World |
+| `base-characters` | 2 + hair | Universal Base Characters: realistic-proportioned male and female bodies, hairstyles, beards, eyebrows | Characters (option vs Polyart) |
+| `furniture-2019` | 20 | Furniture pack (2019 version) | World, Bases |
+| `junk-food` | 16 | Snacks, drinks, fast food | Loot & Economy |
+| `simple-nature` | 13 | Simple trees, rocks, bushes | World |
 | `animation-library`, `animation-library-2` | 3 | Universal Animation Library 1 and 2: a rigged mannequin and hundreds of animations (walk, run, crouch, shoot, die…) | Characters |
 
-## Not downloaded yet (Google Drive refused, itch.io is blocked)
+## Not downloaded yet
 
-Downtown City MegaKit, Junk Food, Modular Train, Animated Tanks, **Ultimate Animated Animals (the deer)**, Ultimate Crops, Simple Nature, **Universal Base Characters**, Animated Zombie, and the newest Ultimate Furniture. Retry later with `gdown` (Drive limits reset) or download by hand from quaternius.com and drop them in.
+Ultimate Animated Animals (the deer), Animated Zombie, Animated Tanks, Modular Train, Ultimate Crops, and the newest Ultimate Furniture. Links are on quaternius.com; drop the unzipped files in and convert FBX with FBX2glTF.
 
 ## Polyart (`assets/polyart/`)
 
