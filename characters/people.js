@@ -83,7 +83,9 @@ void humanPose(inout vec3 p,inout vec3 n){
 `;
  const FDECL=`varying vec3 vHC,vHL,vHK,vHN,vHS;varying vec4 vHI;varying float vHR;
 float fh3(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}
-vec3 humanColor(){float slot=vHI.x,bone=vHI.y,seed=vHI.z,zed=step(.5,mod(vHI.w,2.)),vs=vHK.z,sp=vHK.y;
+// vHI.w packs zombie (bit 0) and long sleeves (bit 1). Interpolation can turn 2 into 1.9999998, so round before reading the bits, or living people get zombie paint in speckles
+float hZed(){return mod(floor(vHI.w+.5),2.);}
+vec3 humanColor(){float slot=vHI.x,bone=vHI.y,seed=vHI.z,zed=hZed(),vs=vHK.z,sp=vHK.y;
  vec3 vi=floor(vHL/vs-vHN*.5+.0005);float r=fh3(vi+vec3(bone*7.13,bone*1.71,seed*3.3)),r2=fh3(vi*1.31+vec3(seed*17.,bone*3.,9.));
  vec3 c=vHC*vHK.x*(1.+(r-.5)*.03);
  if(sp>.5&&sp<1.5)c=zed>.5?vec3(1.,.3,.1):vec3(.03,.024,.02);
@@ -98,7 +100,7 @@ vec3 humanColor(){float slot=vHI.x,bone=vHI.y,seed=vHI.z,zed=step(.5,mod(vHI.w,2
  const MAT=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85,metalness:0});
  MAT.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.vertexShader=VDECL+sh.vertexShader.replace('#include <beginnormal_vertex>','vec3 objectNormal=vec3(normal);vec3 hP=position;humanPose(hP,objectNormal);').replace('#include <begin_vertex>','vec3 transformed=hP;');
   sh.vertexShader=sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nif(aB.w>.5){float dd=max(length(mvPosition.xyz),.1);mvPosition.xyz*=1.-aB.w*max(.004,dd*.00018)/dd;gl_Position=projectionMatrix*mvPosition;}');
-  sh.fragmentShader=FDECL+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=humanColor();').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=vHR;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(vHK.y>.5&&vHK.y<1.5&&mod(vHI.w,2.)>.5)totalEmissiveRadiance+=vec3(2.6,.6,.2);')};
+  sh.fragmentShader=FDECL+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=humanColor();').replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=vHR;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nif(vHK.y>.5&&vHK.y<1.5&&hZed()>.5)totalEmissiveRadiance+=vec3(2.6,.6,.2);')};
  const DEP=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
  DEP.onBeforeCompile=sh=>{sh.uniforms.uT=U.uT;sh.vertexShader=VDECL+sh.vertexShader.replace('#include <begin_vertex>','vec3 objectNormal=vec3(normal);vec3 hP=position;humanPose(hP,objectNormal);vec3 transformed=hP;')};
  function mk(a,fi){const{G,tris}=build(a,LODF[fi]),A={};

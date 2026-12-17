@@ -29,8 +29,8 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | Thread | Folder | Scope |
 |---|---|---|
 | Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
-| Characters | `characters/` | Voxel people and zombies (`voxman.js` builds them, `people.js` poses them on the GPU and picks outfits), animation, customization, squad loadouts |
-| World | `world/` | Terrain, map, nature, city and buildings (`voxels.js` is the destructible voxel world, `city.js` the layout, `render.js` post-processing and lighting), navigation (`nav.js`) |
+| Characters | `characters/` | People and zombies (`people.js` poses them on the GPU and picks outfits; `voxman.js` is the retired voxel builder), animation, customization, squad loadouts |
+| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
@@ -49,6 +49,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Bases | `bases`, `newBase(x,z)`, `placeFac(b,type)` in `bases/bases.js` | Building types are `FT` in `core/base.js`. |
 | Characters | `HUM.put(e,...)` draws a person, `HUM.look(e)` gives their outfit | |
 | Global state | `S` | Clock, mode (`tps` or `rts`), speed. |
+| Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
 ## Rules
@@ -57,9 +58,12 @@ When a feature needs another thread's folder, add a small hook in your own code 
   - The loop pauses when the tab is hidden or unfocused; keep it that way.
   - Stay inside the frame cap and the quality presets in `core/base.js`.
   - Use instancing for anything there are many of.
-- **Art direction** is detailed hand-painted voxels like the Figma concept art: warm golden light and chunky figurines.
-  - Smooth large surfaces (no visible grid lines on walls).
-  - Fine voxels (1.5 cm) on characters.
+- **Art direction (v2, decided Dec 17): grounded realism.** Everything should look real: characters, buildings, nature and props. Aim between DayZ / State of Decay 2 (third person) and Gates of Hell (RTS view), with slightly painterly, readable textures. Reference: `docs/concepts/art-direction-v2.png` (the full-size images are in the Figma file linked in `ROADMAP.md`).
+  - **No visible voxels and no blocky or toy look, anywhere.** Voxels stay only *under the hood* for destruction and building. Surfaces render as real brick, plaster, wood and concrete, and walls break into real chunks (bricks, planks, slabs).
+  - **Characters** have real human proportions, smooth bodies and real gear: helmets, plate carriers, hoodies, big packs, rifles. Zombies are realistic, in torn clothes. The voxel figurine characters (`characters/voxman.js`) are retired; replace them.
+  - **Scale through detail levels:** full models up close, simpler models in the middle distance, cheap impostors or flat sprites from RTS height. Hundreds of units on screen must stay smooth.
+  - **Mood:** warm golden-hour light, haze, long shadows, a war-torn small American town in rolling hills by a lake.
+  - The browser prototype can't hit final quality; final art comes with the engine move. Here, aim for the right look and proportions, and prefer clean, simple and believable over busy.
 - Keep each commit small and working. Merge back to `main` often.
 - Before every merge, run `node tools/smoke.js`. It must print `OK: no errors`.
 
@@ -78,11 +82,12 @@ When a feature needs another thread's folder, add a small hook in your own code 
 ## Known open issues
 
 **Characters**
-- In the game, posed characters show single-pixel "pinhole" speckles. They show even with post-processing and shadows off. The static viewer (`tools/charview`) is clean, so the cause is in the GPU posing path in `people.js`.
 - The nearest detail level is heavy (about 75–93k triangles per person).
 
 **World**
-- The current map is a big street grid. The plan is a smaller natural map: hills, a lake, a small town, a DayZ feel.
+- The map is now natural: hills, a lake, fields, forests and one small town (about 27 buildings). Buildings can only stand on flat ground at y=0.
+- Bullets and line of sight ignore hills for now.
+- Loot crates (`economy/crates.js`, `drawCrates`) and base props (`bases/bases.js`) are still drawn at a fixed height, so on hills they sink into the ground. They should add `groundY(x,z)` to their y.
 
 **Bases**
 - Bases are still ring walls plus box "facilities". They should become real buildings.
