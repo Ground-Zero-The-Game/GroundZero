@@ -89,7 +89,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | `node tools/lineup.js tools/lineup` | One character of each faction plus a zombie, standing in the street. |
 | `node tools/charview/shot.js "out.png@a=soldier&shirt=8a7a5a"` | Renders one outfit from three angles without the game (see the file for options). |
 
-- To play: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
+- To play on Windows, double-click `Play Ground Zero.bat`. Elsewhere: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
 - Screenshots (`*.png`) are git-ignored.
 
 ## Known open issues
