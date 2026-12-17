@@ -21,7 +21,9 @@ const FT={
  well:{n:'Water collector',cost:14,work:20,col:0x3a7aa0,slots:2,job:'water',d:'4 water a day on its own, +8 per worker'},
  workshop:{n:'Workshop',cost:25,work:35,col:0x8a5a3a,slots:2,job:'craft',d:'Crafters turn scrap into ammo, or scrap and water into meds'},
  infirmary:{n:'Infirmary',cost:28,work:35,col:0xc8c8c8,slots:1,job:'medic',d:'A medic heals everyone in the base fast, using meds'},
- tower:{n:'Watchtower',cost:20,work:30,col:0x5a5a5a,d:'Guards here shoot farther. +6 morale'}
+ tower:{n:'Watchtower',cost:20,work:30,col:0x5a5a5a,d:'Guards here shoot farther. +6 morale'},
+ blacksmith:{n:'Blacksmith',cost:30,work:40,col:0x9a4a2a,d:'Forges wall reinforcements: +30% wall health. Later: tools and melee weapons'},
+ barracks:{n:'Barracks',cost:26,work:35,col:0x5a6a3a,d:'+10 beds for fighters, with a rifle rack and a training yard'}
 };
 const JOBS={idle:'Idle',follow:'Follow you',guard:'Guard',farm:'Farmer',water:'Water worker',craft:'Crafter',medic:'Medic',build:'Builder',scav:'Scavenger',haul:'Hauler'};
 const STATION={farm:'garden',water:'well',craft:'workshop',medic:'infirmary'};

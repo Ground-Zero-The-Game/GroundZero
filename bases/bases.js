@@ -12,12 +12,14 @@ const SEC=4;                                   // wall section length
 // "radius" of the base for inside/near checks elsewhere: the compound's larger half-size
 const brad=b=>b.rect?Math.max(b.rect.x1-b.rect.x0,b.rect.z1-b.rect.z0)/2:9+b.lvl*2;
 const wallN=b=>b.secs?b.secs.length:10;
-const wallMax=b=>60+40*b.lvl;
+// a finished blacksmith forges reinforcements: +30% wall health
+const wallMax=b=>Math.round((60+40*b.lvl)*(nBuilt(b,'blacksmith')?1.3:1));
 const insideRect=(b,x,z,m=0)=>b.rect&&x>b.rect.x0-m&&x<b.rect.x1+m&&z>b.rect.z0-m&&z<b.rect.z1+m;
-const slotsOf=b=>2+b.lvl*2;
+// yard slots grow with the walls; converted buildings take no yard slot
+const slotsOf=b=>2+b.lvl*2+b.fac.filter(f=>f.conv).length;
 const nBuilt=(b,t)=>{let n=0;for(const f of b.fac)if(f.t===t&&f.built)n++;return n};
-const bedsOf=b=>3+6*nBuilt(b,'beds');
-function recap(b){const s=nBuilt(b,'storage');b.cap={food:60+s*80,water:60+s*80,scrap:60+s*80,ammo:300+s*800,meds:60+s*80};b.tower=nBuilt(b,'tower')>0}
+const bedsOf=b=>3+6*nBuilt(b,'beds')+10*nBuilt(b,'barracks');
+function recap(b){const s=nBuilt(b,'storage');b.cap={food:60+s*80,water:60+s*80,scrap:60+s*80,ammo:300+s*800,meds:60+s*80};b.tower=nBuilt(b,'tower')>0;wallDirty=true}
 const residents=b=>COL.filter(e=>e.home===b);
 const homeBase=()=>(P&&P.home&&bases.includes(P.home))?P.home:bases[0]||null;
 const totalBeds=()=>bases.reduce((s,b)=>s+bedsOf(b),0);
@@ -59,7 +61,9 @@ function baseBlock(e){e.blk=null;for(const b of bases){const r=b.rect;if(!r||e.x
 function yardSpots(b){const r=b.rect,H=b.hq,out=[],g=b.secs[b.gate],gx=(g.x0+g.x1)/2,gz=(g.z0+g.z1)/2,hx=H?H.x:b.x,hz=H?H.z:b.z;
  const road=(x,z)=>{const vx=hx-gx,vz=hz-gz,L2=vx*vx+vz*vz||1,t=clamp(((x-gx)*vx+(z-gz)*vz)/L2,0,1);return Math.hypot(x-gx-vx*t,z-gz-vz*t)<4.2};
  for(let x=r.x0+3.4;x<=r.x1-3.4;x+=5.2)for(let z=r.z0+3.4;z<=r.z1-3.4;z+=5.2){
-  if(H&&Math.abs(x-H.x)<H.hw+3.6&&Math.abs(z-H.z)<H.hd+3.6)continue;if(road(x,z)||solid(x,z,2.4)||TER.wet(x,z)||TER.rough(x,z,2.5)>.8)continue;
+  if(H&&Math.abs(x-H.x)<H.hw+3.6&&Math.abs(z-H.z)<H.hd+3.6)continue;
+  // keep clear of other buildings in the compound: they may be converted, with props around them
+  if(houses.some(o=>o!==H&&Math.abs(x-o.x)<o.hw+6&&Math.abs(z-o.z)<o.hd+6))continue;if(road(x,z)||solid(x,z,2.4)||TER.wet(x,z)||TER.rough(x,z,2.5)>.8)continue;
   out.push({x,z,d:Math.hypot(x-hx,z-hz)})}
  return out.sort((p,q)=>p.d-q.d)}
 // turn a yard building's front toward the HQ, square to the compound
@@ -67,13 +71,14 @@ function faceHQ(b,x,z){const dx=b.x-x,dz=b.z-z;return Math.abs(dx)>Math.abs(dz)?
 
 // walls redraw at most four times a second: zombies batter them every frame in a siege
 let wallT=0;
-function drawBases(){const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw()}}
+function drawBases(){const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw();CONV.draw()}}
 function buildBase(b){layout(b);if(!b.wall||b.wall.length!==wallN(b))b.wall=Array(wallN(b)).fill(wallMax(b));recap(b);FORT.harden(b);wallDirty=facDirty=true}
 function newBase(x,z,hq){const H=hq||hqNear(x,z,60);if(H){x=H.x;z=H.z}
  const b={id:bid++,name:BNAMES[bases.length]||'Outpost '+(bases.length+1),x,z,hq:H,lvl:1,stock:Z(),tgt:Z(),man:Z(),auto:{food:true,water:true,scrap:true,ammo:true,meds:true},lock:{food:false,water:false,scrap:false,ammo:false,meds:false},
  reserved:Z(),inbound:Z(),rate:Z(),prev:Z(),fac:[],pri:1,scavPri:'any',recipe:'ammo',morale:60,deaths:0,alerts:[],siege:0,medUse:0,res:[]};bases.push(b);if(H)H.known=true;buildBase(b);return b}
 const clearSpot=(x,z)=>!solid(x,z,4)&&[0,1,2,3,4,5,6,7].filter(i=>solid(x+Math.cos(i*.785)*7,z+Math.sin(i*.785)*7,1)).length<=3;
-function foundBase(){if(bases.length>=5)return log('Five bases is the most one colony can hold.');
+function foundBase(){if(CONV.tryOpen(hqNear(P.x,P.z,4)))return;
+ if(bases.length>=5)return log('Five bases is the most one colony can hold.');
  const H=hqNear(P.x,P.z,4);if(!H)return log('Stand in or next to a building to claim it as your HQ.');
  if(bases.some(b=>b.hq===H))return log('That building is already a base.');
  if(bases.some(b=>dist(b,H)<60))return log('Too close to another base. Spread out.');
@@ -83,7 +88,8 @@ function foundBase(){if(bases.length>=5)return log('Five bases is the most one c
 function placeFac(b,t,quiet){if(b.fac.length>=slotsOf(b)){if(!quiet)log(`${b.name} has no free building slots. Upgrade its walls.`);return null}
  const sp=yardSpots(b).find(p=>b.fac.every(f=>Math.hypot(f.x-p.x,f.z-p.z)>4.6));if(!sp){if(!quiet)log(`No clear ground left inside ${b.name}.`);return null}
  const f={t,slot:b.fac.length,x:sp.x,z:sp.z,ry:faceHQ(b,sp.x,sp.z),built:false,prog:0,paid:0,wk:0};b.fac.push(f);facDirty=true;if(!quiet)log(`${FT[t].n} planned at ${b.name}. Builders need ${FT[t].cost} scrap there.`);return f}
-const facCost=f=>FT[f.t].cost;
+// converting a building reuses its walls and roof: half the scrap
+const facCost=f=>f.conv?Math.ceil(FT[f.t].cost*.5):FT[f.t].cost;
 function computeTargets(b){const res=b.res,n=res.length;let g=0;for(const e of res)if(e.job==='guard')g++;
  let site=0;for(const f of b.fac)if(!f.built)site+=facCost(f)-f.paid;let wl=0;for(const h of b.wall)wl+=(wallMax(b)-h)/20;
  const auto={food:Math.ceil(n*4+4),water:Math.ceil(n*5+4),scrap:Math.ceil(site+(nBuilt(b,'workshop')?20:6)+wl),ammo:20+g*40+n*10,meds:Math.ceil(3+n*.4)};

@@ -12,12 +12,17 @@ await p.waitForFunction(()=>window.__H&&__H.HUM.ready(),null,{timeout:90000});
 await p.click('#go');await p.waitForTimeout(300);await p.evaluate(()=>{window.requestAnimationFrame=()=>0});
 const views=await p.evaluate(([tm])=>{const H=__H;H.lateGame();for(let i=0;i<5;i++)H.frame(1/30);
  [3,2,4,5].forEach((l,i)=>{const b=H.bases[i];if(!b)return;b.lvl=l;b.wall=null;H.buildBase(b)});
+ // convert the houses around each HQ: every type once, finished, plus one half done
+ const ty=['blacksmith','barracks','workshop','storage','infirmary','beds'],conv=[];let ti=0;
+ for(const b of H.bases)for(const q of H.houses){if(ti>=7)break;if(q===b.hq||CONV.baseOf(q)!==b||CONV.convOf(q))continue;const t=ty[ti%6],f=CONV.convert(b,q,t);if(!f)continue;
+  if(ti<6){f.built=true;f.prog=FT[t].work}else f.prog=FT[t].work*.5;f.paid=facCost(f);ti++;conv.push(q)}
  const b0=H.bases[0];b0.wall[3]*=.4;b0.wall[5]=0;b0.wall[7]*=.7;
  H.S.time=tm;H.S.pausedU=true;for(let i=0;i<4;i++)H.frame(1/30);
  const v=H.bases.map(b=>{const r=b.rect,s=Math.max(r.x1-r.x0,r.z1-r.z0);return{x:b.x,z:b.z,a:.8,r:s*.85,h:s*.75+groundY(b.x,b.z),ly:groundY(b.x,b.z),hq:b.hq&&b.hq.model}});
  const q=b0.hq||{x:b0.x,z:b0.z,hw:3,hd:3},d=H.doors.find(d=>d.B===q&&d.ext&&d.lv===0)||{x:q.x,z:q.z+q.hd,horiz:true};
  const nx=d.horiz?0:Math.sign(d.x-q.x),nz=d.horiz?Math.sign(d.z-q.z):0;
  v.push({x:d.x,z:d.z,cx:d.x+nx*13+nz*7,cz:d.z+nz*13+nx*7,h:4.5,ly:1.8});
+ for(const q of conv){const sd=CONV.sides(q).annex,ax=sd.cx+sd.nx*4,az=sd.cz+sd.nz*4;v.push({x:ax,z:az,cx:ax+sd.nx*13+sd.nz*5,cz:az+sd.nz*13+sd.nx*5,h:8,ly:1.5,hq:'conv '+q.model})}
  return v},[tm]);
 for(let i=0;i<views.length;i++){const v=views[i];
  await p.evaluate(v=>{const H=__H;H.frame(1/30);const cx=v.cx!=null?v.cx:v.x+Math.cos(v.a)*v.r,cz=v.cz!=null?v.cz:v.z+Math.sin(v.a)*v.r;

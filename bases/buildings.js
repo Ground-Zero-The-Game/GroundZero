@@ -68,6 +68,19 @@ const BLD=(()=>{
    B(1.35,.2,1.15,.8,.35,.6,TIN2,0,.4),B(1.3,.55,1.05,.55,.22,.4,RUST,0,-.3),C(1.55,.2,.25,.28,.8,RUST2)];
   for(const sx of[-1,1])for(const sz of[-1.4,-.8])p.push(B(sx*1.2,.2,sz,.1,.75,.1,WDD));
   return p};
+ // blacksmith: the workshop shed with a brick forge and chimney, an anvil and a coal heap
+ M.blacksmith=()=>{const p=M.workshop().filter(q=>!(q.c===0x5a6a5a));
+  p.push(B(-1.25,.2,-.9,1.1,.85,1.0,0x6a3e32),B(-1.25,1.05,-.9,.8,.05,.6,0xff8a3a),B(-1.25,1.6,-.95,1.0,.5,.9,TIN2),
+   B(-1.25,.2,-1.95,.7,3.6,.7,0x6a3e32),B(-1.25,3.8,-1.95,.85,.15,.85,0x523026),
+   C(.2,.2,.6,.26,.6,WDD),B(.2,.8,.6,.6,.18,.22,0x454a46),B(.58,.86,.6,.28,.08,.12,0x454a46),C(1.0,.2,1.5,.3,.75,WDD),
+   B(-1.5,.12,2.05,.9,.35,.7,0x222220,0,.3,0));return p};
+ // barracks: a big squad tent with cots, footlockers and a rifle rack at the door
+ M.barracks=()=>{const p=[PAD(4.4,4.6),B(0,.12,0,4.0,.05,4.2,0x5a5a48)],G=0x4e5638,G2=0x5a6240;
+  p.push(B(-.95,1.38-.03,0,2.6,.06,4.3,G,0,0,.72),B(.95,1.38-.03,0,2.6,.06,4.3,G,0,0,-.72),B(0,.12,-2.1,3.6,1.0,.05,G2),B(0,1.12,-2.1,2.4,.7,.05,G2),B(0,1.82,-2.1,1.0,.5,.05,G2),
+   B(-1.6,.12,2.1,.6,1.2,.05,G2),B(1.6,.12,2.1,.6,1.2,.05,G2),B(0,1.6,2.1,1.6,.6,.05,G2),B(0,2.38,0,.08,.08,4.5,WDD));
+  for(const sx of[-1,1])for(let i=0;i<2;i++){const z=-1.2+i*1.5;p.push(B(sx*1.05,.17,z,.7,.4,1.3,0x6a6450),B(sx*1.05,.17,z-.85,.55,.3,.3,G2))}
+  p.push(B(1.9,.12,2.5,1.0,.1,.3,WDD),B(1.6,.12,2.5,.06,1.1,.06,WDD),B(2.2,.12,2.5,.06,1.1,.06,WDD));for(let i=0;i<3;i++)p.push(B(1.65+i*.27,.22,2.45,.05,.95,.07,0x2a2a28,-.15));
+  return p};
  M.infirmary=()=>{const p=[PAD(4.2,4.2),B(0,.12,0,3.6,.06,3.6,0xb8b0a0),
    B(-.87,1.27-.03,0,2.8,.06,3.5,CAN,0,0,.9),B(.87,1.27-.03,0,2.8,.06,3.5,CAN,0,0,-.9),B(0,2.33,0,.1,.1,3.8,WDD),
    B(0,.18,-1.72,3.2,.7,.05,CAN),B(0,.88,-1.72,2.2,.7,.05,CAN),B(0,1.58,-1.72,1.1,.65,.05,CAN),
@@ -109,7 +122,7 @@ const BLD=(()=>{
  const SCAF=ccol(0xc8a870);
  // angle that turns local +z (the front) toward the base's flag
  const facing=(b,f)=>f.ry!=null?f.ry:Math.atan2(b.x-f.x,b.z-f.z);
- function drawOne(b,f){const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,groundY(f.x,f.z),f.z);
+ function drawOne(b,f){if(f.conv)return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,groundY(f.x,f.z),f.z);
   if(f.built){for(const q of md.parts)put(q,q.col);return}
   const k=clamp(f.prog/FT[f.t].work,0,1),cut=.12+k*(md.top-.12);
   for(const q of md.parts){if(q.y>=cut&&q.y>.01)continue;

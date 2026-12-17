@@ -5,23 +5,10 @@
  plus every wall section, whose look depends on the base level (TIER in bases.js) and whose
  height and missing pieces follow its health. Everything shares two instanced meshes. */
 const FORT=(()=>{
- const MAXB=14000,MAXC=600,IB=instanced(BOX,MAXB,true),IC=instanced(CYL,MAXC,true);
- const D=new THREE.Object3D(),MF=new THREE.Matrix4(),MP=new THREE.Matrix4();let nb=0,nc=0,GR=false;
- const lift=()=>{if(GR)MP.elements[13]+=groundY(MP.elements[12],MP.elements[14])};
+ const K=KIT(14000,600),{box,cyl,frame}=K,bags=K.bags;
  const WDD=0x5a4230,WD=0x7a5a3a,WDL=0x9a7a52,RUST=0x7c5038,TIN=0x7e7f76,DARK=0x2a2622,STEEL=0x454a46,CONC=0xa8a296,BLOCK=0x9a968c,
-  BAGS=[0xb09a70,0xa08a62,0xbca67a,0x988258],SHEETS=[0x7c5038,0x7e7f76,0x5e3c2a,0x4f6a66,0x8a7a5a,0x6e706a],GREEN=0x3f6a3a,HESCO=[0xb4a27a,0xae9c74,0xb9a780];
- const hs=(a,k)=>{const s=Math.sin(a*12.9898+k*78.233)*43758.5453;return s-Math.floor(s)};
- // a frame: origin (x,z) on the ground, yaw a. Local x runs along, local +z points out.
- const frame=(x,z,a,y=0)=>{MF.makeRotationY(a);MF.setPosition(x,y,z)};
- const yawOut=(nx,nz)=>Math.atan2(nx,nz);
- function box(x,y,z,w,h,d,c,rx=0,ry=0,rz=0){if(nb>=MAXB||h<=0)return;D.position.set(x,y+h/2,z);D.rotation.set(rx,ry,rz);D.scale.set(w,h,d);D.updateMatrix();
-  MP.multiplyMatrices(MF,D.matrix);lift();IB.setMatrixAt(nb,MP);IB.setColorAt(nb,ccol(c));nb++}
- function cyl(x,y,z,r,h,c,rx=0,rz=0){if(nc>=MAXC)return;D.position.set(x,y,z);D.rotation.set(rx,0,rz);D.scale.set(r*2,h,r*2);D.updateMatrix();
-  MP.multiplyMatrices(MF,D.matrix);lift();IC.setMatrixAt(nc,MP);IC.setColorAt(nc,ccol(c));nc++}
- // a sandbag wall along local x, centred on (cx,cz), rows of bags in running bond
- function bags(cx,cz,L,rows,y0=0,seed=0){const bw=.56,n=Math.max(1,Math.round(L/bw)),w=L/n;
-  for(let r=0;r<rows;r++){const off=r%2?w/2:0,m=n-(r%2?1:0);for(let i=0;i<m;i++){const k=seed+r*31+i;
-   box(cx-L/2+off+w*(i+.5),y0+r*.15,cz+(hs(k,1)-.5)*.04,w-.03,.15,.34,BAGS[Math.floor(hs(k,2)*4)],0,(hs(k,3)-.5)*.08,0)}}}
+  BAGS=BAGC,SHEETS=[0x7c5038,0x7e7f76,0x5e3c2a,0x4f6a66,0x8a7a5a,0x6e706a],GREEN=0x3f6a3a,HESCO=[0xb4a27a,0xae9c74,0xb9a780];
+ const yawOut=(nx,nz)=>Math.atan2(nx,nz),hs=bhash;
  // razor wire: crossed loops along local x at height y
  function razor(x0,x1,y,z){for(let x=x0+.18;x<x1;x+=.36){box(x,y,z,.02,.42,.42,0x55524c,.785);box(x+.18,y,z,.02,.42,.42,0x6a665e,0,0,0)}
   box((x0+x1)/2,y+.2,z,x1-x0,.02,.02,0x55524c)}
@@ -40,7 +27,7 @@ const FORT=(()=>{
    else if(t>=2){box(0,.88,.3,w.w+.3,.07,.55,WDD);bags(0,.32,w.w+.1,2,.95,k)}}
   // outside doors: a sandbag chicane, a banner and a lamp
   for(const d of doors){if(d.B!==H||!d.ext||d.lv!==0)continue;const[nx,nz]=outN(H,d);frame(d.x+nx*.15,d.z+nz*.15,yawOut(nx,nz));const k=d.id*13,rows=t>=2?6:4,L=d.w+2;
-   bags(.7,2.1,L,rows,0,k);D.rotation.set(0,0,0);
+   bags(.7,2.1,L,rows,0,k);
    const ex=.7+L/2-.17;for(let r=0;r<rows;r++)for(let i=0;i<3;i++)box(ex,r*.15,2.1-.3-.56*i-(r%2?.28:0),.34,.15,.53,BAGS[(r+i+k)%4]);
    box(0,2.42,.04,.95,.55,.03,GREEN);box(0,2.56,.06,.3,.26,.02,0xd8d0b0);box(d.w/2+.45,2.35,.1,.22,.16,.22,0xffe2a0);
    if(t>=3){box(-d.w/2-.9,0,.6,.9,.7,.7,0x6a6a5e);box(-d.w/2-.9,.7,.75,.12,.5,.12,DARK)}}
@@ -80,8 +67,5 @@ const FORT=(()=>{
     box(w*(j+.5),0,0,w-.05,.5,.9,c);box(w*(j+.5),0,0,w-.05,h,.3,c);if(hp>.5)box(w*(j+.5),2.3,.16,w-.05,.28,.01,fac);if(hs(k0,j+9)<.3)box(w*(j+.5),.5,.16,w*.5,.9,.01,0x6e685c)}
    if(hp>.6)razor(.25,L-.25,3.7,0)}}
 
- let last=0;
- function draw(){const now=performance.now();nb=nc=0;
-  for(const b of bases){if(!b.secs)continue;GR=false;hq(b);GR=true;b.secs.forEach((s,i)=>section(b,s,i))}GR=false;
-  IB.count=nb;IC.count=nc;for(const I of[IB,IC]){I.instanceMatrix.needsUpdate=true;if(I.instanceColor)I.instanceColor.needsUpdate=true}last=now}
- return{draw,harden,get parts(){return nb+nc}}})();
+ function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(b,s,i))}K.end()}
+ return{draw,harden,outN,get parts(){return K.n}}})();
