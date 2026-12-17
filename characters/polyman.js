@@ -7,9 +7,9 @@
    - Zombies: ten Polyart zombies, each with its own skeleton, all playing the pack's single shamble loop. One instanced mesh per variant, darkened colours.
    Sleeping people and corpses are still HUM (voxel). */
 const POLY=(()=>{
- const DIR='assets/polyart/',ZDIR='polyart-zombies-with-animations-free-pac',FILES={mesh:'male-basic-walk-30-frames-loop',idle:'idle-1-male-free-animation-200-frames-lo',walk:'male-basic-walk-30-frames-loop',run:'male-running-20-frames-loop',zomb:ZDIR};
- const MAXN=1500,MAXZ=600,NEAR=70,CLIPS=['idle','walk','run'],SAMPLES={idle:48,walk:30,run:20};
- const P={ready:false,err:null,max:MAXN,near:0,far:0,time:0,nearScale:1,dt:0,zombies:true};let H=null,Z=null,farH=null,farZ=null;
+ const DIR='assets/polyart/',ZDIR='polyart-zombies-with-animations-free-pac',FILES={mesh:'male-basic-walk-30-frames-loop',idle:'idle-1-male-free-animation-200-frames-lo',walk:'male-basic-walk-30-frames-loop',run:'male-running-20-frames-loop',slow:'male-slow-walk-40-frames-loop',jog:'male-jogging-30-frames-loop',zomb:ZDIR};
+ const MAXN=1500,MAXZ=600,NEAR=70,CLIPS=['idle','walk','run','slow','jog'],SAMPLES={idle:48,walk:30,run:20,slow:40,jog:30};
+ const P={stride:{},off:{},ready:false,err:null,max:MAXN,near:0,far:0,time:0,nearScale:1,dt:0,zombies:true};let H=null,Z=null,farH=null,farZ=null;
  const load=name=>new Promise((ok,no)=>new THREE.GLTFLoader().load(DIR+name+'/scene.gltf',ok,undefined,no));
  Promise.all(Object.keys(FILES).map(k=>load(FILES[k]).then(g=>[k,g]))).then(rs=>{const G={};for(const[k,g]of rs)G[k]=g;build(G);P.ready=true}).catch(e=>{P.err=String(e);console.warn('POLY load failed',e)});
  // ---- GPU skinning from a baked bone-matrix texture
@@ -60,7 +60,11 @@ const POLY=(()=>{
    const data=new Float32Array(nb*4*total*4);let row=0;TT.identity();const HB=sk.skeleton.bones.findIndex(b=>/R.?Hand/i.test(b.name)),HM=[];P.handRows=HM; // weapons hook: right-hand bone matrix per baked row
    for(const k of CLIPS){const clip=G[k].animations[0],n=SAMPLES[k];info[k]={start:row,count:n,dur:clip.duration};
     const mx=new THREE.AnimationMixer(m),act=mx.clipAction(clip);act.play();
-    for(let f=0;f<n;f++){act.time=clip.duration*f/n;mx.update(0);root.updateMatrixWorld(true);bakeFrame(sk,data,row,nb,TT);if(HB>=0)HM.push(sk.skeleton.bones[HB].matrixWorld.clone());row++}mx.stopAllAction()}
+    const FL=sk.skeleton.bones.filter(b=>/(^|[^a-z])[LR].?Foot/i.test(b.name)),fp=FL.map(()=>[]);
+    for(let f=0;f<n;f++){act.time=clip.duration*f/n;mx.update(0);root.updateMatrixWorld(true);bakeFrame(sk,data,row,nb,TT);if(HB>=0)HM.push(sk.skeleton.bones[HB].matrixWorld.clone());FL.forEach((b,i)=>fp[i].push(new THREE.Vector3().setFromMatrixPosition(b.matrixWorld)));row++}mx.stopAllAction();
+    // metres of ground covered per cycle, from how far a planted foot slides back while it is on the ground (planted = low and, for the lowest part of its swing, slow)
+    {let tot=0;for(const q of fp){const ys=q.map(v=>v.y),lo=Math.min(...ys),hi=Math.max(...ys),thr=lo+(hi-lo)*.22;let d=0,c=0;for(let f=0;f<n;f++){const a=q[f],b=q[(f+1)%n];if(a.y<thr&&b.y<thr){d+=Math.hypot(b.x-a.x,b.z-a.z);c++}}tot+=c?d/Math.max(.2,c/n):0}P.stride[k]=fp.length?tot/fp.length:0}
+    {const q=fp[0]||[];let st=0;if(q.length){const ys=q.map(v=>v.y),lo=Math.min(...ys),hi=Math.max(...ys),thr=lo+(hi-lo)*.22;for(let f=0;f<n;f++)if(q[f].y<thr&&q[(f+n-1)%n].y>=thr){st=f;break}}P.off[k]=st/n}}
    const g=new THREE.BufferGeometry();for(const n of['position','normal','uv','skinIndex','skinWeight'])g.setAttribute(n,sk.geometry.getAttribute(n));g.setIndex(sk.geometry.index);
    // class of each vertex from the palette pixel under its uv
    {const img=sk.material.map.image,cv=document.createElement('canvas');cv.width=img.width;cv.height=img.height;const cx=cv.getContext('2d');cx.drawImage(img,0,0);const px=cx.getImageData(0,0,cv.width,cv.height).data,uv=g.getAttribute('uv'),cls=new Float32Array(uv.count);
@@ -85,8 +89,23 @@ const POLY=(()=>{
  const FR=new THREE.Frustum(),FM=new THREE.Matrix4(),FS=new THREE.Sphere(),Q=new THREE.Quaternion(),YA=new THREE.Vector3(0,1,0),P3=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1),MM=new THREE.Matrix4();
  const all=()=>[H,...(Z||[])].filter(Boolean),figs=()=>[farH,farZ].filter(Boolean);
  const mute=v=>v*.85;// colours from HUM.look are muted a little so the palette reads as one game
- P.begin=dt=>{P.dt=dt||0;P.time+=P.dt;if(!P.ready)return;FM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(FM);for(const s of all())s.n=0;for(const f of figs())f.n=0};
+ P.begin=dt=>{P.fr=(P.fr||0)+1;P.dt=dt||0;P.time+=P.dt;if(!P.ready)return;FM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(FM);for(const s of all())s.n=0;for(const f of figs())f.n=0};
  // returns true when this person was drawn here (the caller then skips HUM)
+ // ---- walking: pick the clips for this ground speed and play them at the speed the feet really move, so nothing skates.
+ // Each clip's natural speed is measured at load (P.stride metres per cycle / clip length). A pair of neighbouring clips blends only in the middle of the gap between them,
+ // and every clip is phase-shifted (P.off) so the planted foot lands at the same cycle position in all of them.
+ const LADDER=[['slow',.68],['walk',1.45],['jog',2.55],['run',4]],smooth=t=>t*t*(3-2*t);
+ function pose(e,seed){const A=H.A,vs=e.vs||0,idleP=P.time/A.idle.dur+seed;
+  if(vs<.12){e.pcy=e.pcy??seed;return{a:A.idle,pa:idleP,b:A.idle,pb:idleP,w:0}}
+  let lo,hi,w;if(vs<=LADDER[0][1]){lo='idle';hi='slow';w=smooth(Math.max(0,(vs-.12)/(LADDER[0][1]-.12)))}
+  else if(vs>=LADDER[3][1]){lo=hi='run';w=0}
+  else{let k=0;while(vs>LADDER[k+1][1])k++;lo=LADDER[k][0];hi=LADDER[k+1][0];w=smooth(Math.min(1,Math.max(0,((vs-LADDER[k][1])/(LADDER[k+1][1]-LADDER[k][1])-.3)/.4)))}
+  const sl=P.stride[lo]||0,sh=P.stride[hi]||sl,Ls=lo==='idle'?sh:sl+(sh-sl)*w,dl=A[lo===hi?hi:(w>.5?hi:lo)].dur;
+  // cycles per second that keeps the feet planted, but never faster than the animation was made for by more than a third
+  const rate=Math.min(vs/Math.max(.3,Ls),1.35/dl);if(e.pcy==null)e.pcy=seed;if(e.pcf!==P.fr){e.pcf=P.fr;e.pcy=(e.pcy+P.dt*rate)%1}// once per frame, however many times it is asked
+  const pc=k=>(e.pcy-(P.off[k]||0)+1)%1;
+  if(lo==='idle')return{a:A.idle,pa:idleP,b:A.slow,pb:pc('slow'),w};
+  return{a:A[lo],pa:pc(lo),b:A[hi],pb:pc(hi),w}}
  P.put=(e,x,y,z,ry)=>{if(!P.ready||(e.zed&&!P.zombies))return false;FS.center.set(x,y+.9,z);FS.radius=1.2;if(!FR.intersectsSphere(FS))return true;
   const dx=x-cam.position.x,dy=y-cam.position.y,dz=z-cam.position.z,d2=dx*dx+dy*dy+dz*dz,seed=((e.id||0)*.6180339)%1;Q.setFromAxisAngle(YA,ry);P3.set(x,y,z);MM.compose(P3,Q,ONE);
   if(d2>NEAR*NEAR*P.nearScale*P.nearScale){const f=e.zed?farZ:farH;if(f.n>=f.cap)return false;f.im.setMatrixAt(f.n++,MM);return true}
@@ -95,17 +114,14 @@ const POLY=(()=>{
    const vs=e.vs||0,rate=(vs<.15?.25:Math.min(2,.5+vs*.55))/s.A.dur;e.pzp=((e.pzp??seed)+P.dt*rate)%1;const ia=s.IA.array,ib=s.IB.array,o=i*4;
    ia[o]=ib[o]=s.A.start;ia[o+1]=ib[o+1]=s.A.count;ia[o+2]=ib[o+2]=e.pzp;ia[o+3]=0;return true}
   if(H.n>=H.cap)return false;const i=H.n++;H.im.setMatrixAt(i,MM);
-  const g=e.gait||0,mv=Math.min(1,g),run=Math.min(1,Math.max(0,g-1)),cyc=(e.ph||0)/6.2831853,A=H.A;
-  const ia=H.IA.array,ib=H.IB.array,o=i*4,idle=P.time/A.idle.dur+seed;
-  {const lk=HUM.look(e),a=H.CA[0].array,b=H.CA[1].array,c=H.CA[2].array,m=mute;a[o]=m(lk.shirt.r);a[o+1]=m(lk.shirt.g);a[o+2]=m(lk.shirt.b);b[o]=m(lk.pants.r);b[o+1]=m(lk.pants.g);b[o+2]=m(lk.pants.b);c[o]=m(lk.skin.r);c[o+1]=m(lk.skin.g);c[o+2]=m(lk.skin.b);c[o+3]=lk.hair.r*.8+.01}
-  if(g<=1){ia[o]=A.idle.start;ia[o+1]=A.idle.count;ia[o+2]=idle;ia[o+3]=mv;ib[o]=A.walk.start;ib[o+1]=A.walk.count;ib[o+2]=cyc}
-  else{ia[o]=A.walk.start;ia[o+1]=A.walk.count;ia[o+2]=cyc;ia[o+3]=run;ib[o]=A.run.start;ib[o+1]=A.run.count;ib[o+2]=cyc}
+  const o=i*4,ia=H.IA.array,ib=H.IB.array,ps=pose(e,seed),a=ps.a,b=ps.b;
+  {const lk=HUM.look(e),ca=H.CA[0].array,cb=H.CA[1].array,cc=H.CA[2].array,m=mute;ca[o]=m(lk.shirt.r);ca[o+1]=m(lk.shirt.g);ca[o+2]=m(lk.shirt.b);cb[o]=m(lk.pants.r);cb[o+1]=m(lk.pants.g);cb[o+2]=m(lk.pants.b);cc[o]=m(lk.skin.r);cc[o+1]=m(lk.skin.g);cc[o+2]=m(lk.skin.b);cc[o+3]=lk.hair.r*.8+.01}
+  ia[o]=a.start;ia[o+1]=a.count;ia[o+2]=ps.pa;ia[o+3]=ps.w;ib[o]=b.start;ib[o+1]=b.count;ib[o+2]=ps.pb;
   if(typeof WEAP!=='undefined')WEAP.mountPoly(e,x,y,z,ry);
   return true};
  // weapons hook: body-space matrix of the right hand for this person right now (same clip blend as put). Null until baked.
- P.hand=(e,out)=>{if(!P.ready||!P.handRows||!P.handRows.length||!H)return null;const A=H.A,g=e.gait||0,mv=Math.min(1,g),run=Math.min(1,Math.max(0,g-1)),seed=((e.id||0)*.6180339)%1,cyc=(e.ph||0)/6.2831853,idle=P.time/A.idle.dur+seed;
-  const pick=(c,ph)=>c.start+Math.min(c.count-1,Math.floor((ph-Math.floor(ph))*c.count));let ra,rb,w;
-  if(g<=1){ra=pick(A.idle,idle);rb=pick(A.walk,cyc);w=mv}else{ra=pick(A.walk,cyc);rb=pick(A.run,cyc);w=run}
+ P.hand=(e,out)=>{if(!P.ready||!P.handRows||!P.handRows.length||!H)return null;const seed=((e.id||0)*.6180339)%1,ps=pose(e,seed);
+  const pick=(c,ph)=>c.start+Math.min(c.count-1,Math.floor((ph-Math.floor(ph))*c.count));const ra=pick(ps.a,ps.pa),rb=pick(ps.b,ps.pb),w=ps.w;
   const R=P.handRows,m=out||new THREE.Matrix4();m.copy(R[ra]);if(w>0){const p1=new THREE.Vector3().setFromMatrixPosition(m),p2=new THREE.Vector3().setFromMatrixPosition(R[rb]);m.setPosition(p1.lerp(p2,w))}return m};
  P.end=()=>{if(!P.ready)return;let nn=0,nf=0;
   for(const s of all()){s.im.count=s.n;s.im.visible=s.n>0;s.im.instanceMatrix.needsUpdate=true;s.IA.needsUpdate=s.IB.needsUpdate=true;if(s.CA)for(const a of s.CA){a.needsUpdate=true;a.updateRange.count=Math.max(1,s.n)*4}s.im.instanceMatrix.updateRange.count=Math.max(1,s.n)*16;s.IA.updateRange.count=s.IB.updateRange.count=Math.max(1,s.n)*4;nn+=s.n}

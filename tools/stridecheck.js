@@ -1,0 +1,3 @@
+const {chromium}=require('playwright');(async()=>{const srv=await require('./serve.js').start(0);const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:'+srv.address().port+'/index.html#debug');await p.waitForFunction(()=>window.__H&&__H.HUM.ready(),null,{timeout:60000});await p.click('#go');await p.waitForFunction(()=>__H.POLY.ready||__H.POLY.err,null,{timeout:60000});
+console.log(JSON.stringify(await p.evaluate(()=>{const P=__H.POLY,A=P.sets().H.A;return {err:P.err,stride:P.stride,dur:Object.fromEntries(Object.entries(A).map(([k,v])=>[k,+v.dur.toFixed(2)]))}})));await b.close();srv.close()})();
