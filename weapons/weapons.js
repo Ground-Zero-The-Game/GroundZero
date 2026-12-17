@@ -31,8 +31,11 @@ const WEAP={
  },
  _cache:{},_loader:null,
  get(id){return this.W[id]||this.W.pistol},
+ // Which gun an entity carries: e.gun if set, else a stable pick from its id (player: assault rifle).
+ POOL:['ar','ak','bullpup','smg','ar','pistol2'],
+ gunFor(e){return e&&e.gun||(e===P?'ar':this.POOL[((e&&e.id)|0)%this.POOL.length])},
  // Final stats of an entity's gun with its attachments applied. e.gun='ar', e.att=['scope2','sil'].
- of(e){const b=this.get(e&&e.gun||'ar'),s=Object.assign({},b);s.cd=60/b.rpm;s.loud=1;
+ of(e){const b=this.get(this.gunFor(e)),s=Object.assign({},b);s.cd=60/b.rpm;s.loud=1;
   for(const a of (e&&e.att)||[]){const A=this.A[a];if(!A||!b.slots.includes(A.slot))continue;
    if(A.rng)s.rng*=A.rng;if(A.spr)s.spr*=A.spr;if(A.loud)s.loud*=A.loud}
   return s},
@@ -62,4 +65,36 @@ const WEAP={
   const P=slot==='scope'?[c.x,b.max.y+ps.y/2,c.z]:slot==='muzzle'?[c.x,c.y+s.y*.15,b.max.z+ps.z/2]:
    slot==='grip'||slot==='bipod'?[c.x,c.y-s.y*.2-ps.y/2,c.z+s.z*.3]:[c.x,c.y,b.min.z-ps.z/2];
   return new THREE.Vector3(P[0]-pc.x,P[1]-pc.y,P[2]-pc.z)}
+,
+ // ---- Held guns (hook for characters/people.js `put`). The voxel rifle is bone 17 in the people shader; this reproduces its chain on the CPU
+ // (same maths as the vertex shader) so a real model can sit exactly where the voxel rifle would. Close and mid range (LOD 0-1), standing people.
+ MAXHELD:24,_f:0,_held:[],
+ _M:new THREE.Matrix4(),_Mb:new THREE.Matrix4(),_T:new THREE.Matrix4(),_V:new THREE.Vector3(),
+ // Body-space matrix of the rifle bone for an entity (feet origin, unscaled), into this._Mb.
+ boneMatrix(e){const aim=Math.min(1,Math.max(0,e.aimW||0)),wk=Math.min(1,Math.max(0,e.gait||0)),rn=Math.min(1,Math.max(0,(e.gait||0)-1)),ph=e.ph||0,sL=Math.sin(ph),cL=Math.cos(ph);
+  const Ah=wk*(.42+(.72-.42)*rn),thL=Ah*sL+rn*.12,thR=-Ah*sL+rn*.12,kf=q=>.05+wk*(.6+(1.35-.6)*rn)*Math.pow(Math.max(0,Math.cos(q)),1.5),kL=kf(ph+.8),kR=kf(ph+.8+3.14159);
+  const pY=Math.max(.37*Math.cos(thL)+.375*Math.cos(thL-kL),.37*Math.cos(thR)+.375*Math.cos(thR-kR))+.12;
+  const lean=.03*wk+.2*rn+aim*.04,pvY=-wk*.13*sL*.5,pvZ=wk*.035*cL,chY=-aim*.35;
+  const M=this._Mb.identity(),T=this._T,rx=a=>T.makeRotationX(a),ry=a=>T.makeRotationY(a),rz=a=>T.makeRotationZ(a);
+  const mix=(a,b)=>a+(b-a)*aim;
+  // leaf -> root, each step: rotate then translate (premultiply)
+  M.premultiply(rx(mix(.6,0)));M.premultiply(ry(mix(.6,.35)));M.premultiply(T.makeTranslation(mix(-.078,-.047),mix(-.062,.2),mix(.233,.354)));
+  M.premultiply(rz(0));M.premultiply(rx(lean*.45));M.premultiply(ry(chY));M.premultiply(T.makeTranslation(0,.2,0));
+  M.premultiply(rx(lean*.45));M.premultiply(ry(chY*.3));M.premultiply(T.makeTranslation(0,.1,0));
+  M.premultiply(rz(pvZ));M.premultiply(ry(pvY));M.premultiply(T.makeTranslation(0,pY,0));return M},
+ begin(){this._f++},
+ // Called from HUM.put for a standing person at full detail. Returns true if a real gun model now stands in for the voxel rifle.
+ mount(e,x,y,z,yaw,sc){if(e.zed||!this.get(this.gunFor(e))||this._n>=this.MAXHELD)return false;
+  const id=this.gunFor(e),key=id+'|'+((e.att||[]).join());let g=e._wg;
+  if(!g||g.userData.key!==key){if(g)scene.remove(g);g=e._wg=this.build(id,e.att);g.userData.key=key;g.userData.e=e;g.visible=false;scene.add(g)}
+  if(!g.userData.box)return false; // model still loading: keep the voxel rifle for now
+  if(g.userData.f!==this._f){g.userData.f=this._f;this._held.push(g);this._n=(this._n|0)+1}
+  const b=g.userData.box,B=this.boneMatrix(e),M=this._M;
+  // Put the grip (gun centre, slightly low and back) on the bone origin; the voxel rifle's own origin sits at its stock/receiver.
+  T0.makeTranslation(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2*.9,-(b.min.z+b.max.z)/2*.6);
+  M.makeRotationY(yaw);M.setPosition(x,y,z);const S=T1.makeScale(sc,sc,sc);M.multiply(S).multiply(B).multiply(T0);
+  g.matrixAutoUpdate=false;g.matrix.copy(M);g.matrixWorldNeedsUpdate=true;g.visible=true;g.updateMatrixWorld(true);g.userData.used=1;return true},
+ // After all people are drawn: hide guns that were not claimed this frame.
+ end(){const keep=new Set();for(const g of this._held)if(g.userData.f===this._f)keep.add(g);else g.visible=false;this._held=[...keep];this._n=keep.size}
 };
+const T0=new THREE.Matrix4(),T1=new THREE.Matrix4();

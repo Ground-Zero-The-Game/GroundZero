@@ -30,6 +30,7 @@ void humanPose(inout vec3 p,inout vec3 n){
  vec3 sk=iC2,boot=vec3(.05,.036,.026)*(.6+.8*hh(seed,11.)),col=slot<.5?sk:slot<1.5?iC0:slot<2.5?iC1:slot<3.5?boot:slot<4.5?iC3:slot<5.5?iC4:slot<6.5?vec3(.03,.03,.032):slot<7.5?vec3(.016):slot<8.5?vec3(.04,.028,.018):slot<9.5?mix(sk,iC0,slv):slot<10.5?iC5:slot<11.5?mix(sk,vec3(.034,.033,.03),glv):slot<12.5?mix(iC4*1.1,iC5,hb):slot<13.5?vec3(.16,.16,.15):slot<14.5?sk*vec3(1.12,.8,.74):vec3(.62,.6,.54);
  vHC=col;vHR=slot<.5?.6:slot<2.5?.92:slot<3.5?.62:slot<4.5?.75:slot<5.5?.85:slot<6.5?.45:slot<7.5?.95:slot<8.5?.7:slot<9.5?mix(.6,.92,slv):slot<10.5?.85:slot<11.5?mix(.6,.78,glv):slot<12.5?.9:slot<13.5?.4:slot<14.5?.6:.7;
  if(need>.5&&hbit(fl,need)<.5){p=vec3(0.);n=vec3(0.,1.,0.);return;}
+ if(bone>16.5&&hbit(fl,65536.)>.5){p=vec3(0.);n=vec3(0.,1.,0.);return;} // weapons hook: a real gun model stands in for the voxel rifle
  float t=uT+seed*37.,wk=clamp(g,0.,1.),rn=clamp(g-1.,0.,1.),rif=hbit(fl,2.)*(1.-zed),idle=1.-wk,lie=step(.5,pose),dead=step(1.5,pose);
  float aimW=aim*rif,low=rif*(1.-aim);
  // ---- legs
@@ -140,17 +141,17 @@ vec3 humanColor(){float slot=vHI.x,bone=vHI.y,seed=vHI.z,zed=hZed(),vs=vHK.z,sp=
   const q=c=>{const g=v=>Math.round(Math.sqrt(clamp(v,0,1))*255);return g(c.r)*65536+g(c.g)*256+g(c.b)};lk.pk=[q(lk.shirt),q(lk.pants),q(lk.skin),q(lk.hair),q(lk.gear),q(lk.band||lk.gear)];
   lk.f=f;e.lk=lk;e.lkc=e.col;return lk}
  const FR=new THREE.Frustum(),FM=new THREE.Matrix4(),FS=new THREE.Sphere(),Q1=new THREE.Quaternion(),Q2=new THREE.Quaternion(),YA=new THREE.Vector3(0,1,0),XA=new THREE.Vector3(1,0,0),P3=new THREE.Vector3(),S3=new THREE.Vector3(),MM=new THREE.Matrix4();
- function begin(){FM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(FM);for(const l of L)l.n=0}
+ function begin(){FM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FR.setFromProjectionMatrix(FM);for(const l of L)l.n=0;WEAP.begin()}
  // pose: 0 standing, 1 asleep on the back, 2 dead; dead bodies may lie face down
  function put(e,x,y,z,ry,pose,down,lod){FS.center.set(x,y+.9,z);FS.radius=1.4;if(!FR.intersectsSphere(FS))return;
   const dx=x-cam.position.x,dy=y-cam.position.y,dz=z-cam.position.z,d2=dx*dx+dy*dy+dz*dz,k2=HUMLOD*HUMLOD,lk=look(e),set=M[lk.arch],w=lod??(d2<56*k2?0:d2<420*k2?1:d2<3000*k2?2:3);
   let l=set[w];for(let k=1;k<4&&!l;k++)l=set[w+k]||set[w-k];if(!l||l.n>=MAXE)return;const i=l.n++;
   Q1.setFromAxisAngle(YA,ry);if(pose)Q1.multiply(Q2.setFromAxisAngle(XA,down?Math.PI/2:-Math.PI/2));P3.set(x,y+(pose?.11:0),z);S3.setScalar(lk.s);MM.compose(P3,Q1,S3);MM.toArray(l.m.instanceMatrix.array,i*16);
-  const A=l.A;let f=lk.f;if(lk.pack)f|=1;if(e.inv){packCalc(e);if(e.packW>=1)f|=1}if(pose===2)f&=~2;
+  const A=l.A;let f=lk.f;if(lk.pack)f|=1;if(e.inv){packCalc(e);if(e.packW>=1)f|=1}if(pose===2)f&=~2;if(w<=1&&!pose&&(f&2)&&WEAP.mount(e,x,y,z,ry,lk.s))f|=65536;
   let a=A.iA.array;a[i*4]=e.ph||0;a[i*4+1]=pose?0:e.gait||0;a[i*4+2]=e.aimW||0;a[i*4+3]=e.zed?1:0;
   a=A.iB.array;a[i*4]=lk.seed;a[i*4+1]=clamp((e.hit||0)/.15,0,1);a[i*4+2]=pose;a[i*4+3]=f;
   a=A.iCa.array;const K=lk.pk;a[i*3]=K[0];a[i*3+1]=K[1];a[i*3+2]=K[2];a=A.iCb.array;a[i*3]=K[3];a[i*3+1]=K[4];a[i*3+2]=K[5]}
- function end(dt){U.uT.value+=dt;for(const l of L){l.m.count=l.n;l.m.visible=l.n>0;l.m.instanceMatrix.needsUpdate=true;for(const k in l.A){const a=l.A[k];a.needsUpdate=true;a.updateRange.offset=0;a.updateRange.count=Math.max(1,l.n)*a.itemSize}
+ function end(dt){U.uT.value+=dt;WEAP.end();for(const l of L){l.m.count=l.n;l.m.visible=l.n>0;l.m.instanceMatrix.needsUpdate=true;for(const k in l.A){const a=l.A[k];a.needsUpdate=true;a.updateRange.offset=0;a.updateRange.count=Math.max(1,l.n)*a.itemSize}
   l.m.instanceMatrix.updateRange.offset=0;l.m.instanceMatrix.updateRange.count=Math.max(1,l.n)*16}}
  return {L,M,U,begin,put,end,look,ready:()=>!JOBS.length}})();
 // walking: the stride follows real ground speed so feet do not skate; heading eases round; units speed up and slow down
