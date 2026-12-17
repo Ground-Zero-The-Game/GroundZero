@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Asset viewer</title>
+<style>body{margin:0;background:#1c1d22;overflow:hidden}#l{position:fixed;left:8px;top:6px;color:#eee;font:14px sans-serif}</style></head><body><div id="l"></div>
+<script src="../../vendor/three.min.js"></script><script src="../../vendor/GLTFLoader.js"></script>
+<script>
+'use strict';
+// Grid of every model in a list. ?list=a.glb,b.glb (paths from the repo root) &title=..
+const q=new URLSearchParams(location.search),files=(q.get('list')||'').split(',').filter(Boolean);
+document.getElementById('l').textContent=(q.get('title')||'')+' ('+files.length+')';
+const W=innerWidth,H=innerHeight,R=new THREE.WebGLRenderer({antialias:true});R.setSize(W,H);R.outputEncoding=THREE.sRGBEncoding;document.body.appendChild(R.domElement);
+const S=new THREE.Scene();S.background=new THREE.Color(0x2a2c33);
+S.add(new THREE.HemisphereLight(0xdde6ff,0x403830,0.9));const D=new THREE.DirectionalLight(0xfff1dd,1.1);D.position.set(3,6,4);S.add(D);
+const cols=Math.ceil(Math.sqrt(files.length*W/H)),rows=Math.ceil(files.length/cols);
+const cam=new THREE.OrthographicCamera(-cols/2,cols/2,rows/2,-rows/2,-100,100);cam.position.set(1,0.8,1.2);cam.lookAt(0,0,0);
+const ld=new THREE.GLTFLoader();let left=files.length;window.done=!left;
+files.forEach((f,i)=>ld.load('../../'+f,g=>{const o=g.scene,b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3()),k=0.8/Math.max(s.x,s.y,s.z,1e-6);
+ o.position.sub(c).multiplyScalar(k);o.scale.multiplyScalar(k);const p=new THREE.Group();p.add(o);
+ const cx=(i%cols)-cols/2+0.5,cy=rows/2-0.5-Math.floor(i/cols);
+ // place in screen-aligned grid
+ const right=new THREE.Vector3(),up=new THREE.Vector3();cam.matrixWorld.extractBasis(right,up,new THREE.Vector3());p.position.copy(right.multiplyScalar(cx)).add(up.multiplyScalar(cy));S.add(p);
+ if(--left===0){R.render(S,cam);window.done=true}},undefined,()=>{if(--left===0){R.render(S,cam);window.done=true}}));
+cam.updateMatrixWorld();
+</script></body></html>

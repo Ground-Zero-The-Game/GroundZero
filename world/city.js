@@ -15,13 +15,14 @@ function roomAt(x,z,lv=0){const B=houseAt(x,z);if(B)for(const s of B.rooms)if(s.
 const stT=(st,x,z)=>st.up==='N'?(st.z1-z)/(st.z1-st.z0):st.up==='S'?(z-st.z0)/(st.z1-st.z0):st.up==='E'?(x-st.x0)/(st.x1-st.x0):(st.x1-x)/(st.x1-st.x0);
 function stairFor(x,z,lv){for(const st of bucket(smap,x,z))if((st.lv===lv||st.lv+1===lv)&&inR(st,x,z))return st;return null}
 // mode 0: people walking (they open doors) · 1: line of sight (glass is see-through, shut doors are not) · 2: zombies walking
-function solid(x,z,p=0,lv=0,mode=0){if(Math.abs(x)>HALF-2||Math.abs(z)>HALF-2)return true;
+function solid(x,z,p=0,lv=0,mode=0){if(Math.abs(x)>HALF-2||Math.abs(z)>HALF-2)return true;if(lv===0&&mode!==1&&TER.wet(x,z))return true;
  if(lv>0){const rm=roomAt(x,z,lv);if(!rm||lv>rm.B.top)return true;if(mode!==1&&!floorOK(x,z,lv))return true;if(mode!==1)for(const st of bucket(smap,x,z))if(st.lv===lv-1&&inR(st,x,z)&&stT(st,x,z)<.7)return true}
  for(const b of near(x,z)){if(b.lv!==lv)continue;if(b.wallP&&(mode===1?b.ns:b.nw))continue;if(b.door){if(mode===0||b.door.open||b.door.broken)continue}else if(b.win){if(mode===1||(b.win.broken&&lv===0))continue}
   if(Math.abs(x-b.x)<b.hw+p&&Math.abs(z-b.z)<b.hd+p)return true}return false}
 function los(a,b){const lv=a.lv||0;if(lv!==(b.lv||0))return false;const d=dist(a,b),n=Math.ceil(d/.5);for(let i=1;i<n;i++){const t=i/n;if(solid(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t,0,lv,1))return false}return true}
 const avoid=[{x:0,z:0,r:30}];FL.slice(0,3).forEach(f=>avoid.push({...FAC[f].home,r:32}));
-const blocked=(x,z,r)=>avoid.some(a=>Math.hypot(a.x-x,a.z-z)<a.r+r);
+// blocked: keep clear for camps, and too steep or wet to build on
+const blocked=(x,z,r)=>avoid.some(a=>Math.hypot(a.x-x,a.z-z)<a.r+r)||TER.rough(x,z,r)>1.6||TER.wet(x,z);
 const BC=[0x8a8478,0x7a6e62,0x9a8e7c,0x6e7474,0x8a6a58,0x7a746a];
 function addB(x,z,w,d,h){const c=pick(BC),cc=pick([0x8a8680,0x9a948a,0x7a766e,0xa8a294]);
  if(h<9){MID=11;sAdd(STAT,BOX,x,h/2,z,w,h,d,c);MID=4;sAdd(STAT,BOX,x,h+.25,z,w+.3,.5,d+.3,cc);MID=13;sAdd(STAT,BOX,x,h+.52,z,w-.3,.04,d-.3,0x4a4844);MID=0;addCol({x,z,hw:w/2,hd:d/2,h});return}

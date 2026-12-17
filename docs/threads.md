@@ -9,25 +9,25 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 ---
 
 ## 1. Characters
-> You're the **Characters** thread for Ground Zero. Read `CLAUDE.md` and `docs/vision-notes.md`. Work only in `characters/` (small hooks in `core/` are OK if listed when merging), on a branch named `characters`.
+> You're the **Characters** thread for Ground Zero. Read `CLAUDE.md` (especially **Art direction v2**) and `docs/vision-notes.md`. Work only in `characters/` (small hooks in `core/` are OK if listed when merging), on a branch named `characters`.
 >
 > Goals, in order:
-> 1. Fix the pinhole speckles on posed characters in game (see Known open issues in CLAUDE.md). Check with `node tools/lineup.js`.
-> 2. Bring characters to the quality of the concept art and a MagicaVoxel-style hand-painted voxel dwarf: chunky figurine proportions, painted per-voxel tones, readable faces, detailed gear. Zombies get blocky heads and glowing eyes.
-> 3. Cut the cost of the nearest detail level.
-> 4. Add team-coloured outlines around units, like the concept battle art.
-> 5. Lay the groundwork for customization: per-person outfit and armor and weapon slots, plus quick squad-wide loadout presets.
+> 1. Replace the voxel figurines with realistic-proportioned, smooth characters: survivors in hoodies, cargo pants and plate carriers, with helmets, big packs and rifles; soldiers; realistic zombies in torn clothes. Keep the GPU posing and animation in `people.js` and drive the new meshes with it.
+> 2. Detail levels for scale: a full model up close, simpler ones in the middle distance, cheap impostors from RTS height. Hundreds of units must stay smooth.
+> 3. Subtle team-coloured selection outlines and health bars for the RTS view.
+> 4. Lay the groundwork for customization: per-person outfit, armor and weapon slots, plus quick squad-wide loadout presets.
 >
-> Run `node tools/smoke.js` before every merge to main, and merge often.
+> Check with `node tools/lineup.js`. Run `node tools/smoke.js` before every merge to main, and merge often.
 
 ## 2. World
-> You're the **World** thread for Ground Zero. Read `CLAUDE.md` and `docs/vision-notes.md`. Work only in `world/` (small hooks in `core/` are OK if listed when merging), on a branch named `world`.
+> You're the **World** thread for Ground Zero. Read `CLAUDE.md` (especially **Art direction v2**) and `docs/vision-notes.md`. Work only in `world/` (small hooks in `core/` are OK if listed when merging), on a branch named `world`.
 >
 > Goals, in order:
-> 1. Replace the big street-grid test map with a smaller natural map, DayZ in feel: rolling voxel hills, a lake, forests and fields, and one small town with roads that follow the land. Keep buildings enterable and destructible, with navigation working.
-> 2. Golden-hour cinematic lighting and atmosphere like the concept art.
-> 3. War-torn details: damaged buildings, rubble, craters, burnt cars, clutter, overgrowth, smoke.
-> 4. Keep performance smooth, using the quality presets and frame cap.
+> 1. Replace the big street-grid test map with a smaller natural map, DayZ in feel: rolling hills, a lake, forests and fields, and one small American town with roads that follow the land.
+> 2. Realistic look, no visible voxels. Buildings render as real brick, siding, plaster and concrete, while the voxel grid stays underneath for destruction, which breaks walls into real chunks. Keep buildings enterable and navigation working.
+> 3. Golden-hour cinematic lighting: haze, long shadows, warm grade.
+> 4. War-torn details: damaged houses, rubble, craters, burnt cars, overgrowth, smoke.
+> 5. Keep performance smooth, using the quality presets and frame cap.
 >
 > Run `node tools/smoke.js` before every merge to main, and merge often.
 
@@ -47,7 +47,7 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 > You're the **Bases** thread for Ground Zero. Read `CLAUDE.md` and `docs/vision-notes.md`. Work only in `bases/`, on a branch named `bases`.
 >
 > Goals:
-> 1. Replace the ring walls and box facilities with real buildings you place: workshop, blacksmith, barracks, training ground, storage, beds, and walls and gates with defenses.
+> 1. Replace the ring walls and box facilities with real, realistic-looking buildings you place (see Art direction v2): workshop, blacksmith, barracks, training ground, storage, beds, and walls and gates with defenses.
 > 2. Placement UI with snapping and costs.
 > 3. Reusable base templates for later in the game, so bases don't need to be hand-designed at scale.
 
@@ -59,3 +59,19 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 > 2. Smarter NPC and faction AI (cover, guerrilla tactics, faction goals).
 > 3. A map view for strategic control.
 > 4. Scaling toward very large unit counts.
+
+## Asset intake briefs (Dec 17, art direction v3)
+
+Send each one to its thread when the user says go. Every thread first reads `CLAUDE.md` and `docs/assets.md`.
+
+**Characters:** Put the Polyart people and zombies in the game, replacing the old characters (backlog C1 + C2), then mute their colours (C3). Bodies and clips are in `assets/polyart/`. Use the Universal Animation Library (`assets/quaternius/animation-library*`) for the clips Polyart lacks (crouch, aim, shoot, die), retargeted to the Polyart skeleton if feasible; say if it isn't. Keep hundreds of units smooth: share skeletons and animation, simple far detail levels. Plan first, get a yes.
+
+**World:** Start using Quaternius models for the town. First task: replace the street furniture and props with `modular-streets`, `public-transport`, `cars`, and fill house interiors from `house-interior` and `furniture*` (also solves W3: make them solid). `ultimate-buildings` is for nicer neighbourhoods. Keep real scale (W2) and instance repeated models. Plan first, get a yes.
+
+**Bases:** Furnish converted buildings and the HQ with `house-interior` and `furniture*` models that fit each role (bunks in the barracks, workbenches in the workshop, beds and cabinets in the infirmary). Replace the toy-like yard buildings with built-in-style models from those packs or Claude-built pieces in the same flat style. Plan first, get a yes.
+
+**Loot & Economy (new session):** Turn loot into real items: an item list (E1, first pass) using `survival` and `food` models, shown in crates and as world pickups. Keep `RES` working. Plan first, get a yes.
+
+**Weapons (new session, folder `weapons/`):** Put the `guns` pack in the game: a weapon list with real stats (damage, range, rate, mag), models held by characters, and attachments as separate parts (scopes, suppressors, grips) for the later weapon editor. Plan first, get a yes.
+
+**Gear (new session, folder `gear/`):** Claude builds worn gear in the Quaternius/Polyart flat style: plate carrier, helmet, backpack, pouches. Use `survival`'s backpack as the style reference. Fit it to the Polyart male and female bones. Build one item, show one picture, get a yes, then the rest.

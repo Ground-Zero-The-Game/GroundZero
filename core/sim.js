@@ -50,7 +50,7 @@ function update(dt){DT=dt;S.clock+=dt;S.time+=dt/DAYLEN;if(S.time>=1){S.time-=1;
   for(const b of near(e.x,e.z)){if(b.lv!==e.lv||b.nw)continue;if(b.door){if(!e.zed||b.door.open||b.door.broken)continue}else if(b.win&&b.win.broken&&e.lv===0)continue;
    const ox=b.hw+.45-Math.abs(e.x-b.x),oz=b.hd+.45-Math.abs(e.z-b.z);if(ox>0&&oz>0){if(ox<oz)e.x+=Math.sign(e.x-b.x||1)*ox;else e.z+=Math.sign(e.z-b.z||1)*oz;if(e.zed&&(b.door||b.win))e.bash=b.door||b.win;else if(e.zed&&b.wallP){e.wallB=b;e.wallT=S.clock}}}
   e.x=clamp(e.x,-HALF+1,HALF-1);e.z=clamp(e.z,-HALF+1,HALF-1);levelUpdate(e);
-  if(e.zed){e.blk=null;for(const b of bases){const r=brad(b),dx=e.x-b.x,dz=e.z-b.z;if(Math.abs(dx)>r+1||Math.abs(dz)>r+1)continue;const d=Math.hypot(dx,dz);if(d<r+.6&&d>r-1.4){const i=segOf(b,e.x,e.z);if(b.wall[i]>0){e.x=b.x+dx/d*(r+.6);e.z=b.z+dz/d*(r+.6);e.blk={b,i}}}}}
+  if(e.zed)baseBlock(e);
   else if(e.fac!=='you')e.hp=Math.min(e.max,e.hp+dt*.4)}
  doorTick(dt);
  for(let i=crates.length-1;i>=0;i--){const c=crates[i];if(P.lv===0&&Math.abs(c.x-P.x)<1.8&&Math.abs(c.z-P.z)<1.8){const got=takeInto(P,c.inv,['meds','ammo','food','water','scrap']);

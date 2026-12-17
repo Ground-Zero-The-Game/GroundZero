@@ -61,7 +61,7 @@ const at=(e,g,r)=>dist(e,g)<r&&e.lv===(g.lv||0);
 // stairs: climbing past 78% puts you on the floor above; dropping under 70% puts you back down
 function levelUpdate(e){const st=stairFor(e.x,e.z,e.lv);
  if(st){const t=stT(st,e.x,e.z);if(e.lv===st.lv&&t>.78&&st.lv+1<=st.B.top){e.lv=st.lv+1;e.B=st.B}else if(e.lv===st.lv+1&&t<.7)e.lv=st.lv;e.y=st.lv*FH+clamp(t/.8,0,1)*FH}
- else e.y=e.lv*FH;
+ else e.y=e.lv?e.lv*FH:groundY(e.x,e.z);
  if(e.lv>0&&!roomAt(e.x,e.z,e.lv)){e.x=e.ox;e.z=e.oz}
  if(e.lv>0&&!st&&!floorOK(e.x,e.z,e.lv)){e.lv--;e.y=e.lv*FH;hurt(e,12,null)}}
 // doors open for people and swing shut behind them; zombies have to break them down, or come through the glass

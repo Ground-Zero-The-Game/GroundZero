@@ -1,5 +1,10 @@
 # Ground Zero: vision notes (Dec 17)
 
+## Art direction v2 (decided Dec 17)
+- Grounded realism everywhere: DayZ / State of Decay 2 up close, Gates of Hell from the RTS camera. The user liked the RTS battle and base images best (`docs/concepts/art-direction-v2.png`).
+- No Roblox or blocky look. Voxels stay hidden under the hood for destruction.
+- Characters are realistic. Detail drops with distance so hundreds of units stay smooth.
+
 ## Loot and markets (a nod to Bannerlord)
 - Lots of loot. All of it feeds a live marketplace that every colony trades through.
 - **Old world gear**: things that exist today (store guns, tools, fuel and so on). It's rarer and runs out.
@@ -23,6 +28,14 @@
 - The current ring walls are placeholders. A base should be made of real buildings.
 - You place buildings like in a base-building game: workshop, blacksmith, barracks, training ground, defenses.
 - It has to scale to the global map: pre-built base templates later in the game, with custom building still allowed.
+- No circular bases. Think State of Decay, done better: you pick a real building (house, shop, warehouse) and claim it as your HQ or FOB.
+  - Claiming fortifies that building to fit its own shape: boarded or plated windows, sandbags, a fortified door, roof nests, a flag.
+  - A walled compound grows around it. Walls are tiered and each tier looks different (wooden palisade, scrap metal, cinder block, HESCO, concrete T-walls).
+  - Bases should be able to get big: this game is about conquering the world.
+- A territory around the HQ (the user said 100–200 m; scale to the map) where you can build and fortify freely.
+- Convert existing buildings into base buildings: click a house, choose "blacksmith", bring materials (wood, concrete, cinder blocks…). It costs less than building new, and the building visibly changes (chimney, forge…).
+- New buildings are built from materials (wood, cinder block, concrete) in tiers, and higher tiers look different. Several styles per building type later; keep it simple first.
+- It must look realistic, not like Roblox. Buildings at real size.
 
 ## Map
 - A smaller test map. Not a street grid.
@@ -32,3 +45,8 @@
 ## Carried over from earlier
 - Voxel characters at concept-art quality. A new 1.5 cm voxel builder is in the game. **Open bug**: pinhole speckles on characters in game. They show even with post-processing and shadows off, so the cause is in the geometry. The test was paused mid-investigation; the test script is t34.js in the scratchpad.
 - Still to do: team-colored outlines, golden-hour lighting, a war-torn city, voxel vehicles and props, interiors like the kitchen concept, the artifact update and the roadmap update.
+
+
+## Lore: the train (Dec 17)
+
+The game starts on the East Coast. A train is the way out: it carries great loot, and the player rebuilds and customizes it until it can make it across the country. Reaching the West Coast unlocks new regions and brings first contact with the military: the Marines and an aircraft carrier.

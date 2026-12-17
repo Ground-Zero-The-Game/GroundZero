@@ -1,0 +1,125 @@
+# Ground Zero backlog (from the user, Dec 17)
+
+This is the master list. It stays whether or not a thread exists for each section yet.
+
+**Cost sizes are rough estimates** of Claude usage per task, including testing and fixes. Tokens means everything the model reads and writes; most of it is cheap cached re-reading of the code.
+
+| Size | Tokens | Pay-as-you-go cost (approx.) |
+|---|---|---|
+| S | 1–3M | $3–10 |
+| M | 3–10M | $10–30 |
+| L | 10–30M | $30–90 |
+| XL | 30–100M+ | $90–300+ |
+
+- The dollar figures assume about $3 per million tokens blended, which matches the roughly $30 spent in a couple of hours of heavy work today.
+- On the $200/month Max plan, these come out of the monthly allowance instead of being billed per task.
+
+## Art direction v3: low-poly "polyart"
+- **Locked in:** Denys Almaral's *Polyart Zombies*. His *Casual Male* and *Casual Female* are the two base bodies.
+  - The files are in `assets/polyart/` (glTF, 38-bone rigs, about 1.6k triangles each, with walk, run, jog and idle animations).
+  - License: Sketchfab Free Standard. Keep the repo private.
+- One consistent look; never stitched-together packs. Prefer more assets from the same author.
+- Re-grade his vibrant colours to realistic, muted post-apocalyptic tones.
+- Claude builds the gear and weapons in his flat-shaded style.
+- Beauty is the top priority (Valheim-level low poly), at realistic human scale.
+
+## Characters (`characters/`): about $200–550
+
+| # | Task | Size |
+|---|---|---|
+| C1 | Put the polyart male and female bodies into the game with GPU-friendly animation (walk, run, jog, idle) | L |
+| C2 | Polyart zombies in game, re-coloured, with grunts and roars | M |
+| C3 | Muted realistic colour re-grade for all characters | S |
+| C4 | Gear built in matching style: helmets, plate carriers, packs, clothing layers | L |
+| C5 | Weapons in matching style: rifles, pistols, melee, radios | M |
+| C6 | Extra animations (rifle aim, crouch, melee, death) from Mixamo, retargeted | M |
+| C7 | Customization: gear slots, palettes, hundreds of variants, squad loadout presets | L |
+| C8 | Detail levels and impostors for 100+ units in RTS | M |
+| C9 | Faction colours: friendlies highlighted at max RTS zoom; colour picker in settings | S |
+| C10 | 3D weapon editor with attachments (later) | L |
+
+## Core / Foundation (`core/`): about $40–120
+
+| # | Task | Size |
+|---|---|---|
+| F1 | Crosshair accuracy: bullets go where the crosshair points | S |
+| F2 | First-person camera option | M |
+| F3 | Automatic bird's-eye view inside buildings, on by default, toggled in settings | S |
+| F4 | Tab into RTS puts the camera above the last controlled character | S |
+| F5 | Settings page: faction colour and camera options | S |
+
+## World (`world/`): about $250–700
+
+| # | Task | Size |
+|---|---|---|
+| W1 | Valheim-level beauty: low-poly trees, grass and leaves in the wind, ivy, golden light, matched to the polyart style | XL |
+| W2 | Realistic scale pass: doors, houses, cars and furniture sized to the characters | M |
+| W3 | Solid furniture: no walking through bookshelves and similar | S |
+| W4 | Drywall is concealment: bullets punch small holes and pass through | M |
+| W5 | Ambient soundscape: distant gunfire, screams, zombie groans, jets flying bombing runs | M |
+| W6 | Huge streamed maps (bigger than DayZ and Zomboid) | XL |
+| W7 | Night mood preset: teal-green sky, purple haze, low warm street lights and dim neon signs (look reference: POLYGON apocalypse key art) | S |
+| W8 | Animals: deer and others to hunt (may need an asset pack) | L |
+
+## Command & AI (`command/`): about $350–1,000
+
+| # | Task | Size |
+|---|---|---|
+| A1 | CQB: soldiers stack up and clear uncleared buildings with real US doctrine; no stack-up for cleared buildings; untrained civilians clear rooms scared | L |
+| A2 | Living AI people: each NPC has a name, backstory, personality, needs and goals; free voice conversations; tone matters; enemies shout before firing | XL |
+| A3 | AI learns from AI: skills spread through time together; trained civilians teach others | L |
+| A4 | Emergent factions: NPCs band together on their own, then ambush, rob and raid | XL |
+| A5 | Faction vehicle patrols (soldiers beside technicals) on routes shown on the map, also met in solo survival | L |
+| A6 | RTS map: front lines, territory borders, fog of war, "?" factions until first contact | M |
+| A7 | Radios as loot that unlock communication and remote orders | S |
+| A8 | Rescue gratitude: save an NPC from zombies and they gain respect for you, think twice before shooting, and say so out loud (voice, not text; needs A2) | M |
+
+Note on A2: talking to an LLM *inside the shipped game* also costs money **per player, per conversation**. That needs a plan before launch: a small cheap model, a local model, or limits on talk.
+
+## Loot & Economy (`economy/`): about $150–450
+
+| # | Task | Size |
+|---|---|---|
+| E1 | Item database: tiers, rarity, legendary items, old world and new world gear | L |
+| E2 | Loot spawns by place and tier, so hunting for loot pays off into the endgame | M |
+| E3 | Tarkov-level risk: dying drops everything; body recovery is possible but dangerous; stash at base | M |
+| E4 | Hard survival climb (needs, scarcity), Zomboid and Ark pacing | M |
+| E5 | Workshops and production chains (blacksmith, gunsmith, ammo) | L |
+| E6 | Regional markets and trade routes (Bannerlord-style) | L |
+| E7 | Outpost supply chains: hunting and fishing outposts, porters, smokehouse spoilage | M |
+| E8 | Bulk building materials as loot: lumber pallets behind the hardware store, hauled to base and spent on building or converting houses | M |
+| E9 | Production outposts (Manor Lords style): logging camp and sawmill make wood; hunting camp makes meat and leather, which go to a smokehouse and tanner and become food and clothing; logistics carry goods to the main base | L |
+
+## Bases (`bases/`): about $150–450
+
+| # | Task | Size |
+|---|---|---|
+| B1 | Place real buildings: workshop, blacksmith, barracks, training ground | L |
+| B2 | Rooftop and yard upgrades: water catchers, solar, antenna and dish, sandbagged .50 cals, helipad, greenhouse, electrified fence, watchtowers, generator | L |
+| B3 | Generated base templates around any chosen building, using its surroundings | XL |
+| B4 | 10 base tiers, up to a national HQ (Total War and Bannerlord style) | M |
+| B5 | Founding a base needs a key item or achievement (like a bed in Minecraft or a radio in Squad); each building needs specific loot (an anvil for the blacksmith, bunks for the barracks) plus materials | M |
+
+## Quests (a later thread): about $250–700
+
+| # | Task | Size |
+|---|---|---|
+| Q1 | Quest framework: encounters, rewards, recruiting survivors and absorbing groups as vassals | L |
+| Q2 | Bus roof: a survivor surrounded by zombies; save them and they join | M |
+| Q3 | Dawn of the Dead rooftop: snipers drinking beer, recruited by talking (needs A2) | M |
+| Q4 | World War Z skyscraper: zombies piling up to the roof, LMG defenders, a Black Hawk rescue with a door gun; their base joins you as a vassal | XL |
+| Q6 | The train: find it, loot it (top-tier loot aboard), then upgrade it step by step until it can cross the country. It unlocks the other regions: start on the East Coast, reach the West Coast, meet the military (Marines, an aircraft carrier). Story spine for the late game | XL |
+| Q5 | Story milestones, e.g. unlocking the custom faction flag and colour | M |
+
+## Totals
+- **About $1,400–4,000** of Claude usage for everything above, spread over the build. On the Max plan that's roughly 7–20 months at $200/month if usage fits the plan.
+- Cheapest high-impact order: F1–F5 → C1–C3 → W2–W3 → C4–C5 → W1 → E1–E3 → A1 → the rest.
+
+## Design rules
+
+- **Detail by zoom level:** the lower you are, the deeper the detail (hauling single planks); the higher you go, the simpler (a city just "makes wood" on the world map).
+- **Claude-built art kit:** hard-surface assets (vehicles, weapons, gear, props, building parts) are built by Claude in code, one at a time, sharing one colour-palette texture and flat shading so everything matches. Characters stay Polyart.
+
+## Process
+- Treat production as an assembly line: many small threads, each owning one objective. Run as many in parallel as the budget allows.
+- Goal: ship on Steam (Early Access first), aiming for $1M in revenue.

@@ -3,3 +3,4 @@ node_modules/
 !docs/**/*.png
 .DS_Store
 tools/stylelab/out/
+!assets/**/*.png

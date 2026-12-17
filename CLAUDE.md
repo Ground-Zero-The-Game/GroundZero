@@ -29,10 +29,12 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | Thread | Folder | Scope |
 |---|---|---|
 | Foundation | `core/`, `index.html`, `tools/`, this file | Settings, shared data, renderer setup, entities, combat, movement, sim loop, input, HUD, scenarios |
-| Characters | `characters/` | Voxel people and zombies (`voxman.js` builds them, `people.js` poses them on the GPU and picks outfits), animation, customization, squad loadouts |
-| World | `world/` | Terrain, map, nature, city and buildings (`voxels.js` is the destructible voxel world, `city.js` the layout, `render.js` post-processing and lighting), navigation (`nav.js`) |
+| Characters | `characters/` | People and zombies (`people.js` poses them on the GPU and picks outfits; `voxman.js` is the retired voxel builder), animation, customization, squad loadouts |
+| World | `world/` | Terrain, map, nature, city and buildings (`terrain.js` the land, lake and roads; `layout.js` the town plan and everything outdoors; `city.js` building models and collision; `voxels.js` the destructible voxel world; `render.js` post-processing and lighting; `flora.js` low-poly trees, bushes, grass and crops, instanced, with wind), navigation (`nav.js`) |
 | Loot & Economy | `economy/` | Items, loot, workshops and production, regional markets, trade, the weapon editor. `colony.js` holds today's colonist jobs and hauling, `ledger.js` the colony screen, `crates.js` loot crates |
 | Bases | `bases/` | Base layout, buildings you place (workshop, blacksmith, barracks…), defenses, templates |
+| Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
+| Gear | `gear/` | Worn gear: vests, helmets, packs, pouches, clothing layers on the Polyart bodies |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
 
 When a feature needs another thread's folder, add a small hook in your own code and describe the change you need in your merge summary. Don't rewrite their files.
@@ -49,6 +51,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Bases | `bases`, `newBase(x,z)`, `placeFac(b,type)` in `bases/bases.js` | Building types are `FT` in `core/base.js`. |
 | Characters | `HUM.put(e,...)` draws a person, `HUM.look(e)` gives their outfit | |
 | Global state | `S` | Clock, mode (`tps` or `rts`), speed. |
+| Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
 ## Rules
@@ -57,11 +60,25 @@ When a feature needs another thread's folder, add a small hook in your own code 
   - The loop pauses when the tab is hidden or unfocused; keep it that way.
   - Stay inside the frame cap and the quality presets in `core/base.js`.
   - Use instancing for anything there are many of.
-- **Art direction** is detailed hand-painted voxels like the Figma concept art: warm golden light and chunky figurines.
-  - Smooth large surfaces (no visible grid lines on walls).
-  - Fine voxels (1.5 cm) on characters.
+- **Art direction (v3, decided Dec 17): clean low-poly, POLYGON-style.** Flat-shaded, simple, readable models with muted, realistic colours; mood comes from lighting (golden hour by day; at night a teal-green sky, purple haze, low warm lights and dim neon). Realistic scale: doors, cars and furniture sized to real people.
+  - **Assets: read `docs/assets.md` first.** Non-people come from Quaternius (`assets/quaternius/`); people and zombies are Polyart (`assets/polyart/`); anything missing, Claude builds in the same flat style. Never mix in other art styles.
+  - Load models with `THREE.GLTFLoader` (`vendor/GLTFLoader.js`); use instancing for anything repeated. Preview a pack with `node tools/assetview/shot.js <folder> out.png`.
+  - Voxels stay only under the hood for destruction; nothing should look blocky.
+  - **Scale through detail levels:** full models up close, simpler ones in the middle distance, impostors from RTS height.
 - Keep each commit small and working. Merge back to `main` often.
 - Before every merge, run `node tools/smoke.js`. It must print `OK: no errors`.
+
+## Working cheaply (the budget is tight; this matters)
+
+- **One session per section, one task at a time.** Take one backlog item (`docs/backlog.md`), finish it, merge it, then stop and wait. The user types `/clear` before the next task, so don't rely on earlier conversation: what matters must be in the repo.
+- **Don't explore.** The map of the code is above. Use `grep` to find what you need and read only those line ranges, never whole files; lines in this codebase are long and dense.
+- **Plan briefly, then build.** For anything M-sized or bigger, state a short plan first and get a yes, so nothing gets rebuilt.
+- **Test once at the end:**
+  - run `node tools/smoke.js` once;
+  - take at most one or two screenshots per task, to show the result;
+  - no screenshot-tweak-screenshot loops.
+- **No subagents.** Don't fan work out to other agents.
+- **Keep replies short.** Report what changed and the test result in a few lines.
 
 ## Testing
 
@@ -72,7 +89,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | `node tools/lineup.js tools/lineup` | One character of each faction plus a zombie, standing in the street. |
 | `node tools/charview/shot.js "out.png@a=soldier&shirt=8a7a5a"` | Renders one outfit from three angles without the game (see the file for options). |
 
-- To play, open `index.html` in a browser. It needs no server and no internet; three.js is in `vendor/`.
+- To play: `node tools/serve.js`, then open http://localhost:8080 (models can't load from a plain file). Three.js and the loaders are in `vendor/`; no internet needed.
 - Screenshots (`*.png`) are git-ignored.
 
 ## Known open issues
@@ -81,7 +98,10 @@ When a feature needs another thread's folder, add a small hook in your own code 
 - The nearest detail level is heavy (about 75–93k triangles per person).
 
 **World**
-- The current map is a big street grid. The plan is a smaller natural map: hills, a lake, a small town, a DayZ feel.
+- The map is now natural: hills, a lake, fields, forests and one small town (about 27 buildings). Buildings can only stand on flat ground at y=0.
+- Bullets and line of sight ignore hills for now.
+- Loot crates (`economy/crates.js`, `drawCrates`) and base props (`bases/bases.js`) are still drawn at a fixed height, so on hills they sink into the ground. They should add `groundY(x,z)` to their y.
 
 **Bases**
-- Bases are still ring walls plus box "facilities". They should become real buildings.
+- A base is a claimed building (HQ) fortified to its own shape, inside a tiered compound wall; nearby houses can be converted (B). Yard buildings are still small and toy-like, costs are still scrap (waiting on E1 materials), and your people walk through walls (gates need `nav.js`).
+- Hooks for other threads: `wallPt(b,i)` gives the repair spot for wall section i (`economy/colony.js` still uses the old circle angle); `BLD.spot(b,f,e)` gives a work spot in front of a yard building.

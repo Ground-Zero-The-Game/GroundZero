@@ -143,7 +143,7 @@ const BLOB=[0,1,2,3,4,5].map(sd=>{const g=new THREE.IcosahedronGeometry(1,sd<2?2
 // one pine tier: a drooping star-shaped cone
 const PINE=(()=>{const g=new THREE.ConeGeometry(1,1,14,2,false).toNonIndexed(),p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),r=Math.hypot(x,z);if(r<1e-4)continue;
   const a=Math.atan2(z,x),k=Math.round((a/(Math.PI*2))*14+14)%2?.78:1;p.setXYZ(i,x*k,y-(r>.9&&k===1?.15:0),z*k)}return smoothN(g)})();
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(HALF*2+300,HALF*2+300),mat(0x34342f));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// the ground itself is the terrain mesh in terrain.js
 // all static scenery is merged into one mesh per layer: the whole city is two draw calls.
 // Every baked vertex carries aCut = building*8 + floor, so the shader can cut away floors above you.
 const D3=new THREE.Object3D(),STAT=[],FLAT=[];let CUTV=-1;
@@ -153,7 +153,7 @@ function cutPatch(m){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,CUTU);
  sh.vertexShader='attribute float aCut;\nvarying float vCut;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCut=aCut;');
  sh.fragmentShader='uniform float uCutB;\nuniform float uCutL;\nuniform float uAll;\nuniform sampler2D uCutT;\nvarying float vCut;\n'+sh.fragmentShader.replace('#include <clipping_planes_fragment>','if(vCut>-.5){float cb=floor(vCut/8.+.01);float cl=vCut-cb*8.;float lim=texture2D(uCutT,(vec2(mod(cb,64.),floor(cb/64.))+.5)/64.).r*255.;if(cl>lim+.5||cl>uAll+.5)discard;}\n#include <clipping_planes_fragment>')};return m}
 // ---- the voxel look: every static surface is drawn as small voxels with a material pattern, bevelled edges and contact shadow
-let MID=0;const VS=[.25,.125,.125,.125,.25,.5,.25,.125,.125,.125,.25,.25,.25,.25,.125,.125,.125,.125,.125,.125,.25,.125,.125,.125,.125];
+let MID=0;const VS=[.25,.125,.125,.125,.25,.5,.25,.125,.125,.125,.25,.25,.25,.25,.125,.125,.125,.125,.125,.125,.25,.125,.125,.125,.125,.25,.25,.25,.25,.25,.25,.25,.25,.25];
 const CUTGL='if(vCut>-.5){float cb=floor(vCut/8.+.01);float cl=vCut-cb*8.;float lim=texture2D(uCutT,(vec2(mod(cb,64.),floor(cb/64.))+.5)/64.).r*255.;if(cl>lim+.5||cl>uAll+.5)discard;}\n';
 const VOXGL=`
 uniform float uNight,uTime;uniform sampler2D uLM;
@@ -244,6 +244,37 @@ void voxShade(inout vec3 col){
     float tx=step(.45,h21(floor(vec2(along*7.,yy*9.))))*step(abs(yy-3.75),.18)*step(.15,u)*step(u,.85);col=mix(col,vec3(.85,.82,.72),tx*.85);if(sh<.3)vEm=col*.9*uNight;}}}
  else if(m==24.){amp=0.;bev=0.;float fl=.7+.3*sin(uTime*14.+vWP.y*9.+vWP.x*5.)*sin(uTime*9.3+vWP.z*7.);vEm=col*7.*fl;col*=.15;}
  else if(m==18.){amp=0.;bev=.1;float on=step(.12,texture2D(uLM,(vWP.xz+380.)/760.).r);vEm=vec3(1.,.78,.5)*9.*uNight*on;col*=1.-.6*on*uNight;}
+ else if(m==25.){amp=.08;bev=0.;vec2 p=vWP.xz;
+  col*=.84+.3*fb(p*.09)+.1*(vn(p*.8)-.5);col*=1.+(vn(p*5.3)-.5)*.1+(vn(p*17.)-.5)*.06*gd;
+  float tuft=smoothstep(.6,.82,vn(p*2.3+vn(p*.35)*4.));col=mix(col,col*vec3(1.14,1.08,.78),tuft*.5);
+  float clo=smoothstep(.7,.86,fb(p*.6+17.));col=mix(col,col*vec3(.78,.92,.62),clo*.45);
+  col*=mix(.72,1.,smoothstep(.5,.92,n.y));}
+ else if(m==26.){amp=.08;bev=0.;vec2 p=vWP.xz;float rw=fract(p.y/1.2);float ridge=smoothstep(0.,.4,rw)*smoothstep(1.,.6,rw);
+  col*=.7+.4*ridge;col*=.86+.26*fb(p*.07);col*=1.+(vn(p*vec2(.4,6.))-.5)*.18+(vn(p*19.)-.5)*.08*gd;}
+ else if(m==27.||m==30.||m==31.){amp=0.;bev=0.;vec2 p=vWP.xz;float a=abs(vVox.z),hw=vVox.y,s=vVox.x;
+  col*=.8+.3*fb(p*.15)+.1*(vn(p*1.1)-.5);
+  float rg=smoothstep(.42,.6,vn(p*.07+5.));float cr=crk(fb(p*.8)-.5,.025,fwp)*rg+crk(vn(p*2.1+3.)-.5,.012,fwp)*rg*step(.5,vn(p*.5));
+  col*=1.-.5*cr;col=mix(col,vec3(.05,.07,.025),crk(fb(p*.8)-.5,.06,fwp)*rg*step(.66,vn(p*1.3))*.9);
+  col=mix(col,vec3(.3,.27,.2),smoothstep(.62,.8,fb(p*.21+3.))*.4);
+  col*=1.-.1*smoothstep(.55,1.,abs(fract(a/1.9)-.5)*2.)*step(a,hw-.8);
+  col=mix(col,col*vec3(.9,.86,.78),smoothstep(hw-1.,hw,a)*.6);
+  col*=1.+(vn(p*23.)-.5)*.1*gd;
+  float wear=.55+.45*smoothstep(.25,.7,vn(p*.9+s*.01));vec3 yl=vec3(.62,.48,.12),wt=vec3(.66,.64,.58);
+  if(m==27.){float ln=1.-smoothstep(.045,.06,abs(a-.13));col=mix(col,yl,ln*wear*.9);}
+  if(m==30.){float ln=(1.-smoothstep(.06,.075,a))*step(fract(s/12.),.42);col=mix(col,yl,ln*wear*.9);float ed=1.-smoothstep(.05,.065,abs(a-(hw-.4)));col=mix(col,wt,ed*wear*.8);}
+  if(m==31.)col*=1.05;}
+ else if(m==28.){amp=.15;bev=0.;vec2 p=vWP.xz;float a=abs(vVox.z);col*=.82+.3*fb(p*.25)+.08*(vn(p*3.)-.5);
+  float rut=1.-smoothstep(.25,.45,abs(a-.9));col=mix(col,col*vec3(.82,.78,.72),rut*.6);
+  col=mix(col,vec3(.26,.3,.13)*(.8+.4*vn(p*4.)),(1.-smoothstep(.25,.45,a))*.7);
+  col=mix(col,vec3(.24,.3,.12),smoothstep(vVox.y-.8,vVox.y,a)*.6);
+  col*=1.+(vn(p*14.)-.5)*.18*gd;}
+ else if(m==32.){amp=.2;bev=0.;vec2 p=vWP.xz;col*=.82+.25*fb(p*.3);col*=.82+.36*h21(floor(p*11.))*gd+.18*(1.-gd);col=mix(col,vec3(.26,.3,.13),smoothstep(.72,.85,fb(p*.5))*.5);}
+ else if(m==29.){amp=0.;bev=0.;vec2 p=vWP.xz;col*=.86+.2*fb(p*.3);
+  if(n.y>.5){float j=fract(vVox.x/1.5);float jn=max(1.-smoothstep(0.,.012+fwp*.6,j),1.-smoothstep(0.,.012+fwp*.6,1.-j));col*=1.-.35*jn;
+   col=mix(col,vec3(.18,.24,.08),jn*step(.6,vn(p*3.))*.8);
+   float rg=smoothstep(.55,.7,vn(p*.4+2.));col*=1.-.4*crk(fb(p*1.6)-.5,.02,fwp)*rg;
+   col*=1.+(vn(p*21.)-.5)*.1*gd;col=mix(col,col*vec3(.85,.82,.74),smoothstep(.6,.85,fb(p*.5+7.))*.5);}
+  else col*=1.08;}
  if(ext&&vert){
   col*=.8+.3*fb(vec2(along*.7,vWP.y*.09)+m);
   col*=mix(.6,1.,smoothstep(0.,.9,vWP.y));
