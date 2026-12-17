@@ -7,14 +7,11 @@
 //    and the blades shrink away at the ring's edge.
 //  - Wind is done in the vertex shader (uniform time); trees sway with height, leaves flutter, grass bends at the tip.
 const FLORA=(()=>{
- const WU={uTime:{value:0},uWind:{value:new THREE.Vector2(.85,.53)},uC:{value:new THREE.Vector3(0,0,0)},uR:{value:58}};
+ const WU={uTime:{value:0},uWind:{value:new THREE.Vector2(.85,.53)},uC:{value:new THREE.Vector3(0,0,0)},uR:{value:58},uTC:{value:new THREE.Vector3(1e6,0,1e6)},uTR:{value:0}};
  // kind 0: trees and bushes (sway by height); kind 1: grass (bend at the tip, fade out at the ring's edge)
- function windMat(kind,amp,flat){const m=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:flat,roughness:.95,metalness:0,side:kind?THREE.DoubleSide:THREE.FrontSide});
-  if(flat)m.extensions={derivatives:true};
-  m.onBeforeCompile=s=>{Object.assign(s.uniforms,WU);
-   // grass blades are lit like the ground under them from both sides, so the back face is not flipped into the dark
-   if(kind)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;');
-   s.vertexShader='uniform float uTime;uniform vec2 uWind;uniform vec3 uC;uniform float uR;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+ // the wind (and, for the simple far trees, hiding those inside the near ring where the full models stand)
+ function vpatch(s,kind,amp,hide){Object.assign(s.uniforms,WU);
+   s.vertexShader='uniform float uTime;uniform vec2 uWind;uniform vec3 uC;uniform float uR;uniform vec3 uTC;uniform float uTR;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
     vec3 ip=instanceMatrix[3].xyz;mat3 im=mat3(instanceMatrix);
    #else
@@ -23,12 +20,19 @@ const FLORA=(()=>{
    vec3 w3=vec3(uWind.x,0.,uWind.y),wl=normalize(vec3(dot(im[0],w3),dot(im[1],w3),dot(im[2],w3)));
    float ph=uTime*1.3+ip.x*.045+ip.z*.06,gust=.55+.45*sin(uTime*.37+ip.x*.01)*sin(uTime*.23+ip.z*.013);
    float sw=(sin(ph)*.6+sin(ph*2.7+1.3)*.25+.4)*gust,h=max(transformed.y,0.);
-   ${kind?`transformed+=wl*sw*${amp}*h*h;
-   float fd=1.-smoothstep(uR*.72,uR,distance(ip.xz,uC.xz));transformed*=fd;`
-   :`transformed+=wl*sw*${amp}*h*h;
-   float fl=step(1.6,h)*.035;transformed+=vec3(sin(uTime*5.3+position.x*2.1+ip.z),sin(uTime*4.1+position.z*2.3+ip.x)*.6,cos(uTime*4.7+position.y*1.9))*fl;`}`)};
+   transformed+=wl*sw*${amp}*h*h;
+   ${kind?`float fd=1.-smoothstep(uR*.72,uR,distance(ip.xz,uC.xz));transformed*=fd;`
+   :`float fl=step(1.6,h)*.035;transformed+=vec3(sin(uTime*5.3+position.x*2.1+ip.z),sin(uTime*4.1+position.z*2.3+ip.x)*.6,cos(uTime*4.7+position.y*1.9))*fl;`}
+   ${hide?'if(distance(ip.xz,uTC.xz)<uTR)transformed=vec3(0.);':''}`)}
+ const depthMat=(amp,hide,map,at)=>{const m=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,map:map||null,alphaTest:at||0});m.onBeforeCompile=s=>vpatch(s,0,amp,hide);return m};
+ function windMat(kind,amp,flat,hide){const m=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:flat,roughness:.95,metalness:0,side:kind?THREE.DoubleSide:THREE.FrontSide});
+  if(flat)m.extensions={derivatives:true};
+  m.onBeforeCompile=s=>{Object.assign(s.uniforms,WU);
+   // grass blades are lit like the ground under them from both sides, so the back face is not flipped into the dark
+   if(kind)s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 geometryNormal=normal;');
+   vpatch(s,kind,amp,hide)};
   return m}
- const MT=windMat(0,.0045,true),MB=windMat(0,.03,true),MG=windMat(1,.55,false);
+ const MT=windMat(0,.0045,true,true),MB=windMat(0,.03,true,true),MH=windMat(0,.03,true,false),MG=windMat(1,.55,false);
 
  /* ---------------- building the models ---------------- */
  const hh=(x,y,z,s)=>{const h=Math.sin(x*127.1+y*311.7+z*74.7+s*19.31)*43758.5453;return h-Math.floor(h)};
@@ -106,7 +110,7 @@ const FLORA=(()=>{
  sp('birch',MT,[0,1].map(i=>birch(501+i*29)));
  sp('dead',MT,[0,1].map(i=>dead(701+i*31)));
  sp('bush',MB,[0,1,2].map(i=>shrub(901+i*13,[LEAVES.summer,LEAVES.olive,LEAVES.dry][i])),false);
- sp('hedge',MB,[0,1].map(i=>shrub(951+i*7,LEAVES.summer,true)),false);
+ sp('hedge',MH,[0,1].map(i=>shrub(951+i*7,LEAVES.summer,true)),false);
  const G0=lin(0x5a6a30),G1=lin(0xa0a058),W0=lin(0x6a5a2a),W1=lin(0xc0a454),WE=lin(0xb89a4a);
  sp('tall',MG,[0,1].map(i=>tuft(1101+i,{n:9,h:1.05,w:.05,spread:.35,lean:.35,c0:G0,c1:lin(0x9a9050),ear:.14,ce:lin(0x8a7a44)})),false);
  sp('reed',MG,[0,1].map(i=>tuft(1201+i,{n:8,h:1.7,w:.04,spread:.3,lean:.15,c0:lin(0x3a4a24),c1:lin(0x6a7a3a),ear:.32,ce:lin(0x4a3424)})),false);
@@ -116,13 +120,17 @@ const FLORA=(()=>{
  /* ---------------- planting ---------------- */
  const add=(name,v,x,y,z,s,ry,tilt,col)=>SP[name].list[v].push([x,y,z,s,ry,tilt,col]);
  const pv=n=>Math.floor(Math.random()*SP[n].geos.length);
+ // every tree and bush, for the near ring: [x, y, z, scale, ry, model name]
+ const ALL=[],QM={oak:['CommonTree_1','CommonTree_2','CommonTree_3','CommonTree_4','CommonTree_5'],birch:['CommonTree_3','CommonTree_5'],
+  pine:['Pine_1','Pine_2','Pine_3','Pine_4','Pine_5'],dead:['DeadTree_1','DeadTree_2','DeadTree_3','DeadTree_4','DeadTree_5'],bush:['Bush_Common','Bush_Common','Bush_Common','Bush_Common_Flowers']},
+  QS={oak:1,birch:.85,pine:1.05,dead:.6,bush:1};
  function tree(X,Z,sc,o={}){const g=groundY(X,Z),inside=Math.abs(X)<HALF-1&&Math.abs(Z)<HALF-1,q=Math.random();
   let n;if(o.street||o.park)n=q<.08?'birch':'oak';else if(o.yard)n=q<.12?'pine':q<.22?'birch':'oak';
   else n=q<(o.pine??.25)?'pine':q<(o.pine??.25)+.08?'birch':q<(o.pine??.25)+.14?'dead':'oak';
   let v=pv(n);if(n==='oak'&&(o.street||o.yard||o.park)&&v>=4)v=Math.floor(Math.random()*4);
-  add(n,v,X,g-.15,Z,sc*(n==='pine'?1.05:1)*R(.9,1.1),R(0,6.28),R(-.04,.04),R(.88,1.08));
+  const s=sc*(n==='pine'?1.05:1)*R(.9,1.1),ry=R(0,6.28);add(n,v,X,g-.15,Z,s,ry,R(-.04,.04),R(.88,1.08));ALL.push([X,g-.1,Z,s*QS[n],ry,pick(QM[n])]);
   if(inside)addCol({x:X,z:Z,hw:.25,hd:.25})}
- function bush(X,Z,r,o={}){add(o.hedge?'hedge':'bush',pv(o.hedge?'hedge':'bush'),X,groundY(X,Z)-.05,Z,r*1.15,R(0,6.28),0,R(.85,1.1))}
+ function bush(X,Z,r,o={}){const g=groundY(X,Z)-.05,ry=R(0,6.28);add(o.hedge?'hedge':'bush',pv(o.hedge?'hedge':'bush'),X,g,Z,r*1.15,ry,0,R(.85,1.1));if(!o.hedge)ALL.push([X,g,Z,r*1.1,ry,pick(QM.bush)])}
  function grass(X,Z,n,o={}){if(o.reed)add('reed',pv('reed'),X,(o.y??groundY(X,Z))-.05,Z,R(.8,1.2),R(0,6.28),R(-.1,.1),R(.85,1.1));
   else if(o.tall)for(let i=0;i<3;i++){const x=X+R(-1.2,1.2),z=Z+R(-1.2,1.2);add('tall',pv('tall'),x,groundY(x,z)-.03,z,R(.7,1.15),R(0,6.28),R(-.1,.1),R(.85,1.1))}}
  const MESH=[];
@@ -130,7 +138,8 @@ const FLORA=(()=>{
   for(const k in SP){const s=SP[k];s.geos.forEach((geo,v)=>{const L=s.list[v];if(!L.length)return;const m=new THREE.InstancedMesh(geo,s.mat,L.length);
    L.forEach((t,i)=>{D.position.set(t[0],t[1],t[2]);D.rotation.set(t[5],t[4],t[5]*.7);D.scale.setScalar(t[3]);D.updateMatrix();m.setMatrixAt(i,D.matrix);m.setColorAt(i,C.setRGB(t[6],t[6]*R(.97,1.03),t[6]*R(.93,1)))});
    m.castShadow=s.shadow;m.receiveShadow=true;m.frustumCulled=false;m.matrixAutoUpdate=false;scene.add(m);MESH.push(m)})}
-  ring.init()}
+  for(const k of['oak','pine','birch','dead','bush'])for(const m of MESH)if(m.material===SP[k].mat&&!m.customDepthMaterial)m.customDepthMaterial=depthMat(k==='bush'?.03:.0045,true);
+  ring.init();near.load()}
 
  /* ---------------- the grass ring around the player ---------------- */
  const CS=12,RC=5;
@@ -160,5 +169,26 @@ const FLORA=(()=>{
   frame(){if(!this.mk)return;const rts=S.mode==='rts'&&cam.position.y>70;for(const m of this.mk)m.visible=!rts;if(rts)return;
    const cx=P.x,cz=P.z;WU.uC.value.set(cx,0,cz);WU.uR.value=RC*CS;const i=Math.floor(cx/CS),j=Math.floor(cz/CS);
    if(i!==this.ci||j!==this.cj){this.ci=i;this.cj=j;this.fill(cx,cz)}}};
- function frame(dt){WU.uTime.value+=dt;ring.frame()}
- return{tree,bush,grass,finish,frame,SP,ring,WU}})();
+
+ /* ---------------- near: the full Quaternius models close to the player ---------------- */
+ // stylized-nature trees and bushes stand within R of the player (in RTS, of the point the camera looks at, until the
+ // camera climbs high); beyond that, and when the models cannot load (a plain file:// page), the simple trees stay.
+ const near={R:48,M:{},ready:0,want:0,c:null,R0:-1,
+  load(){if(location.protocol==='file:'||!THREE.GLTFLoader)return;this.R=SET.q==='low'?30:48;const L=new THREE.GLTFLoader(),names=[...new Set(ALL.map(a=>a[5]))],tint=new THREE.Color(.86,.9,.82),bark=new THREE.Color(.62,.6,.6);
+   this.want=names.length;const cap={};for(const a of ALL)cap[a[5]]=(cap[a[5]]||0)+1;
+   for(const n of names)L.load('assets/quaternius/stylized-nature/glTF/'+n+'.gltf',g=>{const parts=[];g.scene.updateMatrixWorld(true);
+     g.scene.traverse(o=>{if(!o.isMesh)return;const geo=o.geometry.clone().applyMatrix4(o.matrixWorld),mat=o.material;mat.color.multiply(/bark/i.test(mat.name)?bark:tint);
+      mat.onBeforeCompile=s=>vpatch(s,0,n.startsWith('Bush')?.03:.0045,false);
+      const m=new THREE.InstancedMesh(geo,mat,Math.min(cap[n],400));m.count=0;m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;
+      m.customDepthMaterial=depthMat(.0045,false,mat.map,mat.alphaTest||.5);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);parts.push(m)});
+     this.M[n]=parts;if(++this.ready===this.want)this.c=null},undefined,()=>{this.want=-1})},
+  fill(cx,cz,R){const D=new THREE.Object3D(),n={};for(const k in this.M)n[k]=0;
+   if(R>0)for(const a of ALL){if(Math.abs(a[0]-cx)>R||Math.abs(a[2]-cz)>R||Math.hypot(a[0]-cx,a[2]-cz)>R)continue;const parts=this.M[a[5]];if(!parts||n[a[5]]>=parts[0].instanceMatrix.count)continue;
+    D.position.set(a[0],a[1],a[2]);D.rotation.set(0,a[4],0);D.scale.setScalar(a[3]);D.updateMatrix();for(const m of parts)m.setMatrixAt(n[a[5]],D.matrix);n[a[5]]++}
+   for(const k in this.M)for(const m of this.M[k]){m.count=n[k];m.instanceMatrix.needsUpdate=true}
+   WU.uTC.value.set(cx,0,cz);WU.uTR.value=R},
+  frame(){if(this.ready<this.want||this.want<=0)return;let cx=P.x,cz=P.z,R=this.R;
+   if(S.mode==='rts'){if(cam.position.y>110)R=0;else{const d=new THREE.Vector3();cam.getWorldDirection(d);const t=d.y<-.05?-(cam.position.y-groundY(cam.position.x,cam.position.z))/d.y:0;cx=cam.position.x+d.x*t;cz=cam.position.z+d.z*t}}
+   if(R!==this.R0||(R>0&&(!this.c||Math.hypot(cx-this.c[0],cz-this.c[1])>6))){this.c=[cx,cz];this.R0=R;this.fill(cx,cz,R)}}};
+ function frame(dt){WU.uTime.value+=dt;ring.frame();near.frame()}
+ return{tree,bush,grass,finish,frame,SP,ring,near,WU}})();
