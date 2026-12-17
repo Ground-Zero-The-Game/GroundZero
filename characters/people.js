@@ -167,6 +167,6 @@ function drawEnts(dt=0){HUM.begin();POLY.begin(dt);let nr=0;
  for(const e of ents){if(e.dead||(e===P&&S.fp&&S.mode==='tps')||(e.lv>0&&e.B&&cutHid(e.B,e.lv)))continue;if(S.mode==='rts'&&e.lv>=0&&rtsHid(e))continue;
   if(e.sleeping||!POLY.put(e,e.x,e.y,e.z,e.ry))HUM.put(e,e.x,e.y,e.z,e.ry,e.sleeping?1:0,0,e===P&&S.mode==='tps'?0:undefined);
   if(e.sel){M4.makeTranslation(e.x,e.y,e.z);T4.multiplyMatrices(M4,RINGM);IR.setMatrixAt(nr,T4);RC2.setHSL(clamp(e.hp/e.max,0,1)*.33,.8,.55);IR.setColorAt(nr,RC2);nr++}}
- for(let i=CORPSES.length-1;i>=0;i--){const c=CORPSES[i];c.t+=dt;if(c.t>240){CORPSES.splice(i,1);continue}if(c.lv>0&&c.B&&cutHid(c.B,c.lv))continue;if(S.mode==='rts'&&rtsHid(c))continue;HUM.put(c,c.x,c.y-Math.max(0,c.t-200)*.006,c.z,c.ry,2,c.down)}
+ for(let i=CORPSES.length-1;i>=0;i--){const c=CORPSES[i];c.t+=dt;if(c.t>240){CORPSES.splice(i,1);continue}if(c.lv>0&&c.B&&cutHid(c.B,c.lv))continue;if(S.mode==='rts'&&rtsHid(c))continue;if(!POLY.corpse(c,c.x,c.y-Math.max(0,c.t-200)*.006,c.z,c.ry))HUM.put(c,c.x,c.y-Math.max(0,c.t-200)*.006,c.z,c.ry,2,c.down)}
  POLY.end();HUM.end(dt);IR.count=nr;IR.instanceMatrix.needsUpdate=true;if(IR.instanceColor)IR.instanceColor.needsUpdate=true}
 
