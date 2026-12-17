@@ -43,7 +43,7 @@ function hud(dt){fpsN++;fpsT+=dt;if(fpsT>=1){fps=fpsN;fpsN=0;fpsT=0}
    tCol.setHex(cl);const q=n*6;pa[q]=e.x;pa[q+1]=.4;pa[q+2]=e.z;pa[q+3]=d.x;pa[q+4]=.4;pa[q+5]=d.z;ca[q]=tCol.r;ca[q+1]=tCol.g;ca[q+2]=tCol.b;ca[q+3]=tCol.r*.4;ca[q+4]=tCol.g*.4;ca[q+5]=tCol.b*.4;n++}
   haulGeo.setDrawRange(0,n*2);haulGeo.attributes.position.needsUpdate=haulGeo.attributes.color.needsUpdate=true}
  hudT-=dt;if(hudT>0)return;hudT=.25;
- const ui=anyUI();show('cross',S.mode==='tps'&&!S.menu&&!ui);
+ const ui=anyUI();show('cross',S.mode==='tps'&&!S.menu&&!ui&&FPG.ads<.5);
  let pr='';if(S.mode==='tps'&&!S.menu&&!ui){if(S.search)pr=`Searching… ${Math.ceil(S.search.t)}s`;else{const n=nearestTalk();if(n)pr=`E · Talk to ${n.name}`;else{const s=nearSite();if(s){const nm=`${bName(s.B)} · ${['','2nd floor · ','3rd floor · '][s.lv]}${SITE[s.t].n}`;pr=siteLeft(s)>=.5?`${nm}<span>E · search</span>`:`${nm}<span>searched</span>`}else{const b=bases.find(b=>dist(b,P)<brad(b));if(b&&!P.mv)pr=`E · ${b.name}`;else if(!S.lockFail&&!locked())pr='Click to aim'}}}}
  show('prompt',!!pr);htm('prompt',pr);
  htm('day',`Day ${S.day}<span>${NIGHT?'Night':S.time<.35?'Morning':S.time<.62?'Afternoon':'Evening'}${S.pausedU?' · PAUSED':S.speed>1?' · '+S.speed+'x':''}</span>`);
@@ -105,7 +105,7 @@ $('late').addEventListener('click',()=>{lateGame();begin()});
 addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(SET.post&&POST.ok)POST.size();redraw()});
 let last=performance.now();
 function step(dt){if(S.menu||S.pausedU||S.talk||!$('menu').hidden)return;const total=dt*S.speed,n=Math.max(1,Math.ceil(total/.05-1e-9));for(let i=0;i<n;i++)update(total/n)}
-function frame(dt){step(dt);camUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
+function frame(dt){step(dt);hmTick();camUpdate(dt);fpgunUpdate(dt);voxFrame(dt);cutaway();drawOpenings();drawEnts(dt);drawCrates();drawBases();drawTracers(dt);ren.info.reset();if(SET.post&&POST.ok)POST.render(dt);else{ren.setRenderTarget(null);ren.render(scene,cam)}hud(dt)}
 function loop(now){RUN.raf=0;const go=wantLoop();if(!go&&!RUN.need){RUN.prev=0;RUN.lastDraw=0;return}
  if(go)RUN.raf=requestAnimationFrame(loop);
  const iv=SET.cap?1000/SET.cap:0,d=RUN.prev?Math.min(250,now-RUN.prev):iv;RUN.prev=now;
@@ -124,4 +124,4 @@ document.addEventListener('visibilitychange',()=>{RUN.hid=document.hidden;if(RUN
 PZ.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();RUN.blur=false;PZ.hidden=true;try{window.focus()}catch(e){}resume();if(S.mode==='tps'&&$('menu').hidden&&!S.menu)lockMouse()});
 if('IntersectionObserver'in window)new IntersectionObserver(es=>{const e=es[es.length-1];RUN.off=!(e.isIntersecting||e.intersectionRatio>0);if(!RUN.off)resume()}).observe(cvs);
 kick();
-if(location.hash==='#debug')window.__H={MATS,collapse,shootRay,floorOK,RUB,settle,WPAL,aim(y,p){yaw=y;pitch=p},set lmb(v){lmb=v},PCS,CHK,DB,GRN,explode,throwGren,damageCell,rayWall,batter,voxTick,pieceCols,spawn,doors,wins,stairs,MODELS,astar,houseAt,stairFor,PORT,get badStairs(){return badStairs},get movedSites(){return movedSites},get lostSites(){return lostSites},NG,GN,GN2,cX,cZ,cIdx,solid,levelUpdate,CUTU,LOGALL,S,get P(){return P},get ents(){return ents},COL,bases,sites,houses,roomAt,FAC,newBase,placeFac,buildBase,BLD,update,residents,initCol,setFac,openWin,computeTargets,toggleMode,runCommand,lateGame,frame,setSel:a=>{sel=a},ren,SET,POST,sun,hemi,scene,cam,SKYU,VU,LAMPS,lmSplat,HUM,CORPSES,RUN,applyQuality,setScale};
+if(location.hash==='#debug')window.__H={HM,FPG,set rmb(v){rmb=v},MATS,collapse,shootRay,floorOK,RUB,settle,WPAL,aim(y,p){yaw=y;pitch=p},set lmb(v){lmb=v},PCS,CHK,DB,GRN,explode,throwGren,damageCell,rayWall,batter,voxTick,pieceCols,spawn,doors,wins,stairs,MODELS,astar,houseAt,stairFor,PORT,get badStairs(){return badStairs},get movedSites(){return movedSites},get lostSites(){return lostSites},NG,GN,GN2,cX,cZ,cIdx,solid,levelUpdate,CUTU,LOGALL,S,get P(){return P},get ents(){return ents},COL,bases,sites,houses,roomAt,FAC,newBase,placeFac,buildBase,BLD,update,residents,initCol,setFac,openWin,computeTargets,toggleMode,runCommand,lateGame,frame,setSel:a=>{sel=a},ren,SET,POST,sun,hemi,scene,cam,SKYU,VU,LAMPS,lmSplat,HUM,CORPSES,RUN,applyQuality,setScale};

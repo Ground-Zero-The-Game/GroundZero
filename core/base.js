@@ -46,7 +46,7 @@ const SITE={
 };
 const BK={house:{n:'House',w:14},grocery:{n:'Grocery',w:1.4},pharmacy:{n:'Pharmacy',w:1},gunshop:{n:'Gun shop',w:.8},hardware:{n:'Hardware store',w:1.2},warehouse:{n:'Warehouse',w:0},apartment:{n:'Apartment block',w:0}};
 const TEAMS=['alpha','bravo','charlie','delta'];
-const S={time:.3,day:1,mode:'tps',fp:false,menu:true,speed:1,pausedU:false,clock:0,hordeDay:0,spT:0,facT:0,kills:0,flash:0,lockFail:false,pathBudget:0,
+const S={time:.3,day:1,mode:'tps',fp:true,menu:true,speed:1,pausedU:false,clock:0,hordeDay:0,spT:0,facT:0,kills:0,flash:0,lockFail:false,pathBudget:0,
  viewL:0,today:{looted:0,hauled:0,grown:0,water:0,crafted:0,eaten:0,drunk:0},yday:null,search:null,sleepFF:false};
 const FAC={
  you:{name:'Your colony',col:0x6fd36a},
