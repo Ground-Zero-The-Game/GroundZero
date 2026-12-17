@@ -24,9 +24,10 @@ const FORT=(()=>{
    if(w.lv===0){if(t<3){for(let i=0;i<3;i++)box((hs(k,i)-.5)*.1,1.12+i*.36,.05,w.w+.3,.14,.04,[WD,WDL,WDD][(i+k)%3],0,0,(hs(k,i+4)-.5)*.16)}
      else{box(0,.9,.04,w.w+.24,1.3,.05,STEEL);box(0,1.55,.075,w.w*.6,.07,.02,DARK);for(const s of[-1,1])box(s*(w.w/2+.05),.95,.08,.05,1.2,.03,0x5a5e58)}
     if(t>=2)bags(0,.5,w.w+.7,t>=4?7:5,0,k)}
+   else if(t>=5){box(0,.9,.04,w.w+.2,1.2,.05,STEEL);box(0,1.5,.075,w.w*.5,.06,.02,DARK)}
    else if(t>=2){box(0,.88,.3,w.w+.3,.07,.55,WDD);bags(0,.32,w.w+.1,2,.95,k)}}
   // outside doors: a sandbag chicane, a banner and a lamp
-  for(const d of doors){if(d.B!==H||!d.ext||d.lv!==0)continue;const[nx,nz]=outN(H,d);frame(d.x+nx*.15,d.z+nz*.15,yawOut(nx,nz));const k=d.id*13,rows=t>=2?6:4,L=d.w+2;
+  for(const d of doors){if(d.B!==H||!d.ext||d.lv!==0)continue;const[nx,nz]=outN(H,d);frame(d.x+nx*.15,d.z+nz*.15,yawOut(nx,nz));const k=d.id*13,rows=t>=6?8:t>=2?6:4,L=d.w+2;
    bags(.7,2.1,L,rows,0,k);
    const ex=.7+L/2-.17;for(let r=0;r<rows;r++)for(let i=0;i<3;i++)box(ex,r*.15,2.1-.3-.56*i-(r%2?.28:0),.34,.15,.53,BAGS[(r+i+k)%4]);
    box(0,2.42,.04,.95,.55,.03,GREEN);box(0,2.56,.06,.3,.26,.02,0xd8d0b0);box(d.w/2+.45,2.35,.1,.22,.16,.22,0xffe2a0);
@@ -40,10 +41,18 @@ const FORT=(()=>{
   if(t>=2)for(const[sx,sz]of[[1,-1],[-1,1]]){frame(H.x+sx*(H.hw+1.6),H.z+sz*(H.hd+1.6),0);box(0,0,0,.14,4.6,.14,0x5a5a54);box(0,4.6,0,.7,.08,.12,0x5a5a54);
     for(const s of[-1,1])box(s*.25,4.45,0,.24,.2,.2,0xfff0c0)}
   frame(H.x+H.hw+1.2,H.z+H.hd*.3,Math.PI/2);box(0,0,0,1.2,.12,1.0,WDL);box(-.25,.12,0,.5,.5,.5,0x6a5a3a);box(.3,.12,0,.45,.6,.45,0x5a6a3a);box(.3,.72,0,.3,.3,.3,0x7a6a4a);
-  cyl(-.3,.55,-.7,.28,.9,0x3a5a6a);if(t>=2){box(0,0,-1.6,1.1,.75,.7,0x4a5a3e);box(.35,.75,-1.6,.08,.4,.08,DARK)}}
+  cyl(-.3,.55,-.7,.28,.9,0x3a5a6a);if(t>=2){box(0,0,-1.6,1.1,.75,.7,0x4a5a3e);box(.35,.75,-1.6,.08,.4,.08,DARK)}
+  // levels 7-10: HESCO blocks at the corners, a roof watch post, razor wire round the footprint, more lights
+  if(t>=7)for(const[sx,sz]of[[1,1],[-1,-1]]){frame(H.x+sx*(H.hw+1.1),H.z+sz*(H.hd+1.1),0);for(const[ox,oz]of[[0,0],[-1.1*sx,0],[0,-1.1*sz]]){box(ox,0,oz,1.05,1.4,1.05,HESCO[(ox?1:0)+(oz?1:0)]);box(ox,1.4,oz,.95,.04,.95,0x6a5a40)}}
+  if(t>=8){frame(H.x-H.hw*.4,H.z,0,top+rise*.6);for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])box(sx*.9,0,sz*.9,.12,2.4,.12,WDD);box(0,.9,0,2,.08,2,WD);
+   for(const r of[0,Math.PI/2,Math.PI,-Math.PI/2]){frame(H.x-H.hw*.4+Math.sin(r)*.95,H.z+Math.cos(r)*.95,r,top+rise*.6+.98);bags(0,0,1.9,3,0,H.id+r*9)}
+   frame(H.x-H.hw*.4,H.z,0,top+rise*.6);box(0,2.4,0,2.3,.06,2.3,RUST,.06)}
+  if(t>=9){const g=2.6;for(const[x0,z0,x1,z1]of[[-1,-1,1,-1],[1,-1,1,1],[1,1,-1,1],[-1,1,-1,-1]]){const ax=H.x+x0*(H.hw+g),az=H.z+z0*(H.hd+g),bx=H.x+x1*(H.hw+g),bz=H.z+z1*(H.hd+g),L=Math.hypot(bx-ax,bz-az);
+    frame(ax,az,Math.atan2(-(bz-az)/L,(bx-ax)/L));K.ground(true);const ux=(bx-ax)/L,uz=(bz-az)/L;for(let x=0;x<L-.5;x+=3){const x2=Math.min(L,x+3),mx=ax+ux*(x+x2)/2,mz=az+uz*(x+x2)/2;if(doors.some(d=>d.B===H&&d.ext&&d.lv===0&&Math.hypot(d.x-mx,d.z-mz)<4))continue;box(x,0,0,.06,.9,.06,0x4a4a44);razor(x,x2,.25,0)}K.ground(false)}}
+  if(t>=10)for(const[sx,sz]of[[1,1],[-1,-1]]){frame(H.x+sx*(H.hw+1.6),H.z-sz*(H.hd+1.6),0);box(0,0,0,.14,5.2,.14,0x5a5a54);box(0,5.2,0,.7,.08,.12,0x5a5a54);for(const v of[-1,1])box(v*.25,5.05,0,.24,.2,.2,0xfff0c0)}}
 
  /* ---- wall sections by tier ---- */
- function section(b,s,i){const t=Math.min(5,b.lvl),hp=b.wall[i]/wallMax(b),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L;
+ function section(b,s,i){const t=b.wb?b.wb[i]:0;if(!t)return;const hp=b.wall[i]/wallMax(b),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L;
   frame(s.x0,s.z0,Math.atan2(-uz,ux));const f=Math.max(.18,hp),gone=k=>hs(i*97+k,9)<(1-hp)*.65,k0=i*131;
   if(hp<=0){for(let j=0;j<4;j++)box(L*(j+.5)/4,0,(hs(k0,j)-.5)*.6,.7,.25,.5,[WDD,BLOCK,RUST,CONC][t%4],0,hs(k0,j+5)*3,0);return}
   if(s.gate){const post=[WDD,WDD,STEEL,BLOCK,BAGS[0],CONC][t];for(const x of[0,L])box(x,0,0,t>=3?.6:.28,t>=3?3.1:2.6,t>=3?.6:.28,post);

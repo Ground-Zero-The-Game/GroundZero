@@ -31,11 +31,11 @@ function hmSurround(B){const c=hmSquad(),n=c.length,r=Math.max(B.hw,B.hd)+6;c.fo
 function hmFallBack(B){const h=homeBase();hmSquad().forEach(e=>{cancelTask(e);e.oq=[];if(h&&e!==P)e.order={t:'goto',b:h};else e.order={t:'move',x:e.x+(e.x-B.x)*1.5,z:e.z+(e.z-B.z)*1.5,lv:e.lv}});log('Falling back.','#d8d2c2')}
 function hmOptions(B){const en=hmEnemies(B);
  if(en.length)return{head:`${hmName(B)} · ${en.length} hostile${en.length>1?'s':''} inside`,items:[
-  {t:'Assault house',d:'Go in and kill them',f:()=>hmAssault(B,false)},{t:'Breach & clear',d:'Blow the door, then assault',f:()=>hmAssault(B,true)},
+  {t:'Assault building',d:'Go in and kill them',f:()=>hmAssault(B,false)},{t:'Breach & clear',d:'Blow the door, then assault',f:()=>hmAssault(B,true)},
   {t:'Surround & hold',d:'Ring the building, hold fire lines',f:()=>hmSurround(B)},{t:'Fall back',d:'Pull the squad out',f:()=>hmFallBack(B)}]};
  const ex=bases.find(b=>b.hq===B);
- return{head:hmName(B),items:[{t:'Loot house',d:'Search every room',f:ev=>hmLoot(B,ev)},{t:'Barricade house',d:'Board up doors and windows',f:()=>hmBarricade(B)},
-  {t:ex?`Move into ${ex.name}`:'Start base / HQ',d:ex?'Station the squad there':'Claim and fortify · 10 scrap',f:()=>hmBase(B)},{t:'Garrison',d:'Hold position inside',f:()=>hmGarrison(B)}]}}
+ const L={t:'Loot building',d:'Search every room',f:ev=>hmLoot(B,ev)},T=TKO.items(B,hmSquad());   // barricade / outpost / upgrade / walls: bases/takeover.js
+ return{head:ex?`${hmName(B)} · ${ex.name} · level ${ex.lvl}`:hmName(B),items:(ex?T:[L,...T]).concat(ex?[{t:`Move into ${ex.name}`,d:'Station the squad there',f:()=>hmBase(B)},L]:[],[{t:'Garrison',d:'Hold position inside',f:()=>hmGarrison(B)}])}}
 function hmTick(){const J=HM.jobs;for(let i=J.length-1;i>=0;i--){const j=J[i];j.units=j.units.filter(e=>!e.dead);
   if(!j.units.length||S.clock-j.t0>120){J.splice(i,1);continue}
   if(j.k==='barr'){if(j.units.some(e=>dist(e,j.B)<j.B.hw+j.B.hd+4)||S.clock-j.t0>40){let n=0;for(const o of hmOpenings(j.B)){if(o.broken)continue;o.barr=true;if(o.kd==='door'){o.open=false;openDoors.delete(o)}n++}doorDirty=true;
@@ -52,7 +52,7 @@ function hmRun(i,ev){const o=HM.items[i];hmClose();if(o)o.f(ev)}
 function hmPress(ev){if(!sel.length)return false;const st=siteAtScreen(ev.clientX,ev.clientY),g=groundAt(ev.clientX,ev.clientY),B=(st&&st.B)||houseAt(g.x,g.z);if(!B||!B.rooms)return false;
  if(HM.open)hmClose();HM.down={B,x:ev.clientX,y:ev.clientY,ev,timer:setTimeout(()=>{if(HM.down)hmShow()},220)};return true}
 function hmRelease(ev){const d=HM.down;if(!d)return;clearTimeout(d.timer);HM.down=null;
- if(!HM.open){const o=hmOptions(d.B).items[0];if(o.t==='Loot house'&&d.ev&&d.ev.shiftKey)hmLoot(d.B,d.ev);else o.f(d.ev);return}
+ if(!HM.open){const o=hmOptions(d.B).items[0];if(o.t==='Loot building'&&d.ev&&d.ev.shiftKey)hmLoot(d.B,d.ev);else o.f(d.ev);return}
  const it=ev.target&&ev.target.closest&&ev.target.closest('.rmi');if(it)hmRun(+it.dataset.i,ev)}
 (function(){const el=HM.el=document.createElement('div');el.id='rmenu';el.hidden=true;document.body.appendChild(el);
  el.addEventListener('click',ev=>{const it=ev.target.closest('.rmi');if(it)hmRun(+it.dataset.i,ev)});el.addEventListener('contextmenu',e=>e.preventDefault());
