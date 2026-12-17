@@ -57,6 +57,7 @@ This is the master list. It stays whether or not a thread exists for each sectio
 | W3 | Solid furniture: no walking through bookshelves and similar | S |
 | W4 | Drywall is concealment: bullets punch small holes and pass through | M |
 | W5 | Ambient soundscape: distant gunfire, screams, zombie groans, jets flying bombing runs | M |
+| W9 | One giant world, randomly generated from a seed (with an option for a fixed seed): terrain, towns, roads, rail, forests, lakes. No hand-built maps; perfect the generator instead | XL |
 | W6 | Huge streamed maps (bigger than DayZ and Zomboid) | XL |
 | W7 | Night mood preset: teal-green sky, purple haze, low warm street lights and dim neon signs (look reference: POLYGON apocalypse key art) | S |
 | W8 | Animals: deer and others to hunt (may need an asset pack) | L |
@@ -98,6 +99,7 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 | B1 | Place real buildings: workshop, blacksmith, barracks, training ground | L |
 | B2 | Rooftop and yard upgrades: water catchers, solar, antenna and dish, sandbagged .50 cals, helipad, greenhouse, electrified fence, watchtowers, generator | L |
 | B3 | Generated base templates around any chosen building, using its surroundings | XL |
+| B3b | AI base planner: every auto-built base (yours at scale, and enemy bases) follows real building standards: sensible layout, clear paths and gates, walls that fit the terrain and the town, nothing glitched or floating. Must look good up close | L |
 | B4 | 10 base tiers, up to a national HQ (Total War and Bannerlord style) | M |
 | B5 | Building takeover ladder: RTS right-click menu (assault, loot, barricade, set up outpost, upgrade). Animated clearing and boarding up, a radio table that starts the outpost and unlocks the base builder. Needs Command & AI (menu, orders) and Characters (animations) | L |
 | B5 | Founding a base needs a key item or achievement (like a bed in Minecraft or a radio in Squad); each building needs specific loot (an anvil for the blacksmith, bunks for the barracks) plus materials | M |
