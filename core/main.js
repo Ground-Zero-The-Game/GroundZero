@@ -87,7 +87,7 @@ function lateGame(){
  const JB=[{guard:3,craft:2,medic:1,haul:3,build:1},{farm:5,water:3,guard:2,haul:1,build:1},{farm:3,water:2,guard:2,scav:2,build:1},{scav:4,craft:2,guard:2,haul:2,farm:1}];
  const STK=[{food:70,water:60,scrap:90,ammo:600,meds:14},{food:110,water:90,scrap:25,ammo:150,meds:4},{food:60,water:70,scrap:30,ammo:160,meds:4},{food:40,water:40,scrap:120,ammo:400,meds:8}];
  for(const e of ents)if(!e.dead&&e.fac==='drifters'&&Math.hypot(e.x,e.z)<20)e.dead=true;
- const bs=spots.map((sp,i)=>{const b=newBase(sp.x,sp.z);b.lvl=3;b.wall=null;buildBase(b);TKO.wallAll(b,2);for(const t of PLAN[i]){const f=placeFac(b,t,true);if(f){f.built=true;f.prog=FT[t].work;f.paid=FT[t].cost}}recap(b);Object.assign(b.stock,STK[i]);b.morale=70;return b});
+ const bs=spots.map((sp,i)=>{const b=newBase(sp.x,sp.z);b.lvl=3;b.wall=null;buildBase(b);for(const t of PLAN[i]){const f=placeFac(b,t,true);if(f){f.built=true;f.prog=FT[t].work;f.paid=FT[t].cost}}recap(b);Object.assign(b.stock,STK[i]);b.morale=70;return b});
  bs[2].scavPri='scrap';
  const mk=(b,x,z)=>{const e=spawn(false,'you',x,z);if(NAMES.slice(0,5).includes(first(e)))e.name=pick(NAMES.slice(5))+' '+e.name.split(' ')[1];initCol(e);e.home=b;e.ammo=40;e.hun=R(60,90);e.thi=R(60,90);e.ene=R(60,90);for(const sk in e.sk)e.sk[sk]+=R(0,2);COL.push(e);return e};
  bs.forEach((b,i)=>{for(const[job,n]of Object.entries(JB[i]))for(let k=0;k<n;k++){const p=freePt(b.x,b.z,6);mk(b,p.x,p.z).job=job}});

@@ -93,6 +93,17 @@ const BLD=(()=>{
    B(1.75,.12,2.0,.08,1.4,.08,WDD),B(1.75,1.52,2.0,.02,.02,.02,WDD)];
   for(const s of[-1,1])p.push(B(s*1.9,.12,1.9,.06,.06,.06,WDD),B(s*1.9,.12,-1.9,.06,.06,.06,WDD));
   return p};
+ // research bench: a plank desk under a tin lean-to, a chalkboard, a radio set, books and a microscope
+ M.lab=()=>{const p=[PAD(4.4,3.8),B(0,.12,0,4.0,.08,3.4,WDD),
+   B(-1.9,.2,-1.5,.14,2.6,.14,WDD),B(1.9,.2,-1.5,.14,2.6,.14,WDD),B(-1.9,.2,1.4,.14,2.0,.14,WDD),B(1.9,.2,1.4,.14,2.0,.14,WDD),
+   B(0,2.45,-.05,4.3,.06,3.4,TIN,-.18),B(0,.2,-1.6,3.8,2.3,.06,TIN2),
+   B(0,.95,-1.1,3.2,.08,.9,WDL),B(-1.4,.2,-1.1,.08,.75,.8,WD2),B(1.4,.2,-1.1,.08,.75,.8,WD2),
+   B(0,1.25,-1.55,1.8,1.0,.04,0x2e3a32),B(0,1.2,-1.53,1.9,.06,.06,WD),B(-.3,1.55,-1.52,.6,.02,.01,0xd8d0b0),B(.35,1.4,-1.52,.4,.02,.01,0xd8d0b0),
+   B(-1.0,1.03,-1.15,.5,.3,.32,0x4a5236),B(-1.05,1.1,-.98,.3,.1,.01,0x2a2420),B(-1.18,1.33,-1.2,.02,.6,.02,DARK),
+   B(.2,1.03,-1.0,.4,.06,.3,0xe8e0c8),B(.25,1.09,-1.0,.36,.05,.26,0xd8d0b0),B(.9,1.03,-1.2,.12,.3,.12,0x3a3e44),B(.9,1.33,-1.15,.05,.18,.05,0x3a3e44),
+   B(1.2,1.03,-.95,.08,.22,.08,0x6aa0b0),B(1.32,1.03,-.95,.08,.16,.08,0x8ab070),
+   B(-1.1,.2,.3,.5,.45,.5,WD),B(.9,.2,.3,.5,.45,.5,WD),B(1.6,.2,1.0,.6,1.2,.4,WD2),B(1.6,.6,1.2,.5,.04,.02,RED),B(1.6,.9,1.2,.5,.04,.02,TARP)];
+  return p};
  M.tower=()=>{const p=[PAD(3.0,3.0)];
   for(const sx of[-1,1])for(const sz of[-1,1])p.push(B(sx*1.0,.12,sz*1.0,.2,4.5,.2,WDD));
   for(const yc of[1.3,3.3])for(const s of[-1,1])for(const a of[-1,1])p.push(B(0,yc-.04,s*1.0,2.8,.08,.08,WD,0,0,a*.785),B(s*1.0,yc-.04,0,.08,.08,2.8,WD,a*.785));
@@ -122,7 +133,7 @@ const BLD=(()=>{
  const SCAF=ccol(0xc8a870);
  // angle that turns local +z (the front) toward the base's flag
  const facing=(b,f)=>f.ry!=null?f.ry:Math.atan2(b.x-f.x,b.z-f.z);
- function drawOne(b,f){if(f.conv)return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,groundY(f.x,f.z),f.z);
+ function drawOne(b,f){if(f.conv||f.seg)return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,groundY(f.x,f.z),f.z);
   if(f.built){for(const q of md.parts)put(q,q.col);return}
   const k=clamp(f.prog/FT[f.t].work,0,1),cut=.12+k*(md.top-.12);
   for(const q of md.parts){if(q.y>=cut&&q.y>.01)continue;

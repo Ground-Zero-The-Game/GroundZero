@@ -1,8 +1,8 @@
 'use strict';
-/* ================= fortifications: the HQ's armour and the compound wall =================
+/* ================= fortifications: the HQ's armour and the wall pieces you build =================
  harden(b) makes the HQ tougher in play (stronger doors and windows) and lists the props that
  fortify it, fitted to that building's own doors, windows and roof. draw() lays out those props
- plus every wall section, whose look depends on the base level (TIER in bases.js) and whose
+ plus every wall section, whose look depends on its tier (b.wb, TIER in bases.js) and whose
  height and missing pieces follow its health. Everything shares two instanced meshes. */
 const FORT=(()=>{
  const K=KIT(14000,600),{box,cyl,frame}=K,bags=K.bags;
@@ -52,7 +52,7 @@ const FORT=(()=>{
   if(t>=10)for(const[sx,sz]of[[1,1],[-1,-1]]){frame(H.x+sx*(H.hw+1.6),H.z-sz*(H.hd+1.6),0);box(0,0,0,.14,5.2,.14,0x5a5a54);box(0,5.2,0,.7,.08,.12,0x5a5a54);for(const v of[-1,1])box(v*.25,5.05,0,.24,.2,.2,0xfff0c0)}}
 
  /* ---- wall sections by tier ---- */
- function section(b,s,i){const t=b.wb?b.wb[i]:0;if(!t)return;const hp=b.wall[i]/wallMax(b),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L;
+ function section(s,i,t,hp){if(!t)return;const L=Math.hypot(s.x1-s.x0,s.z1-s.z0),ux=(s.x1-s.x0)/L,uz=(s.z1-s.z0)/L;
   frame(s.x0,s.z0,Math.atan2(-uz,ux));const f=Math.max(.18,hp),gone=k=>hs(i*97+k,9)<(1-hp)*.65,k0=i*131;
   if(hp<=0){for(let j=0;j<4;j++)box(L*(j+.5)/4,0,(hs(k0,j)-.5)*.6,.7,.25,.5,[WDD,BLOCK,RUST,CONC][t%4],0,hs(k0,j+5)*3,0);return}
   if(s.gate){const post=[WDD,WDD,STEEL,BLOCK,BAGS[0],CONC][t];for(const x of[0,L])box(x,0,0,t>=3?.6:.28,t>=3?3.1:2.6,t>=3?.6:.28,post);
@@ -76,5 +76,7 @@ const FORT=(()=>{
     box(w*(j+.5),0,0,w-.05,.5,.9,c);box(w*(j+.5),0,0,w-.05,h,.3,c);if(hp>.5)box(w*(j+.5),2.3,.16,w-.05,.28,.01,fac);if(hs(k0,j+9)<.3)box(w*(j+.5),.5,.16,w*.5,.9,.01,0x6e685c)}
    if(hp>.6)razor(.25,L-.25,3.7,0)}}
 
- function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(b,s,i))}K.end()}
+ function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(s,i,b.wb[i],b.wall[i]/wallMax(b)));
+  // pieces still being built rise with their progress (seeded apart from built sections)
+  for(const f of b.fac)if(f.seg&&!f.built){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}
  return{draw,harden,outN,get parts(){return K.n}}})();
