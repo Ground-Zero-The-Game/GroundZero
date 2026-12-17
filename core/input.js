@@ -33,21 +33,9 @@ const crew=()=>COL.filter(e=>e.crew||e===P).sort((a,b)=>a.id-b.id);
 function cycleCrew(){const c=crew();if(c.length<2)return log('Your crew is just you. Mark people as crew in the ledger, or with K in the command view.');const n=c[(c.indexOf(P)+1)%c.length];possess(n);log(`You are now ${n.name}.`,'#6fd36a')}
 function toggleMode(){if(S.mode==='tps'){S.mode='rts';RC.x=P.x;RC.z=P.z;S.viewL=P.lv||0;P.order={t:'hold',x:P.x,z:P.z,lv:P.lv};unlock()}
  else{S.mode='tps';P.order=null;sel.forEach(e=>e.sel=false);sel=[]}}
-function toggleMenu(){const m=$('menu');m.hidden=!m.hidden;if(!m.hidden){unlock();renderSets()}else resume()}
-$('resume').addEventListener('click',()=>{$('menu').hidden=true;resume()});
+function toggleMenu(){PAUSE.toggle()}
 const FCOLS=[0x6fd36a,0x3fc7c0,0x9a6fe0,0xe06fb0,0xe0d24a,0xe8e8e8];
 function applyFacColour(){FAC.you.col=SET.fcol;FAC.you.css='#'+SET.fcol.toString(16).padStart(6,'0');for(const e of ents)if(e.fac==='you')e.col=SET.fcol}
-const QN={auto:'Auto',low:'Low',med:'Medium',high:'High'};
-function renderSets(){const L={shadows:'Shadows',bgPause:'Pause when in the background',detail:'Detail panel (I)',minimap:'Minimap (N)',voice:'Spoken replies',autoView:'Bird’s-eye view inside buildings (third person)'};
- const fps=Math.round(1000/Math.max(1,RUN.ft));
- $('sets').innerHTML=`<button class="mini on" data-q="1">Quality: ${QN[SET.q]||'Auto'}${SET.q==='auto'?' ('+QN[RUN.pre]+')':''}</button><button class="mini on" data-cap="1">Frame cap: ${SET.cap?SET.cap+' fps':'off'}</button><button class="mini on" data-fp="1">Start in: ${SET.fp?'First person':'Third person'} (V)</button><span class="sm" style="align-self:center">Colony colour:</span>`+FCOLS.map(c=>`<button class="mini ${SET.fcol===c?'on':''}" data-fc="${c}" style="border-left:14px solid #${c.toString(16).padStart(6,'0')}">${SET.fcol===c?'●':'○'}</button>`).join('')+
-  Object.keys(L).map(k=>`<button class="mini ${SET[k]?'on':''}" data-set="${k}">${L[k]}: ${SET[k]?'on':'off'}</button>`).join('')+`<span class="sm" style="align-self:center">About ${fps} fps at ${Math.round(RUN.scale*100)}% resolution. Auto lowers the resolution by itself when frames run long.</span>`}
-$('sets').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;
- if(b.dataset.fp){SET.fp=!SET.fp;S.fp=SET.fp;saveSet();renderSets();return}
- if(b.dataset.fc){SET.fcol=+b.dataset.fc;saveSet();applyFacColour();renderSets();return}
- if(b.dataset.q){const o=['auto','low','med','high'];SET.q=o[(o.indexOf(SET.q)+1)%o.length];if(SET.q==='auto')RUN.pre='med';RUN.scale=1;RUN.bad=9;saveSet();applyQuality();renderSets();return}
- if(b.dataset.cap){const o=[60,30,0];SET.cap=o[(o.indexOf(SET.cap)+1)%o.length];saveSet();renderSets();return}
- const k=b.dataset.set;if(!k)return;SET[k]=!SET[k];saveSet();if(k==='shadows')applyQuality();renderSets()});
 function rally(){const g=COL.filter(e=>e!==P&&(e.job==='follow'||e.order)&&dist(e,P)<45);if(!g.length)return log('Nobody nearby to rally.');
  if(g.some(e=>!e.order)){g.forEach(e=>e.order={t:'hold',x:e.x,z:e.z,lv:e.lv});log(`${g.length} holding position.`)}else{g.forEach(e=>e.order=null);log(`${g.length} following you.`)}}
 function nearSite(){return roomAt(P.x,P.z,P.lv)}
@@ -71,7 +59,7 @@ let pan=null;addEventListener('mouseup',ev=>{if(ev.button===2)hmRelease(ev);if(e
    for(const e of COL){v.set(e.x,1,e.z).project(cam);const sx=(v.x+1)/2*innerWidth,sy=(1-v.y)/2*innerHeight;if(sx>=x1&&sx<=x2&&sy>=y1&&sy<=y2&&!sel.includes(e))sel.push(e)}}
   sel.forEach(e=>e.sel=true)}});
 addEventListener('mousemove',ev=>{S.mx=ev.clientX;S.my=ev.clientY;if(pan&&S.mode==='rts'){const g=groundAt(ev.clientX,ev.clientY);RC.x=clamp(RC.x+pan.gx-g.x,-HALF,HALF);RC.z=clamp(RC.z+pan.gz-g.z,-HALF,HALF+60);cam.position.set(RC.x,RC.h,RC.z+RC.h*.55);cam.lookAt(RC.x,0,RC.z);cam.updateMatrixWorld();}
- if(S.mode==='tps'&&(locked()||rmb)&&!anyUI()){yaw-=ev.movementX*.0026;pitch=clamp(pitch+ev.movementY*.002,-.5,.7)}
+ if(S.mode==='tps'&&(locked()||rmb)&&!anyUI()){yaw-=ev.movementX*.0026*SET.sens;pitch=clamp(pitch+ev.movementY*.002*SET.sens,-.5,.7)}
  if(drag){drag.x2=ev.clientX;drag.y2=ev.clientY;const b=$('box').style;b.display='block';b.left=Math.min(drag.x,drag.x2)+'px';b.top=Math.min(drag.y,drag.y2)+'px';b.width=Math.abs(drag.x2-drag.x)+'px';b.height=Math.abs(drag.y2-drag.y)+'px'}});
 cvs.addEventListener('wheel',ev=>{if(S.mode==='rts'){RC.h=clamp(RC.h*(ev.deltaY>0?1.12:.89),20,260);ev.preventDefault()}},{passive:false});
 $('mm').addEventListener('mousedown',ev=>{const r=ev.target.getBoundingClientRect(),x=((ev.clientX-r.left)/r.width-.5)*HALF*2,z=((ev.clientY-r.top)/r.height-.5)*HALF*2;
