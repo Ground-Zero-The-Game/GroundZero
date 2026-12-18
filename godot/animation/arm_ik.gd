@@ -9,6 +9,7 @@ var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animati
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hide_head: bool = false
+var anim_elbow: bool = true             # elbow bends the way the clip's elbow does (off in first person: a steady elbow-down pose)
 var finger_curl: float = 0.9          # right hand (pistol grip)
 var support_curl: float = 0.5
 var support_curl_boost: float = 0.0   # extra support-hand curl (first person, aiming: fingers wrap tight under the handguard)         # left hand (wraps a thick handguard, so it stays more open)
@@ -79,7 +80,7 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	# ("down") became parallel to the arm when the gun was held low, and the elbow flipped 20 cm in one frame.
 	var pole := outward * 0.55 + Vector3.DOWN + Vector3.BACK * -0.25         # fallback: elbows down, a little out and back
 	var anim_off := (ep - sp) - dir * (ep - sp).dot(dir)
-	if anim_off.length() > 0.03: pole = anim_off.normalized() * 1.0 + pole.normalized() * 0.25
+	if anim_elbow and anim_off.length() > 0.03: pole = anim_off.normalized() * 1.0 + pole.normalized() * 0.25
 	var perp := (pole - dir * pole.dot(dir)).normalized()
 	if _perp_last.has(side):          # never swing more than a fraction of the way to a new hint in one frame
 		var last: Vector3 = _perp_last[side]
