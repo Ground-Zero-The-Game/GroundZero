@@ -24,12 +24,22 @@ var _lights: Array[OmniLight3D] = []
 var _pick_timer: float = 0.0
 var _label: Label
 var _label_t: float = 0.0
+var auto_cycle: bool = false         # the day/night cycle runs (off by default)
+var cycle_minutes: float = 5.0       # real minutes for 24 game hours while the cycle runs
+var _hour_label: Label
+var _auto_box: CheckButton
+var _slider: HSlider
+var _speed_label: Label
+var _syncing: bool = false
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
 func _ready() -> void:
 	data = load(DATA_PATH)
 	hour = data.get("default_time") as float
+	cycle_minutes = (data.get("day_seconds") as float) / 60.0 if (data.get("day_seconds") as float) > 0.0 else cycle_minutes
+	auto_cycle = (data.get("day_seconds") as float) > 0.0
+	_load_settings()
 	if OS.has_environment("GZ_TOD"):
 		hour = OS.get_environment("GZ_TOD").to_float(); touched = true
 	var level: Node = get_parent().get("level") as Node
@@ -197,8 +207,8 @@ func _process(dt: float) -> void:
 	var pm: Variant = get_parent().get("pause_menu")
 	if pm != null and (pm.get("quality") as int) != _quality:
 		_quality = pm.get("quality") as int; _build_lights(); _pick_timer = 0.0
-	var ds := data.get("day_seconds") as float
-	if ds > 0.0: hour = fposmod(hour + dt * 24.0 / ds, 24.0); touched = true
+	if auto_cycle:
+		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	_apply()
 	_pick_timer -= dt
 	if _pick_timer <= 0.0: _pick_timer = 0.25; _pick_lights()
@@ -210,7 +220,7 @@ func _process(dt: float) -> void:
 		_label_t -= dt; _label.visible = _label_t > 0.0
 
 func set_hour(h: float) -> void:
-	hour = fposmod(h, 24.0); touched = true; _apply()
+	hour = fposmod(h, 24.0); touched = true; _apply(); _sync_menu()
 	_label.text = "Time %02d:%02d" % [int(hour), int((hour - floorf(hour)) * 60.0)]; _label.visible = true; _label_t = 2.0
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -221,3 +231,47 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BRACKETLEFT: set_hour(hour - step)
 		KEY_BRACKETRIGHT: set_hour(hour + step)
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
+
+# --- settings menu (hook: ui/pause.gd calls build_menu(box) when it builds the pause panel) ----------
+const CFG := "user://settings.cfg"
+func _hhmm(h: float) -> String: return "%02d:%02d" % [int(h) % 24, int((h - floorf(h)) * 60.0)]
+
+func build_menu(box: VBoxContainer) -> void:
+	_hour_label = Label.new(); box.add_child(_hour_label)
+	_slider = HSlider.new(); _slider.min_value = 0.0; _slider.max_value = 24.0; _slider.step = 0.05
+	_slider.custom_minimum_size = Vector2(400, 28); box.add_child(_slider)
+	_slider.value_changed.connect(func(v: float) -> void:
+		if _syncing: return
+		set_hour(v); _save_settings())
+	_auto_box = CheckButton.new(); _auto_box.text = "Auto (day/night cycle)"; box.add_child(_auto_box)
+	_auto_box.toggled.connect(func(on: bool) -> void:
+		if _syncing: return
+		auto_cycle = on; _save_settings())
+	_speed_label = Label.new(); box.add_child(_speed_label)
+	var sp := HSlider.new(); sp.min_value = 0.5; sp.max_value = 30.0; sp.step = 0.5; sp.value = cycle_minutes
+	sp.custom_minimum_size = Vector2(400, 28); box.add_child(sp)
+	sp.value_changed.connect(func(v: float) -> void: cycle_minutes = v; _sync_menu(); _save_settings())
+	var b := Button.new(); b.text = "Reset to golden hour"; b.custom_minimum_size = Vector2(0, 40); box.add_child(b)
+	b.pressed.connect(func() -> void: auto_cycle = false; set_hour(data.get("default_time") as float); _save_settings())
+	_sync_menu()
+
+func _sync_menu() -> void:
+	if _hour_label == null: return
+	_syncing = true
+	_hour_label.text = "Time of day: %s" % _hhmm(hour)
+	_slider.value = hour; _auto_box.button_pressed = auto_cycle
+	_speed_label.text = "Cycle speed: %.1f min per day" % cycle_minutes
+	_syncing = false
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(CFG) != OK or not cf.has_section("atmosphere"): return
+	hour = cf.get_value("atmosphere", "hour", hour) as float
+	auto_cycle = cf.get_value("atmosphere", "auto", auto_cycle) as bool
+	cycle_minutes = cf.get_value("atmosphere", "minutes", cycle_minutes) as float
+	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new(); cf.load(CFG)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes)
+	cf.save(CFG)

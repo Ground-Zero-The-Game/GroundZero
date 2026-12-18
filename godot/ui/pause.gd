@@ -28,12 +28,14 @@ func _ready() -> void:
 	_sens_label = Label.new(); box.add_child(_sens_label)
 	box.add_child(_slider(0.2, 3.0, mouse_sens, func(v: float) -> void: mouse_sens = v; _apply()))
 	_gfx_button = _button("", func() -> void: quality = (quality + 1) % 3; _apply_gfx()); box.add_child(_gfx_button)
+	for c: Node in get_parent().get_children():       # atmosphere/ adds its time-of-day controls here
+		if c.has_method("build_menu"): c.call("build_menu", box)
 	box.add_child(_button("Resume  (Esc)", func() -> void: set_paused(false)))
 	box.add_child(_button("Spawn 10 zombies near me", _spawn_test_zombies))
 	box.add_child(_button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	box.add_child(_button("Quit game", func() -> void: get_tree().quit()))
 	_apply(); _apply_gfx()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 500)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 760)) * 0.5
 
 func _spawn_test_zombies() -> void:
 	var main := get_parent()
@@ -70,7 +72,7 @@ func _load() -> void:
 		quality = cf.get_value("graphics", "quality2", quality) as int
 
 func _save() -> void:
-	var cf := ConfigFile.new()
+	var cf := ConfigFile.new(); cf.load(PATH)      # keep other sections (atmosphere/)
 	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens); cf.set_value("graphics", "quality2", quality)
 	cf.save(PATH)
 
