@@ -11,6 +11,12 @@ var target: String = "clear"
 var cur: Dictionary = {}
 var flash: float = 0.0               # 0..1 lightning brightness right now
 var wind: float = 1.0
+var auto: bool = false               # random weather changes (menu toggle)
+var sheltered: float = 0.0           # 0..1 a roof is overhead: rain is muffled and hidden there
+var bank: float = 0.0                # 0..1 drifting fog bank thickness right now (atmosphere.gd thickens fog with it)
+var _auto_in: float = 120.0
+var _roof_in: float = 0.0
+var _t: float = 0.0
 var _rain: GPUParticles3D
 var _quality: int = -1
 var _strike_in: float = 6.0
@@ -67,14 +73,26 @@ func active() -> bool:     # anything differs from clear sky right now
 	return target != "clear" or float(cur["rain"]) > 0.001 or float(cur["sun"]) < 0.999 or flash > 0.001
 
 func _process(dt: float) -> void:
+	_t += dt
+	if auto:
+		_auto_in -= dt
+		if _auto_in <= 0.0:
+			_auto_in = _rng.randf_range(90.0, 240.0)
+			var r := _rng.randf(); var pick := "clear"
+			if r > 0.93: pick = "storm"
+			elif r > 0.75: pick = "light_rain"
+			elif r > 0.5: pick = "overcast"
+			set_weather(pick)
+	_roof_check(dt)
 	var tw := (data.get("weathers") as Dictionary)[target] as Dictionary
 	var rate := dt / maxf(data.get("weather_transition") as float, 0.1)
 	for k: String in tw.keys(): cur[k] = move_toward(cur[k] as float, tw[k] as float, rate * 3.0)
 	wind = cur["wind"] as float
+	bank = (cur["fogbank"] as float) * (0.5 + 0.5 * sin(_t * 0.07) * sin(_t * 0.031 + 1.0)) * 2.0 if cur.has("fogbank") else 0.0
 	RenderingServer.global_shader_parameter_set("atmo_wind", wind)
 	if atmo != null and atmo.get("ambient") != null:
 		var amb := atmo.get("ambient") as Node
-		amb.set("gains", {"wind": wind, "rain": cur["rain"], "storm": cur["lightning"]})
+		amb.set("gains", {"wind": wind, "rain": (cur["rain"] as float) * (1.0 - 0.7 * sheltered), "storm": cur["lightning"]})
 	_update_rain()
 	_update_lightning(dt)
 	_update_wet()
@@ -83,8 +101,8 @@ func _update_rain() -> void:
 	var r := cur["rain"] as float
 	var qmax := (data.get("rain_by_quality") as PackedInt32Array)[clampi(_quality, 0, 2)]
 	if _rain.amount != qmax: _rain.amount = qmax
-	_rain.emitting = r > 0.01
-	_rain.amount_ratio = clampf(r, 0.02, 1.0)
+	_rain.emitting = r * (1.0 - sheltered) > 0.01
+	_rain.amount_ratio = clampf(r * (1.0 - sheltered), 0.02, 1.0)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null: _rain.global_position = cam.global_position + Vector3(0, 12.0, 0)
 
@@ -121,3 +139,17 @@ func _update_wet() -> void:
 
 func set_emission_scale(k: float) -> void:     # windows, neon and signs: the city materials' glow (1 = as authored)
 	for e in _mats: (e["m"] as StandardMaterial3D).emission_energy_multiplier = (e["emis"] as float) * k
+
+# A roof overhead (a ray up from the camera hits something within 14 m): the rain is hidden there and its sound muffled.
+func _roof_check(dt: float) -> void:
+	_roof_in -= dt
+	var goal := sheltered
+	if _roof_in <= 0.0:
+		_roof_in = 0.25
+		var cam := get_viewport().get_camera_3d()
+		if cam != null and (cur["rain"] as float) > 0.01:
+			var q := PhysicsRayQueryParameters3D.create(cam.global_position, cam.global_position + Vector3(0, 14, 0))
+			goal = 1.0 if not cam.get_world_3d().direct_space_state.intersect_ray(q).is_empty() else 0.0
+		else: goal = 0.0
+		set_meta("roof_goal", goal)
+	sheltered = move_toward(sheltered, get_meta("roof_goal", 0.0) as float, dt * 3.0)

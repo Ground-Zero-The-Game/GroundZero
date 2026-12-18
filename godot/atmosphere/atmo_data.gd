@@ -46,3 +46,10 @@ extends Resource
 @export var godray_strength: float = 1.0
 @export var dust_alpha: float = 0.9
 @export var dome_turn: float = 1.0           # +1 / -1: which way the painted sky turns when the sun's azimuth changes
+@export var dome_hold: float = 1.5           # hours either side of the default time the painted sky dome stays at full
+@export var star_amount: float = 1.0
+@export var lit_windows_share: float = 0.3    # share of buildings with warm windows at night
+@export var window_color: Color = Color(1.0, 0.68, 0.32)
+@export var window_flicker_share: float = 0.2
+@export var window_strength: float = 0.8
+@export var vignette: float = 0.35            # screen-edge darkening (0 = off); Low preset skips it

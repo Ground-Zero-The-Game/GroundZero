@@ -234,8 +234,11 @@ func _sever(zone: StringName, kind: String, dir: Vector3) -> void:
 	dir.y = 0.0; dir = dir.normalized()
 	var gore := Gore.of(main)
 	gore.call("chunks", at, dir, 6, 3.0, 0.5, global_position.y)
-	if kind == "head": gore.call("chunks", at + Vector3(0, 0.1, 0), Vector3.UP, 8, 3.5, 0.6, global_position.y)
-	else: gore.call("limb", at, dir * 2.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)), length, radius, global_position.y)
+	var size := genes.get("size", 1.0) as float
+	if kind == "head":
+		gore.call("chunks", at + Vector3(0, 0.1, 0), Vector3.UP, 8, 3.5, 0.6, global_position.y)
+		gore.call("limb", at + Vector3(0, 0.1, 0), dir * 1.5 + Vector3(randf_range(-1, 1), 3.5, randf_range(-1, 1)), 0.3, 0.13, global_position.y, "head", size)
+	else: gore.call("limb", at, dir * 2.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)), length, radius, global_position.y, kind, size)
 	if stats.gore > 0.0: gore.call("pool", Vector3(at.x, global_position.y, at.z), stats.pool_sever * stats.gore)
 	if kind == "arm":
 		if zone == &"arm_r": arms.right_target = null
