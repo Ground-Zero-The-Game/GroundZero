@@ -8,6 +8,32 @@ Run 3 at a time: **Characters, World, Loot & Economy**. Start **Bases** and **Co
 
 ---
 
+## Thread map (Dec 17)
+
+Sessions are named `GZ · <group> · <thread>` so they sort together. One session per thread; `/clear` between tasks.
+
+| Group | Thread | Folder | State |
+|---|---|---|---|
+| HQ | Main: planning, assets, merges, status | docs, assets, this file | running |
+| Art | Characters: bodies, looks, colours, detail levels | `characters/` | running |
+| Art | **Animations**: clips, retargeting, blending, movement states | `anim/` | new |
+| Art | Gear: vests, helmets, packs on the bodies | `gear/` | later |
+| Combat | Weapons: guns, attachments, reload, loot guns | `weapons/` | running |
+| Combat | Combat & Health: damage, wounds, healing, death | see its brief | later |
+| World | World: map, town, interiors, nature | `world/` | running |
+| Bases | Bases: takeover ladder, base buildings, defences | `bases/` | running |
+| Economy | Loot: items, spawns, inventory | `economy/` | running |
+| Systems | Core: camera, input, sim, settings | `core/` | running |
+| Systems | Quality of Life: menus, loading screen, UI polish | `core/` (UI files) | running |
+| Command | Command & AI: NPC brains, factions, RTS orders | `command/` | later |
+| Brain | **Brain**: minds for NPCs and zombies, shared action API, genes, headless simulation lab. See `docs/colony-design.md` | `brain/` (new) | running (Dec 18): C0 plan in `docs/brain-c0-plan.md`, awaiting yes |
+| Colony | **Colony**: NPC needs, personality, free will, emergent factions. Design: `docs/colony-design.md` | design in `docs/`, code via `command/` and `economy/colony.js` | design done, build next |
+| Story | Quests: set pieces, the train | `quests/` | later |
+
+## Animations (new thread, folder `anim/`)
+
+Read `CLAUDE.md` and `docs/assets.md` first. You own how every person and animal moves: the clip library (Polyart clips in `assets/polyart/`, the Universal Animation Library 1 and 2 in `assets/quaternius/animation-library*`), retargeting onto the Polyart skeleton, blending between clips, and the movement states (idle, walk, jog, sprint, crouch, aim, shoot, reload, hit, death, plus zombie shamble, lunge and attack). Characters (`characters/polyman.js`) has just retargeted crouch, aim, shoot, die and hit; start by reading that, take it over into `anim/`, and agree any hooks with Characters in your merge summary. Everything must stay instanced and smooth with hundreds of people on screen. First task: a short plan of the animation set and state machine; get a yes, then build.
+
 ## 1. Characters
 > You're the **Characters** thread for Ground Zero. Read `CLAUDE.md` (especially **Art direction v2**) and `docs/vision-notes.md`. Work only in `characters/` (small hooks in `core/` are OK if listed when merging), on a branch named `characters`.
 >
@@ -75,3 +101,32 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 **Weapons (new session, folder `weapons/`):** Put the `guns` pack in the game: a weapon list with real stats (damage, range, rate, mag), models held by characters, and attachments as separate parts (scopes, suppressors, grips) for the later weapon editor. Plan first, get a yes.
 
 **Gear (new session, folder `gear/`):** Claude builds worn gear in the Quaternius/Polyart flat style: plate carrier, helmet, backpack, pouches. Use `survival`'s backpack as the style reference. Fit it to the Polyart male and female bones. Build one item, show one picture, get a yes, then the rest.
+
+## Combat & Health (new thread, handed off from Weapons)
+> You're the **Combat & Health** thread for Ground Zero. Read `CLAUDE.md` and `docs/vision-notes.md`. Work in a new folder `combat/` (small hooks in `core/combat.js` and `core/sim.js` are OK if listed when merging), on a branch named `combat`.
+>
+> Start here (handed off by the Weapons thread):
+> 1. **NPC combat uses gun stats.** `fire(a,t,dmg,acc)` in `core/combat.js` still takes fixed damage and accuracy. Use `WEAP.of(e)` (`weapons/weapons.js`) for damage, range, fire rate, spread and pellets, and give NPCs magazines and reload like the player (`WEAP.canFire`, `WEAP.reload`, `e.mag`, `e.rel`; the player's ammo is the total `P.ammo`).
+> 2. **Health:** wounds, bleeding, bandaging and medical items, armour absorbing damage (Gear thread supplies worn armour), and a proper death/downed state.
+> 3. Later: morale, suppression, cover, friendly fire.
+>
+> What Weapons already provides: `WEAP.gunFor(e)` and `e.gun`/`e.att` loadouts by archetype, `WEAP.muzzle(e)` for flashes, `WEAP.onKill(t)` drops guns on death. Run `node tools/smoke.js` before every merge to main.
+
+## Asset Pipeline (new thread, Dec 17; folders `tools/gen3d/`, `assets/gen/`)
+
+**Goal:** an automated flow that turns the request list (`docs/asset-requests.md`) into game-ready low-poly models, so the art pass is a data swap (Rule 1 art keys).
+
+**Flow:** request row → style prompt → image (FLUX.1-schnell, Apache 2.0, our fixed style) → 3D shape (Hunyuan3D-2mini turbo, shape only) → cleanup (decimate to a low-poly budget, flat shading, recolour to our palette, real-world scale from the row, pivot at the base, forward = +Z) → `assets/gen/<key>.glb` → status `done`.
+
+**Known working on the pod (Dec 17):** RTX 4090, PyTorch image, CUDA 13.2 nvcc vs torch cu129 (so the texture rasterizer does NOT build; we don't need it). Pins that work: `transformers==4.49.0 diffusers==0.32.2 huggingface-hub==0.30.2 gradio==5.23.3 accelerate==1.4.0`. The Gradio web page loops on 307 behind the Runpod proxy, so use scripts, not the web UI. `/workspace/gen.py` turns every image in `/workspace/in` into a `.glb` (shape only).
+
+**The user runs the pod by hand** (Runpod MCP and REST are blocked from cloud sessions). So everything on the pod must be **one paste-able command** and the results come back as downloads or an upload. Keep instructions short and plain; the user is not a developer.
+
+**Steps:**
+1. Write the style prompt from the art direction (`docs/assets.md`, art direction v3: clean low-poly, POLYGON-like but our own, chunkier Valheim-ish shapes, muted colours; one object, centred, plain light-grey background, 3/4 view, no text). Never use Synty or other studio images as input.
+2. `tools/gen3d/batch.py`: reads a requests file, makes images with FLUX schnell, then models with Hunyuan, skips anything already made. One command on the pod.
+3. `tools/gen3d/cleanup` (headless Blender or Python trimesh here in the cloud session): decimate, flat shade, palette, scale, pivot. Check results with `tools/assetview`.
+4. Do the first 10 rows, show the user an assetview grid, then scale up.
+5. Ask the other threads (through HQ) what objects they need; scan the code for art keys that have no model yet.
+
+**Costs:** pod about $0.90/hour; remind the user to Stop it after every batch.

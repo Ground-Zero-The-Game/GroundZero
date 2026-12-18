@@ -56,3 +56,11 @@
 ## Lore: the train (Dec 17)
 
 The game starts on the East Coast. A train is the way out: it carries great loot, and the player rebuilds and customizes it until it can make it across the country. Reaching the West Coast unlocks new regions and brings first contact with the military: the Marines and an aircraft carrier.
+
+## References and positioning (Dec 18)
+
+- **Ebbtide** (ProjectAlive, solo dev, unreleased; about 100k Steam wishlists in 3 days): real-time zombie strategy, LA, carrier task force, air support, huge hordes, take over one soldier in first or third person. Basically our late game. Look: **very simple flat-colour low-poly models, high angled camera, strong sun shadows, lots of tiny people, pixel-font UI.** Lesson: simple models + great lighting + scale reads beautifully from above.
+- **As One We Survive** (low-poly survival, top-down): simple low-poly props on a **rich ground**: dense grass, wildflowers, pebbles, golden-hour light, soft fog, a campfire pool of light at night. Lesson: grass, ground clutter and light do the work, not detailed models.
+- **Pestbound** (pestbound.com): another low-poly reference, not reviewed yet.
+- **Our position:** Ebbtide's scale + Project Zomboid's granularity + State of Decay's colony. You **start solo** and grow to an army. The solo game must be the best part: **first- and third-person combat that feels better than Project Zomboid** (Zomboid's combat is weak). Study the best third-person shooters and melee games for feel: aim, recoil, hit reactions, shoves, stamina, dodges.
+- Art direction stays low-poly. Push: simple models, strong sun and shadows, dense grass and ground clutter, readable from the high camera.

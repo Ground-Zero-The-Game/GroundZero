@@ -8,7 +8,7 @@ function hQuery(x,z,r){const out=[];const i0=hix(x-r),i1=hix(x+r),j0=hix(z-r),j1
 /* ================= entities (drawn instanced) ================= */
 let ents=[],sel=[],P=null,uid=0;const COL=[];
 const ZC=[0x4d5a3f,0x5a4b3e,0x3e4650,0x5c5547,0x473c3c];
-function spawn(zed,fac,x,z,o){const e={id:uid++,zed,fac:zed?'z':fac,x,z,lv:0,y:0,B:null,hp:zed?60:100,max:zed?60:100,spd:zed?R(2.4,3.3):6.2,cd:0,tT:Math.random()*.3,tgt:null,order:o||null,
+function spawn(zed,fac,x,z,o){const e={id:uid++,zed,fac:zed?'z':fac,x,z,lv:0,y:0,B:null,hp:zed?60:100,max:zed?60:100,spd:zed?R(1.1,1.7):2.8,cd:0,tT:Math.random()*.3,tgt:null,order:o||null,
  name:zed?'':NAMES[uid%NAMES.length]+' '+'ABCDEFGHJKLMNPRSTVW'[Math.floor(Math.random()*19)]+'.',home:{x,z},face:0,ry:0,trust:R(-8,8),lx:x,lz:z,unst:0,side:1,hit:0,ph:Math.random()*6,alT:0,
  col:zed?ZC[uid%5]:FAC[fac].col};ents.push(e);return e}
 function setFac(e,f){e.fac=f;e.col=FAC[f].col}

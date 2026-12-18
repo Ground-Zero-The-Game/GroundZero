@@ -11,6 +11,7 @@ const n=+(process.argv[3]||1),nearScale=+(process.argv[4]||1),zf=process.argv[5]
 const r=await p.evaluate(([n,nearScale,zf])=>{const H=__H,P=H.P;H.POLY.nearScale=nearScale;H.SET.shadows=true;for(const z of H.ents)if(z!==P)z.dead=true;H.S.fp=false;H.S.pausedU=true;P.lv=0;H.aim(0,.12);P.ry=P.face=0;
  const es=[P],side=Math.ceil(Math.sqrt(n));for(let i=1;i<n;i++){const e=H.spawn(i%2===0&&zf,i%2===0&&zf?null:['wardens','reavers','drifters','scrappers','you'][i%5],P.x+((i%side)-side/2)*1.6,P.z-1.5-Math.floor(i/side)*1.6);e.lv=0;e.y=P.y;e.ry=e.face=0;es.push(e)}
  const mv=(k)=>{for(let i=0;i<es.length;i++){const e=es[i],sp=i%3===0?0:i%3===1?.05:.11;e.z-=sp}};
+ if(zf==='poses'){}
  for(let f=0;f<20;f++){mv();H.frame(1/30)}
  const t0=performance.now();for(let f=0;f<10;f++){mv();H.frame(1/30)}const ms=(performance.now()-t0)/10;
  H.SET.post=false;const c=H.cam;c.position.set(P.x+3.2,P.y+(n>1?4:1.3),P.z+(n>1?5:-1.2));c.lookAt(P.x,P.y+.95,P.z-(n>1?3:0));c.updateMatrixWorld(true);H.ren.render(H.scene,c);

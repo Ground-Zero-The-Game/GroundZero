@@ -17,6 +17,7 @@ const GUNCOL={Black:0x1f2124,Metal:0x4a4e52,Barrels:0x2f3236,LightWood:0x7d5f3e,
 })();
 function fpgunFire(){FPG.kick=1;FPG.flash=.06;if(FPG.fire){FPG.fire.reset().play()}}
 function fpgunUpdate(dt){
+ if(typeof WEAP!=='undefined')WEAP.fpUpdate(dt);
  const on=S.mode==='tps'&&S.fp&&!S.menu&&FPG.ready;FPG.root.visible=on;
  const want=on&&rmb&&!anyUI()?1:0;FPG.ads+=(want-FPG.ads)*Math.min(1,dt*12);
  const f=FPG.fov+(FPG.adsFov-FPG.fov)*FPG.ads;if(Math.abs(cam.fov-f)>.05){cam.fov=f;cam.updateProjectionMatrix()}

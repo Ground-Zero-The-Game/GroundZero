@@ -57,6 +57,7 @@ This is the master list. It stays whether or not a thread exists for each sectio
 | W3 | Solid furniture: no walking through bookshelves and similar | S |
 | W4 | Drywall is concealment: bullets punch small holes and pass through | M |
 | W5 | Ambient soundscape: distant gunfire, screams, zombie groans, jets flying bombing runs | M |
+| W9 | One giant world, randomly generated from a seed (with an option for a fixed seed): terrain, towns, roads, rail, forests, lakes. No hand-built maps; perfect the generator instead | XL |
 | W6 | Huge streamed maps (bigger than DayZ and Zomboid) | XL |
 | W7 | Night mood preset: teal-green sky, purple haze, low warm street lights and dim neon signs (look reference: POLYGON apocalypse key art) | S |
 | W8 | Animals: deer and others to hunt (may need an asset pack) | L |
@@ -95,12 +96,24 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 
 | # | Task | Size |
 |---|---|---|
-| B1 | Place real buildings: workshop, blacksmith, barracks, training ground | L |
+| B1 | ✅ Done (Dec 17): base builder in the RTS view: build zone, grid placement, rotate, conversions of houses (1.5× cost, counts double), research bench | L |
 | B2 | Rooftop and yard upgrades: water catchers, solar, antenna and dish, sandbagged .50 cals, helipad, greenhouse, electrified fence, watchtowers, generator | L |
 | B3 | Generated base templates around any chosen building, using its surroundings | XL |
-| B4 | 10 base tiers, up to a national HQ (Total War and Bannerlord style) | M |
-| B5 | Building takeover ladder: RTS right-click menu (assault, loot, barricade, set up outpost, upgrade). Animated clearing and boarding up, a radio table that starts the outpost and unlocks the base builder. Needs Command & AI (menu, orders) and Characters (animations) | L |
+| B3b | AI base planner: every auto-built base (yours at scale, and enemy bases) follows real building standards: sensible layout, clear paths and gates, walls that fit the terrain and the town, nothing glitched or floating. Must look good up close | L |
+| B4 | ✅ Done (Dec 17): levels 1–10 by right-click Upgrade, each adds HQ fortification and grows the build zone. Later: up to a national HQ (Total War and Bannerlord style) | M |
+| B5 | ✅ Done (Dec 17): takeover ladder: barricade (room sweep, windows boarded one by one), outpost (radio table), upgrade. Still to do: real clearing and hammering animations (Animations thread) | L |
 | B5 | Founding a base needs a key item or achievement (like a bed in Minecraft or a radio in Squad); each building needs specific loot (an anvil for the blacksmith, bunks for the barracks) plus materials | M |
+| B6 | Rooftop bridges: when two neighbouring buildings both belong to your base, build a bridge from roof to roof (plank walkway, later steel), so people cross without going down to the street. Needs nav.js links between roofs | M |
+| B7 | **Generative base building (the heart of it, Tiny Glade / Townscaper style):** you drag lines, paint areas and pull heights; rules fill in the detail so it always looks deliberate: towers at wall corners, gates where paths cross, walls stepping down slopes, walkways and battlements as walls grow, ends capped against roads and houses. Live while dragging, satisfying to lay out, works as an art toy with no resources. Sandbags and trenches already work this way; extend it to walls, towers, gates, B2 and B6 | XL |
+| B8 | Demolish and undo: remove or cancel any planned or built piece in the RTS builder (refund what was paid) | S |
+| B9 | Radio tower raids: human raiders (not only zombie hordes) answer the broadcast | M |
+| B10 | Research tree: shelved for now (creative mode: everything unlocked, `CREATIVE` in builder.js). The tree is kept as data (metalworking, field medicine, drills, masonry, fortification, concrete, radio); plan the real progression later | M |
+| B11 | Cover in combat: people in trenches (`e.trench`, `inTrench(x,z)`), bunkers and behind sandbags should be hard to hit. Needs Foundation / Command & AI combat code | M |
+| B12 | Man the emplacements: a colonist mans the MG pit or mortar pit and fires it. Needs Weapons and Command & AI | M |
+| B13 | Gates and walls in pathing: your people use gates and go round walls instead of walking through them. Needs world/nav.js | M |
+| B14 | One message per finished wall, sandbag or trench line, not one per 2 m piece. One-line fix in economy/colony.js (skip the log when `site.seg`) | S |
+| B15 | Sandbag joins on curves look choppy (mortar pit ring); grass pokes up inside trenches (World flora) | S |
+| B16 | Decide the art rule: CLAUDE.md says placeholders only, but trenches were built to look realistic on request. Update CLAUDE.md either way | S |
 
 ## Quests (a later thread): about $250–700
 
@@ -125,3 +138,8 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 ## Process
 - Treat production as an assembly line: many small threads, each owning one objective. Run as many in parallel as the budget allows.
 - Goal: ship on Steam (Early Access first), aiming for $1M in revenue.
+
+## Player combat feel (top priority for the solo game, Dec 18)
+
+- **C1 Combat feel pass:** first and third person (over-the-shoulder) must feel better than Project Zomboid. Aim, recoil, hit reactions, shove and stagger, stamina, dodge, melee swings with weight, headshots, sound. Benchmarks: the best third-person shooters and melee survival games. Owner: Combat & Health thread (with Weapons and Animations).
+- **C2 Third-person camera:** over-the-shoulder with shoulder swap, aim zoom, no clipping indoors.

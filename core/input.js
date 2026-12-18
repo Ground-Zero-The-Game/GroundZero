@@ -2,7 +2,7 @@
 /* ================= input ================= */
 const keys={};let yaw=Math.PI,pitch=.12,rmb=false,lmb=false,drag=null;
 const RC={x:0,z:0,h:58};
-const anyUI=()=>!!S.talk||!$('win').hidden||!$('menu').hidden||cmd.classList.contains('show');
+const anyUI=()=>document.body.classList.contains('wedit')||!!S.talk||!$('win').hidden||!$('menu').hidden||cmd.classList.contains('show');
 addEventListener('keydown',ev=>{if(S.menu||ev.target===cmdi)return;
  if(['Space','Tab','ArrowUp','ArrowDown'].includes(ev.code)&&!(ev.target&&ev.target.tagName==='SELECT'))ev.preventDefault();
  if(ev.code==='KeyR'){if(!ev.repeat)micStart();return}
