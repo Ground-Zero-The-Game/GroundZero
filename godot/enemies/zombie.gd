@@ -152,6 +152,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	if kind == "leg":
 		_limp = maxf(_limp, clampf(total / stats.leg_break, 0.0, 1.0))
 		if total >= stats.leg_break and not crawling: _drop(); return
+	_kick_parts(zone, kind, d, dir)
 	if crawling or _kd > 0: return                                        # already down: no standing flinch clip
 	arms.active = false
 	_burst += d
@@ -170,6 +171,16 @@ func _side(dir: Vector3) -> String:
 	var f := (-global_basis.z).dot(dir); var r := global_basis.x.dot(dir)
 	if absf(f) >= absf(r): return "B" if f > 0.0 else "F"
 	return "L" if r > 0.0 else "R"
+
+# Bone springs on top of the clips: the hit part moves the way the bullet travelled, then settles.
+func _kick_parts(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
+	var l := global_basis.inverse() * dir                                # shot direction in the body's space...
+	var sd := Vector3(-l.x, 0.0, -l.z).normalized()                      # ...and in the skeleton's (it faces +Z)
+	match kind:
+		"head": pose.kick(&"head", sd + Vector3(0, 0.25, 0), minf(d * stats.kick_head, stats.hit_kick_max)); pose.kick(&"trunk", sd, minf(d * stats.kick_trunk, 0.5))
+		"torso": pose.kick(&"trunk", sd, minf(d * stats.kick_trunk * 2.0, 0.8)); pose.kick(&"head", sd, minf(d * stats.kick_head * 0.4, 0.6))
+		"arm": pose.kick(&"arm_l" if String(zone).ends_with("_l") else &"arm_r", sd + Vector3(0, 0.6, 0), minf(d * stats.kick_arm, stats.hit_kick_max * 2.0))
+		"leg": pose.kick_dip(minf(d * stats.kick_dip, 0.35)); pose.kick(&"trunk", sd, minf(d * stats.kick_trunk, 0.5))
 
 func _drop() -> void:
 	crawling = true; _kd = 0; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
