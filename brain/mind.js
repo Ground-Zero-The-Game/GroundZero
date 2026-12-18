@@ -18,6 +18,8 @@ BRAIN.MIND={
   seekItem('food',uH,'find food');seekItem('drink',uT,'find water');
   const wells=P.recall(e,'place',m=>m.offers&&m.offers.includes('drink')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),well=nearest(wells);
   if(well){const near=W.dist(e,well)<D.reach;add(uT*1.1,near?'drink':'go_to',near?{place:well.id}:{x:well.x,z:well.z},'to the well')}
+  {const sites=P.recall(e,'place',m=>m.offers&&m.offers.includes('forage')).map(m=>w.places.find(p=>p.id===m.id)).filter(p=>p&&p.food>0),site=nearest(sites);
+   if(site){const near=W.dist(e,site)<D.reach;add(uH*.95*(1-Math.min(.5,W.dist(e,site)/250)),near?'forage':'go_to',near?{place:site.id}:{x:site.x,z:site.z},'forage')}}
   // sleep: bed if known, else wherever safe (rest on ground not allowed: needs a place)
   const beds=P.recall(e,'place',m=>m.offers&&m.offers.includes('sleep')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),bed=nearest(beds);
   if(bed){const near=W.dist(e,bed)<D.reach;add(uS*1.1,near?'rest':'go_to',near?{place:bed.id,sleep:true}:{x:bed.x,z:bed.z},'sleepy')}
