@@ -37,7 +37,11 @@ var runner: bool = false               # rare: sprints when it chases
 var goal: Vector3 = Vector3.ZERO        # where it is walking to (wander spot, a noise, where prey was last seen)
 var _think: float = 0.0
 var _timer: float = 0.0                # idle: time left standing; wander: time left to get there
-var _lost: float = 0.0                 # search: seconds without seeing anyone
+var _lost: float = 0.0                 # search: seconds spent looking around at the spot
+var _travel: float = 0.0               # search: seconds spent walking to the spot
+var last_known: Vector3 = Vector3.ZERO   # where prey was last seen or a noise last heard (zero = none)
+var last_known_age: float = 1e9        # seconds since
+var _heard_loud: float = 0.0           # loudness (m) of the noise it is going to; a quieter one heard soon after is ignored
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
 var _stagger: float = 0.0
@@ -318,20 +322,23 @@ func hear(at: Vector3, radius: float) -> void:
 	if dead or state == &"chase" or state == &"attack": return
 	var dist := global_position.distance_to(at)
 	if dist > radius: return
+	if last_known_age < stats.noise_memory and radius < _heard_loud: return    # keeps the loudest of the last few seconds
+	_heard_loud = radius
 	goal = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * minf(dist * 0.12, 5.0)    # far noises are placed roughly
-	state = &"search"; _lost = 0.0
+	last_known = goal; last_known_age = 0.0
+	state = &"search"; _lost = 0.0; _travel = 0.0
 
 func _look_around() -> void:
 	var cand := main.call("nearest_target", global_position) as Node3D
 	if cand == null: tgt = null; return
 	if _can_see(cand):
-		tgt = cand; goal = cand.global_position; _lost = 0.0
+		tgt = cand; goal = cand.global_position; last_known = goal; last_known_age = 0.0; _heard_loud = 0.0; _lost = 0.0
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
 			say("runner" if runner else "moan")
 			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
-		state = &"search"; _lost = 0.0                                     # lost sight: go to where it last saw them
+		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 
 func _wander() -> void:
 	var a := randf() * TAU
@@ -352,6 +359,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	_sway += dt
+	last_known_age += dt
 	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
 	var hunting := state == &"chase" or state == &"attack"
 	_voice_t -= dt                                                        # groans now and then; more often while hunting
@@ -413,8 +421,12 @@ func _physics_process(dt: float) -> void:
 				_timer -= dt; pace = top * stats.wander_pace
 				if dist < 0.5 or _timer <= 0.0 or (is_on_wall() and _timer < 7.0): _rest()
 			&"search":
-				_lost += dt; pace = top * 0.85 if dist > 0.8 else 0.0
-				if _lost > stats.lose_time: _rest()
+				if dist > 0.8:                                                  # walking to the spot
+					_travel += dt; pace = top * 0.85
+					if _travel > stats.search_travel: _rest()
+				else:                                                           # there: look around for a few seconds, then give up
+					_lost += dt; rotation.y += sin(_lost * 2.2) * dt * 1.6
+					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
 				if dist <= reach:

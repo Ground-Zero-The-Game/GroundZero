@@ -58,6 +58,21 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
 	var heard := (z.get("state") as StringName) == &"search"
 	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
+	# Noise table: a door slam heard 8 m away sends a zombie to the spot (and sets its last known spot), not 40 m away.
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", p.get_parent()) as Node
+	z.set("state", &"idle"); z.set("_heard_loud", 0.0); z.set("last_known_age", 1e9); z.global_position = p.global_position + Vector3(8.0, 0.5, 0.0)
+	z.look_at(z.global_position + Vector3(1, 0, 0), Vector3.UP)                  # facing away from the player
+	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0))             # a slam 6 m to its side: it goes there and does not see the player
+	await _wait(0.6)
+	if (z.get("state") as StringName) != &"search" or (z.get("last_known") as Vector3) == Vector3.ZERO: fails.append("a door slam 8 m away did not send the zombie to the spot (state %s, last_known %s, dead %s, dist %.1f)" % [z.get("state"), z.get("last_known"), z.get("dead"), z.global_position.distance_to(p.global_position)])
+	z.set("state", &"idle"); z.set("last_known", Vector3.ZERO); z.set("last_known_age", 1e9); z.set("_heard_loud", 0.0); z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0)
+	H.call("noise", "door", p.global_position)
+	await _wait(0.6)
+	if (z.get("state") as StringName) == &"search": fails.append("a door slam 40 m away was heard")
+	# at the spot it looks around for search_look seconds, then gives up
+	z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)
+	await _wait(3.5)
+	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up")
 
 # Zombie posture: the head is carried well in front of the hips (hunched), unlike the upright human clips.
 var _zsk: Skeleton3D

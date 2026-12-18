@@ -30,10 +30,10 @@ extends "res://core/character_stats.gd"
 @export var sight_range: float = 28.0
 @export var sight_fov: float = 130.0     # degrees, the cone in front it can see in
 @export var feel_range: float = 3.5      # this close it notices you whichever way it faces
-@export var hear_shot: float = 70.0      # how far an unsuppressed gunshot carries
-@export var hear_suppressed: float = 9.0
 @export var alert_radius: float = 9.0    # a zombie that spots prey stirs up the others this close
-@export var lose_time: float = 9.0       # searches this long without seeing anyone, then gives up
+@export var search_look: float = 2.5     # gets to the last known spot, looks around this long, then gives up
+@export var search_travel: float = 25.0  # but never walks to a spot for longer than this
+@export var noise_memory: float = 4.0    # a louder noise heard in this many seconds beats a quieter new one
 @export var wander_radius: float = 6.0
 @export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
 @export var wander_pace: float = 0.55    # share of its speed when just strolling

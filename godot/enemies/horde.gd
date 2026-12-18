@@ -10,6 +10,10 @@ var tick: float = 0.2
 var _t: float = 0.0
 var _alerts: Array = []                # queued [pos: Vector3, radius: float]
 var _wired: Object = null              # the weapon whose shots we listen for
+var _table: Resource
+var _noise_n: int = 0
+var _noise_t: float = 0.0
+var noises_per_s: float = 0.0          # for the F3 overlay
 var stat_n: int = 0
 var stat_ms: float = 0.0               # cost of the last tick, for F3
 
@@ -28,11 +32,19 @@ func alert(at: Vector3, radius: float) -> void:
 	_alerts.append([at, radius])
 
 func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
-	var st := load("res://enemies/zombie.tres") as Resource                # the shared zombie numbers
-	var quiet := _wired != null and (_wired.get("suppressed") as bool)
-	alert(from, st.get("hear_suppressed") if quiet else st.get("hear_shot"))
+	noise("shot_suppressed" if (_wired != null and (_wired.get("suppressed") as bool)) else "shot", from)
+
+# The one way sound reaches zombies: a noise `id` (see sound_table.tres) at `pos`. Merged with others in the same tick.
+func noise(id: String, pos: Vector3) -> void:
+	if _table == null: _table = load("res://enemies/sound_table.tres") as Resource
+	var l := _table.call("loudness", id) as float
+	if l <= 0.0: return
+	_noise_n += 1
+	alert(pos, l)
 
 func _process(dt: float) -> void:
+	_noise_t += dt
+	if _noise_t >= 1.0: noises_per_s = _noise_n / _noise_t; _noise_n = 0; _noise_t = 0.0
 	_t -= dt
 	if _t > 0.0: return
 	_t = tick
