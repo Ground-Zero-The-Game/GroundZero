@@ -10,7 +10,7 @@ The Godot 4.6 project is `godot/`. Licensed Synty files stay in `synty/` (privat
 | `godot/animation/` | Animation & Physics | `arm_ik.gd` (hands on the gun, spine aim, finger curl, FP head hide), `polygon_anims.res` (the baked clip library the game plays), `bake_anims.gd` + `src_*` (converts Synty/Mixamo FBX clips onto the Apocalypse skeleton). |
 | `godot/weapons/` | Weapons | `weapon.gd` (held gun: hand targets, hitscan, ammo, recoil, reload), `weapon_stats.gd` + `rifle.tres`, `fx.gd` (muzzle flash, tracer, casings, impacts, gun sounds), `audio/`, `fx_src/`. |
 | `godot/enemies/` | Zombies | `zombie.gd`, `zombie.tres`. Zombies only: no friendly or civilian NPCs yet. |
-| `godot/world/` | World | `level.gd`: loads the city (or the flat test level), environment, fallback ground; `player_start()`, `ground_at(x,z)`, `open_spot(x,z,clear)`, `spawn_spots(around,n,...)`. Reach it as `main.level`. Collision fixes and navigation come next. |
+| `godot/world/` | World | `level.gd`: loads the city (or the flat test level), environment, fallback ground; `player_start()`, `ground_at(x,z)`, `open_spot(x,z,clear)`, `spawn_spots(around,n,...)`. `path(from,to)` / `next_point(from,to)`: street navigation (`nav.gd`, baked at load, ~1.5 s; straight line before that). Reach it as `main.level`. `walk_test.gd` is the walkability survey. |
 | `godot/ui/` | (shared for now) | `pause.gd` (pause + settings), `bug_report.gd` (F8 reports). |
 | `godot/squad/` | (parked) | `squad.gd`, kept for the Tab RTS view; not spawned. |
 | `godot/core/` | shared | `actor.gd` (base for anything that walks: capsule, model, animation player, IK, gravity, step-up), `art.gd` (art keys -> scenes), `character_stats.gd`. |
@@ -46,4 +46,4 @@ The HUD shows `v<VERSION>.<build>`, for example `v0.3.61`. `godot/VERSION` holds
 
 - Player, weapon and zombie are built in code, not saved as their own `.tscn` scenes.
 - Aim, fire and reload have no clips (procedural IK motion). Zombies reuse the human walk.
-- No hit zones, limb damage or gore beyond a few chunks; no navigation mesh (zombies walk straight at you).
+- No hit zones, limb damage or gore beyond a few chunks; zombies do not use `level.path()` yet.
