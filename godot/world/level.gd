@@ -101,13 +101,31 @@ func open_spot(x: float, z: float, clear: float) -> Variant:
 	if not _space().intersect_shape(q, 1).is_empty(): return null
 	return g
 
-# Up to n open street spots in a ring (rmin..rmax metres) around a position. May return fewer.
-func spawn_spots(around: Vector3, n: int, rmin: float = 12.0, rmax: float = 35.0, clear: float = 1.0) -> Array[Vector3]:
+# Up to n open street spots in a ring (rmin..rmax metres) around a position, for zombies and anything
+# else that appears in the world. A spot is open ground at street level (never a roof, an interior
+# above a roof, a slope or a canal bed), has `clear` metres of room (nothing inside a prop), is at
+# least `gap` from the other spots, and, once the navigation mesh exists, is on it and reachable on
+# foot from `around` (no sealed yards). May return fewer than n.
+func spawn_spots(around: Vector3, n: int, rmin: float = 12.0, rmax: float = 35.0, clear: float = 1.0, gap: float = 2.0) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var tries := 0
+	var checks := 0                      # path queries cost ~1 ms each: keep them bounded
 	while out.size() < n and tries < 800:
 		tries += 1
-		var a := randf() * TAU; var r := randf_range(rmin, rmax)
+		var a := randf() * TAU; var r := sqrt(randf_range(rmin * rmin, rmax * rmax))      # even over the ring's area
 		var s: Variant = open_spot(around.x + cos(a) * r, around.z + sin(a) * r, clear)
-		if s != null: out.append(s as Vector3)
+		if s == null or (s as Vector3).y < -0.5: continue
+		var spot := s as Vector3
+		var roof := PhysicsRayQueryParameters3D.create(spot + Vector3(0, 0.5, 0), spot + Vector3(0, 3.5, 0), 1)
+		if not _space().intersect_ray(roof).is_empty(): continue          # under a roof, bridge or awning: not a street
+		var close := false
+		for o in out:
+			if Vector2(o.x - spot.x, o.z - spot.z).length() < gap: close = true; break
+		if close: continue
+		if nav.ready_to_use:
+			if checks >= 60: break
+			checks += 1
+			var on := nav.snap(spot)
+			if Vector2(on.x - spot.x, on.z - spot.z).length() > 1.0 or not nav.reachable(around, spot): continue
+		out.append(spot)
 	return out

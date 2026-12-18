@@ -170,6 +170,13 @@ func _init() -> void:
 	else:
 		var spots := lv.call("spawn_spots", lv.call("player_start"), 4) as Array
 		if spots.size() < 4: fails.append("only %d of 4 spawn spots found" % spots.size())
+		var wide := lv.call("spawn_spots", lv.call("player_start"), 30, 8.0, 60.0) as Array     # many spots: all valid, spread out
+		if wide.size() < 20: fails.append("only %d of 30 wide spawn spots" % wide.size())
+		for i in wide.size():
+			var w1 := wide[i] as Vector3
+			if w1.y > 1.0 or w1.y < -0.5: fails.append("spawn spot off street level: %s" % w1)
+			for j in i:
+				if _flat(w1, wide[j] as Vector3) < 1.99: fails.append("spawn spots %s and %s too close" % [w1, wide[j]])
 		for s: Vector3 in spots:
 			if s.y > 1.0 or _flat(s, lv.call("player_start")) < 11.9: fails.append("bad spawn spot %s" % s)
 	# recoil: a burst climbs (but stays controllable), then the aim and the gun settle back
