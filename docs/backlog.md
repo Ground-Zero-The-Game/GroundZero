@@ -143,3 +143,8 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 
 - **C1 Combat feel pass:** first and third person (over-the-shoulder) must feel better than Project Zomboid. Aim, recoil, hit reactions, shove and stagger, stamina, dodge, melee swings with weight, headshots, sound. Benchmarks: the best third-person shooters and melee survival games. Owner: Combat & Health thread (with Weapons and Animations).
 - **C2 Third-person camera:** over-the-shoulder with shoulder swap, aim zoom, no clipping indoors.
+
+## Hordes and air rescue (Dec 18, "World War Z")
+
+- **Z9 Zombie pile-ups:** big hordes pile on each other against walls and climb the pile; with enough zombies they reach roofs, even a skyscraper's. Build it as a crowd effect, not full physics: bodies at a wall raise a "pile height" there (a ramp that grows with the count), zombies walk up the ramp, the top ones grab the ledge; shooting the base or explosives collapses it and the bodies tumble. Must hold thousands of zombies (GPU instancing, far ones as maths only, per `docs/colony-design.md` tiers). Owner: Command & AI (horde behaviour) with Characters/Animations (climb, fall, grab poses) and World (which walls and roofs count, building heights).
+- **Z10 Rooftop last stand + helicopter rescue (set piece):** squad of about 10 on a roof shooting down, a helicopter gunship strafing the pile, then a helicopter lands or hovers and lifts everyone off. Needs: helicopters (fly, hover, door gunner, land on roofs, carry people), rooftop access and fighting, call-in from the radio. Owner: a later Vehicles/Air thread; Command & AI for the call-in.
