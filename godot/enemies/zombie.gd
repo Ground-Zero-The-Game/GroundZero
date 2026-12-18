@@ -14,6 +14,7 @@ var last_zone: StringName = &""
 var severed: Array[StringName] = []     # zones that have been shot off
 var cutter: LimbCut
 var pose: Pose
+var _shot_dir: Vector3 = Vector3.ZERO   # way the last shot was travelling (picks the flinch and the fall)
 var _gait: float = 0.0                 # per zombie: how uneven its steps are
 var crawling: bool = false             # a leg is gone: lies down and drags itself along
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
@@ -87,6 +88,7 @@ func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vec
 		var gore := Gore.of(main); var feet := global_position
 		gore.call("spray", pos, dir.normalized(), d * stats.gore, feet.y)
 		if d >= 1.0: gore.call("pool", Vector3(pos.x, feet.y, pos.z) + dir.normalized() * 0.4, stats.pool_hit * minf(d, 5.0) * stats.gore)
+	_shot_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	last_zone = zone; zone_dmg[zone] = (zone_dmg.get(zone, 0.0) as float) + d
 	hp -= d
 	if hp <= 0.0:
@@ -145,7 +147,15 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 		if total >= stats.leg_break and not crawling: _drop(); return
 	if crawling: return                                                   # already down: no standing flinch clip
 	arms.active = false
-	anim.play("Hit_B_React" if fwd.dot(dir) > 0.3 else "Hit_F_React", 0.08); anim.speed_scale = 1.4
+	var heavy := d >= stats.heavy_hit                                     # a big hit staggers, a small one flinches
+	if heavy: _stagger *= 1.5
+	anim.play("Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"], 0.08); anim.speed_scale = 1.4
+
+# Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
+func _side(dir: Vector3) -> String:
+	var f := (-global_basis.z).dot(dir); var r := global_basis.x.dot(dir)
+	if absf(f) >= absf(r): return "B" if f > 0.0 else "F"
+	return "L" if r > 0.0 else "R"
 
 func _drop() -> void:
 	crawling = true; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
@@ -158,9 +168,10 @@ func die() -> void:
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
 	if not crawling:                                                      # a crawler is already on the ground
-		var back := randf() < 0.5
-		anim.play("Death_B_01" if back else "Death_F_01", 0.1); anim.speed_scale = 1.0
-		fall *= -0.8 if back else 0.8
+		var from := _side(_shot_dir) if _shot_dir.length() > 0.01 else ("F" if randf() < 0.5 else "B")
+		var clip: String = {"F": "Death_B_01", "B": "Death_F_01", "L": "Death_L_01", "R": "Death_R_01"}[from]   # falls away from the shot
+		anim.play(clip, 0.1); anim.speed_scale = 1.0
+		fall = global_basis * ({"F": Vector3(0, 0, 0.8), "B": Vector3(0, 0, -0.8), "L": Vector3(0.5, 0, 0.6), "R": Vector3(-0.6, 0, 0.6)}[from] as Vector3)
 	if stats.gore > 0.0: Gore.of(main).call("pool", global_position + fall, stats.pool_death * stats.gore)
 	get_tree().create_timer(30.0).timeout.connect(queue_free)
 

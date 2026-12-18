@@ -79,8 +79,9 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head" or (hit.collider as Object).get("zombie") != a:
 		fails.append("a shot at a zombie's head did not find the head zone"); return
 	var dmg := (a.get("hp") as float) * 0.9
-	(hit.collider as Object).call("hit", dmg, false)
+	(hit.collider as Object).call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
+	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_L_01": fails.append("a kill from the left did not play the left death")
 	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
 	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot"); return
 	# Reactions: a broken arm stops reaching, a broken leg drops the zombie to a crawl (it stays alive).
