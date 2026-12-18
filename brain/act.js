@@ -28,7 +28,7 @@ BRAIN.ACT=(()=>{
   loot:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o)return'no_target';if(o.alive)return'not_dead';return reach(a,o)?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);for(const k in o.inv){give(a,k,o.inv[k])}o.inv={};W().ev(w,'loot_body',a,o)}},
   talk:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';return W().dist(a,o)<=D().talkR?null:'too_far'},
-   done:(w,a,g)=>{const o=find(w.ents,g.target);W().noise(w,a.x,a.z,'voice',a);W().metric(w,'talk',a.id);
+   done:(w,a,g)=>{const o=find(w.ents,g.target);W().noise(w,a.x,a.z,'voice',a);W().metric(w,'talk',a.id);{const met=a.rel[o.id];SAY(w,a,P().armed(o)?'greet_stranger_armed':met?'small_talk':'greet',o);SAY(w,o,'greet',a);if(a.mem.length>3&&w.rng()<.5)SAY(w,a,w.rng()<.5?'gossip_help':'share_location',o)}
     // share what I know (hearsay, tagged with source); both feel less alone; trust moves by first impression + reciprocity
     for(const m of a.mem.slice(-6))if(m.type==='item'||m.type==='place')P().remember(o,w,m.type,Object.assign({},m,{src:a.id,id:m.id}));
     for(const m of o.mem.slice(-6))if(m.type==='item'||m.type==='place')P().remember(a,w,m.type,Object.assign({},m,{src:o.id,id:m.id}));
@@ -38,38 +38,40 @@ BRAIN.ACT=(()=>{
   trade:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';if(!has(a,g.give)||!has(o,g.want))return'no_item';
     const r=a.rel[o.id]||{trust:.3};const orel=o.rel[a.id]||{trust:.3};const need=o.needs.hunger>.7&&D().items[g.want].food?.9:.35;return orel.trust>=need?null:'refused'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.give)||!has(o,g.want))return'gone';take(a,g.give);give(o,g.give);take(o,g.want);give(a,g.want);
-    for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id);w.metrics.trades++;W().ev(w,'trade',a,o,{give:g.give,want:g.want})}},
+    for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id);w.metrics.trades++;SAY(w,a,'trade_accept',o);SAY(w,o,'trade_accept',a);W().ev(w,'trade',a,o,{give:g.give,want:g.want})}},
   team_up:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';const r=o.rel[a.id];return r&&r.trust>=.6?null:'refused'},
-   done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id);W().ev(w,'group',a,o,{grp:id})}},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id);W().ev(w,'group',a,o,{grp:id});{const G=w.groups[id];G.leader=G.members.map(i=>w.ents.find(x=>x.id===i)).filter(x=>x&&x.alive).sort((x,y)=>y.traits.Ld-x.traits.Ld)[0].id}SAY(w,a,'invite_group',o);SAY(w,o,'accept_group',a);feel(a,'joy',.3);feel(o,'joy',.3)}},
   attack:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';const wp=bestWeapon(a);const rng=wp.kind==='pistol'?20:1.8;return W().dist(a,o)<=rng?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);const wp=bestWeapon(a);const dmg=(wp.dmg||4)/100*(.6+.8*w.rng());o.hp-=dmg;W().noise(w,a.x,a.z,wp.kind==='pistol'?'shot':'fight',a);
-    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;W().metric(w,'fight',a.id);W().ev(w,'attack',a,o)}},
-  flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true}},dur:0},
+    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;feel(o,'fear',.5*(.5+o.traits.N));feel(o,'anger',.5*(1-.5*o.traits.A));SAY(w,a,'attack_cry',o);SAY(w,o,o.hp<.3?'plead_for_life':'hurt',a);if(o.hp<=0)SAY(w,a,'gloat_kill',o);for(const x of W().near(w,a.x,a.z,18,w.ents))if(x!==a&&x!==o)feel(x,'fear',.2*(.5+x.traits.N));W().metric(w,'fight',a.id);W().ev(w,'attack',a,o)}},
+  flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true};SAY(w,a,'flee_scream',null)},dur:0},
   treat:{pre:(w,a,g)=>{const o=find(w.ents,g.target||a.id);if(!o||!o.alive)return'no_target';if(!has(a,'bandage'))return'no_item';return W().dist(a,o)<=D().reach?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target||a.id);take(a,'bandage');o.hp=Math.min(1,o.hp+D().items.bandage.heal)}},
   wear:{pre:(w,a,g)=>{const d=D().items[g.kind];if(!d||!d.warmth)return'not_clothing';if(!has(a,g.kind))return'no_item';return a.worn.includes(g.kind)?'already_worn':null},done:(w,a,g)=>{take(a,g.kind);a.worn.push(g.kind)}},
   take_off:{pre:(w,a,g)=>a.worn.includes(g.kind)?null:'not_worn',done:(w,a,g)=>{a.worn.splice(a.worn.indexOf(g.kind),1);give(a,g.kind)}},
   light_fire:{pre:(w,a,g)=>{if(!has(a,'wood'))return'no_fuel';if(w.rain&&!W().sheltered(w,a))return'too_wet';return W().fireNear(w,a)?'fire_here':null},
-   done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id);W().ev(w,'fire',a)}},
+   done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id);W().ev(w,'fire',a);SAY(w,a,'light_fire',null)}},
   // search a building: stand at its door, takes time and makes noise; yields what is left in its stock. Once per building (it stays empty).
   search:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';if(Math.hypot(a.x-p.door.x,a.z-p.door.z)>D().reach+1)return'too_far';return p.stock&&p.stock.length?null:'empty'},
-   done:(w,a,g)=>{const p=find(w.places,g.place);const take1=p.stock.splice(0,3);for(const s of take1)give(a,s.kind,s.n);p.searched=true;W().noise(w,a.x,a.z,'search',a);w.metrics.searches++;W().metric(w,'search',a.id);W().ev(w,'search',a,null,{place:p.kind,got:take1.length});
+   done:(w,a,g)=>{const p=find(w.places,g.place);const take1=p.stock.splice(0,3);for(const s of take1)give(a,s.kind,s.n);p.searched=true;W().noise(w,a.x,a.z,'search',a);w.metrics.searches++;W().metric(w,'search',a.id);W().ev(w,'search',a,null,{place:p.kind,got:take1.length});if(take1.length)SAY(w,a,'find_loot',null);
     P().remember(a,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:true,left:p.stock.length})}},
   // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
   give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);
     const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.25);r.debt=clamp(r.debt+.3);
-    const s=a.rel[o.id]||(a.rel[o.id]={trust:.3,fear:0,debt:0});s.trust=clamp(s.trust+.05);W().metric(w,'share',a.id);w.metrics.shares++;W().ev(w,'give',a,o,{kind:g.kind});P().remember(o,w,'helped',{who:a.id,t:w.t,id:'help'+a.id})}},
+    const s=a.rel[o.id]||(a.rel[o.id]={trust:.3,fear:0,debt:0});s.trust=clamp(s.trust+.05);W().metric(w,'share',a.id);w.metrics.shares++;feel(o,'joy',.4);feel(o,'fear',-.2);SAY(w,a,D().items[g.kind].drink?'offer_water':'offer_food',o);SAY(w,o,'thank',a);W().ev(w,'give',a,o,{kind:g.kind});P().remember(o,w,'helped',{who:a.id,t:w.t,id:'help'+a.id})}},
   // registered but not built yet (honest failures show in metrics)
   open_door:{pre:()=>'not_built'},build:{pre:()=>'not_built'},repair:{pre:()=>'not_built'},claim_base:{pre:()=>'not_built'},join_group:{pre:()=>'not_built'}
  };
+ const SAY=(w,e,sit,t,h)=>BRAIN.TALK&&BRAIN.TALK.say(w,e,sit,t,h);
+ const feel=(e,k,d)=>{e.emo[k]=Math.max(0,Math.min(1,e.emo[k]+d))};
  const api={
   tools:Object.keys(T),
   can(w,a,name,g={}){const t=T[name];if(!t)return no('unknown_tool');if(!a.alive)return no('dead');const r=t.pre(w,a,g);return r?no(r):yes()},
   do(w,a,name,g={}){
    const m=w.metrics,c=api.can(w,a,name,g);
-   if(!c.ok){m.fails[name+':'+c.reason]=(m.fails[name+':'+c.reason]||0)+1;return c}
-   const t=T[name];m.acts[name]=(m.acts[name]||0)+1;
+   if(!c.ok){m.fails[name+':'+c.reason]=(m.fails[name+':'+c.reason]||0)+1;if(c.reason==='refused'){const o=find(w.ents,g.target);if(o)SAY(w,o,name==='team_up'?'decline_group':'trade_decline',a)}else if(c.reason==='empty'&&name==='search')SAY(w,a,'empty_building',null);return c}
+   const t=T[name];m.acts[name]=(m.acts[name]||0)+1;{const o=g.target&&find(w.ents,g.target);if(o){if(name==='trade')SAY(w,a,D().items[g.want]&&D().items[g.want].drink?'ask_water':'ask_food',o);else if(name==='attack'&&!(a.rel[o.id]&&a.rel[o.id].asked)){(a.rel[o.id]=a.rel[o.id]||{trust:.3,fear:0,debt:0}).asked=1;SAY(w,a,Object.keys(o.inv).length?'demand_loot':'threaten',o)}}}
    if(t.start){t.start(w,a,g);a.act={name,g,left:0,moving:true};return yes({ongoing:true})}
    a.act={name,g,left:D().durations[name]||2};return yes({ongoing:true})},
   // advance the current action; call every tick

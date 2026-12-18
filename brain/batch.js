@@ -3,7 +3,7 @@
 //   node brain/batch.js --runs 1000 --days 3 --people 40 [--workers 4] [--start 1] [--out brain/out]
 // Writes <out>/runs.jsonl (one line per run), <out>/report.md (the analysis), and replays of the most interesting runs.
 const {Worker,isMainThread,parentPort,workerData}=require('worker_threads'),fs=require('fs'),path=require('path'),os=require('os');
-function load(){for(const f of['rng','data','world','perc','act','mind','lab'])require('./'+f)}
+function load(){for(const f of['rng','data','world','talk','perc','act','mind','lab'])require('./'+f)}
 if(!isMainThread){
  load();const{seeds,days,people,out}=workerData;
  for(const s of seeds){const r=BRAIN.LAB.run(s,{days,people});parentPort.postMessage({type:'run',r})}
@@ -26,7 +26,7 @@ function finish(){stream.end();const n=res.length,sum=f=>res.reduce((s,r)=>s+f(r
   `**Survivors at end:** average ${(100*avg(r=>r.alive/r.people)).toFixed(0)}% (worst ${q(0)}%, median ${q(.5)}%, best ${q(1)}%). Runs where everyone died: ${pct(r=>r.alive===0).toFixed(0)}%.`,
   `**Deaths by cause:** `+Object.entries(causes).sort((x,y)=>y[1]-x[1]).map(([k,v])=>`${k} ${(100*v/dead).toFixed(0)}%`).join(', '),
   `**Per run averages:** kills ${avg(r=>r.kills).toFixed(1)}, buildings searched ${avg(r=>r.searches).toFixed(1)}, gifts ${avg(r=>r.shares).toFixed(1)}, trades ${avg(r=>r.trades).toFixed(1)}, groups formed ${avg(r=>r.groups).toFixed(1)}, average trust ${avg(r=>r.avgTrust).toFixed(2)}, idle ${avg(r=>r.idlePct).toFixed(1)}%`,'',
-  '**First time each thing happens** (share of runs where it did, median hour when it did):','',...Object.entries(firsts).map(([k,v])=>`- ${k}: ${v.pct}% of runs, median hour ${v.medianHour}`),'','**Problems spotted:**');
+  `**Speech:** ${avg(r=>Object.values(r.said||{}).reduce((x,y)=>x+y,0)).toFixed(0)} lines said per run, ${avg(r=>r.lines).toFixed(0)} of 1000 distinct lines used per run; moods ${Object.entries(res.reduce((o,r)=>{for(const k in r.moods||{})o[k]=(o[k]||0)+r.moods[k];return o},{})).map(([k,v])=>k+' '+v).join(', ')}`,'','**First time each thing happens** (share of runs where it did, median hour when it did):','',...Object.entries(firsts).map(([k,v])=>`- ${k}: ${v.pct}% of runs, median hour ${v.medianHour}`),'','**Problems spotted:**');
  const flags=[];
  if(avg(r=>r.alive/r.people)<.15)flags.push(`Almost everyone dies (${(100*avg(r=>r.alive/r.people)).toFixed(0)}% survive): too harsh, or too little food/water.`);
  if(avg(r=>r.alive/r.people)>.9)flags.push('Almost everyone survives: too easy.');
