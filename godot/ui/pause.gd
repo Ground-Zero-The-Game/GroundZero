@@ -25,10 +25,18 @@ func _ready() -> void:
 	_sens_label = Label.new(); box.add_child(_sens_label)
 	box.add_child(_slider(0.2, 3.0, mouse_sens, func(v: float) -> void: mouse_sens = v; _apply()))
 	box.add_child(_button("Resume  (Esc)", func() -> void: set_paused(false)))
+	box.add_child(_button("Spawn 10 zombies near me", _spawn_test_zombies))
 	box.add_child(_button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	box.add_child(_button("Quit game", func() -> void: get_tree().quit()))
 	_apply()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 380)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 440)) * 0.5
+
+func _spawn_test_zombies() -> void:
+	var main := get_parent()
+	var p := main.get("player") as Node3D
+	if p == null: return
+	main.call("spawn_zombies", 10, p.global_position, 8.0, 18.0)
+	set_paused(false)
 
 func _slider(lo: float, hi: float, value: float, on_change: Callable) -> HSlider:
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.01; s.value = value
