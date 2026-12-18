@@ -68,6 +68,9 @@ func _begin(c: Dictionary) -> void:
 		Cmd.ATTACK: _forced = c.tgt as Node3D
 		_: cmd = {}; _walk.stop(); player.set("rts_dir", Vector3.ZERO)
 
+func route() -> Variant:
+	return _walk.route(player.global_position) if not cmd.is_empty() and cmd.type == Cmd.MOVE else null
+
 func busy() -> bool: return not cmd.is_empty()
 
 # Back to direct control (Tab): orders end and the player stands.
@@ -77,6 +80,10 @@ func release() -> void:
 func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
 
 func _next() -> void:
+	if not cmd.is_empty() and cmd.type == Cmd.MOVE:
+		if cmd.get("cover", false): crouched = true
+		var f: Vector3 = cmd.get("face", Vector3.ZERO)
+		if f.length() > 0.01: player.set("yaw", atan2(-f.x, -f.z))
 	cmd = {}; _forced = null; player.set("rts_dir", Vector3.ZERO)
 	if not queue.is_empty(): _begin(queue.pop_front())
 

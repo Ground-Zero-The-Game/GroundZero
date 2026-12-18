@@ -36,3 +36,10 @@ func tick(nav: Node, pos: Vector3, dt: float) -> bool:
 		if _retries < 2: _retries += 1; plan(nav, pos, goal)
 		else: done = true; return false
 	return true
+
+# The rest of the route, from the current waypoint, for drawing.
+func route(pos: Vector3) -> PackedVector3Array:
+	if done or path.size() == 0: return PackedVector3Array()
+	var out := PackedVector3Array([pos])
+	for i in range(mini(pi, path.size() - 1), path.size()): out.append(path[i])
+	return out
