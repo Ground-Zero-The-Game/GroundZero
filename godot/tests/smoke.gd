@@ -446,7 +446,13 @@ func _init() -> void:
 		atmo.call("set_hour", 22.0)
 		if sun.light_energy > 0.01: fails.append("sun still lit at 22:00")
 		if (atmo.get("lamp_level") as float) < 0.99: fails.append("lamps not on at 22:00")
+		var sl := atmo.get("_slider") as HSlider
+		if sl == null: fails.append("pause menu has no time-of-day slider")
+		else:
+			sl.value = 7.5
+			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
 		atmo.call("set_hour", 18.0)
+		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
 		if (atmo.get("lamp_level") as float) > 0.5: fails.append("lamps blazing at golden hour")
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
