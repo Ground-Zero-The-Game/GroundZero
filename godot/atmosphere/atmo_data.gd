@@ -41,3 +41,8 @@ extends Resource
 @export var emission_night: float = 3.0       # window/neon glow multiplier when the lamps are fully on (golden hour = 1)
 @export var wet_roughness: float = 0.45       # roughness multiplier on fully wet surfaces
 @export var wet_darken: float = 0.82          # albedo multiplier on fully wet surfaces
+# God rays and dust (godrays.gd): per preset {samples (0 = off), dust (motes)}.
+@export var godray_by_quality: Array[Dictionary] = []
+@export var godray_strength: float = 1.0
+@export var dust_alpha: float = 0.9
+@export var dome_turn: float = 1.0           # +1 / -1: which way the painted sky turns when the sun's azimuth changes

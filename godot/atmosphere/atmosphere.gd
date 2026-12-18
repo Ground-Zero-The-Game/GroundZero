@@ -7,6 +7,7 @@ extends Node
 const Data := preload("res://atmosphere/atmo_data.gd")
 const Ambient := preload("res://atmosphere/ambient.gd")
 const Weather := preload("res://atmosphere/weather.gd")
+const Godrays := preload("res://atmosphere/godrays.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -34,10 +35,13 @@ var _auto_box: CheckButton
 var _slider: HSlider
 var _speed_label: Label
 var _syncing: bool = false
+var _dome: StandardMaterial3D        # Synty's painted sky dome (additive): tinted and turned with the time of day
 var _fog_mult: float = 1.0
 var _last_em: float = 1.0
+var _dome_x0: float = 0.24
 var ambient: Node
 var weather: Node
+var godrays: Node
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
@@ -65,11 +69,13 @@ func _ready() -> void:
 	_build_halos()
 	_build_lights()
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
+	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
 	if OS.has_environment("GZ_WEATHER"):             # for screenshots: start in this weather, no blend
 		weather.call("set_weather", OS.get_environment("GZ_WEATHER")); weather.set("cur", ((data.get("weathers") as Dictionary)[weather.get("target")] as Dictionary).duplicate())
 	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
 	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
+	if _dome != null: _dome_x0 = _dome.uv1_offset.x
 	_apply()
 
 func _find(root: Node, cls: String) -> Node:
@@ -90,7 +96,7 @@ func _capture_base() -> void:
 		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
 		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
 		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
-		_base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
+		_base["dome"] = Color(1, 1, 1, 1); _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
 		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
 
 func _build_keys() -> void:
@@ -128,6 +134,9 @@ func _apply() -> void:
 		if not touched and weather.call("active"): touched = true
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	if not wx.is_empty(): _weather_mod(s, wx)
+	if _dome != null and s.has("dome"):
+		_dome.albedo_color = s["dome"] as Color
+		_dome.uv1_offset.x = _dome_x0 + (s.get("az", 0.0) as float) / 360.0 * (data.get("dome_turn") as float)
 	if _key != null:
 		_key.light_color = s["sun_color"] as Color; _key.light_energy = s["sun_energy"] as float
 		var el := deg_to_rad(s["elev"] as float); var az := deg_to_rad((_base.get("base_az", 0.0) as float) + (s.get("az", 0.0) as float))
@@ -147,10 +156,11 @@ func _apply() -> void:
 
 func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	var g := wx["grey"] as float; var fl := weather.get("flash") as float
-	for f: String in ["sun_color", "fill_color", "fog_color", "vfog_albedo", "ambient_color"]:
+	for f: String in ["sun_color", "fill_color", "fog_color", "vfog_albedo", "ambient_color", "dome"]:
 		if not s.has(f): continue
 		var c := s[f] as Color; var lum := c.get_luminance(); s[f] = c.lerp(Color(lum, lum, lum), g)
 	s["sun_energy"] = (s["sun_energy"] as float) * (wx["sun"] as float)
+	s["dome"] = (s["dome"] as Color) * (1.0 - 0.55 * g)
 	if s.has("fill_energy"): s["fill_energy"] = (s["fill_energy"] as float) * lerpf(1.0, wx["sun"] as float, 0.4) + fl * 5.0
 	s["fog_density"] = (s["fog_density"] as float) * (wx["fog"] as float)
 	s["vfog_density"] = (s["vfog_density"] as float) * sqrt(wx["fog"] as float)
@@ -168,11 +178,18 @@ func _scan_lamps(city: Node) -> void:
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null: continue
 		var key := mi.mesh.resource_path.get_file().get_basename()
+		if _dome == null and key.begins_with("SM_Generic_SkyDome"): _dome = _find_dome(mi)
 		if not heads.has(key): continue
 		var p := mi.global_transform * (heads[key] as Vector3)
 		var r := _rand(p)
 		_lamps.append({"pos": p, "color": (data.get("cold") as Color) if r < cold_share else (data.get("sodium") as Color),
 			"works": r2(r) >= dead, "flicker": 0.0 if r2(r) < dead or r3(r) >= fl else 0.35 + 0.5 * r3(r), "phase": r3(r)})
+
+func _find_dome(mi: MeshInstance3D) -> StandardMaterial3D:
+	for i in mi.mesh.get_surface_count():
+		var m := (mi.get_surface_override_material(i) if mi.get_surface_override_material(i) != null else mi.mesh.surface_get_material(i)) as StandardMaterial3D
+		if m != null: return m
+	return null
 
 func _rand(p: Vector3) -> float: return fposmod(sin(p.x * 12.9898 + p.z * 78.233 + p.y * 3.1) * 43758.5453, 1.0)
 func r2(r: float) -> float: return fposmod(r * 91.7 + 0.37, 1.0)
@@ -240,6 +257,7 @@ func _process(dt: float) -> void:
 	if auto_cycle:
 		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	if weather != null: weather.call("set_quality", _quality)
+	if godrays != null: godrays.call("set_quality", _quality)
 	_apply()
 	_pick_timer -= dt
 	if _pick_timer <= 0.0: _pick_timer = 0.25; _pick_lights()

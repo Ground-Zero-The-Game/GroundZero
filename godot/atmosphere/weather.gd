@@ -51,7 +51,7 @@ func _collect_mats(city: Node) -> void:
 		list.append(mi.material_override)
 		for m in list:
 			var sm := m as StandardMaterial3D
-			if sm == null or seen.has(sm.get_rid().get_id()): continue
+			if sm == null or seen.has(sm.get_rid().get_id()) or sm.resource_name.begins_with("Skydome"): continue   # the sky dome is driven by atmosphere.gd
 			seen[sm.get_rid().get_id()] = true
 			_mats.append({"m": sm, "rough": sm.roughness, "albedo": sm.albedo_color, "emis": sm.emission_energy_multiplier})
 
