@@ -18,6 +18,7 @@ const BUILD=(()=>{
   gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'},
   trench:{n:'Trench',cost:1,work:8,col:0x4a3a28,d:'Dug by builders along the line you draw'},
   bags:{n:'Sandbags',cost:2,work:3,col:0xb09a70,d:'Draw a line of sandbags: it follows the ground and breaks round buildings. Low cover; zombies must break it'},
+  wtower:{n:'Wall tower',cost:12,work:14,col:0x6a6a5a,d:'A tower on the wall line'},
   mortar:{n:'Mortar pit',cost:12,work:12,col:0x3a3e3a,d:'A mortar in a sandbag pit'},
   mgpit:{n:'MG pit',cost:10,work:10,col:0x2a2a28,d:'A machine gun in a sandbag pit'},
   bunker:{n:'Bunker',cost:14,work:16,col:0x5a4230,d:'A roofed bunker'},
@@ -73,7 +74,9 @@ const BUILD=(()=>{
   {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(EMP).map(k=>({k:'emp',e:k,c:5,d:EMP[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
  const label=it=>it.e?EMP[it.e].n:it.k==='wall'?TIER[it.tier]:it.sty?sty(it).n:FT[it.k].n;
- const locked=n=>n&&!R.done.has(n);
+ // creative mode (decided Dec 18): everything is unlocked for now; the research tree stays as data for later
+ const CREATIVE=true;
+ const locked=n=>!CREATIVE&&!!n&&!R.done.has(n);
  const canConv=it=>CONV.TYPES.includes(it.k);
  const bestTier=()=>{let t=1;for(let i=2;i<=5;i++)if(!locked(WNEED[i]))t=i;return t};
 
@@ -86,6 +89,7 @@ const BUILD=(()=>{
  /* ---- scene: zone rings, grid, ghosts ---- */
  const RING=new THREE.LineBasicMaterial({color:0xa8d87a,transparent:true,opacity:.75,depthTest:false});
  const GRID=new THREE.LineBasicMaterial({color:0xe8e0c0,transparent:true,opacity:.22,depthTest:false});
+ const GATE=new THREE.MeshBasicMaterial({color:0x6ab0e0,transparent:true,opacity:.4,depthWrite:false}),TOW=new THREE.MeshBasicMaterial({color:0xe8d27a,transparent:true,opacity:.35,depthWrite:false});
  const OK=new THREE.MeshBasicMaterial({color:0x7ad86a,transparent:true,opacity:.35,depthWrite:false}),BAD=new THREE.MeshBasicMaterial({color:0xe0573f,transparent:true,opacity:.35,depthWrite:false});
  const rings=new Map();let grid=null,gridKey='';
  const ghosts=[];const ghost=i=>{while(ghosts.length<=i){const m=new THREE.Mesh(BOX,OK);m.visible=false;m.renderOrder=5;scene.add(m);ghosts.push(m)}return ghosts[i]};
@@ -106,6 +110,7 @@ const BUILD=(()=>{
   for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])if(Math.hypot(x+sx*hw-b.x,z+sz*hd-b.z)>R0)return'Outside the build zone';
   for(const H of houses)if(Math.abs(x-H.x)<H.hw+hw+.6&&Math.abs(z-H.z)<H.hd+hd+.6)return'A building is in the way';
   for(const B2 of bases)for(const f of B2.fac){if(f===skip||f.conv)continue;if(f.seg){const q=segD(f.seg,x,z);if(q.d<Math.min(hw,hd)+.3)return'A wall is in the way';continue}
+   if(f.wt){if(Math.abs(x-f.x)<hw+1.6&&Math.abs(z-f.z)<hd+1.6)return'A tower is in the way';continue}
    const m=BLD.model(f.t),r=Math.abs(Math.sin(f.ry||0))>.5,fw=r?m.fd:m.fw,fd=r?m.fw:m.fd;if(Math.abs(x-f.x)<fw+hw+.4&&Math.abs(z-f.z)<fd+hd+.4)return'Another building is in the way'}
   if(TER.wet(x,z))return'In the water';if(TER.rough(x,z,Math.max(hw,hd))>.9)return'Too steep';return''}
  // roads and sidewalks (LAYOUT, world thread): no digging in cement
@@ -114,8 +119,45 @@ const BUILD=(()=>{
   for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
    if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(dig&&paved(x,z))return'Paved: cannot dig here';if(solid(x,z,.2))return'Something is in the way'}
   for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<.6)return'A wall is already there';continue}
-   if(f.conv)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
+   if(f.conv||f.wt)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
   return L<.5?'Too short':''}
+ /* ---- generative walls: a freehand line becomes straight runs with towers, gates and clean ends ----
+  1. the ends snap onto walls already there; drawing back to the start closes the loop
+  2. the line is straightened (Douglas-Peucker, 1.2 m) into runs; each run is cut into equal pieces of about 4 m
+  3. a piece over a road or sidewalk becomes a gate; a piece that runs into a house, water or anything solid is left out
+  4. towers go at corners (a turn over 25 degrees), at open ends, every 5 pieces on a long run, either side of a gate,
+     and where the wall stops short of an obstacle; none on the road, none within 3 m of another */
+ // does a wall piece cut across a road's driving lanes (not run along it, not just touch a sidewalk)?
+ function crossesRoad(s){const mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2,L=Math.hypot(s.x1-s.x0,s.z1-s.z0)||1;
+  for(const r of LAYOUT.roads){if(LAYOUT.near(r,mx,mz)>r.w/2+.4)continue;let bi=0,bd=1e9;
+   for(let i=0;i<r.pts.length-1;i++){const[ax,az]=r.pts[i],[bx,bz]=r.pts[i+1],d=segD({x0:ax,z0:az,x1:bx,z1:bz},mx,mz).d;if(d<bd){bd=d;bi=i}}
+   const[ax,az]=r.pts[bi],[bx,bz]=r.pts[bi+1],rl=Math.hypot(bx-ax,bz-az)||1,cos=Math.abs(((bx-ax)*(s.x1-s.x0)+(bz-az)*(s.z1-s.z0))/(rl*L));if(cos<.7)return true}
+  return false}
+ function simplify(P,tol){if(P.length<3)return P.slice();let im=0,dm=0;const a=P[0],c=P[P.length-1];
+  for(let i=1;i<P.length-1;i++){const d=segD({x0:a.x,z0:a.z,x1:c.x,z1:c.z},P[i].x,P[i].z).d;if(d>dm){dm=d;im=i}}
+  if(dm<tol)return[a,c];return simplify(P.slice(0,im+1),tol).slice(0,-1).concat(simplify(P.slice(im),tol))}
+ function genWall(b,path,tier){if(path.length<2)return null;const P=path.slice(),endOn=[false,false];
+  const s0=snapEnd(P[0]);if(s0!==P[0]){P[0]=s0;endOn[0]=true}const e0=snapEnd(P[P.length-1]);if(e0!==P[P.length-1]){P[P.length-1]=e0;endOn[1]=true}
+  let len=0;for(let i=1;i<P.length;i++)len+=Math.hypot(P[i].x-P[i-1].x,P[i].z-P[i-1].z);if(len<1.5)return null;
+  const closed=len>14&&Math.hypot(P[0].x-P[P.length-1].x,P[0].z-P[P.length-1].z)<3.5;if(closed)P[P.length-1]={x:P[0].x,z:P[0].z};
+  const V=simplify(P,1.2),pieces=[],towers=[],tw=(x,z,ry)=>{if(paved(x,z)||houses.some(H=>Math.abs(x-H.x)<H.hw+1.3&&Math.abs(z-H.z)<H.hd+1.3))return;if(towers.some(t=>Math.hypot(t.x-x,t.z-z)<4.5))return;
+   if(b.fac.some(f=>f.wt&&Math.hypot(f.x-x,f.z-z)<3))return;towers.push({x,z,ry})};
+  for(let i=0;i<V.length-1;i++){const a=V[i],c=V[i+1],L=Math.hypot(c.x-a.x,c.z-a.z);if(L<.8)continue;const n=Math.max(1,Math.round(L/SEC)),ry=Math.atan2(-(c.z-a.z),c.x-a.x);
+   for(let k=0;k<n;k++){const s={x0:a.x+(c.x-a.x)*k/n,z0:a.z+(c.z-a.z)*k/n,x1:a.x+(c.x-a.x)*(k+1)/n,z1:a.z+(c.z-a.z)*(k+1)/n},mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2;
+    const gate=crossesRoad(s);pieces.push({s,gate,run:i,k,n,ry,why:segFree(b,s,false)})}}
+  pieces.forEach((q,i)=>{const pv=pieces[i-1],nx=pieces[i+1],s=q.s;if(q.why)return;
+   const startOpen=!pv||pv.why,endOpen=!nx||nx.why;
+   if(startOpen&&!(i===0&&(endOn[0]||closed)))tw(s.x0,s.z0,q.ry);if(endOpen&&!(i===pieces.length-1&&(endOn[1]||closed)))tw(s.x1,s.z1,q.ry);
+   if(nx&&!nx.why){if(nx.run!==q.run){const a1=Math.atan2(s.z1-s.z0,s.x1-s.x0),a2=Math.atan2(nx.s.z1-nx.s.z0,nx.s.x1-nx.s.x0),d=Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)));if(d>.44)tw(s.x1,s.z1,q.ry)}
+    // either side of a gate: step the tower off the pavement, back along the wall
+    if(q.gate!==nx.gate){const w=q.gate?nx:q,dx=(w.s.x1-w.s.x0)/4,dz=(w.s.z1-w.s.z0)/4,sg=q.gate?1:-1;for(let k=0;k<4;k++){const x=s.x1+sg*dx*k,z=s.z1+sg*dz*k;if(!paved(x,z)){tw(x,z,w.ry);break}}}}
+   if(q.gate&&(startOpen||pv&&!pv.gate))tw(s.x0,s.z0,q.ry)});
+  if(closed&&pieces.length&&!pieces[0].why)tw(pieces[0].s.x0,pieces[0].s.z0,pieces[0].ry);
+  // and no stretch of wall longer than about 16 m without a tower
+  let run=0;for(const q of pieces){if(q.why||q.gate){run=0;continue}const s=q.s,near=(x,z)=>towers.some(t=>Math.hypot(t.x-x,t.z-z)<1.6);if(near(s.x0,s.z0))run=0;
+   run+=Math.hypot(s.x1-s.x0,s.z1-s.z0);if(near(s.x1,s.z1))run=0;else if(run>=15.5){const n0=towers.length;tw(s.x1,s.z1,q.ry);if(towers.length>n0)run=0}}
+  const ok=pieces.filter(q=>!q.why);const cost=ok.reduce((c,q)=>c+(q.gate?FT.gate.cost:FT.wall.cost)*tier,0)+towers.length*(8+4*tier);
+  return{pieces,towers,closed,cost}}
  // a dragged wall line cut into pieces of about 4 m
  function pieces(a,c){const L=Math.hypot(c.x-a.x,c.z-a.z),n=Math.max(1,Math.round(L/SEC)),out=[];if(L<.5)return out;
   for(let i=0;i<n;i++)out.push({x0:a.x+(c.x-a.x)*i/n,z0:a.z+(c.z-a.z)*i/n,x1:a.x+(c.x-a.x)*(i+1)/n,z1:a.z+(c.z-a.z)*(i+1)/n});return out}
@@ -163,7 +205,7 @@ const BUILD=(()=>{
    for(const e of[a,z])out.push({x0:e.x,z0:e.z,x1:e.x+nx*Y.arms,z1:e.z+nz*Y.arms})}
   return out}
  // wall ends snap onto the ends of walls already planned, so runs join up
- function snapEnd(p){let best=null,bd=1.6;for(const b of bases)for(const f of b.fac)if(f.seg)for(const q of[{x:f.seg.x0,z:f.seg.z0},{x:f.seg.x1,z:f.seg.z1}]){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q}}return best?{x:best.x,z:best.z}:p}
+ function snapEnd(p){let best=null,bd=1.6;for(const b of bases)for(const f of b.fac)if(f.seg&&(f.t==='wall'||f.t==='gate'))for(const q of[{x:f.seg.x0,z:f.seg.z0},{x:f.seg.x1,z:f.seg.z1}]){const d=Math.hypot(q.x-p.x,q.z-p.z);if(d<bd){bd=d;best=q}}return best?{x:best.x,z:best.z}:p}
  const gateSeg=(x,z)=>{const a=st.rot*Math.PI/2,ux=Math.cos(a)*2,uz=-Math.sin(a)*2;return{x0:x-ux,z0:z-uz,x1:x+ux,z1:z+uz}};
 
  /* ---- the ghost: what would be placed under the cursor ---- */
@@ -197,12 +239,13 @@ const BUILD=(()=>{
     if(Y.pit){if(i===0)q.c0='ramp';if(i===L)q.c1='ramp'}});
    cost=st.ps.length*Y.c;st.ok=true;st.why='';
    return hint(st.path?`${Y.n}: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:`${Y.n} · drag a line`)}
-  if(it.k==='wall'){const a=st.drag?st.drag:snapEnd({x,z}),c=st.drag?snapEnd({x,z}):a;const ps=st.drag?pieces(a,c):[];st.ps=[];let n=0;
-   if(!ps.length){const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(a.x,groundY(a.x,a.z)+1,a.z);m.scale.set(.5,2,.5);m.rotation.set(0,0,0);m.visible=true}
-   for(const s of ps){const why=st.why||segFree(b,s),m=ghost(n++),L=Math.hypot(s.x1-s.x0,s.z1-s.z0),mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2;
-    m.material=why?BAD:OK;m.position.set(mx,groundY(mx,mz)+1.1,mz);m.scale.set(L,2.2,.35);m.rotation.set(0,Math.atan2(-(s.z1-s.z0),s.x1-s.x0),0);m.visible=true;if(!why)st.ps.push(s)}
-   cost=st.ps.length*FT.wall.cost*it.tier;st.ok=!st.why;
-   return hint(st.why?'⚠ '+st.why:st.drag?`${TIER[it.tier]}: ${st.ps.length} piece${st.ps.length===1?'':'s'} · ${cost} scrap${ps.length>st.ps.length?` · ${ps.length-st.ps.length} blocked`:''}`:`${TIER[it.tier]} · drag to lay a wall`)}
+  if(it.k==='wall'){let n=0;if(st.path){const l=st.path[st.path.length-1];if(Math.hypot(g.x-l.x,g.z-l.z)>=1)st.path.push({x:g.x,z:g.z})}const W=st.path?genWall(b,st.path.concat([{x:g.x,z:g.z}]),it.tier):null;st.wall=W;
+   if(!W){const p=snapEnd({x:g.x,z:g.z}),m=ghost(0);m.material=OK;m.position.set(p.x,GY0(p.x,p.z)+1.2,p.z);m.scale.set(.6,2.4,.6);m.rotation.set(0,0,0);m.visible=true;st.ok=false;st.why='';return hint(`${TIER[it.tier]} · drag to draw a wall`)}
+   for(const q of W.pieces){const s2=q.s,m=ghost(n++),L=Math.hypot(s2.x1-s2.x0,s2.z1-s2.z0),mx=(s2.x0+s2.x1)/2,mz=(s2.z0+s2.z1)/2;
+    m.material=q.why?BAD:q.gate?GATE:OK;m.position.set(mx,GY0(mx,mz)+1.2,mz);m.scale.set(L,2.4,.4);m.rotation.set(0,Math.atan2(-(s2.z1-s2.z0),s2.x1-s2.x0),0);m.visible=true}
+   for(const t of W.towers){const m=ghost(n++);m.material=TOW;m.position.set(t.x,GY0(t.x,t.z)+2.6,t.z);m.scale.set(2.4,5.2,2.4);m.rotation.set(0,t.ry,0);m.visible=true}
+   const ok=W.pieces.filter(q=>!q.why),ng=ok.filter(q=>q.gate).length;st.ok=ok.length>0;st.why=st.ok?'':'Nothing can be built there';
+   return hint(st.ok?`${TIER[it.tier]}: ${ok.length-ng} wall · ${ng?ng+' gate · ':''}${W.towers.length} tower${W.towers.length===1?'':'s'}${W.closed?' · closed':''} · ${W.cost} scrap`:'⚠ '+st.why)}
   const f=fp(it);let why=st.why;
   if(it.k==='gate'){const s=gateSeg(x,z);why=why||segFree(b,s);cost=FT.gate.cost*bestTier()}
   else{why=why||boxFree(b,x,z,f.hw,f.hd)||(nBuildings(b)>=slotsOf(b)?`${b.name} has no free building slots: upgrade it`:'');cost=FT[it.k].cost}
@@ -224,7 +267,8 @@ const BUILD=(()=>{
     fac(b,{t:'trench',cost:Y.c,seg:Object.assign({w:Y.w,dep:Y.dep,par:Y.par,pad:Y.pad,fs},s),x:mx,z:mz})}
    if(st.ps.length)log(`${Y.n} planned at ${b.name}: ${st.ps.length} pieces to dig.`)}
   else if(it.k==='bags'){const Y=BAGS[it.sty];for(const s of st.ps)fac(b,{t:'bags',tier:6,cost:Y.c,seg:Object.assign({h:Y.h,th:Y.th},s),x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${Y.n} planned at ${b.name}: ${st.ps.length} pieces, ${st.ps.length*Y.c} scrap.`)}
-  else if(it.k==='wall'){for(const s of st.ps)fac(b,{t:'wall',tier:it.tier,seg:s,x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2});if(st.ps.length)log(`${TIER[it.tier]} planned at ${b.name}: ${st.ps.length} pieces. Builders need ${st.ps.length*FT.wall.cost*it.tier} scrap.`)}
+  else if(it.k==='wall'){const W=st.wall;if(!W)return;for(const q of W.pieces)if(!q.why)fac(b,{t:q.gate?'gate':'wall',tier:it.tier,seg:q.s,x:(q.s.x0+q.s.x1)/2,z:(q.s.z0+q.s.z1)/2});
+   for(const t of W.towers)fac(b,{t:'wtower',wt:true,tier:it.tier,cost:8+4*it.tier,x:t.x,z:t.z,ry:t.ry});log(`${TIER[it.tier]} planned at ${b.name}: ${W.pieces.filter(q=>!q.why).length} pieces and ${W.towers.length} towers, ${W.cost} scrap.`)}
   else if(it.k==='gate'){const s=gateSeg(st.x,st.z),t=bestTier();fac(b,{t:'gate',tier:t,seg:s,x:st.x,z:st.z});log(`Gate planned at ${b.name}.`)}
   else{fac(b,{t:it.k,x:st.x,z:st.z,ry:st.rot*Math.PI/2});log(`${FT[it.k].n} planned at ${b.name}. Builders need ${FT[it.k].cost} scrap there.`)}
   if(!ev.shiftKey&&it.k!=='wall')pick(null);render()}
@@ -263,8 +307,8 @@ const BUILD=(()=>{
  addEventListener('mousemove',ev=>{st.hover=ev.target===cvs;if(st.on&&st.it)update()},true);
  addEventListener('mousedown',ev=>{if(!st.on||!st.it||S.mode!=='rts'||ev.target!==cvs)return;
   if(ev.button===2){ev.stopImmediatePropagation();pick(null);return}if(ev.button!==0)return;ev.stopImmediatePropagation();
-  if(st.it.k==='bags'||st.it.k==='trench'){const g=groundAt(ev.clientX,ev.clientY);st.path=[{x:g.x,z:g.z}];update();return}
-  if(st.it.k==='wall'&&!st.conv){const g=groundAt(ev.clientX,ev.clientY);st.drag=snapEnd({x:snap(g.x),z:snap(g.z)});update()}else place(ev)},true);
+  if(st.it.k==='bags'||st.it.k==='trench'||st.it.k==='wall'){const g=groundAt(ev.clientX,ev.clientY);st.path=[{x:g.x,z:g.z}];update();return}
+  place(ev)},true);
  addEventListener('mouseup',ev=>{if(!st.on||S.mode!=='rts')return;
   if(ev.button===0&&st.path){ev.stopImmediatePropagation();update();place(ev);st.path=null;update();return}
   if(ev.button===0&&st.drag){ev.stopImmediatePropagation();update();place(ev);st.drag=null;update()}},true);

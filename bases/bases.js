@@ -19,7 +19,7 @@ const wallMax=b=>Math.round((60+40*Math.min(b.lvl,5))*(nBuilt(b,'blacksmith')?1.
 // inside the build zone (kept under its old name: other threads call it)
 const insideRect=(b,x,z,m=0)=>!!b.secs&&Math.hypot(x-b.x,z-b.z)<zoneR(b)+m;
 const isPiece=f=>!!f.seg;
-const nBuildings=b=>b.fac.filter(f=>!f.seg&&!f.emp).length;   // wall, trench and emplacement pieces take no slot
+const nBuildings=b=>b.fac.filter(f=>!f.seg&&!f.emp&&!f.wt).length;   // wall, trench and emplacement pieces take no slot
 // building slots grow with the level; converted buildings and wall pieces take no slot
 const slotsOf=b=>4+b.lvl*2+b.fac.filter(f=>f.conv).length;
 const nBuilt=(b,t)=>{let n=0;for(const f of b.fac)if(f.t===t&&f.built)n+=f.conv?2:1;return n};   // a converted building counts double
@@ -72,7 +72,7 @@ function faceHQ(b,x,z){const dx=b.x-x,dz=b.z-z;return Math.abs(dx)>Math.abs(dz)?
 
 // walls redraw at most four times a second: zombies batter them every frame in a siege
 let wallT=0;
-function drawBases(){TKO.tick();TKO.draw();BUILD.tick();const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw();CONV.draw();if(bases.some(b=>b.fac.some(f=>f.seg&&!f.built)))wallDirty=true}}
+function drawBases(){TKO.tick();TKO.draw();BUILD.tick();const now=performance.now();if(wallDirty&&now-wallT>250){wallDirty=false;wallT=now;FORT.draw()}if(facDirty||BLD.stale()){facDirty=false;BLD.draw();CONV.draw();if(bases.some(b=>b.fac.some(f=>(f.seg||f.wt)&&!f.built)))wallDirty=true}}
 // (re)builds a base's zone and fortification; b.wall=null first fully repairs its walls (colony screen upgrade)
 function buildBase(b){layout(b);recap(b);FORT.harden(b);wallDirty=facDirty=true}
 function newBase(x,z,hq){const H=hq||hqNear(x,z,60);if(H){x=H.x;z=H.z}
@@ -91,7 +91,7 @@ function placeFac(b,t,quiet){if(nBuildings(b)>=slotsOf(b)){if(!quiet)log(`${b.na
  const sp=yardSpots(b).find(p=>b.fac.every(f=>Math.hypot(f.x-p.x,f.z-p.z)>4.6));if(!sp){if(!quiet)log(`No clear ground left inside ${b.name}.`);return null}
  const f={t,slot:b.fac.length,x:sp.x,z:sp.z,ry:faceHQ(b,sp.x,sp.z),built:false,prog:0,paid:0,wk:0};b.fac.push(f);facDirty=true;if(!quiet)log(`${FT[t].n} planned at ${b.name}. Builders need ${FT[t].cost} scrap there.`);return f}
 // converting a house costs more than a new yard building, and counts double (bigger, stronger: nBuilt)
-const facCost=f=>f.seg?(f.cost||FT[f.t].cost*(f.tier||1)):f.conv?Math.ceil(FT[f.t].cost*1.5):FT[f.t].cost;
+const facCost=f=>f.cost?f.cost:f.seg?FT[f.t].cost*(f.tier||1):f.conv?Math.ceil(FT[f.t].cost*1.5):FT[f.t].cost;
 function computeTargets(b){const res=b.res,n=res.length;let g=0;for(const e of res)if(e.job==='guard')g++;
  let site=0;for(const f of b.fac)if(!f.built)site+=facCost(f)-f.paid;let wl=0;b.wall.forEach((h,i)=>{if(b.wb&&b.wb[i])wl+=(wallMax(b)-h)/20});
  const auto={food:Math.ceil(n*4+4),water:Math.ceil(n*5+4),scrap:Math.ceil(site+(nBuilt(b,'workshop')?20:6)+wl),ammo:20+g*40+n*10,meds:Math.ceil(3+n*.4)};
