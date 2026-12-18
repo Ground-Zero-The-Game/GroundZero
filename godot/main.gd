@@ -68,6 +68,7 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
 		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
 		zombies.append(z); made += 1
+		z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)
 	return made
 
 # --- who is near whom ---------------------------------------------------------

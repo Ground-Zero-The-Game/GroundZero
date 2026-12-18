@@ -73,7 +73,9 @@ func _posture(z: Node3D) -> void:
 func _perf(m: Node) -> void:
 	var p := m.get("player") as Node3D
 	m.call("spawn_zombies", 50, p.global_position, 6.0, 30.0)
-	for z: Node3D in (m.get("zombies") as Array): z.set("hp", 1e6); z.set("state", &"chase"); z.set("tgt", p)
+	for z: Variant in (m.get("zombies") as Array):      # dead zombies are freed 30 s after dying: skip them
+		if not is_instance_valid(z): continue
+		(z as Node3D).set("hp", 1e6); (z as Node3D).set("state", &"chase"); (z as Node3D).set("tgt", p)
 	await _wait(1.0)
 	await _wait(3.0)                                  # let the spawn hitch pass (the Performance monitors only update once a second, so time frames ourselves)
 	var t0 := Time.get_ticks_usec()
