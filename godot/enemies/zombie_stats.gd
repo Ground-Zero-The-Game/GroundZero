@@ -64,3 +64,16 @@ extends "res://core/character_stats.gd"
 @export var crowd_push: float = 0.9      # speed (m/s) a crowded zombie is steered away from neighbours when it is not solid
 @export var shadow_max: int = 12         # at most this many (nearest) zombies cast a shadow
 @export var shadow_range: float = 20.0   # only zombies this close cast a shadow
+# Genes (brain step 2). Each zombie rolls its genes at spawn from the horde's population record (mean and spread per
+# gene; the whole population can drift later), always inside gene_caps. Genes scale the numbers above, never replace them.
+@export var gene_caps: Dictionary = {"speed": Vector2(0.7, 1.6), "size": Vector2(0.8, 1.5), "strength": Vector2(0.6, 2.0),
+	"sight": Vector2(0.6, 1.6), "hearing": Vector2(0.6, 1.6), "night": Vector2(0.5, 1.6)}
+@export var gene_spread: float = 0.12              # standard deviation around the population mean
+@export var mutant_chance: float = 0.005           # about 1 in 200
+@export var mutant_max_alive: int = 3
+# Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
+@export var mutants: Dictionary = {
+	"brute": {"speed": 0.8, "size": 1.45, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"sprinter": {"speed": 1.6, "size": 0.95, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
+	"climber": {"speed": 1.1, "size": 0.9, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
+	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}

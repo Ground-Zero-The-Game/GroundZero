@@ -14,6 +14,8 @@ var _table: Resource
 var _noise_n: int = 0
 var _noise_t: float = 0.0
 var noises_per_s: float = 0.0          # for the F3 overlay
+var population := {"speed": 1.0, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0}   # the mean of each gene (can drift later)
+var mutants_alive: int = 0
 var stat_n: int = 0
 var stat_ms: float = 0.0               # cost of the last tick, for F3
 
@@ -24,6 +26,28 @@ static func of(host: Node) -> Node:
 	return h
 
 func _init() -> void: add_to_group("horde")
+
+# Genes for a new zombie: each gene is a bell curve around the population mean, kept inside the caps; now and then
+# a mutant (a fixed gene set, capped number alive). `force` makes a given mutant kind (tests). Returns a Dictionary.
+func roll_genes(st: Resource, force: String = "") -> Dictionary:
+	var caps := st.get("gene_caps") as Dictionary
+	var g := {}
+	for k: String in caps:
+		var c := caps[k] as Vector2
+		g[k] = clampf(randfn(population.get(k, 1.0) as float, st.get("gene_spread") as float), c.x, c.y)
+	g["mutant"] = &""
+	var kinds := (st.get("mutants") as Dictionary).keys()
+	var mut := force
+	if mut == "" and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
+		mut = kinds[randi() % kinds.size()]
+	if mut != "":
+		var m := (st.get("mutants") as Dictionary)[mut] as Dictionary
+		for k: String in caps:
+			var c := caps[k] as Vector2
+			g[k] = clampf(m[k] as float, c.x, c.y)
+		g["mutant"] = StringName(mut); g["tint"] = m["tint"]; g["runner"] = m["runner"]
+		mutants_alive += 1
+	return g
 
 # A noise or a sighting at `at` that carries `radius` metres. Near-duplicates in the same tick are merged.
 func alert(at: Vector3, radius: float) -> void:
@@ -68,6 +92,9 @@ func _run() -> void:
 		elif not (z.get("dead") as bool): live.append(z as Node3D)
 		i -= 1
 	stat_n = live.size()
+	var mc := 0
+	for z: Node3D in live: if (z.get("genes") as Dictionary).get("mutant", &"") != &"": mc += 1
+	mutants_alive = mc
 	var pp := pl.global_position
 	var cam := get_viewport().get_camera_3d()
 	var keyed: Array = []                                                 # [distance squared, zombie], nearest first after the sort
