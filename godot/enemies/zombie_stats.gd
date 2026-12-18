@@ -30,10 +30,10 @@ extends "res://core/character_stats.gd"
 @export var sight_range: float = 28.0
 @export var sight_fov: float = 130.0     # degrees, the cone in front it can see in
 @export var feel_range: float = 3.5      # this close it notices you whichever way it faces
-@export var hear_shot: float = 70.0      # how far an unsuppressed gunshot carries
-@export var hear_suppressed: float = 9.0
 @export var alert_radius: float = 9.0    # a zombie that spots prey stirs up the others this close
-@export var lose_time: float = 9.0       # searches this long without seeing anyone, then gives up
+@export var search_look: float = 2.5     # gets to the last known spot, looks around this long, then gives up
+@export var search_travel: float = 25.0  # but never walks to a spot for longer than this
+@export var noise_memory: float = 4.0    # a louder noise heard in this many seconds beats a quieter new one
 @export var wander_radius: float = 6.0
 @export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
 @export var wander_pace: float = 0.55    # share of its speed when just strolling
@@ -64,3 +64,23 @@ extends "res://core/character_stats.gd"
 @export var crowd_push: float = 0.9      # speed (m/s) a crowded zombie is steered away from neighbours when it is not solid
 @export var shadow_max: int = 12         # at most this many (nearest) zombies cast a shadow
 @export var shadow_range: float = 20.0   # only zombies this close cast a shadow
+# Genes (brain step 2). Each zombie rolls its genes at spawn from the horde's population record (mean and spread per
+# gene; the whole population can drift later), always inside gene_caps. Genes scale the numbers above, never replace them.
+@export var gene_caps: Dictionary = {"speed": Vector2(0.7, 1.6), "size": Vector2(0.8, 1.5), "strength": Vector2(0.6, 2.0),
+	"sight": Vector2(0.6, 1.6), "hearing": Vector2(0.6, 1.6), "night": Vector2(0.5, 1.6)}
+@export var gene_spread: float = 0.12              # standard deviation around the population mean
+@export var mutant_chance: float = 0.005           # about 1 in 200
+@export var mutant_max_alive: int = 3
+# Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
+@export var mutants: Dictionary = {
+	"brute": {"speed": 0.8, "size": 1.45, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"sprinter": {"speed": 1.6, "size": 0.95, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
+	"climber": {"speed": 1.1, "size": 0.9, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
+	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
+# Light and night (brain step 3). Sight range is multiplied by sight_day by day and by sight_night * the zombie's night gene in the
+# dark (a lit target is seen as if it were lighter: up to lit_sight). Lights that make noise lure idle zombies at night.
+@export var sight_day: float = 1.0
+@export var sight_night: float = 0.4
+@export var lit_sight: float = 1.0               # sight multiplier for a fully lit target, whatever the darkness
+@export var light_lure_chance: float = 0.15      # per horde tick, per lure light that has been noisy lately, at full darkness
+@export var light_lure_radius: float = 30.0

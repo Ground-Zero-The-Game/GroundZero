@@ -10,6 +10,17 @@ var tick: float = 0.2
 var _t: float = 0.0
 var _alerts: Array = []                # queued [pos: Vector3, radius: float]
 var _wired: Object = null              # the weapon whose shots we listen for
+var _table: Resource
+var _noise_n: int = 0
+var _noise_t: float = 0.0
+var noises_per_s: float = 0.0          # for the F3 overlay
+var population := {"speed": 1.0, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0}   # the mean of each gene (can drift later)
+var mutants_alive: int = 0
+# Light and night. darkness is 0 (day) .. 1 (night): the level's darkness() if it has one, else set_darkness().
+var _dark: float = 0.0
+var _lights := {}                      # id -> {"pos": Vector3, "radius": m, "strength": 0..1, "lure": bool, "node": Node3D or null}
+var _light_id: int = 0
+var _recent: Array = []                # recent noises: [pos, time]
 var stat_n: int = 0
 var stat_ms: float = 0.0               # cost of the last tick, for F3
 
@@ -21,6 +32,55 @@ static func of(host: Node) -> Node:
 
 func _init() -> void: add_to_group("horde")
 
+# Genes for a new zombie: each gene is a bell curve around the population mean, kept inside the caps; now and then
+# a mutant (a fixed gene set, capped number alive). `force` makes a given mutant kind (tests). Returns a Dictionary.
+func roll_genes(st: Resource, force: String = "") -> Dictionary:
+	var caps := st.get("gene_caps") as Dictionary
+	var g := {}
+	for k: String in caps:
+		var c := caps[k] as Vector2
+		g[k] = clampf(randfn(population.get(k, 1.0) as float, st.get("gene_spread") as float), c.x, c.y)
+	g["mutant"] = &""
+	var kinds := (st.get("mutants") as Dictionary).keys()
+	var mut := force
+	if mut == "" and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
+		mut = kinds[randi() % kinds.size()]
+	if mut != "":
+		var m := (st.get("mutants") as Dictionary)[mut] as Dictionary
+		for k: String in caps:
+			var c := caps[k] as Vector2
+			g[k] = clampf(m[k] as float, c.x, c.y)
+		g["mutant"] = StringName(mut); g["tint"] = m["tint"]; g["runner"] = m["runner"]
+		mutants_alive += 1
+	return g
+
+func set_darkness(v: float) -> void: _dark = clampf(v, 0.0, 1.0)
+func darkness() -> float:
+	var lv: Variant = get_parent().get("level")
+	if lv != null and (lv as Object).has_method("darkness"): return clampf((lv as Object).call("darkness") as float, 0.0, 1.0)
+	return _dark
+
+# Base lights, fires and flashlights register here (no raycasts): lit places are seen from further at night.
+# `follow` is an optional node the light rides on (a flashlight on the player). Returns an id for remove_light.
+func add_light(pos: Vector3, radius: float, strength: float = 1.0, lure: bool = false, follow: Node3D = null) -> int:
+	_light_id += 1
+	_lights[_light_id] = {"pos": pos, "radius": radius, "strength": strength, "lure": lure, "node": follow}
+	return _light_id
+func remove_light(id: int) -> void: _lights.erase(id)
+func light_count() -> int: return _lights.size()
+
+# How lit a point is: 0 (dark) .. 1 (fully lit).
+func light_at(p: Vector3) -> float:
+	var best := 0.0
+	for id: int in _lights:
+		var l := _lights[id] as Dictionary
+		var node: Variant = l["node"]
+		var lp := (node as Node3D).global_position if (node != null and is_instance_valid(node)) else (l["pos"] as Vector3)
+		var d := lp.distance_to(p)
+		var r := l["radius"] as float
+		if d < r: best = maxf(best, (l["strength"] as float) * (1.0 - d / r))
+	return best
+
 # A noise or a sighting at `at` that carries `radius` metres. Near-duplicates in the same tick are merged.
 func alert(at: Vector3, radius: float) -> void:
 	for a: Array in _alerts:
@@ -28,11 +88,21 @@ func alert(at: Vector3, radius: float) -> void:
 	_alerts.append([at, radius])
 
 func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
-	var st := load("res://enemies/zombie.tres") as Resource                # the shared zombie numbers
-	var quiet := _wired != null and (_wired.get("suppressed") as bool)
-	alert(from, st.get("hear_suppressed") if quiet else st.get("hear_shot"))
+	noise("shot_suppressed" if (_wired != null and (_wired.get("suppressed") as bool)) else "shot", from)
+
+# The one way sound reaches zombies: a noise `id` (see sound_table.tres) at `pos`. Merged with others in the same tick.
+func noise(id: String, pos: Vector3) -> void:
+	if _table == null: _table = load("res://enemies/sound_table.tres") as Resource
+	var l := _table.call("loudness", id) as float
+	if l <= 0.0: return
+	_noise_n += 1
+	_recent.append([pos, Time.get_ticks_msec() * 0.001])
+	if _recent.size() > 24: _recent.pop_front()
+	alert(pos, l)
 
 func _process(dt: float) -> void:
+	_noise_t += dt
+	if _noise_t >= 1.0: noises_per_s = _noise_n / _noise_t; _noise_n = 0; _noise_t = 0.0
 	_t -= dt
 	if _t > 0.0: return
 	_t = tick
@@ -56,6 +126,9 @@ func _run() -> void:
 		elif not (z.get("dead") as bool): live.append(z as Node3D)
 		i -= 1
 	stat_n = live.size()
+	var mc := 0
+	for z: Node3D in live: if (z.get("genes") as Dictionary).get("mutant", &"") != &"": mc += 1
+	mutants_alive = mc
 	var pp := pl.global_position
 	var cam := get_viewport().get_camera_3d()
 	var keyed: Array = []                                                 # [distance squared, zombie], nearest first after the sort
@@ -85,6 +158,16 @@ func _run() -> void:
 					var d2 := d.length_squared()
 					if d2 < PUSH_R * PUSH_R: push += d / maxf(d2, 0.04)
 		z.set("crowd_push", push.limit_length(1.5))
+	var d := darkness()                                                   # lit and noisy places lure zombies at night
+	if d > 0.3 and not _lights.is_empty() and not live.is_empty():
+		var st := load("res://enemies/zombie.tres") as Resource
+		var now := Time.get_ticks_msec() * 0.001
+		for id: int in _lights:
+			var l := _lights[id] as Dictionary
+			if not (l["lure"] as bool): continue
+			var noisy := false
+			for r: Array in _recent: if now - (r[1] as float) < 20.0 and (r[0] as Vector3).distance_to(l["pos"] as Vector3) < 15.0: noisy = true
+			if noisy and randf() < (st.get("light_lure_chance") as float) * d: alert(l["pos"] as Vector3, st.get("light_lure_radius") as float)
 	if not _alerts.is_empty():                                            # alerts: one pass over the zombies for all queued
 		for z: Node3D in live:
 			for a: Array in _alerts: z.call("hear", a[0], a[1])

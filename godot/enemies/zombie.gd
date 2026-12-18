@@ -31,13 +31,18 @@ var crawling: bool = false             # a leg is gone: lies down and drags itse
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
 var _neck: int = -1
 var speed: float = 1.0
+var genes: Dictionary = {}              # rolled at spawn by the horde (speed, size, strength, sight, hearing, night, mutant)
 var tgt: Node3D = null
 var state: StringName = &"idle"        # idle, wander, search (going to look), chase, attack
 var runner: bool = false               # rare: sprints when it chases
 var goal: Vector3 = Vector3.ZERO        # where it is walking to (wander spot, a noise, where prey was last seen)
 var _think: float = 0.0
 var _timer: float = 0.0                # idle: time left standing; wander: time left to get there
-var _lost: float = 0.0                 # search: seconds without seeing anyone
+var _lost: float = 0.0                 # search: seconds spent looking around at the spot
+var _travel: float = 0.0               # search: seconds spent walking to the spot
+var last_known: Vector3 = Vector3.ZERO   # where prey was last seen or a noise last heard (zero = none)
+var last_known_age: float = 1e9        # seconds since
+var _heard_loud: float = 0.0           # loudness (m) of the noise it is going to; a quieter one heard soon after is ignored
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
 var _stagger: float = 0.0
@@ -45,10 +50,11 @@ var _sway: float = 0.0
 
 func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
-	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
+	genes = Horde.of(m).roll_genes(s)
+	speed = randf_range(s.walk_speed, s.run_speed) * (genes["speed"] as float); runner = randf() < s.runner_chance or (genes.get("runner", false) as bool)
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
-	_make_hitbody(); _setup_lod(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
+	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
@@ -81,6 +87,15 @@ func _setup_lod() -> void:
 			if (n as MeshInstance3D).visible: _meshes.append(n)
 			else: n.queue_free()
 	_acc = randf() * 0.05; _ptick = randi() % 3
+
+# Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
+func _apply_genes() -> void:
+	var sz := genes["size"] as float
+	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
+	if (genes["mutant"] as StringName) != &"":
+		var mat := StandardMaterial3D.new(); mat.albedo_color = genes["tint"] as Color
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for mi in _meshes: mi.material_overlay = mat
 
 # Sounds (data in zombie_sounds.tres): far zombies stay silent, and a global voice cap keeps a crowd cheap.
 var _voice_t: float = 0.0
@@ -306,7 +321,11 @@ func die() -> void:
 func _can_see(t: Node3D) -> bool:
 	var d := t.global_position - global_position
 	var dist := d.length()
-	if dist > stats.sight_range: return false
+	var horde := Horde.of(main)
+	var dk := horde.darkness() as float
+	var mult := lerpf(stats.sight_day, stats.sight_night * (genes["night"] as float), dk)    # the dark cuts sight; the night gene copes better
+	if dk > 0.0: mult = maxf(mult, lerpf(mult, stats.lit_sight, horde.light_at(t.global_position) as float))   # a lit target is seen from further
+	if dist > stats.sight_range * (genes["sight"] as float) * mult: return false
 	d.y = 0.0
 	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false
 	var eye := global_position + Vector3(0, 0.4 if crawling else 1.6, 0)
@@ -317,21 +336,24 @@ func _can_see(t: Node3D) -> bool:
 func hear(at: Vector3, radius: float) -> void:
 	if dead or state == &"chase" or state == &"attack": return
 	var dist := global_position.distance_to(at)
-	if dist > radius: return
+	if dist > radius * (genes["hearing"] as float): return
+	if last_known_age < stats.noise_memory and radius < _heard_loud: return    # keeps the loudest of the last few seconds
+	_heard_loud = radius
 	goal = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * minf(dist * 0.12, 5.0)    # far noises are placed roughly
-	state = &"search"; _lost = 0.0
+	last_known = goal; last_known_age = 0.0
+	state = &"search"; _lost = 0.0; _travel = 0.0
 
 func _look_around() -> void:
 	var cand := main.call("nearest_target", global_position) as Node3D
 	if cand == null: tgt = null; return
 	if _can_see(cand):
-		tgt = cand; goal = cand.global_position; _lost = 0.0
+		tgt = cand; goal = cand.global_position; last_known = goal; last_known_age = 0.0; _heard_loud = 0.0; _lost = 0.0
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
 			say("runner" if runner else "moan")
 			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
-		state = &"search"; _lost = 0.0                                     # lost sight: go to where it last saw them
+		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 
 func _wander() -> void:
 	var a := randf() * TAU
@@ -352,6 +374,7 @@ func _physics_process(dt: float) -> void:
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	_sway += dt
+	last_known_age += dt
 	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
 	var hunting := state == &"chase" or state == &"attack"
 	_voice_t -= dt                                                        # groans now and then; more often while hunting
@@ -413,8 +436,12 @@ func _physics_process(dt: float) -> void:
 				_timer -= dt; pace = top * stats.wander_pace
 				if dist < 0.5 or _timer <= 0.0 or (is_on_wall() and _timer < 7.0): _rest()
 			&"search":
-				_lost += dt; pace = top * 0.85 if dist > 0.8 else 0.0
-				if _lost > stats.lose_time: _rest()
+				if dist > 0.8:                                                  # walking to the spot
+					_travel += dt; pace = top * 0.85
+					if _travel > stats.search_travel: _rest()
+				else:                                                           # there: look around for a few seconds, then give up
+					_lost += dt; rotation.y += sin(_lost * 2.2) * dt * 1.6
+					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
 				if dist <= reach:
@@ -424,7 +451,7 @@ func _physics_process(dt: float) -> void:
 				_wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
-					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage)        # stepping back in time dodges it
+					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float))        # stepping back in time dodges it
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
 		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:

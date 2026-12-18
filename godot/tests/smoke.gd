@@ -58,6 +58,21 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
 	var heard := (z.get("state") as StringName) == &"search"
 	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
+	# Noise table: a door slam heard 8 m away sends a zombie to the spot (and sets its last known spot), not 40 m away.
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", p.get_parent()) as Node
+	z.set("state", &"idle"); z.set("_heard_loud", 0.0); z.set("last_known_age", 1e9); z.global_position = p.global_position + Vector3(8.0, 0.5, 0.0)
+	z.look_at(z.global_position + Vector3(1, 0, 0), Vector3.UP)                  # facing away from the player
+	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0))             # a slam 6 m to its side: it goes there and does not see the player
+	await _wait(0.6)
+	if not ((z.get("state") as StringName) in [&"search", &"chase"]) or (z.get("last_known") as Vector3) == Vector3.ZERO: fails.append("a door slam 8 m away did not send the zombie to the spot (state %s, last_known %s, dead %s, dist %.1f)" % [z.get("state"), z.get("last_known"), z.get("dead"), z.global_position.distance_to(p.global_position)])
+	z.set("state", &"idle"); z.set("last_known", Vector3.ZERO); z.set("last_known_age", 1e9); z.set("_heard_loud", 0.0); z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0)
+	H.call("noise", "door", p.global_position)
+	await _wait(0.6)
+	if (z.get("state") as StringName) == &"search": fails.append("a door slam 40 m away was heard")
+	# at the spot it looks around for search_look seconds, then gives up
+	z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)
+	await _wait(3.5)
+	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up")
 
 # Zombie posture: the head is carried well in front of the hips (hunched), unlike the upright human clips.
 var _zsk: Skeleton3D
@@ -71,6 +86,54 @@ func _posture(z: Node3D) -> void:
 	await _wait(0.2)
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+
+# Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
+func _night(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	z.set("hp", 1e6); z.set("state", &"idle")
+	var pos := p.global_position
+	z.global_position = pos + Vector3(18.0, 0.3, 0.0)
+	z.look_at(pos, Vector3.UP)                                                    # faces the player, 18 m away, nothing in between
+	var gene := z.get("genes") as Dictionary
+	gene["night"] = 1.0; gene["sight"] = 1.0
+	H.call("set_darkness", 1.0)
+	var unlit := z.call("_can_see", p) as bool
+	var id := H.call("add_light", pos, 6.0, 1.0, false, p) as int
+	var lit := z.call("_can_see", p) as bool
+	H.call("remove_light", id)
+	H.call("set_darkness", 0.0)
+	var day := z.call("_can_see", p) as bool
+	H.call("set_darkness", 0.0)
+	if unlit: fails.append("at night an unlit target 18 m away was seen")
+	if not lit: fails.append("at night a lit target 18 m away was not seen")
+	if not day: fails.append("by day a target 18 m away was not seen")
+	z.global_position = pos + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
+
+# Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
+func _genes(m: Node) -> void:
+	var st := load("res://enemies/zombie.tres") as Resource
+	var caps := st.get("gene_caps") as Dictionary
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	for i in 300:
+		var g := H.call("roll_genes", st) as Dictionary
+		for k: String in caps:
+			var c := caps[k] as Vector2
+			if (g[k] as float) < c.x - 0.0001 or (g[k] as float) > c.y + 0.0001: fails.append("gene %s = %.2f outside its caps" % [k, g[k]]); return
+	for kind: String in (st.get("mutants") as Dictionary):
+		var g := H.call("roll_genes", st, kind) as Dictionary
+		for k: String in caps:
+			var c := caps[k] as Vector2
+			if (g[k] as float) < c.x - 0.0001 or (g[k] as float) > c.y + 0.0001: fails.append("mutant %s gene %s outside its caps" % [kind, k])
+		if g["mutant"] != StringName(kind): fails.append("mutant %s not made" % kind)
+	H.set("mutants_alive", st.get("mutant_max_alive"))
+	for i in 400:
+		if (H.call("roll_genes", st) as Dictionary)["mutant"] != &"": fails.append("a mutant rolled beyond the cap"); return
+	H.set("mutants_alive", 0)
+	for z: Node3D in (m.get("zombies") as Array):
+		if is_instance_valid(z) and (z.get("genes") as Dictionary).is_empty(): fails.append("a spawned zombie has no genes"); return
 
 # Zombie voices: every key in the table has sounds that load; a voice plays near the listener but not 200 m away;
 # a flood of 60 sounds never plays more than the voice cap at once.
@@ -215,7 +278,13 @@ func _init() -> void:
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
 	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
-	# 12 deg, not 4: a zombie walking through the crosshair line makes the aim point jump and the barrel lags it for ~50 ms
+	for retry in 3:                                   # a zombie crossing the crosshair line makes the aim point jump for a moment: look again
+		if aim_off <= 12.0: break
+		await _wait(0.4); p.set("_hot", 2.5)
+		gun_fwd = -w.global_basis.z
+		to_aim = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
+		aim_off = rad_to_deg(gun_fwd.angle_to(to_aim))
+	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
 	p.set("pitch", 0.0)
 	var ammo0 := w.get("ammo") as int
@@ -431,6 +500,8 @@ func _init() -> void:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
 	await _voices(m, p)
+	_genes(m)
+	await _night(m, p)
 	await _perf(m)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
