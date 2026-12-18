@@ -52,7 +52,15 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	(hit.collider as Object).call("hit", dmg, false)
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
 	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
-	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot")
+	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot"); return
+	# Reactions: a broken arm stops reaching, a broken leg drops the zombie to a crawl (it stays alive).
+	b.set("hp", 1000.0)
+	var arms_b := b.get("arms") as Object
+	for i in 6: b.call("hit_zone", &"arm_r", 1.0)
+	if arms_b.get("right_target") != null: fails.append("a shot-up arm still reaches")
+	if arms_b.get("left_target") == null: fails.append("the unhurt arm stopped reaching")
+	for i in 6: b.call("hit_zone", &"leg_l", 1.0)
+	if not (b.get("crawling") as bool) or (b.get("dead") as bool): fails.append("a shot-up leg did not drop the zombie to a crawl")
 
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
