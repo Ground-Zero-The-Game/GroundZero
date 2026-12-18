@@ -1,0 +1,11 @@
+[gd_resource type="Resource" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://weapons/loadout.gd" id="1"]
+[ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="5"]
+[ext_resource type="Resource" path="res://weapons/rifle.tres" id="2"]
+[ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
+[ext_resource type="Resource" path="res://weapons/shotgun.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+guns = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4")])
