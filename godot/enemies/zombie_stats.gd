@@ -77,3 +77,10 @@ extends "res://core/character_stats.gd"
 	"sprinter": {"speed": 1.6, "size": 0.95, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
 	"climber": {"speed": 1.1, "size": 0.9, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
 	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
+# Light and night (brain step 3). Sight range is multiplied by sight_day by day and by sight_night * the zombie's night gene in the
+# dark (a lit target is seen as if it were lighter: up to lit_sight). Lights that make noise lure idle zombies at night.
+@export var sight_day: float = 1.0
+@export var sight_night: float = 0.4
+@export var lit_sight: float = 1.0               # sight multiplier for a fully lit target, whatever the darkness
+@export var light_lure_chance: float = 0.15      # per horde tick, per lure light that has been noisy lately, at full darkness
+@export var light_lure_radius: float = 30.0

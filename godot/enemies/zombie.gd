@@ -321,7 +321,11 @@ func die() -> void:
 func _can_see(t: Node3D) -> bool:
 	var d := t.global_position - global_position
 	var dist := d.length()
-	if dist > stats.sight_range * (genes["sight"] as float): return false
+	var horde := Horde.of(main)
+	var dk := horde.darkness() as float
+	var mult := lerpf(stats.sight_day, stats.sight_night * (genes["night"] as float), dk)    # the dark cuts sight; the night gene copes better
+	if dk > 0.0: mult = maxf(mult, lerpf(mult, stats.lit_sight, horde.light_at(t.global_position) as float))   # a lit target is seen from further
+	if dist > stats.sight_range * (genes["sight"] as float) * mult: return false
 	d.y = 0.0
 	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false
 	var eye := global_position + Vector3(0, 0.4 if crawling else 1.6, 0)

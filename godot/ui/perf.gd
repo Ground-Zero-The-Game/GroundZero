@@ -34,10 +34,10 @@ func _process(dt: float) -> void:
 	var horde := get_tree().get_first_node_in_group("horde")
 	var noises := (horde.get("noises_per_s") as float) if horde else 0.0
 	var hms := (horde.get("stat_ms") as float) if horde else 0.0
-	label.text = "FPS %d   frame %.1f ms\nzombies %d alive (tiers %d/%d/%d/%d)\nprocess (scripts, animation) %.1f ms\nphysics %.1f ms   navigation %.1f ms\nrender: cpu %.1f ms  gpu %.1f ms\ndraw calls %d   triangles %dk\nnoises/s %.1f   horde tick %.2f ms" % [
+	label.text = "FPS %d   frame %.1f ms\nzombies %d alive (tiers %d/%d/%d/%d)\nprocess (scripts, animation) %.1f ms\nphysics %.1f ms   navigation %.1f ms\nrender: cpu %.1f ms  gpu %.1f ms\ndraw calls %d   triangles %dk\nnoises/s %.1f   horde tick %.2f ms   darkness %.1f   lights %d" % [
 		Engine.get_frames_per_second(), _acc * 1000.0 * f, alive, tier[0], tier[1], tier[2], tier[3],
 		(_sum["proc"] as float) * f * 1000.0, (_sum["phys"] as float) * f * 1000.0, (_sum["nav"] as float) * f * 1000.0,
-		(_sum["cpu"] as float) * f, (_sum["gpu"] as float) * f, int((_sum["calls"] as float) * f), int((_sum["tris"] as float) * f / 1000.0), noises, hms]
+		(_sum["cpu"] as float) * f, (_sum["gpu"] as float) * f, int((_sum["calls"] as float) * f), int((_sum["tris"] as float) * f / 1000.0), noises, hms, (horde.call("darkness") as float) if horde else 0.0, (horde.call("light_count") as int) if horde else 0]
 	_acc = 0.0; _n = 0; _sum.clear()
 
 func _read(k: String) -> float:

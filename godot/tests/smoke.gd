@@ -87,6 +87,31 @@ func _posture(z: Node3D) -> void:
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
+# Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
+func _night(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	z.set("hp", 1e6); z.set("state", &"idle")
+	var pos := p.global_position
+	z.global_position = pos + Vector3(18.0, 0.3, 0.0)
+	z.look_at(pos, Vector3.UP)                                                    # faces the player, 18 m away, nothing in between
+	var gene := z.get("genes") as Dictionary
+	gene["night"] = 1.0; gene["sight"] = 1.0
+	H.call("set_darkness", 1.0)
+	var unlit := z.call("_can_see", p) as bool
+	var id := H.call("add_light", pos, 6.0, 1.0, false, p) as int
+	var lit := z.call("_can_see", p) as bool
+	H.call("remove_light", id)
+	H.call("set_darkness", 0.0)
+	var day := z.call("_can_see", p) as bool
+	H.call("set_darkness", 0.0)
+	if unlit: fails.append("at night an unlit target 18 m away was seen")
+	if not lit: fails.append("at night a lit target 18 m away was not seen")
+	if not day: fails.append("by day a target 18 m away was not seen")
+	z.global_position = pos + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -467,6 +492,7 @@ func _init() -> void:
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
 	await _voices(m, p)
 	_genes(m)
+	await _night(m, p)
 	await _perf(m)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
