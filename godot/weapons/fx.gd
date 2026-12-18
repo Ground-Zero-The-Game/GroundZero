@@ -343,6 +343,7 @@ func _aim(b: Bit) -> void:
 func hit_feedback(kill: bool, head: bool) -> void:
 	if _hit_snd.is_empty(): _hit_snd = [_make_ping([2400.0, 3600.0], 0.07), _make_ping([900.0, 1500.0, 2200.0], 0.22), _make_ping([600.0, 1100.0, 1800.0, 2900.0], 0.3)]
 	play(_hit_snd[(2 if head else 1) if kill else 0], -9.0 if not kill else -5.0, randf_range(0.95, 1.08))
+	plays -= 1          # the tick is not a gun sound layer (the smoke test counts layers per shot)
 	if kill and head and _quality() > 0 and Engine.time_scale == 1.0:
 		Engine.time_scale = 0.12
 		get_tree().create_timer(0.05, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
