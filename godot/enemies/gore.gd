@@ -21,6 +21,7 @@ class Bit:
 	var age: float = 0.0
 	var floor_y: float
 	var lie: bool = false        # a limb: lies flat once it lands
+	var kind: String = ""        # which gib (decides how it lies)
 	var rest: bool = false
 	var size: float = 1.0
 
@@ -66,8 +67,37 @@ func chunks(pos: Vector3, dir: Vector3, n: int, speed: float, size: float, floor
 		var v := dir * speed * randf_range(0.4, 1.0) + Vector3(randf_range(-1, 1), randf_range(0.3, 1.6), randf_range(-1, 1)) * speed * 0.45
 		_add(_chunks[randi() % _chunks.size()], _blood, pos, v, life * randf_range(0.7, 1.3), size * randf_range(0.6, 1.3), floor_y)
 
-# A severed piece (placeholder: a skin-coloured capsule of the limb's size) that tumbles away and lies where it lands.
-func limb(pos: Vector3, vel: Vector3, length: float, radius: float, floor_y: float) -> void:
+# Severed pieces use the City Zombies gib meshes (SM_Gib_*: forearm with hand, calf with foot, head), loaded once and
+# shared; if the pack is missing they fall back to a plain capsule so a cut limb always shows something.
+const GIB_DIR := "res://CityZombies/FBX/"
+const GIBS := {"arm": ["SM_Gib_LowerArm_01"], "leg": ["SM_Gib_LowerLeg_01"], "head": ["SM_Gib_Head_Male_01", "SM_Gib_Head_Female_01"]}
+var _gib_mesh := {}                    # name -> Mesh or null (not found)
+var _gib_mat: StandardMaterial3D
+
+func _gib(kind: String) -> Mesh:
+	var names := GIBS.get(kind, []) as Array
+	if names.is_empty(): return null
+	var n := names[randi() % names.size()] as String
+	if not _gib_mesh.has(n):
+		var m: Mesh = null
+		var path := GIB_DIR + n + ".fbx"
+		if ResourceLoader.exists(path):
+			var src := (load(path) as PackedScene).instantiate()
+			var found := src.find_children("*", "MeshInstance3D", true, false)
+			if not found.is_empty(): m = (found[0] as MeshInstance3D).mesh
+			src.free()
+		_gib_mesh[n] = m
+	return _gib_mesh[n] as Mesh
+
+# A severed piece that tumbles away and lies where it lands. kind: "arm", "leg" or "head"; scale follows the zombie's size gene.
+func limb(pos: Vector3, vel: Vector3, length: float, radius: float, floor_y: float, kind: String = "", size: float = 1.0) -> void:
+	var g := _gib(kind)
+	if g != null:
+		if _gib_mat == null: _gib_mat = (load("res://enemies/city_zombie.gd") as GDScript).call("_material", "PolygonZombie_Texture_01_A.png") as StandardMaterial3D
+		var b := _add(g, _gib_mat, pos, vel, 30.0, size, floor_y)
+		b.lie = true; b.kind = kind
+		b.floor_y = floor_y + (0.05 if kind == "leg" else (0.08 if kind == "arm" else 0.13)) * size       # lies on its side: its half-thickness above the ground
+		return
 	var m := CapsuleMesh.new(); m.radius = radius; m.height = length; m.radial_segments = 6; m.rings = 2
 	var b := _add(m, _skin, pos, vel, 25.0, 1.0, floor_y)
 	b.lie = true; b.floor_y = floor_y + radius
@@ -108,6 +138,10 @@ func _process(dt: float) -> void:
 			b.node.rotation += b.spin * dt
 			if b.node.position.y <= b.floor_y and b.vel.y < 0.0:
 				b.node.position.y = b.floor_y; b.rest = true
-				if b.lie: b.node.rotation = Vector3(PI / 2, b.node.rotation.y, 0.0)
+				if b.lie:
+					match b.kind:
+						"leg": b.node.rotation = Vector3(0.0, b.node.rotation.y, PI / 2)      # a long Y mesh lies along the ground
+						"arm", "head": b.node.rotation = Vector3(0.0, b.node.rotation.y, 0.0)
+						_: b.node.rotation = Vector3(PI / 2, b.node.rotation.y, 0.0)
 		if b.life - b.age < 0.5: b.node.scale = Vector3.ONE * b.size * (b.life - b.age) * 2.0
 		i -= 1
