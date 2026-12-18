@@ -675,6 +675,10 @@ func _init() -> void:
 	if not (m.get("player_inv").call("equip", (m.get("player_inv").get("slots") as Array).size() - 1) as bool) or (m.get("player_inv").get("equipment") as Dictionary).get("head", "") != "helmet": fails.append("equip helmet failed")
 	m.get("player_inv").call("unequip", "head")
 	var ui := m.get("inv_ui") as Node; ui.call("open_container", "Test crate", crate); await _wait(0.2); ui.call("close")
+	var por := (load("res://ui/portrait.gd") as GDScript).call("make", p) as TextureRect     # face portrait helper for squad cards
+	m.add_child(por); await _wait(0.3)
+	if por.texture == null: fails.append("portrait has no texture")
+	por.queue_free()
 	var hud := m.get("hud_ui") as Node                         # HUD api: toast, prompt, damage arc must not error
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)
