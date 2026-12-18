@@ -1,6 +1,6 @@
 [gd_resource type="Resource" load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://core/character_stats.gd" id="1"]
+[ext_resource type="Script" path="res://enemies/zombie_stats.gd" id="1"]
 
 [resource]
 script = ExtResource("1")
@@ -8,3 +8,5 @@ max_hp = 3.0
 walk_speed = 0.9
 run_speed = 1.6
 attack_damage = 9.0
+zone_mult = {"head": 4.0, "torso": 1.0, "arm": 0.5, "leg": 0.6}
+zone_parts = [["head", "Head", "", 0.12, Vector3(0, 0.14, 0.03)], ["torso", "Hips", "Spine_02", 0.17, Vector3(0, 0, 0)], ["torso", "Spine_02", "Neck", 0.17, Vector3(0, 0, 0)], ["arm_l", "Shoulder_L", "Elbow_L", 0.07, Vector3(0, 0, 0)], ["arm_l", "Elbow_L", "Hand_L", 0.06, Vector3(0, 0, 0)], ["arm_l", "Hand_L", "Finger_03_L", 0.05, Vector3(0, 0, 0)], ["arm_r", "Shoulder_R", "Elbow_R", 0.07, Vector3(0, 0, 0)], ["arm_r", "Elbow_R", "Hand_R", 0.06, Vector3(0, 0, 0)], ["arm_r", "Hand_R", "Finger_03_R", 0.05, Vector3(0, 0, 0)], ["leg_l", "UpperLeg_L", "LowerLeg_L", 0.1, Vector3(0, 0, 0)], ["leg_l", "LowerLeg_L", "Ankle_L", 0.07, Vector3(0, 0, 0)], ["leg_l", "Ankle_L", "Toes_L", 0.06, Vector3(0, 0, 0)], ["leg_r", "UpperLeg_R", "LowerLeg_R", 0.1, Vector3(0, 0, 0)], ["leg_r", "LowerLeg_R", "Ankle_R", 0.07, Vector3(0, 0, 0)], ["leg_r", "Ankle_R", "Toes_R", 0.06, Vector3(0, 0, 0)]]

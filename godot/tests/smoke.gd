@@ -39,6 +39,21 @@ func _wait(s: float) -> void:
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
+# Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
+# through the head and not through a leg.
+func _zones(a: Node3D, b: Node3D) -> void:
+	var sk := a.get("skeleton") as Skeleton3D
+	var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, 0.08, 0)
+	var q := PhysicsRayQueryParameters3D.create(head + a.global_basis.z * 3.0, head, 2)
+	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head":
+		fails.append("a shot at a zombie's head did not find the head zone"); return
+	var dmg := (a.get("hp") as float) * 0.9
+	(hit.collider as Object).call("hit", dmg, false)
+	if not (a.get("dead") as bool): fails.append("headshot did not kill")
+	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
+	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot")
+
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(m)
@@ -99,6 +114,9 @@ func _init() -> void:
 		var z := zs[0] as Node3D
 		z.call("hit", 100.0, false)
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
+	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
+	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
+	else: fails.append("too few zombies left to test damage zones")
 	await _wait(0.5)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
