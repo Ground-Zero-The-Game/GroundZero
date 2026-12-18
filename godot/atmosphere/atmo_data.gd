@@ -22,3 +22,11 @@ extends Resource
 @export var dead_share: float = 0.14          # share of lamps that never light
 @export var flicker_share: float = 0.16       # share of lamps that flicker
 @export var quality_env: Array[Dictionary] = []   # per preset (Low, Medium, High): volumetric_fog, ssao, ssil, fog_mult
+# Ambient sound (ambient.gd). Stable sound keys -> data.
+# beds: looping, non-positional. {file, db, from, to, fade}: loudest between hours from..to, fading over `fade` hours (from > to wraps midnight; omit from/to = always).
+# oneshots: random far-off sounds in 3D. {files, db, pitch (min,max), dist (min,max metres), every (min,max seconds), from, to}.
+@export var beds: Dictionary = {}
+@export var oneshots: Dictionary = {}
+@export var max_oneshots: int = 3             # global cap on voices playing at once
+@export var duck_db: float = -9.0             # beds drop this much while the player shoots
+@export var duck_seconds: float = 2.5         # how long after a shot the beds stay ducked

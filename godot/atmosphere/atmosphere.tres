@@ -26,3 +26,14 @@ quality_env = Array[Dictionary]([
 {"volumetric_fog": true, "ssao": true, "ssil": true, "fog_mult": 1.0},
 {"volumetric_fog": true, "ssao": true, "ssil": true, "fog_mult": 1.0}
 ])
+beds = {
+"wind": {"file": "res://atmosphere/audio/bed_wind.ogg", "db": -16.0},
+"hum": {"file": "res://atmosphere/audio/bed_hum.ogg", "db": -22.0},
+"birds": {"file": "res://atmosphere/audio/bed_birds.ogg", "db": -14.0, "from": 7.0, "to": 17.5, "fade": 1.5},
+"crickets": {"file": "res://atmosphere/audio/bed_crickets.ogg", "db": -15.0, "from": 20.0, "to": 5.0, "fade": 1.5}
+}
+oneshots = {
+"far_gun": {"files": ["res://atmosphere/audio/gun_1.ogg", "res://atmosphere/audio/gun_2.ogg", "res://atmosphere/audio/gun_3.ogg"], "db": -4.0, "pitch": Vector2(0.85, 1.1), "dist": Vector2(110, 260), "every": Vector2(25, 70)},
+"far_groan": {"files": ["res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-16.ogg", "res://enemies/audio/zombie-17.ogg"], "db": -2.0, "pitch": Vector2(0.75, 0.95), "dist": Vector2(50, 110), "every": Vector2(30, 80)},
+"clang": {"files": ["res://atmosphere/audio/clang_1.ogg", "res://atmosphere/audio/clang_2.ogg", "res://atmosphere/audio/clang_3.ogg", "res://atmosphere/audio/clang_4.ogg"], "db": -6.0, "pitch": Vector2(0.7, 1.0), "dist": Vector2(35, 100), "every": Vector2(35, 100)}
+}

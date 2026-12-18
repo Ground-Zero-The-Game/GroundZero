@@ -5,6 +5,7 @@ extends Node
 # Debug keys: [ and ] scrub the clock back / forward (hold Shift: faster), \ returns to the default golden hour.
 # Env var GZ_TOD=<hour> starts at that hour (for screenshots).
 const Data := preload("res://atmosphere/atmo_data.gd")
+const Ambient := preload("res://atmosphere/ambient.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -32,6 +33,7 @@ var _slider: HSlider
 var _speed_label: Label
 var _syncing: bool = false
 var _fog_mult: float = 1.0
+var ambient: Node
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
@@ -58,6 +60,7 @@ func _ready() -> void:
 	if city != null: _scan_lamps(city)
 	_build_halos()
 	_build_lights()
+	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
 	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
 	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
 	_apply()

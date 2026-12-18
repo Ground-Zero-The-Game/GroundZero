@@ -460,6 +460,14 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		var amb := atmo.get("ambient") as Node
+		if amb == null or AudioServer.get_bus_index("Ambient") < 0: fails.append("no ambient sound node / bus")
+		else:
+			atmo.set("hour", 12.0)
+			if (amb.call("bed_gain", "birds") as float) < 0.9 or (amb.call("bed_gain", "crickets") as float) > 0.1: fails.append("day ambience wrong (birds up, crickets down)")
+			atmo.set("hour", 23.0)
+			if (amb.call("bed_gain", "crickets") as float) < 0.9 or (amb.call("bed_gain", "birds") as float) > 0.1: fails.append("night ambience wrong")
+			amb.call("shot")
 		var env := atmo.get("_env") as Environment
 		if env != null:
 			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
