@@ -162,6 +162,15 @@ func _init() -> void:
 	sk.skeleton_updated.disconnect(_measure_hands)
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
+	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
+	p.set("_hot", 2.5); p.set("pitch", 0.3)
+	await _wait(0.8)
+	p.set("_hot", 2.5)
+	var gun_fwd: Vector3 = -w.global_basis.z
+	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
+	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
+	if aim_off > 4.0: fails.append("barrel is %.1f deg off the crosshair point (hip)" % aim_off)
+	p.set("pitch", 0.0)
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
 	if (w.get("ammo") as int) != ammo0 - 1: fails.append("firing did not use ammo")
