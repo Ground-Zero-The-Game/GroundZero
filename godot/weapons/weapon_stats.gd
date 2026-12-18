@@ -71,6 +71,6 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var carry_pitch_sprint: float = -22.0                          # same while sprinting
 @export var hold_sprint: Vector3 = Vector3(-0.02, -0.4, -0.34)          # sprint carry: gun across the chest
 @export var hold_sprint_rot: Vector3 = Vector3(-0.2, 0.7, 0.0)    # muzzle up and to the left
-@export var hold_fp_hip: Vector3 = Vector3(0.15, -0.3, -0.42)
+@export var hold_fp_hip: Vector3 = Vector3(0.14, -0.2, -0.43)
 @export var hold_fp_hip_rot: Vector3 = Vector3.ZERO     # extra turn on top of the automatic aim convergence
 @export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)

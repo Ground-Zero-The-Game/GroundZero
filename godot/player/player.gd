@@ -210,10 +210,11 @@ func _aim_and_camera(dt: float) -> void:
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
+	arms.anim_elbow = not fp
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	var follow := 0.0 if arms == null else 1.0
-	if fp and aiming: follow = 0.06      # sights stay locked to the crosshair; only a hint of body sway
+	if fp: follow = 0.06 if aiming else 0.12      # first person: the gun moves as one piece; the body's sway is only a hint (the step bob below is the visible motion)
 	mount.rotation = Vector3(lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0) + _sway.x * follow, k), 0.0, lerpf(mount.rotation.z, _sway.z * follow, k))
 	if fp:      # first person has no visible body: fake the rhythm of the steps, scaled by speed, plus breathing
 		var spd := Vector2(velocity.x, velocity.z).length()
@@ -224,7 +225,9 @@ func _aim_and_camera(dt: float) -> void:
 		mount.position += Vector3(sin(_fp_phase) * 0.010 * amt, sin(_fp_phase * 2.0) * 0.014 * amt + sin(t * 1.7) * 0.0015, 0.0)
 		mount.rotation.z += sin(_fp_phase) * 0.012 * amt
 	arms.spine_yaw = lerpf(arms.spine_yaw, -0.12 if sprinting else -0.5, k)
-	if sprinting:      # sprint carry: gun across the chest, both hands still on it
+	if sprinting and fp:      # first person sprint: the hip pose, lowered and angled a little, still in view
+		weapon.hold = ws.hold_fp_hip + Vector3(-0.02, -0.05, 0.04); weapon.hold_rot = ws.hold_fp_hip_rot + Vector3(0.12, 0.3, 0.0)
+	elif sprinting:      # sprint carry: gun across the chest, both hands still on it
 		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
 	elif low_ready:    # low-ready: muzzle down, both hands on the gun, nothing aimed
 		weapon.hold = ws.hold_low; weapon.hold_rot = ws.hold_low_rot
