@@ -29,6 +29,10 @@ func _measure_hands() -> void:
 	_hand_err = worst
 
 
+var _shots: int = 0
+func _count_shot(_a: Vector3, _b: Vector3, _h: Dictionary) -> void:
+	_shots += 1
+
 func _key(code: Key, down: bool) -> void:
 	var e := InputEventKey.new(); e.keycode = code; e.physical_keycode = code; e.pressed = down
 	Input.parse_input_event(e); Input.flush_buffered_events()
@@ -173,6 +177,35 @@ func _init() -> void:
 	if (fx.get("plays") as int) - plays0 != 2: fails.append("suppressed shot played %d layers (want 2)" % ((fx.get("plays") as int) - plays0))
 	w.call("set_suppressed", false); await _wait(0.1)
 	if (w.get("suppressed") as bool) or not is_equal_approx(mz.position.z, mz0) or w.get_child_count() != parts0: fails.append("suppressor did not come off cleanly")
+	# other guns: switching (number keys call switch_to), hands follow, each gun behaves by its own data and keeps its magazine
+	var rifle_ammo := w.get("ammo") as int
+	_shots = 0; w.connect("fired", _count_shot)
+	w.call("switch_to", 1)
+	await _wait(0.8)
+	var st := w.get("stats") as Resource
+	if st.get("display_name") != "Pistol": fails.append("key 2 did not switch to the pistol (%s)" % st.get("display_name"))
+	_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.3); sk.skeleton_updated.disconnect(_measure_hands)
+	if _hand_err > 0.08: fails.append("hands are %.2f m off the pistol" % _hand_err)
+	ammo0 = w.get("ammo") as int
+	p.call("fire"); await physics_frame; p.call("fire"); await physics_frame; p.call("fire")
+	if (w.get("ammo") as int) != ammo0 - 1: fails.append("pistol is not semi-automatic (held trigger used %d rounds)" % (ammo0 - (w.get("ammo") as int)))
+	w.call("switch_to", 2)
+	await _wait(0.8)
+	st = w.get("stats") as Resource
+	if st.get("display_name") != "Shotgun": fails.append("key 3 did not switch to the shotgun")
+	_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.3); sk.skeleton_updated.disconnect(_measure_hands)
+	if _hand_err > 0.08: fails.append("hands are %.2f m off the shotgun" % _hand_err)
+	_shots = 0; p.call("fire")
+	if _shots != (st.get("pellets") as int): fails.append("shotgun fired %d pellets (want %d)" % [_shots, st.get("pellets")])
+	await _wait(1.1); p.call("fire"); await _wait(1.1)
+	w.call("reload"); await _wait((st.get("reload_time") as float) + 0.15)
+	if (w.get("ammo") as int) != (st.get("mag_size") as int) - 1: fails.append("shotgun does not load one shell at a time")
+	p.call("fire"); await _wait(0.1)
+	if w.call("is_reloading") as bool: fails.append("firing did not interrupt the shotgun reload")
+	w.call("switch_to", 0)
+	await _wait(0.8)
+	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
+	w.disconnect("fired", _count_shot)
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:

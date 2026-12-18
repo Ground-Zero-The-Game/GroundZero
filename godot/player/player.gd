@@ -61,6 +61,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if k == KEY_V: fp = not fp
 		elif k == KEY_R: weapon.reload()
 		elif k == KEY_T: weapon.set_suppressed(not weapon.suppressed)
+		elif k >= KEY_1 and k <= KEY_9: weapon.switch_to(k - KEY_1)   # the guns are weapons/loadout.tres
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 

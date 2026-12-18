@@ -2,7 +2,15 @@ extends Resource
 const SoundLayer := preload("res://weapons/sound_layer.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
+@export var display_name: String = "Rifle"
 @export var art_key: String = "gun.rifle"
+@export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
+@export var automatic: bool = true          # false: one shot per trigger pull
+@export var pellets: int = 1                # projectiles per shot (a shotgun fires several)
+@export var spread: float = 0.0             # degrees: how far each projectile can stray from the aim
+@export var reload_per_round: bool = false  # loads one round per reload_time, and firing interrupts it (pump shotgun)
+@export var casing_scale: float = 0.75
+@export var casing_color: Color = Color(0.75, 0.6, 0.25)
 @export var damage: float = 1.0
 @export var fire_interval: float = 0.11
 @export var max_range: float = 150.0

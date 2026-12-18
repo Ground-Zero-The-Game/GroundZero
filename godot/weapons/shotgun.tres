@@ -1,0 +1,112 @@
+[gd_resource type="Resource" load_steps=16 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
+[ext_resource type="Script" path="res://weapons/sound_layer.gd" id="2"]
+[ext_resource type="Resource" path="res://weapons/suppressor.tres" id="3"]
+[ext_resource type="AudioStream" path="res://weapons/audio/dry_click.wav" id="a_dry_click"]
+[ext_resource type="AudioStream" path="res://weapons/audio/shotgun_body.wav" id="a_shotgun_body"]
+[ext_resource type="AudioStream" path="res://weapons/audio/shotgun_pump.wav" id="a_shotgun_pump"]
+[ext_resource type="AudioStream" path="res://weapons/audio/shotgun_shell_load.wav" id="a_shotgun_shell_load"]
+[ext_resource type="AudioStream" path="res://weapons/audio/shotgun_tail.wav" id="a_shotgun_tail"]
+[ext_resource type="AudioStream" path="res://weapons/audio/shotgun_thump.wav" id="a_shotgun_thump"]
+
+[sub_resource type="Resource" id="body"]
+script = ExtResource("2")
+stream = ExtResource("a_shotgun_body")
+volume_db = -6.0
+pitch = 0.78
+pitch_var = 0.04
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="thump"]
+script = ExtResource("2")
+stream = ExtResource("a_shotgun_thump")
+volume_db = -5.0
+pitch = 0.9
+pitch_var = 0.06
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="tail"]
+script = ExtResource("2")
+stream = ExtResource("a_shotgun_tail")
+volume_db = -9.0
+pitch = 0.85
+pitch_var = 0.03
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="pump"]
+script = ExtResource("2")
+stream = ExtResource("a_shotgun_pump")
+volume_db = -9.0
+pitch = 1.0
+pitch_var = 0.04
+delay = 0.3
+far = false
+
+[sub_resource type="Resource" id="dry"]
+script = ExtResource("2")
+stream = ExtResource("a_dry_click")
+volume_db = -8.0
+pitch = 0.9
+pitch_var = 0.05
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="load"]
+script = ExtResource("2")
+stream = ExtResource("a_shotgun_shell_load")
+volume_db = -6.0
+pitch = 1.0
+pitch_var = 0.06
+delay = 0
+far = false
+
+[resource]
+script = ExtResource("1")
+display_name = "Shotgun"
+art_key = "gun.shotgun"
+automatic = false
+damage = 0.45
+pellets = 8
+spread = 3.2
+fire_interval = 0.95
+max_range = 45.0
+mag_size = 6
+reload_time = 0.55
+reload_per_round = true
+casing_scale = 1.0
+casing_color = Color(0.7, 0.1, 0.08, 1)
+flash_size = 1.5
+flash_light = 8.0
+smoke_heat_min = 1.5
+shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("tail"), SubResource("pump")])
+dry_sound = SubResource("dry")
+reload_sounds = Array[ExtResource("2")]([SubResource("load")])
+reload_sound_times = PackedFloat32Array(0.45)
+reload_rack_time = 2.0
+recoil_pattern = PackedVector2Array(2.4, 0.2, 2.2, -0.3, 2.0, 0.3)
+recoil_loop = 2
+recoil_jitter = 0.3
+recoil_max_climb = 9.0
+recoil_reset_time = 1.2
+recoil_recover_delay = 0.2
+recoil_recover_speed = 5.0
+recoil_punch = 0.035
+recoil_side = 0.008
+recoil_kick = 0.07
+recoil_tip = 0.12
+recoil_roll = 0.05
+recoil_gun_speed = 22.0
+eject = Vector3(0.03, 0.04, -0.12)
+grip = Vector3(0.035, -0.06, 0.1)
+support = Vector3(-0.055, -0.085, -0.1)
+magazine = Vector3(-0.04, -0.12, -0.02)
+muzzle = Vector3(0, 0.06, -0.53)
+sight_height = 0.1
+hold_hip = Vector3(0.16, -0.27, -0.3)
+hold_aim = Vector3(0.09, -0.17, -0.32)
+hold_fp_hip = Vector3(0.12, -0.18, -0.32)
+hold_fp_aim = Vector3(0, -0.1, -0.38)

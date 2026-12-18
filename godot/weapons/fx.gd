@@ -174,9 +174,10 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 # A spent casing: thrown out of the port, bounces and rolls on whatever is under it, tinks, then lies there.
-func shell(eject: Transform3D, floor_y: float) -> void:
+func shell(eject: Transform3D, floor_y: float, scale: float = 0.75, color: Color = Color(0.75, 0.6, 0.25)) -> void:
 	var right := eject.basis.x; var up := eject.basis.y
-	var b := _bit("SM_Wep_Ammo_BulletLarge_01", "brass", eject.origin, right * randf_range(2.0, 3.2) + up * randf_range(1.4, 2.4) - eject.basis.z * randf_range(-0.6, 0.3) + _rand_dir(0.3), 7.0, 0.75)
+	var b := _bit("SM_Wep_Ammo_BulletLarge_01", "brass", eject.origin, right * randf_range(2.0, 3.2) + up * randf_range(1.4, 2.4) - eject.basis.z * randf_range(-0.6, 0.3) + _rand_dir(0.3), 7.0, scale)
+	b.node.material_override = _solid(color)
 	b.gravity = 12.0; b.spin = _rand_dir(22.0); b.casing = true
 	var q := PhysicsRayQueryParameters3D.create(eject.origin, eject.origin + Vector3(0, -4.0, 0), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)

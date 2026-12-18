@@ -105,6 +105,7 @@ far = false
 
 [resource]
 script = ExtResource("1")
+display_name = "Rifle"
 art_key = "gun.rifle"
 suppressor = ExtResource("3")
 shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("mech"), SubResource("tail")])
