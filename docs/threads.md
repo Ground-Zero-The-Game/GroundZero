@@ -155,3 +155,6 @@ The user gives every new idea to **HQ (Main)**. HQ writes it into `docs/backlog.
 
 ### Godot POC: user concept (Dec 18, hand-drawn over a Demo_City screenshot)
 Rooftop base: the squad stands on a roof shooting down at zombies in the street; a bridge links the roof to the next roof; an "H" helipad on the roof where a helicopter lands to drop off/pick up people and supplies. Not in Milestone 1. Keep the squad + RTS (Tab) code for it. Later: helicopter (Synty Military pack), bridge piece, roof spawn point for the squad.
+
+## Godot · RTS (new thread, Dec 18; folder `godot/rts/`, branch `gz-rts`)
+First slice: real RTS camera on the Tab view (pan, zoom, rotate), a squad of 4 survivors, click and box selection with team ring and health bar, move / attack / hold / attack-move orders as data-driven commands, auto-fire at zombies in range, navmesh pathfinding. Later: O1-O4 (clear, loot, barricade orders), rooftop base and helicopter, minimap, base-building. Session: GZ · Godot · RTS. Owner of idea routing: HQ.
