@@ -14,6 +14,7 @@ var _path: PackedVector3Array = PackedVector3Array()
 var _pi: int = 0
 var _ring: MeshInstance3D
 var _stuck: float = 0.0
+var _retries: int = 0
 var _last: Vector3 = Vector3.ZERO
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
@@ -42,7 +43,7 @@ func order(c: Dictionary) -> void:
 	_begin(c)
 
 func _begin(c: Dictionary) -> void:
-	cmd = c; _stuck = 0.0
+	cmd = c; _stuck = 0.0; _retries = 0
 	match c.type:
 		Cmd.MOVE:
 			var nav: Node = main.get("level").get("nav")
@@ -50,6 +51,11 @@ func _begin(c: Dictionary) -> void:
 			_path = nav.call("path", global_position, goal); _pi = 1 if _path.size() > 1 else 0
 		_:
 			cmd = {}; _path = PackedVector3Array(); moving = false
+
+func _replan() -> void:
+	var nav: Node = main.get("level").get("nav")
+	_stuck = 0.0
+	_path = nav.call("path", global_position, nav.call("snap", cmd.pos)); _pi = 1 if _path.size() > 1 else 0
 
 func _next_order() -> void:
 	cmd = {}; moving = false
@@ -68,7 +74,9 @@ func _physics_process(dt: float) -> void:
 			_stuck += dt                          # wedged against something for a while: give up the order
 			if global_position.distance_to(_last) > 0.3 * 3.8 * dt: _stuck = 0.0      # moving at a third of speed or better
 			_last = global_position
-			if _stuck > 2.5: _next_order()
+			if _stuck > 1.2:                       # wedged: plan again from here (twice), then give the order up
+				if _retries < 2: _retries += 1; _replan()
+				else: _next_order()
 	super(dt)
 
 func damage(n: float) -> void:

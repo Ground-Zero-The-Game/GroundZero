@@ -44,7 +44,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if _flat(u.global_position, goal) > 3.5: arrived = false
 	if not arrived:
 		var far := ""
-		for u: Node3D in units: far += " %.1f" % _flat(u.global_position, goal)
+		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
+		var u1: Node3D = units[1]
+		print("rts dbg: nav ", m.get("level").get("nav").get("ready_to_use"), " path ", u1.get("_path"), " pi ", u1.get("_pi"), " pos ", u1.global_position, " goal ", goal, " vel ", u1.get("velocity"), " stuck ", u1.get("_stuck"), " retries ", u1.get("_retries"))
 		fails.append("rts: move order not reached after 25 s (distances to goal:%s)" % far)
 	# shooting: a zombie 8 m from a unit, in the open, is fired at
 	var shots := [0]
