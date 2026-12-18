@@ -96,7 +96,7 @@ func _spawn_all() -> void:
 		z.global_position = s + Vector3(0, 0.3, 0)
 		z.setup(self, ART["chr.zombie"][randi() % ART["chr.zombie"].size()])
 		zombies.append(z); n += 1
-	print("GZ spawn ok: start=", start, " car=", cpos, " zombies=", n)
+	print("GZ spawn ok: start=", start, " zombies=", n)
 
 # --- targets for zombies -------------------------------------------------
 func nearest_target(from: Vector3) -> Node3D:
