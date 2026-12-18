@@ -31,6 +31,7 @@ var _auto_box: CheckButton
 var _slider: HSlider
 var _speed_label: Label
 var _syncing: bool = false
+var _fog_mult: float = 1.0
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
@@ -79,7 +80,7 @@ func _capture_base() -> void:
 		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
 		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
 		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
-		_base["exposure"] = _env.tonemap_exposure
+		_base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
 		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
 
 func _build_keys() -> void:
@@ -119,10 +120,10 @@ func _apply() -> void:
 	if _fill != null:
 		_fill.light_color = s["fill_color"] as Color; _fill.light_energy = s["fill_energy"] as float
 	if _env != null:
-		_env.fog_light_color = s["fog_color"] as Color; _env.fog_density = s["fog_density"] as float
+		_env.fog_light_color = s["fog_color"] as Color; _env.fog_density = (s["fog_density"] as float) * _fog_mult
 		_env.volumetric_fog_albedo = s["vfog_albedo"] as Color; _env.volumetric_fog_density = s["vfog_density"] as float
 		_env.ambient_light_color = s["ambient_color"] as Color; _env.ambient_light_energy = s["ambient_energy"] as float
-		_env.tonemap_exposure = s["exposure"] as float
+		_env.tonemap_exposure = s["exposure"] as float; _env.glow_intensity = s["glow"] as float
 		if absf(hour - (data.get("default_time") as float)) < 0.01:
 			_env.background_mode = _bg_mode             # back at the default hour: the level's own sky
 		else:
@@ -206,7 +207,7 @@ func _pick_lights() -> void:
 func _process(dt: float) -> void:
 	var pm: Variant = get_parent().get("pause_menu")
 	if pm != null and (pm.get("quality") as int) != _quality:
-		_quality = pm.get("quality") as int; _build_lights(); _pick_timer = 0.0
+		_quality = pm.get("quality") as int; _build_lights(); _pick_timer = 0.0; _apply_quality_env()
 	if auto_cycle:
 		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	_apply()
@@ -275,3 +276,15 @@ func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
 	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes)
 	cf.save(CFG)
+
+# Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
+# a plain fog density bump keeps the hazy look. Medium and High keep the look the user likes.
+func _apply_quality_env() -> void:
+	if _env == null: return
+	var qe := (data.get("quality_env") as Array)[clampi(_quality, 0, 2)] as Dictionary
+	_env.volumetric_fog_enabled = qe.get("volumetric_fog", true) as bool
+	_env.ssao_enabled = qe.get("ssao", true) as bool
+	_env.ssil_enabled = qe.get("ssil", true) as bool
+	_fog_mult = qe.get("fog_mult", 1.0) as float
+	_env.fog_density = (_base.get("fog_density", 0.002) as float) * _fog_mult
+	if touched: _apply()

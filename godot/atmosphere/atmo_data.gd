@@ -21,3 +21,4 @@ extends Resource
 @export var cold_share: float = 0.3           # share of lamps that are cold white
 @export var dead_share: float = 0.14          # share of lamps that never light
 @export var flicker_share: float = 0.16       # share of lamps that flicker
+@export var quality_env: Array[Dictionary] = []   # per preset (Low, Medium, High): volumetric_fog, ssao, ssil, fog_mult

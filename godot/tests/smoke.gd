@@ -451,6 +451,12 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		var env := atmo.get("_env") as Environment
+		if env != null:
+			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
+			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
+			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
+			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
