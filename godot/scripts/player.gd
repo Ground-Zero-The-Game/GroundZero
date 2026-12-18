@@ -98,7 +98,7 @@ func _physics_process(dt: float) -> void:
 
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if _air > 0.2: play("InAir_FallShort"); return
-	if v.length() < 0.1: play("Idle_Crouching" if crouch else "Idle_Standing"); return
+	if v.length() < 0.1: play("Idle_Crouching" if crouch else "Rifle_Idle"); return
 	if sprint: play("Sprint_F", sp / 6.2); return
 	var gait := "Crouch" if crouch else ("Walk" if sp <= stats.walk_speed * 1.2 else "Run")
 	var ref := 1.4 if crouch else (1.5 if gait == "Walk" else 4.0)
