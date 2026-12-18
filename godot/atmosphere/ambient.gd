@@ -2,12 +2,12 @@ extends Node
 # Ambient sound (thread GZ · Atmosphere). Looping beds (wind, city hum, birds by day, crickets at night) and random far-off
 # one-shots (gunfire, a groan, a metal clang) placed in 3D around the camera. All data in atmosphere.tres (atmo_data.gd).
 # Everything plays on the "Ambient" bus: it ducks while the player shoots. Hooks: atmosphere.gd creates this node and
-# gives it the clock (hour); nothing else touches it. `weather_gain` is for the weather step (wind, rain).
+# gives it the clock (hour); nothing else touches it. `gains` is set by weather.gd (wind, rain).
 const BUS := "Ambient"
 
 var data: Resource
 var atmo: Node                       # atmosphere.gd: .hour
-var weather_gain: float = 1.0        # 1 = calm; the weather step raises it for storms
+var gains: Dictionary = {}           # bed gain sources set by weather.gd: {"wind": 1..3, "rain": 0..1}; a bed with "gain": key follows it
 var _beds: Dictionary = {}           # key -> AudioStreamPlayer
 var _bed_db: Dictionary = {}
 var _timers: Dictionary = {}         # one-shot key -> seconds until the next
@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 	for k: String in _beds.keys():
 		var b := (data.get("beds") as Dictionary)[k] as Dictionary
 		var g := bed_gain(k)
-		if k == "wind": g *= weather_gain
+		if b.has("gain"): g *= gains.get(b["gain"], 0.0 if b["gain"] == "rain" else 1.0) as float
 		var target := (b["db"] as float) + linear_to_db(maxf(g, 0.0001))
 		var p := _beds[k] as AudioStreamPlayer
 		p.volume_db = move_toward(p.volume_db, target, dt * 12.0) if p.volume_db > -79.0 or g > 0.001 else -80.0
@@ -97,3 +97,9 @@ func _hook_weapon() -> void:
 	if w == null: return
 	_weapon_hooked = true
 	(w as Object).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shot())
+
+func play_global(files: Array, db: float) -> void:   # a non-positional one-shot (thunder)
+	var st := load(files[_rng.randi() % files.size()] as String) as AudioStream
+	if st == null: return
+	var p := AudioStreamPlayer.new(); p.stream = st; p.bus = BUS; p.volume_db = db
+	add_child(p); p.finished.connect(p.queue_free); p.play()

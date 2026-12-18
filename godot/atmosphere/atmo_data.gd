@@ -30,3 +30,14 @@ extends Resource
 @export var max_oneshots: int = 3             # global cap on voices playing at once
 @export var duck_db: float = -9.0             # beds drop this much while the player shoots
 @export var duck_seconds: float = 2.5         # how long after a shot the beds stay ducked
+# Weather (weather.gd). weathers: name -> {sun, fog, grey, dark, rain, wind, wet, lightning}:
+# sun = sunlight multiplier, fog = fog density multiplier, grey = how far colours drain toward grey (0..1), dark = exposure multiplier,
+# rain = rain intensity 0..1 (particles, rain sound, wet look), wind = wind strength (sound + the atmo_wind shader global), wet = wet-surface look 0..1, lightning = 0..1.
+@export var weathers: Dictionary = {}
+@export var weather_transition: float = 8.0   # seconds to blend between weathers
+@export var rain_by_quality: PackedInt32Array = PackedInt32Array([350, 900, 1800])   # raindrops alive at full rain (Low, Medium, High)
+@export var thunder: Dictionary = {}          # {files, db}
+@export var lightning_every: Vector2 = Vector2(5, 16)   # seconds between strikes in a full storm
+@export var emission_night: float = 3.0       # window/neon glow multiplier when the lamps are fully on (golden hour = 1)
+@export var wet_roughness: float = 0.45       # roughness multiplier on fully wet surfaces
+@export var wet_darken: float = 0.82          # albedo multiplier on fully wet surfaces
