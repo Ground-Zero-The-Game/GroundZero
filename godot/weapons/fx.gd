@@ -375,8 +375,9 @@ func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) ->
 func play_layers(list: Array, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
 	for l: Resource in list: play_layer(l, at, gain_db)
 
-func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Master") -> void:
+func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "SFX") -> void:
 	if stream == null: return
+	if AudioServer.get_bus_index(bus) < 0: bus = "Master"     # the SFX bus is made by the pause menu; fall back until it exists
 	var p: AudioStreamPlayer = null
 	for i in _players.size():                 # a free voice if there is one, else the one that started longest ago
 		var c := _players[(_next + i) % _players.size()]
@@ -388,6 +389,6 @@ func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Ma
 func play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float = 14.0) -> void:
 	if stream == null: return
 	var p := AudioStreamPlayer3D.new(); p.stream = stream; p.unit_size = unit_size; p.max_distance = 150.0
-	p.volume_db = volume_db; p.pitch_scale = pitch
+	p.volume_db = volume_db; p.pitch_scale = pitch; p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
 	plays += 1
