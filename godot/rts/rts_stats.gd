@@ -1,0 +1,18 @@
+extends Resource
+# RTS tuning numbers (rts/rts.tres). Code reads these; nothing here is hard-wired in the scripts.
+@export var spacing: float = 1.8              # metres between units in a formation
+@export var attack_range: float = 22.0        # an attack order closes to this distance
+@export var ambush_range: float = 20.0        # an ambush opens fire when an enemy comes this close
+@export var chase_range: float = 30.0         # aggressive stance pursues targets up to this far
+@export var post_slack: float = 2.5           # how far a unit may drift from its post before it walks back
+@export var double_click_ms: int = 350
+# Per-stance multipliers (data, so stealth and later stances need no new code paths). `fire` false = never shoots unless ordered.
+# Only `fire` is used today; speed, noise and visibility are read by the stealth work (backlog R4).
+@export var stances: Dictionary = {
+	&"aggressive": {"fire": true, "speed": 1.0, "noise": 1.0, "visibility": 1.0},
+	&"defensive": {"fire": true, "speed": 1.0, "noise": 1.0, "visibility": 1.0},
+	&"hold_fire": {"fire": false, "speed": 1.0, "noise": 1.0, "visibility": 1.0},
+	&"stealth": {"fire": false, "speed": 0.5, "noise": 0.3, "visibility": 0.4},
+}
+@export var avoid_radius: float = 1.1         # squad mates closer than this push each other apart
+@export var avoid_speed: float = 2.2          # m/s at full overlap

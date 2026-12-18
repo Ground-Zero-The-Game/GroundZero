@@ -8,7 +8,6 @@ const HOLD := &"hold"            # stand where you are and shoot what comes into
 const ATTACK := &"attack"        # tgt: walk until in range and in sight, then shoot it until it is dead
 const ATTACK_MOVE := &"attack_move"   # walk to pos, stopping to shoot whatever is in sight on the way
 # Planned (O1-O4 in docs/backlog.md): &"clear_building", &"loot", &"barricade".
-const ATTACK_RANGE := 22.0       # an attack order walks until the target is this close and visible
 
 static func move(pos: Vector3, queued: bool = false) -> Dictionary:
 	return {"type": MOVE, "pos": pos, "tgt": null, "queued": queued}
@@ -25,20 +24,46 @@ static func attack_move(pos: Vector3, queued: bool = false) -> Dictionary:
 static func stop() -> Dictionary:
 	return {"type": STOP, "pos": Vector3.ZERO, "tgt": null, "queued": false}
 
-# Formation spread: `n` spots in a block centred on `centre`, rows facing `facing` (a flat direction).
+const PATROL := &"patrol"        # pts: waypoints, walked in a loop; stops to shoot what it sees, then carries on
+const AMBUSH := &"ambush"        # hold fire and stay put until an enemy comes within `range`, then the whole group opens fire
+const FORMATIONS := [&"line", &"column", &"wedge", &"circle"]
+
+static func patrol(points: Array[Vector3], queued: bool = false) -> Dictionary:
+	return {"type": PATROL, "pos": points[0], "pts": points, "i": 0, "tgt": null, "queued": queued}
+
+static func ambush(group: int, trigger_range: float) -> Dictionary:
+	return {"type": AMBUSH, "pos": Vector3.ZERO, "tgt": null, "queued": false, "group": group, "range": trigger_range}
+
+# Formation spread: `n` spots around `centre`, facing `facing` (a flat direction). `kind` is one of FORMATIONS.
 # Pure data in, positions out; unit.gd snaps each to the street mesh.
-static func formation(centre: Vector3, n: int, facing: Vector3 = Vector3.FORWARD, spacing: float = 1.8) -> Array[Vector3]:
+static func formation(centre: Vector3, n: int, facing: Vector3 = Vector3.FORWARD, spacing: float = 1.8, kind: StringName = &"box") -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if n <= 0: return out
 	var f := Vector3(facing.x, 0.0, facing.z)
 	f = Vector3(0, 0, -1) if f.length() < 0.01 else f.normalized()
 	var r := Vector3(-f.z, 0.0, f.x)                     # to the right of facing
-	var cols := ceili(sqrt(float(n)))
-	var rows := ceili(float(n) / cols)
-	for i in n:
-		var c := i % cols; var rw := i / cols
-		var in_row := mini(cols, n - rw * cols)           # a short last row stays centred
-		out.append(centre + r * ((c - (in_row - 1) * 0.5) * spacing) - f * ((rw - (rows - 1) * 0.5) * spacing))
+	match kind:
+		&"line":                                         # abreast, all facing forward
+			for i in n: out.append(centre + r * ((i - (n - 1) * 0.5) * spacing))
+		&"column":                                       # one behind another
+			for i in n: out.append(centre - f * ((i - (n - 1) * 0.5) * spacing))
+		&"wedge":                                        # a V: leader in front, the rest back and out
+			for i in n:
+				var side := 0.0 if i == 0 else (1.0 if i % 2 == 1 else -1.0)
+				var rank := ceili(i / 2.0)
+				out.append(centre + r * (side * rank * spacing * 0.8) - f * (rank * spacing * 0.8 - (n - 1) * 0.25 * spacing))
+		&"circle":
+			var rad := maxf(spacing, n * spacing / TAU)
+			for i in n:
+				var a := TAU * i / n
+				out.append(centre + r * (sin(a) * rad) + f * (cos(a) * rad))
+		_:                                               # box: rows and columns
+			var cols := ceili(sqrt(float(n)))
+			var rows := ceili(float(n) / cols)
+			for i in n:
+				var c := i % cols; var rw := i / cols
+				var in_row := mini(cols, n - rw * cols)           # a short last row stays centred
+				out.append(centre + r * ((c - (in_row - 1) * 0.5) * spacing) - f * ((rw - (rows - 1) * 0.5) * spacing))
 	return out
 
 # The green ring shown under a selected unit (squad member or the player).

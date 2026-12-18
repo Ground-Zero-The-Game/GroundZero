@@ -7,7 +7,9 @@ var weapon: Weapon
 var dest: Vector3 = Vector3.ZERO
 var moving: bool = false
 var tgt: Node3D = null
+var idle_clip: String = "Idle_Standing"   # "Idle_Crouching" while an RTS crouch stance is set
 var forced_tgt: Node3D = null       # an RTS attack order: shoot this one, not the nearest
+var avoid: Vector3 = Vector3.ZERO     # sideways push from rts/unit.gd so squad mates do not stack
 var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
 var _think: float = 0.0
 var _cd: float = 0.0
@@ -35,11 +37,11 @@ func _physics_process(dt: float) -> void:
 		var d := dest - global_position; d.y = 0.0
 		if d.length() < 0.4: moving = false
 		else: v = d.normalized() * 3.8; face(v, dt)
-	velocity.x = v.x; velocity.z = v.z
+	velocity.x = v.x + avoid.x; velocity.z = v.z + avoid.z
 	step_up(dt)
 	move_and_slide()
 	if v.length() > 0.1: play("Run_F", 0.95)
-	else: play("Idle_Standing")
+	else: play(idle_clip)
 	_think -= dt
 	if _think <= 0.0:
 		_think = 0.25

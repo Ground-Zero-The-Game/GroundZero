@@ -3,6 +3,7 @@ const SoundLayer := preload("res://weapons/sound_layer.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
 @export var display_name: String = "Rifle"
+@export var weapon_class: String = "rifle"   # melee, pistol, rifle, shotgun, sniper: picks the icon on the RTS squad bar
 @export var art_key: String = "gun.rifle"
 @export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
 @export var automatic: bool = true          # false: one shot per trigger pull
@@ -37,6 +38,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
 @export var recoil_gun_damp: float = 0.6
 # Effects
+@export var tracer_chance: float = 0.25    # share of rounds that are bright tracers (the rest leave a faint streak)
 @export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
 @export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots

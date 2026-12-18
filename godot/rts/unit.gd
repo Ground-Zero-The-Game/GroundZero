@@ -12,7 +12,13 @@ var max_health: float = 80.0
 var cmd: Dictionary = {}            # the order being carried out (empty: none)
 var queue: Array[Dictionary] = []   # shift-queued orders behind it
 var _walk := Walker.new()
+var stance: StringName = &"defensive"   # aggressive (chases), defensive (fires at will, holds its post), hold_fire
+var crouched: bool = false
+var post: Vector3 = Vector3.ZERO     # where it stands when idle; defensive and aggressive units walk back to it
+var stats: Resource
 var _ring: MeshInstance3D
+var _ambushing: bool = false
+var _returning: bool = false
 var _atk_t: float = 0.0
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
@@ -20,6 +26,7 @@ func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: fl
 	setup(m, art_key, w, max_hp)
 	max_health = max_hp
 	_ring = Cmd.make_ring(); add_child(_ring)
+	stats = load("res://rts/rts.tres"); post = global_position
 
 func _set_selected(v: bool) -> void:
 	selected = v
@@ -33,16 +40,33 @@ func order(c: Dictionary) -> void:
 	queue.clear()
 	_begin(c)
 
+func _stance_fires(st: StringName) -> bool:
+	return ((load("res://rts/rts.tres").get("stances") as Dictionary).get(st, {}) as Dictionary).get("fire", true) as bool
+
+func set_stance(st: StringName) -> void:
+	stance = st
+	if not _ambushing: hold_fire = not _stance_fires(st)
+
+func set_crouch(on: bool) -> void:
+	crouched = on; idle_clip = "Idle_Crouching" if on else "Idle_Standing"
+
+func end_ambush() -> void:
+	_ambushing = false; hold_fire = not _stance_fires(stance)
+	cmd = Cmd.hold()
+
 func _begin(c: Dictionary) -> void:
 	cmd = c; forced_tgt = null; _atk_t = 0.0
+	if _ambushing and c.type != Cmd.AMBUSH: end_ambush(); cmd = c
 	match c.type:
 		Cmd.MOVE, Cmd.ATTACK_MOVE: _walk.plan(main.get("level").get("nav"), global_position, c.pos)
-		Cmd.HOLD: _walk.stop(); moving = false
+		Cmd.HOLD: _walk.stop(); moving = false; post = global_position
+		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), global_position, (c.pts as Array)[1])
+		Cmd.AMBUSH: _walk.stop(); moving = false; post = global_position; _ambushing = true; hold_fire = true
 		Cmd.ATTACK: forced_tgt = c.tgt as Node3D
 		_: cmd = {}; _walk.stop(); moving = false
 
 func _next_order() -> void:
-	cmd = {}; moving = false; forced_tgt = null
+	cmd = {}; moving = false; forced_tgt = null; post = global_position
 	if not queue.is_empty(): _begin(queue.pop_front())
 
 func busy() -> bool: return not cmd.is_empty()
@@ -63,13 +87,57 @@ func _physics_process(dt: float) -> void:
 			Cmd.ATTACK:
 				var t := cmd.tgt as Node3D
 				if not _alive(t): _next_order()
-				elif tgt == t and global_position.distance_to(t.global_position) <= Cmd.ATTACK_RANGE: moving = false
+				elif tgt == t and global_position.distance_to(t.global_position) <= (stats.get("attack_range") as float): moving = false
 				else:                                                # out of range or out of sight: close in (path refreshed every second)
 					_atk_t -= dt
 					if _atk_t <= 0.0: _atk_t = 1.0; _walk.plan(nav, global_position, t.global_position)
 					_walk.tick(nav, global_position, dt); dest = _walk.dest; moving = true
+			Cmd.PATROL:
+				if _alive(tgt): moving = false
+				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				else:
+					var pts := cmd.pts as Array
+					cmd.i = ((cmd.i as int) + 1) % pts.size()
+					_walk.plan(nav, global_position, pts[cmd.i])
+			Cmd.AMBUSH:
+				moving = false
+				if _alive(tgt) and global_position.distance_to(tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
 			Cmd.HOLD: moving = false
+	elif not dead and not (cmd.size() > 0): _idle(dt)
+	_separate()
 	super(dt)
+
+# No order: an aggressive unit goes after what it sees; a unit drifted off its post walks back to it.
+func _idle(dt: float) -> void:
+	var nav: Node = main.get("level").get("nav")
+	var tg := tgt if _alive(tgt) and not hold_fire else null
+	if stance == &"aggressive" and tg != null and global_position.distance_to(tg.global_position) <= (stats.get("chase_range") as float):
+		_returning = false
+		if global_position.distance_to(tg.global_position) <= 14.0: moving = false; return
+		_atk_t -= dt
+		if _atk_t <= 0.0: _atk_t = 1.0; _walk.plan(nav, global_position, tg.global_position)
+		if _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+		else: moving = false
+		return
+	if tg != null: moving = false; return                 # shooting from its post
+	if Vector2(post.x - global_position.x, post.z - global_position.z).length() <= (stats.get("post_slack") as float) * (0.3 if _returning else 1.0):
+		_returning = false; moving = false; return
+	if not _returning: _returning = true; _walk.plan(nav, global_position, post)
+	if _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+	else: _returning = false; moving = false
+
+# Separation: step away from squad mates (and the player) that stand too close. Cheap: at most 4 neighbours.
+func _separate() -> void:
+	var r: float = stats.get("avoid_radius") as float
+	var push := Vector3.ZERO
+	for o: Node3D in main.get("rts_ctl").get("units"):
+		if o == self or not is_instance_valid(o) or (o.get("dead") as bool): continue
+		var d := global_position - o.global_position; d.y = 0.0
+		var l := d.length()
+		if l < r:
+			push += (d / l if l > 0.05 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()) * (1.0 - l / r)
+	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO
+	if avoid.length() > 2.5: avoid = avoid.normalized() * 2.5
 
 func damage(n: float) -> void:
 	super(n)

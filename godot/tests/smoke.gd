@@ -84,11 +84,13 @@ func _measure_hunch() -> void:
 	_fwd = _zsk.get_bone_global_pose(_zsk.find_bone("Head")).origin.z - _zsk.get_bone_global_pose(_zsk.find_bone("Hips")).origin.z
 func _posture(z: Node3D) -> void:
 	if z.get("crawling") as bool: return
+	if (z.get("_kd") as int) > 0 or (z.get("dead") as bool): return
 	_zsk = z.get("skeleton") as Skeleton3D
+	_fwd = 99.0                                                 # not measured yet (a far zombie updates its skeleton only a few times a second)
 	_zsk.skeleton_updated.connect(_measure_hunch)
-	await _wait(0.2)
+	await _wait(0.6)
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
-	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+	if _fwd != 99.0 and _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
 # Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
 func _night(m: Node, p: Node3D) -> void:
@@ -412,6 +414,12 @@ func _init() -> void:
 	await _wait(0.8)
 	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
 	w.disconnect("fired", _count_shot)
+	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
+	var free0 := (fx.get("_free_streaks") as Array).size()
+	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
+	if (fx.get("_free_streaks") as Array).size() != free0 - 1: fails.append("a tracer did not take a streak from the pool")
+	await _wait(0.5)
+	if (fx.get("_free_streaks") as Array).size() != free0: fails.append("a tracer streak did not return to the pool")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
@@ -452,6 +460,20 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		var amb := atmo.get("ambient") as Node
+		if amb == null or AudioServer.get_bus_index("Ambient") < 0: fails.append("no ambient sound node / bus")
+		else:
+			atmo.set("hour", 12.0)
+			if (amb.call("bed_gain", "birds") as float) < 0.9 or (amb.call("bed_gain", "crickets") as float) > 0.1: fails.append("day ambience wrong (birds up, crickets down)")
+			atmo.set("hour", 23.0)
+			if (amb.call("bed_gain", "crickets") as float) < 0.9 or (amb.call("bed_gain", "birds") as float) > 0.1: fails.append("night ambience wrong")
+			amb.call("shot")
+		var env := atmo.get("_env") as Environment
+		if env != null:
+			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
+			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
+			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
+			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
