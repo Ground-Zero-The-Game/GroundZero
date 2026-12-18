@@ -152,3 +152,6 @@ The user gives every new idea to **HQ (Main)**. HQ writes it into `docs/backlog.
 - Screenshots in the cloud: Godot with `xvfb-run` and Mesa (`--rendering-driver opengl3`), or `--headless` for logic checks.
 
 **Rules:** Rule 1 still applies to everything that is not Synty (placeholders). Keep systems data-driven (art keys, stats as data). Use only the Synty folders you need (the repo is about 1.5 GB). Brief, cheap, plan first in 5-8 lines.
+
+### Godot POC: user concept (Dec 18, hand-drawn over a Demo_City screenshot)
+Rooftop base: the squad stands on a roof shooting down at zombies in the street; a bridge links the roof to the next roof; an "H" helipad on the roof where a helicopter lands to drop off/pick up people and supplies. Not in Milestone 1. Keep the squad + RTS (Tab) code for it. Later: helicopter (Synty Military pack), bridge piece, roof spawn point for the squad.
