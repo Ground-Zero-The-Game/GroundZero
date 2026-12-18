@@ -295,8 +295,12 @@ func _init() -> void:
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
 	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
+	# zombies out of the way first (one crossing the crosshair line made the aim point jump: that was the flaky part)
+	var away := {}
+	for zz in (m.get("zombies") as Array):
+		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
 	p.set("_hot", 2.5); p.set("pitch", 0.3)
-	await _wait(0.8)
+	await _wait(1.2)
 	p.set("_hot", 2.5)
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
@@ -310,6 +314,8 @@ func _init() -> void:
 		aim_off = minf(aim_off, rad_to_deg(gun_fwd.angle_to(to_aim)))
 	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
+	for zz in away.keys():
+		if is_instance_valid(zz): (zz as Node3D).global_position = away[zz]
 	p.set("pitch", 0.0)
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
@@ -370,6 +376,7 @@ func _init() -> void:
 	if not (w.call("is_reloading") as bool): fails.append("empty gun did not start reloading after the click")
 	plays0 = fx.get("plays") as int
 	await _wait((w.get("stats") as Resource).get("reload_time") as float)
+	if ((fx.get("_players") as Array)[0] as AudioStreamPlayer).bus != ("SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"): fails.append("gun sounds are not on the SFX bus")
 	if (fx.get("plays") as int) - plays0 < 3: fails.append("reload played %d sounds (want 3)" % ((fx.get("plays") as int) - plays0))
 	if (w.get("ammo") as int) != ((w.get("stats") as Resource).get("mag_size") as int): fails.append("reload did not fill the magazine")
 	# suppressor: a real attachment with a model, a longer barrel, a small flash and its own sound
@@ -460,10 +467,34 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		var amb := atmo.get("ambient") as Node
+		if amb == null or AudioServer.get_bus_index("Ambient") < 0: fails.append("no ambient sound node / bus")
+		else:
+			atmo.set("hour", 12.0)
+			if (amb.call("bed_gain", "birds") as float) < 0.9 or (amb.call("bed_gain", "crickets") as float) > 0.1: fails.append("day ambience wrong (birds up, crickets down)")
+			atmo.set("hour", 23.0)
+			if (amb.call("bed_gain", "crickets") as float) < 0.9 or (amb.call("bed_gain", "birds") as float) > 0.1: fails.append("night ambience wrong")
+			amb.call("shot")
+		var env := atmo.get("_env") as Environment
+		if env != null:
+			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
+			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
+			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
+			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
 		if (atmo.get("lamp_level") as float) > 0.5: fails.append("lamps blazing at golden hour")
+		var wx := atmo.get("weather") as Node
+		if wx == null: fails.append("no weather node")
+		else:
+			var wd := (atmo.get("data").get("weathers") as Dictionary)
+			wx.call("set_weather", "storm"); wx.set("cur", (wd["storm"] as Dictionary).duplicate()); atmo.call("_apply")
+			if sun.light_energy > e0 * 0.5: fails.append("storm does not dim the sun")
+			await _wait(0.3)
+			if not (wx.get("_rain") as GPUParticles3D).emitting: fails.append("storm has no rain")
+			wx.call("set_weather", "clear"); wx.set("cur", (wd["clear"] as Dictionary).duplicate()); wx.set("flash", 0.0); await _wait(0.3); atmo.call("_apply")
+			if absf(sun.light_energy - e0) > 0.05: fails.append("clear weather does not restore the sun (%.2f vs %.2f)" % [sun.light_energy, e0])
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
 	if lv != null:
 		var nv := lv.get("nav") as Node
@@ -624,6 +655,11 @@ func _init() -> void:
 	for q in [0, 1, 2]:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
+	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
+	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
+	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
+	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
+	ust.call("reset"); pm.call("_apply_all")
 	await _voices(m, p)
 	_city_zombies()
 	_genes(m)

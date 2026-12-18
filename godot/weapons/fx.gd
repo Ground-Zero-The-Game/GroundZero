@@ -52,6 +52,7 @@ var _lights: Array = []                   # pooled impact lights: [OmniLight3D, 
 var _scale: float = 1.0
 var _scale_t: float = 0.0
 var _q: int = 1
+var _hit_snd: Array = []
 var _holes: Array[MeshInstance3D] = []
 var _fades := {}
 var _solids := {}
@@ -96,7 +97,7 @@ func _smoke_mats(c: Color, alpha: float) -> Array:
 	if not _fades.has(key):
 		var list := []
 		for i in FADE_STEPS:
-			var m := _flat(Color(c.r, c.g, c.b, alpha * (1.0 - float(i) / FADE_STEPS)), false)
+			var m := _flat(Color(c.r, c.g, c.b, alpha * (1.0 - float(i) / (FADE_STEPS - 1))), false)
 			m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; list.append(m)
 		_fades[key] = list
 	return _fades[key]
@@ -167,9 +168,9 @@ func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks:
 		for k in randi_range(1, 3):                         # a few burning grains thrown forward
 			var sp := _bit("FX_Spark_01", "spark", at, fwd * randf_range(8.0, 16.0) + _rand_dir(2.5), randf_range(0.05, 0.12), 0.05)
 			sp.gravity = 6.0; _aim(sp)
-	for k in (2 if smoke >= 0.8 else 1):
-		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(0.8, 2.2) + Vector3(0, 0.35, 0) + _rand_dir(0.35), randf_range(0.7, 1.1), 0.3 * smoke + 0.1)
-		b.grow = 3.0; b.drag = 3.0; b.fade = _smoke_mats(Color(0.82, 0.8, 0.77), 0.4); b.spin = _rand_dir(1.5)
+	if smoke > 0.6:      # a brief puff of gas right at the muzzle, gone in a fraction of a second
+		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(1.5, 3.0) + _rand_dir(0.3), randf_range(0.14, 0.24), 0.1 * smoke + 0.05)
+		b.grow = 2.5; b.drag = 6.0; b.fade = _smoke_mats(Color(0.85, 0.83, 0.8), 0.22); b.spin = _rand_dir(1.0)
 
 func _flash_part(muzzle: Node3D, mesh_key: String, mat_key: String, scale: Vector3, life: float) -> void:
 	var mi := MeshInstance3D.new(); mi.mesh = _mesh[mesh_key]; mi.material_override = _mat[mat_key]
@@ -182,8 +183,8 @@ func _flash_part(muzzle: Node3D, mesh_key: String, mat_key: String, scale: Vecto
 
 # A thin wisp off a hot barrel; the weapon calls this for a moment after a long burst.
 func barrel_smoke(muzzle: Node3D) -> void:
-	var b := _bit("SM_Particle_Smoke_01", "", muzzle.global_position, Vector3(0, randf_range(0.35, 0.6), 0) + _rand_dir(0.12), randf_range(1.0, 1.6), 0.12)
-	b.grow = 1.6; b.drag = 0.6; b.fade = _smoke_mats(Color(0.85, 0.85, 0.85), 0.28); b.spin = _rand_dir(1.0)
+	var b := _bit("SM_Particle_Smoke_01", "", muzzle.global_position, Vector3(0, randf_range(0.25, 0.4), 0) + _rand_dir(0.08), randf_range(0.3, 0.5), 0.07)
+	b.grow = 1.5; b.drag = 2.0; b.fade = _smoke_mats(Color(0.85, 0.85, 0.85), 0.14); b.spin = _rand_dir(0.5)
 
 # --- bullets in flight ----------------------------------------------------------------------
 # Two crossed strips with a shader: a hot white head and a tail that fades to orange. Added light, so it
@@ -219,7 +220,7 @@ func tracer(from: Vector3, to: Vector3, chance: float = 0.25) -> void:
 	var lit := randf() < chance
 	if not lit and _quality() == 0: return          # Low: tracers only
 	var mi: MeshInstance3D = _free_streaks.pop_back()
-	var width := randf_range(0.12, 0.2) if lit else 0.07
+	var width := randf_range(0.22, 0.32) if lit else 0.1
 	var length := randf_range(3.0, 6.5) if lit else randf_range(1.2, 2.4)
 	mi.material_override = _streak_mat if lit else _streak_dim
 	mi.visible = true
@@ -241,7 +242,8 @@ func _move_streaks(dt: float) -> void:
 		var head := minf(trav, dist)
 		var tail := maxf(trav - length, 0.0)
 		mi.global_position = (s[2] as Vector3) + (s[1] as Vector3) * head
-		mi.scale = Vector3(s[6], s[6], maxf(head - tail, 0.01))
+		var fl := randf_range(0.8, 1.2)        # slight flicker
+		mi.scale = Vector3(s[6] * fl, s[6] * fl, maxf(head - tail, 0.01))
 		i += 1
 
 func _quality() -> int:
@@ -283,10 +285,21 @@ func _casing_land(b: Bit, p: Vector3) -> void:
 		b.vel = Vector3.ZERO; b.gravity = 0.0; b.spin = Vector3.ZERO
 		b.node.rotation = Vector3(0.0, randf() * TAU, 0.0)
 
+# The bright 'you hit it' pop on flesh: a white flash and a burst of sparks (the blood and gore are the Zombies thread's gore.gd).
+func _flesh_pop(pos: Vector3, normal: Vector3) -> void:
+	_quality()
+	var fl := _bit("FX_Sphere_Spikes_01", "flash_core", pos + normal * 0.05, Vector3.ZERO, 0.07, 0.07 * randf_range(0.9, 1.3))
+	fl.node.rotation.z = randf() * TAU
+	for k in maxi(2, int(round(7 * _scale))):
+		var sp := _bit("FX_Spark_01", "spark", pos, normal * randf_range(3.0, 8.0) + _rand_dir(3.5), randf_range(0.12, 0.28), randf_range(0.08, 0.16))
+		sp.gravity = 9.0; _aim(sp)
+	_impact_light(pos, normal, 1.6)
+
 # What flies off depends on what was hit (surfaces.gd). `collider` is the body the bullet struck.
 func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
 	var kind := Surfaces.kind(collider)
 	var r: Dictionary = Surfaces.RECIPES[kind]
+	if kind == "flesh": _flesh_pop(pos, normal)
 	last_impact = kind
 	_quality()
 	if r["sparks"] as int > 0 or r.has("glint") or kind == "concrete":
@@ -324,6 +337,28 @@ func _hole(pos: Vector3, normal: Vector3, size: float) -> void:
 func _aim(b: Bit) -> void:
 	if b.vel.length() > 0.1 and absf(b.vel.normalized().y) < 0.99: b.node.look_at(b.node.global_position + b.vel, Vector3.UP)
 
+# --- hit feedback ------------------------------------------------------------------------------
+# A crisp tick when a round lands on a zombie, a deeper two-tone thud on a kill. Headshot kills also freeze the
+# game for a few hundredths of a second (hit-stop); not on Low.
+func hit_feedback(kill: bool, head: bool) -> void:
+	if _hit_snd.is_empty(): _hit_snd = [_make_ping([2400.0, 3600.0], 0.07), _make_ping([900.0, 1500.0, 2200.0], 0.22), _make_ping([600.0, 1100.0, 1800.0, 2900.0], 0.3)]
+	play(_hit_snd[(2 if head else 1) if kill else 0], -9.0 if not kill else -5.0, randf_range(0.95, 1.08))
+	plays -= 1          # the tick is not a gun sound layer (the smoke test counts layers per shot)
+	if kill and head and _quality() > 0 and Engine.time_scale == 1.0:
+		Engine.time_scale = 0.12
+		get_tree().create_timer(0.05, true, false, true).timeout.connect(func() -> void: Engine.time_scale = 1.0)
+
+func _make_ping(freqs: Array, life: float) -> AudioStreamWAV:
+	var rate := 44100; var n := int(rate * life)
+	var data := PackedByteArray(); data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate; var v := 0.0
+		for f: float in freqs: v += sin(TAU * f * t) / freqs.size()
+		v *= exp(-t * (5.0 / life)) * 0.9
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 22000.0))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = rate; w.data = data
+	return w
+
 # --- sound -------------------------------------------------------------------------------
 # Plays one layer (sound_layer.gd). `at` = INF plays it in the player's ears; a position plays it in the world.
 func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
@@ -340,8 +375,9 @@ func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) ->
 func play_layers(list: Array, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
 	for l: Resource in list: play_layer(l, at, gain_db)
 
-func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Master") -> void:
+func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "SFX") -> void:
 	if stream == null: return
+	if AudioServer.get_bus_index(bus) < 0: bus = "Master"     # the SFX bus is made by the pause menu; fall back until it exists
 	var p: AudioStreamPlayer = null
 	for i in _players.size():                 # a free voice if there is one, else the one that started longest ago
 		var c := _players[(_next + i) % _players.size()]
@@ -353,6 +389,6 @@ func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Ma
 func play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float = 14.0) -> void:
 	if stream == null: return
 	var p := AudioStreamPlayer3D.new(); p.stream = stream; p.unit_size = unit_size; p.max_distance = 150.0
-	p.volume_db = volume_db; p.pitch_scale = pitch
+	p.volume_db = volume_db; p.pitch_scale = pitch; p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
 	plays += 1

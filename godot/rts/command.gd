@@ -9,8 +9,9 @@ const ATTACK := &"attack"        # tgt: walk until in range and in sight, then s
 const ATTACK_MOVE := &"attack_move"   # walk to pos, stopping to shoot whatever is in sight on the way
 # Planned (O1-O4 in docs/backlog.md): &"clear_building", &"loot", &"barricade".
 
-static func move(pos: Vector3, queued: bool = false) -> Dictionary:
-	return {"type": MOVE, "pos": pos, "tgt": null, "queued": queued}
+# face: where to turn on arrival (zero: leave as is). cover: the spot is cover, so crouch there.
+static func move(pos: Vector3, queued: bool = false, face: Vector3 = Vector3.ZERO, cover: bool = false) -> Dictionary:
+	return {"type": MOVE, "pos": pos, "tgt": null, "queued": queued, "face": face, "cover": cover}
 
 static func hold() -> Dictionary:
 	return {"type": HOLD, "pos": Vector3.ZERO, "tgt": null, "queued": false}

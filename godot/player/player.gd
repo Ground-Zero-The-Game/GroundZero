@@ -16,6 +16,7 @@ var stats: CharacterStats
 var yaw: float = 0.0
 var pitch: float = 0.0
 var fp: bool = false
+var _aim_latch: bool = false      # toggle-aim state (Settings > Gameplay)
 var aiming: bool = false
 var aim_override: bool = false      # tests only: act as if the right mouse button were held
 var crouch: bool = false
@@ -78,8 +79,11 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := e as InputEventMouseMotion
 		var sens := (0.0016 if aiming else 0.0025) * ((main.get("pause_menu") as Node).get("mouse_sens") as float)
-		var d := weapon.recoil.absorb(Vector2(-mm.relative.y, -mm.relative.x) * sens)   # pulling against recoil cancels it first
+		var pm := main.get("pause_menu") as Node
+		var d := weapon.recoil.absorb(Vector2(-mm.relative.y * (-1.0 if (pm.get("invert_y") as bool) else 1.0), -mm.relative.x) * sens)   # pulling against recoil cancels it first
 		yaw += d.y; pitch = clampf(pitch + d.x, -1.2, 1.2)
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+		if (main.get("pause_menu") as Node).get("aim_toggle") as bool: _aim_latch = not _aim_latch
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var k := (e as InputEventKey).keycode
 		if k == KEY_V: fp = not fp
@@ -97,7 +101,9 @@ func _physics_process(dt: float) -> void:
 	var ctl := controllable()
 	rotation.y = yaw; pivot.rotation.x = pitch
 	crouch = ctl and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C))
-	aiming = ctl and (aim_override or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
+	var toggle_aim := (main.get("pause_menu") as Node).get("aim_toggle") as bool       # Settings > Gameplay
+	if not ctl or not toggle_aim: _aim_latch = false
+	aiming = ctl and (aim_override or ((_aim_latch if toggle_aim else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
 	var v := Vector3.ZERO
 	if ctl:
 		if Input.is_key_pressed(KEY_W): v.z -= 1.0
@@ -236,7 +242,8 @@ func _aim_and_camera(dt: float) -> void:
 		weapon.hold_rot = ws.hold_fp_hip_rot if (fp and not aiming) else Vector3.ZERO
 		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
 		else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
-	cam.fov = lerpf(cam.fov, (50.0 if aiming else 70.0) if not fp else (55.0 if aiming else 75.0), k)
+	var base_fov := (main.get("pause_menu") as Node).get("fov") as float          # Settings > Gameplay (default 70)
+	cam.fov = lerpf(cam.fov, base_fov - (20.0 if aiming else 0.0) + (5.0 if fp else 0.0), k)
 	var want := CAM_FP if fp else (CAM_TPS_AIM if aiming else CAM_TPS)
 	_cam_local = _cam_local.lerp(want, k)
 	var target := _cam_local
@@ -267,6 +274,9 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 		else:
 			c.call("hit", weapon.stats.damage, (hit.position as Vector3).y - c.global_position.y > 1.45)
 		main.call("hit_marker", c.get("dead") as bool)
+		var fxn := get_tree().get_first_node_in_group("fx")     # weapons/fx.gd: hit tick sound, headshot hit-stop
+		if fxn != null: fxn.call("hit_feedback", c.get("dead") as bool, str(c.get("last_zone")) == "head")
+		cam.fov += 0.8; weapon.recoil.jolt(0.15)             # a tiny kick on every hit
 
 func damage(n: float) -> void:
 	if dead: return
