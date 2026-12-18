@@ -3,6 +3,7 @@ extends "res://core/actor.gd"
 # gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
+const Horde := preload("res://enemies/horde.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
@@ -38,7 +39,6 @@ var _timer: float = 0.0                # idle: time left standing; wander: time 
 var _lost: float = 0.0                 # search: seconds without seeing anyone
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
-var _ear: Object = null                # the weapon whose shots it listens for
 var _stagger: float = 0.0
 var _sway: float = 0.0
 
@@ -47,7 +47,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
-	_make_hitbody(); _setup_lod()                        # zombies block each other: no stacking
+	_make_hitbody(); _setup_lod(); Horde.of(m)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
@@ -81,24 +81,23 @@ func _setup_lod() -> void:
 			else: n.queue_free()
 	_acc = randf() * 0.05; _ptick = randi() % 3
 
-func _set_lod() -> void:
-	var pl := main.get("player") as Node3D
-	if pl == null: return
-	var d := global_position.distance_to(pl.global_position)
+# Called by the horde manager every 0.2 s: rank 0 is the zombie nearest the player.
+var crowd_push: Vector3 = Vector3.ZERO  # set by the horde manager: away from neighbours that are too close
+var _solid: bool = true
+func apply_tier(rank: int, d: float, in_view: bool) -> void:
 	lod = 3
 	for i in 3:
 		if d < stats.lod_dist[i]: lod = i; break
-	if lod > 0 and d > 4.0:                                               # nobody sees a zombie behind the camera: it can animate slowly
-		var cam := get_viewport().get_camera_3d()
-		if cam != null and not cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)): lod = 3
-	var nearer := 0                                                       # how many live zombies are closer to the player than this one
-	for z: Node in (main.get("zombies") as Array):
-		if z != self and is_instance_valid(z) and not (z.get("dead") as bool) and (z as Node3D).global_position.distance_squared_to(pl.global_position) < d * d: nearer += 1
-	if lod == 0 and nearer >= stats.anim_full: lod = 1                    # budget: a crowd animates at full rate only for its nearest members
-	var want := d < stats.shadow_range and nearer < stats.shadow_max      # same for shadows
+	if lod > 0 and d > 4.0 and not in_view: lod = 3                       # nobody sees a zombie behind the camera: it can animate slowly
+	if lod == 0 and rank >= stats.anim_full: lod = 1                      # budget: a crowd animates at full rate only for its nearest members
+	var want := d < stats.shadow_range and rank < stats.shadow_max        # same for shadows
 	if want != _shadow:
 		_shadow = want
 		for mi in _meshes: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
+	if solid != _solid:
+		_solid = solid
+		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)
 
 func _process(dt: float) -> void:
 	if _frozen: return
@@ -312,22 +311,14 @@ func hear(at: Vector3, radius: float) -> void:
 	goal = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * minf(dist * 0.12, 5.0)    # far noises are placed roughly
 	state = &"search"; _lost = 0.0
 
-func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
-	if _ear != null and is_instance_valid(_ear):
-		hear(from, stats.hear_suppressed if (_ear.get("suppressed") as bool) else stats.hear_shot)
-
 func _look_around() -> void:
 	var cand := main.call("nearest_target", global_position) as Node3D
 	if cand == null: tgt = null; return
-	var w: Variant = cand.get("weapon")                                   # listen for this person's gun
-	if w is Object and (w as Object).has_signal("fired") and w != _ear:
-		_ear = w as Object; (w as Object).connect("fired", _on_shot)
 	if _can_see(cand):
 		tgt = cand; goal = cand.global_position; _lost = 0.0
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
-			for z: Node in (main.get("zombies") as Array):                  # its moan stirs up the ones nearby
-				if z != self and is_instance_valid(z): z.call("hear", goal, stats.alert_radius + global_position.distance_to(goal))
+			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
 		state = &"search"; _lost = 0.0                                     # lost sight: go to where it last saw them
 
@@ -386,7 +377,7 @@ func _physics_process(dt: float) -> void:
 		_think -= dt
 		if _think <= 0.0:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
-			_set_lod(); _look_around()
+			_look_around()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			_rest()
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
@@ -444,6 +435,7 @@ func _physics_process(dt: float) -> void:
 			elif state != &"attack": play("Sway_Drunk_Loop")                 # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
+	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	step_up(dt)
 	move_and_slide()
