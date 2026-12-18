@@ -52,12 +52,12 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 func _on_skeleton_updated() -> void:
 	# kept in the body's own space, so fast movement cannot leave the eye behind the head
 	_head = global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_head_bone).origin)
-	# How far the chest has swayed from its rest pose, in the body's space. The part caused by our own
-	# aim lean (arm_ik spine_pitch) is removed, so only the animation's bob, twist and breathing are left.
-	var chest := skeleton.get_bone_global_pose(_chest_bone).basis.orthonormalized() * _chest_rest.inverse()
-	var e := chest.get_euler(EULER_ORDER_YXZ)
+	# How far the animation has swayed the chest from its rest pose, in the body's space. Read from the pose the
+	# animation made, before the aim IK leans the spine, so only the clip's own bob, twist and breathing remain.
+	var chest: Basis = arms.anim_chest * _chest_rest.inverse()
+	var e: Vector3 = chest.get_euler(EULER_ORDER_YXZ)
 	# The skeleton faces +Z but the body faces -Z (the model is turned half a circle), so pitch and roll change sign.
-	_sway = Vector3(clampf((-e.x - arms.spine_pitch * 0.7) * 0.9, -0.45, 0.45), 0.0, clampf(-e.z * 1.2, -0.35, 0.35))
+	_sway = Vector3(clampf(-e.x * 0.9, -0.45, 0.45), 0.0, clampf(-e.z * 1.2, -0.35, 0.35))
 
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
@@ -150,9 +150,11 @@ func _aim_and_camera(dt: float) -> void:
 	# the barrel converges on where the crosshair points: the camera ray's hit, or 25 m out (never closer than 5 m)
 	var ray_o := cam.global_position; var ray_d := -cam.global_basis.z
 	var aim_hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray_o, ray_o + ray_d * 25.0, SHOT_MASK, [get_rid()]))
-	var aim_dist := 25.0 if aim_hit.is_empty() else clampf(ray_o.distance_to(aim_hit.position as Vector3), 4.0, 25.0)
+	var aim_dist := 25.0 if aim_hit.is_empty() else clampf(ray_o.distance_to(aim_hit.position as Vector3), 2.5, 25.0)
 	weapon.aim_point = ray_o + ray_d * aim_dist
-	weapon.carry_pitch_deg = ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
+	# carry poses follow where the camera looks (down more, up to level), but never rise above the horizon
+	var base_pitch := ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
+	weapon.carry_pitch_deg = clampf(base_pitch + rad_to_deg(pitch) * 0.6, -60.0, 0.0)
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0

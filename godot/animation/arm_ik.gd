@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 # Skeleton space for the Synty rig: forward +Z, up +Y, the character's left +X.
 var right_target: Node3D
 var left_target: Node3D
+var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animation alone, before this modifier leans the spine; skeleton space
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hide_head: bool = false
@@ -32,6 +33,7 @@ static func _frame(fingers: Vector3, palm: Vector3) -> Basis:
 func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null: return
+	anim_chest = sk.get_bone_global_pose(sk.find_bone("Spine_03")).basis.orthonormalized()
 	if absf(spine_pitch) > 0.001:
 		for b: String in ["Spine_02", "Spine_03"]:
 			var i := sk.find_bone(b)

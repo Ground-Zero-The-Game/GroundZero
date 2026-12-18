@@ -392,6 +392,30 @@ func _init() -> void:
 			if state[2] != -1: _key(state[2], false)
 			await _wait(0.4)
 			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
+	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
+	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
+		var pc_muzzle := {}
+		var pc_cam := {}
+		for pc_deg: float in [45.0, 0.0, -45.0]:
+			if pc_state[1] != -1: _key(pc_state[1], true)
+			if pc_state[2] != -1: _key(pc_state[2], true)
+			for i in 80:
+				await physics_frame
+				p.set("pitch", deg_to_rad(pc_deg))
+				p.set("_hot", 2.5 if pc_state[3] else 0.0)
+			pc_muzzle[pc_deg] = rad_to_deg(asin(clampf((-(carry_gun.get("muzzle") as Node3D).global_basis.z).y, -1.0, 1.0)))
+			pc_cam[pc_deg] = rad_to_deg(asin(clampf((-(p.get("cam") as Camera3D).global_basis.z).y, -1.0, 1.0)))
+			if pc_state[1] != -1: _key(pc_state[1], false)
+			if pc_state[2] != -1: _key(pc_state[2], false)
+			await _wait(0.3)
+		var pc_up: float = pc_muzzle[45.0]; var pc_lvl: float = pc_muzzle[0.0]; var pc_dn: float = pc_muzzle[-45.0]
+		if not (pc_up > pc_dn + 20.0): fails.append("gun pitch is inverted in %s: muzzle %+.0f looking up, %+.0f looking down" % [pc_state[0], pc_up, pc_dn])
+		if pc_state[0] == "hip":
+			if absf(pc_up - (pc_cam[45.0] as float)) > 12.0 or absf(pc_dn - (pc_cam[-45.0] as float)) > 12.0: fails.append("hip muzzle pitch (%+.0f / %+.0f) does not follow the camera (%+.0f / %+.0f)" % [pc_up, pc_dn, pc_cam[45.0], pc_cam[-45.0]])
+		else:
+			if pc_up > 1.0: fails.append("muzzle above the horizon (%+.0f) looking up in %s" % [pc_up, pc_state[0]])
+			if not (pc_dn < pc_lvl - 15.0): fails.append("muzzle does not dip when looking down in %s (%+.0f level, %+.0f down)" % [pc_state[0], pc_lvl, pc_dn])
+	p.set("pitch", 0.0)
 	await _wait(0.5)
 	var pm := m.get("pause_menu") as Node                    # graphics presets apply without errors and Low really cuts zombie shadows
 	for q in [0, 1, 2]:
