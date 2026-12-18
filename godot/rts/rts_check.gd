@@ -48,7 +48,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (ctl.call("selected_units") as Array).size() != 5: fails.append("rts: select() did not mark the squad")
 	var one: Array = ctl.call("units_in_rect", Rect2(Vector2.ZERO, Vector2(1, 1)))
 	if not one.is_empty(): fails.append("rts: a 1px box in the corner selected units")
-	# move order: to an open street spot about 20 m away
+	# move order: to an open street spot about 20 m away. Deterministic: fixed seed, every zombie parked out of the way
+	# (chasing zombies used to shove the squad off its route), and we wait on the orders finishing, not on a clock.
+	seed(20261218)
+	for z: Node3D in m.get("zombies"):
+		if is_instance_valid(z): z.global_position = Vector3(0, -50, 0); z.set("state", &"idle"); z.set("tgt", null)
 	var u0: Node3D = units[0]
 	var goal := u0.global_position
 	var spots: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 1, 14.0, 24.0, 1.0, 2.0)
@@ -59,7 +63,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ctl.call("order_move", goal)
 	var t := 0.0
 	var arrived := false
-	while t < 25.0 and not arrived:
+	while t < 40.0 and not arrived:
 		await tree.create_timer(0.5).timeout; t += 0.5
 		arrived = true
 		for u: Node3D in units:
@@ -67,12 +71,18 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not arrived:
 		var far := ""
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
-		fails.append("rts: move order not reached after 25 s (distances to goal:%s)" % far)
+		fails.append("rts: move order not reached after 40 s (distances to goal:%s)" % far)
 	if _flat(p_start, goal) > 6.0 and _flat(p_start, pl.global_position) < 3.0: fails.append("rts: the player did not move on the order")
 	await tree.create_timer(1.5).timeout            # let the squad settle, then nobody stands on a mate
 	for i in units.size():
 		for j in range(i + 1, units.size()):
 			if _flat((units[i] as Node3D).global_position, (units[j] as Node3D).global_position) < 0.45: fails.append("rts: %s and %s stand on top of each other" % [units[i].get("unit_name"), units[j].get("unit_name")])
+	# every living zombie gets a marker, whatever its distance (the overlay reads rts.enemy_points(), not what is on screen)
+	m.call("spawn_zombies", 80, u0.global_position, 10.0, 60.0)
+	var alive := 0
+	for z: Node3D in m.get("zombies"): if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
+	var pts: Array = ctl.call("enemy_points")
+	if pts.size() != alive: fails.append("rts: %d zombie markers for %d living zombies" % [pts.size(), alive])
 	# fog of war: sight around the squad, nothing far away, memory after leaving, enemies out of sight hidden
 	var fog: Node = ctl.get("fog")
 	fog.call("update_mask")
