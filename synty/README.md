@@ -14,3 +14,4 @@ Download rule: Godot version if offered, else FBX SourceFiles, else Unity (Sidek
 | woodland-map-fbx | POLYGON Woodland Apocalypse Map | FBX + textures | A ready map; needs Apocalypse + Alpine Mountain (both here). |
 | military-godot | POLYGON Military | Godot 4.6.2 project | Soldiers, guns, vehicles, helicopters, base gear. |
 | military-warehouse-fbx | POLYGON Military Warehouse | FBX + textures | Warehouse interiors and storage. |
+| anim-base-locomotion-fbx | ANIMATION Base Locomotion | FBX | Polygon-rig idles, walk, run, crouch (Neutral/Feminine/Masculine) + the base character. Sidekick-rig versions and demo props left out (re-add from the zip if needed). |
