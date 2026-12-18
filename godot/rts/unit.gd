@@ -19,6 +19,7 @@ var stats: Resource
 var _ring: MeshInstance3D
 var _ambushing: bool = false
 var _returning: bool = false
+var _in_cover: bool = false
 var _atk_t: float = 0.0
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
@@ -58,7 +59,9 @@ func _begin(c: Dictionary) -> void:
 	cmd = c; forced_tgt = null; _atk_t = 0.0
 	if _ambushing and c.type != Cmd.AMBUSH: end_ambush(); cmd = c
 	match c.type:
-		Cmd.MOVE, Cmd.ATTACK_MOVE: _walk.plan(main.get("level").get("nav"), global_position, c.pos)
+		Cmd.MOVE, Cmd.ATTACK_MOVE:
+			if _in_cover: _in_cover = false; set_crouch(false)         # a new move leaves cover
+			_walk.plan(main.get("level").get("nav"), global_position, c.pos)
 		Cmd.HOLD: _walk.stop(); moving = false; post = global_position
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); moving = false; post = global_position; _ambushing = true; hold_fire = true
@@ -66,8 +69,15 @@ func _begin(c: Dictionary) -> void:
 		_: cmd = {}; _walk.stop(); moving = false
 
 func _next_order() -> void:
+	if not cmd.is_empty() and cmd.type == Cmd.MOVE:                # arrived: take cover (crouch) and turn to face
+		if cmd.get("cover", false): _in_cover = true; set_crouch(true)
+		var f: Vector3 = cmd.get("face", Vector3.ZERO)
+		if f.length() > 0.01: face(f, 1.0, 1000.0)
 	cmd = {}; moving = false; forced_tgt = null; post = global_position
 	if not queue.is_empty(): _begin(queue.pop_front())
+
+func route() -> Variant:
+	return _walk.route(global_position) if not cmd.is_empty() and cmd.type == Cmd.MOVE else null
 
 func busy() -> bool: return not cmd.is_empty()
 
