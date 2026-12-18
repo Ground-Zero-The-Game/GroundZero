@@ -4,11 +4,11 @@ extends RefCounted
 const NAMES := ["Low", "Medium", "High"]
 const PRESETS := [
 	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 30.0,
-	 "zombie_shadow": 0.0, "shadow_max": 0, "anim_full": 4, "lod_dist": [6.0, 15.0, 30.0], "anim_hz": [0.0, 20.0, 10.0, 4.0]},
+	 "zombie_shadow": 0.0, "shadow_max": 0, "anim_full": 4, "lod_dist": [5.0, 12.0, 25.0], "anim_hz": [0.0, 10.0, 6.0, 2.0]},
 	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 60.0,
-	 "zombie_shadow": 14.0, "shadow_max": 6, "anim_full": 6, "lod_dist": [7.0, 18.0, 38.0], "anim_hz": [0.0, 30.0, 12.0, 5.0]},
+	 "zombie_shadow": 14.0, "shadow_max": 6, "anim_full": 8, "lod_dist": [6.0, 14.0, 30.0], "anim_hz": [0.0, 15.0, 8.0, 3.0]},
 	{"msaa": Viewport.MSAA_2X, "fxaa": false, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "shadow_dist": -1.0,
-	 "zombie_shadow": 20.0, "shadow_max": 12, "anim_full": 8, "lod_dist": [8.0, 22.0, 45.0], "anim_hz": [0.0, 30.0, 15.0, 6.0]},
+	 "zombie_shadow": 20.0, "shadow_max": 10, "anim_full": 12, "lod_dist": [6.0, 16.0, 35.0], "anim_hz": [0.0, 15.0, 10.0, 3.0]},
 ]
 
 static func apply(root: Node, level: int) -> void:

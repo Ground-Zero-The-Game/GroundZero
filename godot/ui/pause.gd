@@ -6,7 +6,7 @@ const PATH := "user://settings.cfg"
 var panel: PanelContainer
 var volume: float = 0.5          # 0..1 master volume
 var mouse_sens: float = 1.0      # multiplier on look speed
-var quality: int = 2             # 0 Low, 1 Medium, 2 High (ui/gfx.gd)
+var quality: int = 1             # 0 Low, 1 Medium (default: the target PC is low-to-mid), 2 High (ui/gfx.gd)
 var _gfx_button: Button
 var _vol_label: Label
 var _sens_label: Label
@@ -67,11 +67,11 @@ func _load() -> void:
 	if cf.load(PATH) == OK:
 		volume = cf.get_value("audio", "volume", volume) as float
 		mouse_sens = cf.get_value("input", "mouse_sens", mouse_sens) as float
-		quality = cf.get_value("graphics", "quality", quality) as int
+		quality = cf.get_value("graphics", "quality2", quality) as int
 
 func _save() -> void:
 	var cf := ConfigFile.new()
-	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens); cf.set_value("graphics", "quality", quality)
+	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens); cf.set_value("graphics", "quality2", quality)
 	cf.save(PATH)
 
 func _unhandled_input(e: InputEvent) -> void:

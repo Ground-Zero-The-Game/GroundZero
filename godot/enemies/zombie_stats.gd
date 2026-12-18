@@ -57,12 +57,12 @@ extends "res://core/character_stats.gd"
 @export var hit_kick_max: float = 1.2
 # Distance tiers (metres from the player; zombies outside the camera view count as tier 3). Near: everything every frame.
 # Further out: animation and posture at a lower rate, movement at half or a quarter rate, sight checks less often.
-@export var lod_dist: PackedFloat32Array = PackedFloat32Array([8.0, 22.0, 45.0])      # tier 0 under 8 m, tier 1 under 22, tier 2 under 45, tier 3 beyond (or off screen)
-@export var anim_hz: PackedFloat32Array = PackedFloat32Array([0.0, 30.0, 15.0, 6.0])   # animation + posture rate per tier (0 = every frame)
-@export var anim_full: int = 8           # only the nearest this-many zombies animate at full rate, however close the rest are
+@export var lod_dist: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 35.0])      # tier 0 under 8 m, tier 1 under 22, tier 2 under 45, tier 3 beyond (or off screen)
+@export var anim_hz: PackedFloat32Array = PackedFloat32Array([0.0, 15.0, 10.0, 3.0])   # animation + posture rate per tier (0 = every frame)
+@export var anim_full: int = 12          # only the nearest this-many zombies animate at full rate, however close the rest are
 @export var solid_max: int = 40          # only the nearest this-many zombies collide with each other (a crowd of 80 would make physics blow up)
 @export var crowd_push: float = 0.9      # speed (m/s) a crowded zombie is steered away from neighbours when it is not solid
-@export var shadow_max: int = 12         # at most this many (nearest) zombies cast a shadow
+@export var shadow_max: int = 10         # at most this many (nearest) zombies cast a shadow
 @export var shadow_range: float = 20.0   # only zombies this close cast a shadow
 # Genes (brain step 2). Each zombie rolls its genes at spawn from the horde's population record (mean and spread per
 # gene; the whole population can drift later), always inside gene_caps. Genes scale the numbers above, never replace them.
