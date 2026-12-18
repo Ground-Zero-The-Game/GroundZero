@@ -39,6 +39,29 @@ func _wait(s: float) -> void:
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
+# Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
+# through the head and not through a leg.
+func _zones(a: Node3D, b: Node3D) -> void:
+	var sk := a.get("skeleton") as Skeleton3D
+	var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, 0.08, 0)
+	var q := PhysicsRayQueryParameters3D.create(head + a.global_basis.z * 3.0, head, 2)
+	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head":
+		fails.append("a shot at a zombie's head did not find the head zone"); return
+	var dmg := (a.get("hp") as float) * 0.9
+	(hit.collider as Object).call("hit", dmg, false)
+	if not (a.get("dead") as bool): fails.append("headshot did not kill")
+	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
+	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot"); return
+	# Reactions: a broken arm stops reaching, a broken leg drops the zombie to a crawl (it stays alive).
+	b.set("hp", 1000.0)
+	var arms_b := b.get("arms") as Object
+	for i in 6: b.call("hit_zone", &"arm_r", 1.0)
+	if arms_b.get("right_target") != null: fails.append("a shot-up arm still reaches")
+	if arms_b.get("left_target") == null: fails.append("the unhurt arm stopped reaching")
+	for i in 6: b.call("hit_zone", &"leg_l", 1.0)
+	if not (b.get("crawling") as bool) or (b.get("dead") as bool): fails.append("a shot-up leg did not drop the zombie to a crawl")
+
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(m)
@@ -100,12 +123,27 @@ func _init() -> void:
 		if spots.size() < 4: fails.append("only %d of 4 spawn spots found" % spots.size())
 		for s: Vector3 in spots:
 			if s.y > 1.0 or _flat(s, lv.call("player_start")) < 11.9: fails.append("bad spawn spot %s" % s)
+	# recoil: a burst climbs (but stays controllable), then the aim and the gun settle back
+	var rc: RefCounted = w.get("recoil")
+	await _wait(0.6)
+	for i in 8:
+		p.call("fire"); await _wait(0.12)
+	var climb := rad_to_deg((rc.get("climb") as Vector2).x)
+	if climb < 0.8 or climb > 6.0: fails.append("8-shot burst climbed %.2f deg (want 0.8-6)" % climb)
+	var left: Vector2 = rc.call("absorb", Vector2(-0.005, 0.0))
+	if absf(left.x) > 0.0001 or rad_to_deg((rc.get("climb") as Vector2).x) > climb - 0.2: fails.append("pulling down does not cancel recoil climb")
+	await _wait(1.5)
+	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
+	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
 		var z := zs[0] as Node3D
 		z.call("hit", 100.0, false)
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
+	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
+	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
+	else: fails.append("too few zombies left to test damage zones")
 	await _wait(0.5)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
