@@ -218,3 +218,13 @@ User: the game must run well on low-end PCs. Be clever about what is drawn and s
 - **Z9 pile-ups: user tested, zombies do NOT pile or climb yet** (expected: needs climb/grab clips and Z13 crowd tiers). Still wanted. Order: Z13 horde tiers first (stage plan in `docs/zombie-horde.md`), then Z9, then Z17. Needs extra animation clips (climb, grab ledge, fall); add to `docs/asset-requests.md` / Mixamo list when Z9 starts.
 - **Thousands of zombies are mainly for the RTS view** (user): far/mid tiers (MultiMesh + baked animation texture, far = impostor sprites or auto-LOD) matter most there.
 - **Zombie sounds:** queued after horde stage 1, before gore (Z14-Z16).
+
+## R1 Fog of war for the RTS map (Dec 18, user)
+Owner: RTS thread (godot/rts/), with World for the look. After the first RTS slice (select + move) ships.
+User: fog of war must be beautiful, moody, and match the game's graphics and vibe. In RTS mode the player must NOT see the whole map; they explore and discover.
+- Three states: **unexplored** (hidden: dark, painterly haze, no buildings/zombies/loot drawn), **explored** (remembered terrain and buildings, dimmed and desaturated, no live units shown), **visible** (live, full colour, inside squad sight radius with line of sight).
+- Look: soft animated mist/smoke and ash drifting, warm-to-cold grade at the edges, slowly moving fog banks, edges feather smoothly (no hard pixel grid), subtle vignette; keep the golden-hour palette. Optional: faint hand-drawn "map paper" texture for unexplored. Must read as part of the world, not a flat black overlay.
+- Tech: a low-res reveal mask texture (per-map grid, e.g. 1 texel per 2 m) written by unit sight (circle + LOS against buildings), blurred/upsampled in a shader; sampled by a fullscreen/ground-plane shader and by building/prop/zombie materials (hide enemies outside visible; buildings show as remembered in explored). Cheap: update the mask only when units move cells; must hold 60 FPS on a low-to-mid PC.
+- Sight: per-unit sight radius as data (.tres), night and weather shrink it, towers/rooftops/binoculars extend it; zombie "seen" state feeds the later AI.
+- Also: the first-person/third-person game is NOT fogged; this is RTS-view only. Map markers and the minimap respect the same mask.
+- Later: scouts, flares, radio towers/drones reveal areas; save the explored mask per save.
