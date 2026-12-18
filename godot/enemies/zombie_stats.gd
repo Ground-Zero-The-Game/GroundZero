@@ -55,3 +55,10 @@ extends "res://core/character_stats.gd"
 @export var kick_arm: float = 0.9
 @export var kick_dip: float = 0.12       # metres the hips drop on a leg hit
 @export var hit_kick_max: float = 1.2
+# Distance tiers (metres from the player). Near: everything every frame. Mid: animation and posture at anim_hz_mid,
+# physics at a third of the rate. Far: also no shadow, slower still, and the sight check runs less often.
+@export var lod_mid: float = 22.0
+@export var lod_far: float = 45.0
+@export var anim_hz_mid: float = 15.0
+@export var anim_hz_far: float = 6.0
+@export var shadow_range: float = 20.0   # only zombies this close cast a shadow

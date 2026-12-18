@@ -5,6 +5,7 @@ const Zombie := preload("res://enemies/zombie.gd")
 const Squad := preload("res://squad/squad.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
+const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
 const ZOMBIES := 6
@@ -30,6 +31,7 @@ func _ready() -> void:
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
+	add_child(Perf.new())                      # F3: performance overlay
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
