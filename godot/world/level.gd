@@ -6,14 +6,18 @@ const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
 var city: Node                             # the Synty city scene; null in the flat test level
+var mirrored_fixed: int = 0                # how many inside-out colliders were repaired at load
 
 func _ready() -> void:
-	if OS.has_environment("GZ_NOCITY"): _test_level()
+	if OS.has_environment("GZ_NOCITY"):
+		_test_level(); mirrored_fixed = _fix_mirrored_colliders(self)
 	else:
 		city = Art.scene("city").instantiate(); add_child(city)
 		var c := city.get_node_or_null("Main Camera")
 		if c: c.queue_free()
 		_tune_env((city.get_node("WorldEnvironment") as WorldEnvironment).environment)
+		mirrored_fixed = _fix_mirrored_colliders(city)
+		print("GZ level: ", mirrored_fixed, " mirrored mesh colliders made two-sided")
 	_fallback_ground()
 
 func player_start() -> Vector3: return START
@@ -35,6 +39,11 @@ func _test_level() -> void:   # flat lit ground, for fast tests without the city
 	var ramp := StaticBody3D.new(); var rcs := CollisionShape3D.new(); var rbx := BoxShape3D.new(); rbx.size = Vector3(8, 0.4, 14)
 	rcs.shape = rbx; ramp.add_child(rcs); var rm := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = rbx.size; rm.mesh = rbm; ramp.add_child(rm)
 	add_child(ramp); ramp.position = Vector3(40, 1.9, -9.0); ramp.rotation.x = deg_to_rad(18.0)      # an 18 degree ramp at x=40, for the ramp test
+	# a 32 cm doorstep at x=-40, placed mirrored like some city buildings: tests the step-up and the collider fix
+	var step := StaticBody3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(6, 0.32, 6)
+	var scs := CollisionShape3D.new(); scs.shape = sm.create_trimesh_shape(); step.add_child(scs)
+	var smi := MeshInstance3D.new(); smi.mesh = sm; step.add_child(smi)
+	add_child(step); step.position = Vector3(-40, 0.16, -6.0); step.scale = Vector3(-1, -1, -1)
 	add_child(curb); curb.position = Vector3(0, 0.075, -6.0)      # a 15 cm curb 3 m ahead of the start, for the step-up test
 
 func _tune_env(e: Environment) -> void:   # the look the user likes: do not change
@@ -46,6 +55,22 @@ func _tune_env(e: Environment) -> void:   # the look the user likes: do not chan
 	e.volumetric_fog_albedo = Color(1.0, 0.78, 0.55)
 	e.glow_enabled = true
 	e.glow_intensity = 0.3
+
+# --- collision fixes (never edit the Synty files; patch the loaded scene here) -------
+# Some city pieces are placed mirrored (negative scale). That turns their mesh colliders inside out:
+# you fall through their floors, cannot step through their doorways, and rays and bullets pass
+# through their walls. Making those shapes two-sided fixes all three. Returns how many were fixed.
+func _fix_mirrored_colliders(n: Node) -> int:
+	var fixed := 0
+	if n is CollisionShape3D and (n as CollisionShape3D).shape is ConcavePolygonShape3D \
+			and (n as CollisionShape3D).global_transform.basis.determinant() < 0.0:
+		var sh := (n as CollisionShape3D).shape as ConcavePolygonShape3D
+		if not sh.backface_collision:
+			(n as CollisionShape3D).shape = sh.duplicate()      # the shape is shared with unmirrored copies: leave those alone
+			((n as CollisionShape3D).shape as ConcavePolygonShape3D).backface_collision = true
+			fixed += 1
+	for c in n.get_children(): fixed += _fix_mirrored_colliders(c)
+	return fixed
 
 # --- open ground ------------------------------------------------------------------
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state

@@ -47,15 +47,25 @@ func step_up(dt: float) -> void:
 	var feet := global_position + Vector3(0.0, 0.04, 0.0)
 	var q := PhysicsRayQueryParameters3D.create(feet, feet + h.normalized() * 0.9, collision_mask, [get_rid()])
 	var front := get_world_3d().direct_space_state.intersect_ray(q)
-	if front.is_empty() or (front.normal as Vector3).y > 0.5: return   # a slope we can walk up, or nothing: not a ledge
+	if not front.is_empty() and (front.normal as Vector3).y > cos(floor_max_angle) + 0.01: return   # a slope move_and_slide can walk up: not a ledge
 	var up := Vector3(0.0, STEP_HEIGHT, 0.0)
 	if test_move(global_transform, up): return                   # no headroom
 	var raised := global_transform.translated(up)
 	if test_move(raised, probe): return                          # still blocked up there: a wall
 	var over := raised.translated(probe)
 	var col := KinematicCollision3D.new()
-	if test_move(over, -up, col) and col.get_normal().y > 0.7:   # there is ground to stand on
-		global_position.y = (over.origin + col.get_travel()).y + 0.01
+	if not test_move(over, -up, col): return                     # nothing to stand on
+	# Where to stand: the capsule's round bottom rests on the ledge's corner, lower than its top (on a
+	# lip over 0.2 m that left him bouncing against it), and mesh colliders report odd normals there.
+	# So look for the flat top with rays just past the face, and lift onto that.
+	var y := (over.origin + col.get_travel()).y
+	var ok := col.get_normal().y > 0.7
+	var face_d := 0.3 if front.is_empty() else feet.distance_to(front.position)   # no hit: a lip lower than the ray
+	for d: float in [0.05, 0.2, 0.35]:
+		var o := feet + h.normalized() * (face_d + d) + up
+		var top := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o - up - Vector3(0.0, 0.1, 0.0), collision_mask, [get_rid()]))
+		if not top.is_empty() and (top.normal as Vector3).y > 0.7: ok = true; y = maxf(y, (top.position as Vector3).y)
+	if ok: global_position.y = y + 0.01
 
 func face(dir: Vector3, dt: float, rate: float = 10.0) -> void:
 	if dir.length() < 0.01: return

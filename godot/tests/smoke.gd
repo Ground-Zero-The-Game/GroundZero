@@ -238,6 +238,18 @@ func _init() -> void:
 		var flat := _flat(r0, p.global_position)
 		if rise < 0.5: fails.append("did not walk up the ramp (rise %.2f m)" % rise)
 		if flat > 4.0 * 1.5 * 1.1: fails.append("gains speed on a ramp: %.1f m in 1.5 s" % flat)
+	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
+	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
+	if lv != null and not (p.get("dead") as bool):
+		if (lv.get("mirrored_fixed") as int) < 1: fails.append("no mirrored colliders were repaired")
+		var city := not OS.has_environment("GZ_NOCITY")
+		p.global_position = Vector3(0.0, 0.1, 51.5) if city else Vector3(-40.0, 0.1, 0.0)
+		p.set("yaw", PI if city else 0.0); p.set("pitch", 0.0); p.velocity = Vector3.ZERO
+		await _wait(0.4)
+		var d0 := p.global_position
+		_key(KEY_W, true); await _wait(1.5); _key(KEY_W, false)
+		if _flat(d0, p.global_position) < 4.0 or absf(p.global_position.y - 0.32) > 0.06:
+			fails.append("did not walk onto the 32 cm doorstep (went %.1f m, y=%.2f)" % [_flat(d0, p.global_position), p.global_position.y])
 	await _wait(0.5)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
