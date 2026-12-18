@@ -26,6 +26,7 @@ Sessions are named `GZ · <group> · <thread>` so they sort together. One sessio
 | Systems | Core: camera, input, sim, settings | `core/` | running |
 | Systems | Quality of Life: menus, loading screen, UI polish | `core/` (UI files) | running |
 | Command | Command & AI: NPC brains, factions, RTS orders | `command/` | later |
+| Colony | **Colony**: NPC needs, personality, free will, emergent factions. Design: `docs/colony-design.md` | design in `docs/`, code via `command/` and `economy/colony.js` | design done, build next |
 | Story | Quests: set pieces, the train | `quests/` | later |
 
 ## Animations (new thread, folder `anim/`)
