@@ -5,7 +5,7 @@ Confidence note: links marked ✔ were opened in search this session. Others are
 
 ## DECIDED (Justin, relayed by HQ, Dec 18)
 
-1. **Adaptive zombies:** slow population evolution always, plus rare capped mutants. Short-term flanking of your habits only on the harder difficulty.
+1. **Adaptive zombies:** slow population evolution always, plus rare capped mutants. **No flanking for now (user, Dec 18 19:08): zombies do not flank on any difficulty yet; revisit later.** (Earlier plan was flanking on the harder difficulty only.)
 2. **Director ON by default.** It decides only **when** herds may come. It never teleports zombies onto the player and never spawns zombies the world does not have.
 3. **Start with steps 1-3** (noise and last-known spot, genes, light and night). Grid and horde scale come after.
 No scent. Waves, raid types, night learning and route heat map: see the sections below.
