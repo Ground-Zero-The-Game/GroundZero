@@ -37,6 +37,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
 @export var recoil_gun_damp: float = 0.6
 # Effects
+@export var tracer_chance: float = 0.25    # share of rounds that are bright tracers (the rest leave a faint streak)
 @export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
 @export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
