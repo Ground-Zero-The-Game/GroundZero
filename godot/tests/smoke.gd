@@ -470,6 +470,32 @@ func _init() -> void:
 			var carry_grip: float = carry_grip_a[0]
 			if carry_grip > 0.03: fails.append("right hand %.1f cm off the gun grip in %s with gun %d" % [carry_grip * 100.0, state[0], g])
 			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
+	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
+	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
+	var ads_cam := p.get("cam") as Camera3D
+	for ads_g in 3:
+		carry_gun.call("switch_to", ads_g)
+		await _wait(1.0)
+		var ads_worst := 0.0
+		for ads_try in 3:
+			p.set("fp", true); p.set("aim_override", true)
+			await _wait(1.0)
+			var ads_rest := ads_cam.global_transform.affine_inverse() * (carry_gun.get("muzzle") as Node3D).global_position
+			_key(KEY_W, true); _key(KEY_ALT, true)
+			await _wait(1.0)
+			ads_worst = 0.0
+			for i in 60:
+				await process_frame
+				var ads_m: Vector3 = ads_cam.global_transform.affine_inverse() * (carry_gun.get("muzzle") as Node3D).global_position
+				ads_worst = maxf(ads_worst, maxf(absf(rad_to_deg(atan2(ads_m.x, -ads_m.z) - atan2(ads_rest.x, -ads_rest.z))), absf(rad_to_deg(atan2(ads_m.y, -ads_m.z) - atan2(ads_rest.y, -ads_rest.z)))))
+				var ads_fwd: Vector3 = -(carry_gun.get("muzzle") as Node3D).global_basis.z
+				var ads_to: Vector3 = ((carry_gun.get("aim_point") as Vector3) - (carry_gun.get("muzzle") as Node3D).global_position).normalized()
+				ads_worst = maxf(ads_worst, rad_to_deg(ads_fwd.angle_to(ads_to)))
+			_key(KEY_W, false); _key(KEY_ALT, false)
+			p.set("aim_override", false); p.set("fp", false)
+			await _wait(0.5)
+			if ads_worst <= 1.5: break      # a zombie crossing the crosshair moves the aim point for a moment: look again
+		if ads_worst > 1.5: fails.append("first-person ADS walking: gun moved %.1f deg off its standing place or the crosshair point, gun %d" % [ads_worst, ads_g])
 	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
 	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
 		var pc_muzzle := {}
