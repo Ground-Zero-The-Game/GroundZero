@@ -80,6 +80,9 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif k == KEY_ESCAPE and _open:
 		_close(); get_viewport().set_input_as_handled()
 
+func open() -> void:             # hook: the pause menu's Debug tab button
+	if not _open: _begin()
+
 func _begin() -> void:
 	_snapshot = _frames.duplicate(); _state = _collect_state()
 	_open = true; get_tree().paused = true
