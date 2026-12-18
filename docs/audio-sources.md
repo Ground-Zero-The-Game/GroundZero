@@ -54,3 +54,6 @@ Source folders / originals: SB = Sonic Bat Stormy Night Ambience; InMotionAudio 
 | sfx_metal_scrape_low, sfx_metal_hit_low | far metal clangs |
 | sfx_creature_growl, sfx_creature_exhale | far/near zombie-ish vocal layers (not final zombie voices) |
 Note: the loops are trimmed (75 s); loop points may need a crossfade. Not yet wired in: Atmosphere (G1/G2) and Zombies threads pick them up.
+
+### Atmosphere use of the Sonniss files (Dec 18)
+Seamless 3 s equal-power crossfaded loops (`*_loop.ogg`, next to the originals in `godot/atmosphere/audio/sonniss/`, made with a numpy script) of: `amb_wind_trees` (wind bed), `amb_night_crickets_forest` (night crickets), `amb_rain_thunder_texas` (rain bed), `amb_storm_night_city` (storm bed, fades in with lightning), `amb_dark_industrial` (quiet night drone). `amb_distant_firefight` plays as random 3-8 s slices for far gunfire; `sfx_thunder_rumble` joins the thunder pool; `sfx_creature_growl/exhale` join the far groans; `sfx_metal_hit_low/scrape_low` join the clangs. The generated city hum, gunfire (`gun_*`) and the generated rain bed are no longer used by the beds (the files stay for now). `amb_wind_chimney` is unused so far.
