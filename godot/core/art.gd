@@ -3,6 +3,7 @@ extends RefCounted
 const P := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
 const KEYS := {
 	"city": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn",
+	"city.dressing": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_Building_Interior_Dressing.tscn",   # Synty's hand-dressed interiors, one group per building type
 	"chr.player": P + "Characters/SM_Chr_Soldier_Male_01.tscn",
 	"chr.squad.0": P + "Characters/SM_Chr_Soldier_Female_01.tscn",
 	"chr.squad.1": P + "Characters/SM_Chr_Sheriff_Male_01.tscn",

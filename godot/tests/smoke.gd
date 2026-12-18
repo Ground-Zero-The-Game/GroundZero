@@ -514,6 +514,16 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (I1): city buildings are furnished, with room tags the loot system can read.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var iv := lv.get("interiors") as Node
+		if iv == null: fails.append("no interiors")
+		else:
+			var rooms := iv.get("rooms") as Array; var tg := {}
+			for r: Dictionary in rooms: tg[r["tag"]] = true
+			if (iv.get("buildings") as Array).size() < 30 or rooms.size() < 200: fails.append("too few furnished buildings/rooms: %d/%d" % [(iv.get("buildings") as Array).size(), rooms.size()])
+			if tg.size() < 6 or not tg.has("kitchen") or not tg.has("bedroom") or not tg.has("shop"): fails.append("missing room types: %s" % str(tg.keys()))
+			if rooms.size() > 0 and (iv.call("room_at", (rooms[0] as Dictionary)["center"]) as Dictionary).is_empty(): fails.append("room_at finds no room at a room's own centre")
 	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
 	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
 	if lv != null and not (p.get("dead") as bool):

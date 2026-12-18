@@ -4,11 +4,13 @@ extends Node3D
 const Art := preload("res://core/art.gd")
 const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
+const Interiors := preload("res://world/interiors.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
 var city: Node                             # the Synty city scene; null in the flat test level
 var nav: Nav                               # street navigation: level.path(from, to)
+var interiors: Interiors                   # furnished buildings and their room tags (I1)
 var batch_stats: Dictionary = {}           # city meshes merged into MultiMeshes at load (world/batch.gd)
 var mirrored_fixed: int = 0                # how many inside-out colliders were repaired at load
 
@@ -22,6 +24,10 @@ func _ready() -> void:
 		_tune_env((city.get_node("WorldEnvironment") as WorldEnvironment).environment)
 		mirrored_fixed = _fix_mirrored_colliders(city)
 		print("GZ level: ", mirrored_fixed, " mirrored mesh colliders made two-sided")
+		if not OS.has_environment("GZ_NOINTERIORS"):
+			interiors = Interiors.new(); interiors.name = "Interiors"; add_child(interiors)
+			var t1 := Time.get_ticks_msec()
+			print("GZ level: ", interiors.build(city, get_parent()), " buildings furnished, ", interiors.rooms.size(), " rooms, in ", Time.get_ticks_msec() - t1, " ms")
 		if not OS.has_environment("GZ_NOBATCH"):          # GZ_NOBATCH=1: draw the city unbatched, for comparing
 			var t0 := Time.get_ticks_msec()
 			var b := Batch.run(city, self); batch_stats = b
