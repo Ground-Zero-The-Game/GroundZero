@@ -26,7 +26,7 @@ Sessions are named `GZ · <group> · <thread>` so they sort together. One sessio
 | Systems | Core: camera, input, sim, settings | `core/` | running |
 | Systems | Quality of Life: menus, loading screen, UI polish | `core/` (UI files) | running |
 | Command | Command & AI: NPC brains, factions, RTS orders | `command/` | later |
-| Brain | **Brain**: minds for NPCs and zombies, shared action API, genes, headless simulation lab. See `docs/colony-design.md` | `brain/` (new) | running (Dec 18): C0 plan in `docs/brain-c0-plan.md`, awaiting yes |
+| Brain | **Simulator** (was Brain; Justin Dec 18): the whole game as a headless 2D simulation, minds for NPCs and zombies, shared action API, genes, headless simulation lab. See `docs/colony-design.md` | `brain/` (new) | running (Dec 18): action API, survival needs, map and loot, batch lab, viewer built; see `docs/brain-foundation.md` |
 | Colony | **Colony**: NPC needs, personality, free will, emergent factions. Design: `docs/colony-design.md` | design in `docs/`, code via `command/` and `economy/colony.js` | design done, build next |
 | Story | Quests: set pieces, the train | `quests/` | later |
 

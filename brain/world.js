@@ -1,17 +1,36 @@
 'use strict';
-// Abstract world: plain data, no rendering. The real game gets wrapped by an adapter with the same
-// functions (los, near, dist). The lab uses this flat stub.
+// Abstract world: plain data, no rendering. Map comes from brain/data/map.json (exported from the game's town plan).
+// The real game would wrap the same functions (los, near, dist) in an adapter later.
 globalThis.BRAIN=globalThis.BRAIN||{};
 BRAIN.WORLD={
+ // what each building kind holds: [item, chance, max]
+ lootTable:{
+  house:[['apple',.5,3],['ration',.25,2],['bottle',.5,2],['jacket',.25,1],['coat',.12,1],['shirt',.35,1],['wood',.3,2],['bandage',.25,2],['knife',.1,1],['scrap',.2,2]],
+  grocery:[['apple',.95,6],['ration',.9,6],['bottle',.95,6],['scrap',.3,1]],
+  pharmacy:[['bandage',.95,5],['bottle',.6,3],['ration',.2,1]],
+  gunshop:[['pistol',.7,2],['knife',.8,3],['jacket',.4,1],['coat',.3,1]],
+  hardware:[['wood',.95,5],['scrap',.9,5],['knife',.4,2],['coat',.4,1],['jacket',.4,1]]},
  make(seed,o={}){
-  const rng=BRAIN.RNG.make(seed),D=BRAIN.DATA,size=o.size||200;
-  const w={seed,rng,t:0,size,ents:[],items:[],places:[],noise:[],rain:false,rainUntil:0,amb:.5,nextId:1,log:[],groups:{},
-   metrics:{acts:{},fails:{},deaths:[],first:{},idle:0,thinks:0,ticks:0}};
-  for(let i=0;i<(o.places??16);i++){const k=rng.pick(['well','bed','bed','fire','house']);BRAIN.WORLD.place(w,k,rng.range(-size/2,size/2),rng.range(-size/2,size/2))}
-  for(let i=0;i<(o.items??150);i++){const k=rng.pick(['apple','apple','ration','bottle','bottle','bandage','knife','scrap','pistol','jacket','coat','wood','wood','shirt']);BRAIN.WORLD.item(w,k,rng.range(-size/2,size/2),rng.range(-size/2,size/2))}
-  for(let i=0;i<(o.people??30);i++)BRAIN.WORLD.person(w,rng.range(-size/2,size/2),rng.range(-size/2,size/2));
+  const rng=BRAIN.RNG.make(seed),size=460,map=o.map||BRAIN.MAP;
+  const w={seed,rng,t:0,size,map,ents:[],items:[],places:[],noise:[],rain:false,rainUntil:0,amb:.5,nextId:1,groups:{},events:[],frames:[],
+   metrics:{acts:{},fails:{},deaths:[],first:{},idle:0,thinks:0,ticks:0,kills:0,searches:0,shares:0,trades:0}};
+  const Wd=BRAIN.WORLD;
+  if(map){
+   for(const b of map.bldgs){const p=Wd.place(w,b.kind,b.x,b.z);p.rect={x0:b.x-b.w/2,z0:b.z-b.d/2,x1:b.x+b.w/2,z1:b.z+b.d/2};p.w=b.w;p.d=b.d;
+    const f={S:[0,1],N:[0,-1],E:[1,0],W:[-1,0]}[b.face]||[0,1];p.door={x:b.x+f[0]*(b.w/2+1),z:b.z+f[1]*(b.d/2+1)};
+    p.stock=[];for(const[k,c,n]of Wd.lootTable[b.kind]||Wd.lootTable.house)if(rng()<c)p.stock.push({kind:k,n:rng.int(1,n)});p.searched=false}
+   const L=map.lake;for(let i=0;i<10;i++){const a=i/10*6.283;Wd.place(w,'water',L.x+Math.cos(a)*(L.rx+2),L.z+Math.sin(a)*(L.rz+2))}
+  }
+  for(let i=0;i<(o.wells??4);i++)Wd.place(w,'well',rng.range(-100,180),rng.range(-120,100));
+  for(let i=0;i<(o.items??40);i++){const k=rng.pick(['apple','apple','ration','bottle','bandage','jacket','wood','wood','scrap']);const p=Wd.spawnPt(w,rng);Wd.item(w,k,p.x,p.z)}
+  for(let i=0;i<(o.people??40);i++){const p=Wd.spawnPt(w,rng,.6);Wd.person(w,p.x,p.z)}
   return w},
- place(w,kind,x,z){const p={id:w.nextId++,kind,x,z,offers:BRAIN.DATA.placeKinds[kind].offers};if(kind==='fire'){p.lit=true;p.fuel=w.rng.range(1800,14400)}w.places.push(p);return p},
+ inLake(w,x,z){const L=w.map&&w.map.lake;return L?Math.hypot((x-L.x)/L.rx,(z-L.z)/L.rz)<1.05:false},
+ // random outdoor point, not in the lake; bias=chance to land in the town area
+ spawnPt(w,rng,bias=.5){for(let i=0;i<30;i++){const town=rng()<bias,x=town?rng.range(0,160):rng.range(-220,220),z=town?rng.range(-70,100):rng.range(-220,220);
+   if(!BRAIN.WORLD.inLake(w,x,z)&&!BRAIN.WORLD.inBuilding(w,x,z))return{x,z}}return{x:0,z:0}},
+ inBuilding(w,x,z){for(const p of w.places)if(p.rect&&x>=p.rect.x0-1&&x<=p.rect.x1+1&&z>=p.rect.z0-1&&z<=p.rect.z1+1)return p;return null},
+ place(w,kind,x,z){const p={id:w.nextId++,kind,x,z,offers:BRAIN.DATA.placeKinds[kind].offers};if(kind==='fire'){p.lit=true;p.fuel=BRAIN.DATA.temp.fireBurn}w.places.push(p);return p},
  item(w,kind,x,z,n=1,owner=null){const it={id:w.nextId++,kind,x,z,n,owner};w.items.push(it);return it},
  person(w,x,z){
   const r=w.rng.fork(w.nextId),D=BRAIN.DATA,u=r(),arch=u<D.mix.helper?'helper':u<D.mix.helper+D.mix.opportunist?'opportunist':'predator';
@@ -19,15 +38,18 @@ BRAIN.WORLD={
   const e={id:w.nextId++,x,z,hp:1,alive:true,arch,traits:tr,rng:r,
    needs:{hunger:r.range(0,.4),thirst:r.range(0,.4),sleep:r.range(0,.4),safety:0,belonging:r.range(0,.4),purpose:r.range(0,.3)},
    inv:{},worn:[],temp:.5,wet:0,mem:[],rel:{},grp:null,goal:null,act:null,move:null,thinkAt:r.range(0,D.thinkEvery),mood:0,stress:0,speed:D.speed};
-  // each person starts with a little of their own: some food, maybe water, maybe a layer
+  // each person starts with a little of their own
   const add=(k,n)=>{e.inv[k]=(e.inv[k]||0)+n};if(r()<.8)add(r.pick(['apple','ration']),r.int(1,3));if(r()<.6)add('bottle',1);if(r()<.4)add(r.pick(['jacket','shirt','coat']),1);
   w.ents.push(e);return e},
  dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)},
- // line of sight: stub is open ground. Game adapter checks walls.
- los(w,a,b){return true},
+ los(w,a,b){return true},   // open ground for now; walls later
  near(w,x,z,r,list){const out=[];for(const o of list){if(o.alive===false)continue;if(Math.hypot(o.x-x,o.z-z)<=r)out.push(o)}return out},
  noise(w,x,z,kind,src){w.noise.push({x,z,kind,src:src?src.id:0,r:BRAIN.DATA.noise[kind]||5,ttl:2})},
- sheltered(w,e){for(const p of w.places)if(p.kind==='house'&&Math.hypot(p.x-e.x,p.z-e.z)<=BRAIN.DATA.temp.shelterR)return p;return null},
+ sheltered(w,e){for(const p of w.places)if((p.kind==='house'||p.rect)&&p.rect&&e.x>=p.rect.x0&&e.x<=p.rect.x1&&e.z>=p.rect.z0&&e.z<=p.rect.z1)return p;return null},
  fireNear(w,e){for(const p of w.places)if(p.kind==='fire'&&p.lit&&Math.hypot(p.x-e.x,p.z-e.z)<=BRAIN.DATA.temp.fireR)return p;return null},
+ // event log (kept for replays and the analysis loop)
+ ev(w,type,a,b,x){if(w.events.length<200000)w.events.push(Object.assign({t:Math.round(w.t),type,a:a&&a.id,b:b&&b.id},x||{}))},
  metric(w,k,id){const f=w.metrics.first;if(f[k]===undefined)f[k]={t:Math.round(w.t),id}}
 };
+// the exported game map (Node loads it from disk; the browser viewer fetches it)
+if(typeof require!=='undefined'){try{BRAIN.MAP=require('./data/map.json')}catch(e){}}

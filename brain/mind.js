@@ -15,10 +15,10 @@ BRAIN.MIND={
   const seekItem=(kind,u,why)=>{const m=nearest(wellMem('item',kind).filter(x=>w.items.some(i=>i.id===x.id)||true));if(m){const it=w.items.find(i=>i.id===m.id);if(it){const near=W.dist(e,it)<D.reach;add(u*(1-Math.min(.5,W.dist(e,it)/200)),near?'pick_up':'go_to',near?{item:it.id}:{x:it.x,z:it.z},why)}else P.recall(e,'item').forEach(r=>{if(r.id===m.id)r.gone=true})}};
   const seekItem2=(pred,u,why)=>{const m=nearest(P.recall(e,'item',pred).map(x=>w.items.find(i=>i.id===x.id)).filter(Boolean));if(m){const near=W.dist(e,m)<D.reach;add(u*(1-Math.min(.5,W.dist(e,m)/200)),near?'pick_up':'go_to',near?{item:m.id}:{x:m.x,z:m.z},why)}};
   seekItem('food',uH,'find food');seekItem('drink',uT,'find water');
-  const wells=wellMem('place','well').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),well=nearest(wells);
+  const wells=P.recall(e,'place',m=>m.offers&&m.offers.includes('drink')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),well=nearest(wells);
   if(well){const near=W.dist(e,well)<D.reach;add(uT*1.1,near?'drink':'go_to',near?{place:well.id}:{x:well.x,z:well.z},'to the well')}
   // sleep: bed if known, else wherever safe (rest on ground not allowed: needs a place)
-  const beds=wellMem('place','bed').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),bed=nearest(beds);
+  const beds=P.recall(e,'place',m=>m.offers&&m.offers.includes('sleep')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean),bed=nearest(beds);
   if(bed){const near=W.dist(e,bed)<D.reach;add(uS*1.1,near?'rest':'go_to',near?{place:bed.id,sleep:true}:{x:bed.x,z:bed.z},'sleepy')}
   // temperature: cold -> put clothes on, get inside, light/seek a fire. hot -> take clothes off, get in the shade/house.
   {const T=D.temp,cold=e.temp<T.comfy-T.band,hot=e.temp>T.comfy+T.band,u=BRAIN.MIND.urgency(e,'temp')*1.3+(e.wet>.3&&e.temp<.5?e.wet*.15:0);
@@ -27,11 +27,11 @@ BRAIN.MIND={
     if(e.inv.wood)add(u*.9,'light_fire',{},'cold: light fire');
     const fires=wellMem('place','fire').map(m=>w.places.find(p=>p.id===m.id)).filter(p=>p&&p.lit),fr=nearest(fires);
     if(fr&&W.dist(e,fr)>D.temp.fireR*.6)add(u,'go_to',{x:fr.x,z:fr.z},'cold: to fire');
-    if(!W.sheltered(w,e)){const hs=nearest(wellMem('place','house').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(u*(w.rain?1.2:.8),'go_to',{x:hs.x,z:hs.z},'cold/wet: shelter')}
+    if(!W.sheltered(w,e)){const hs=nearest(P.recall(e,'place',m=>m.offers&&m.offers.includes('shelter')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(u*(w.rain?1.2:.8),'go_to',{x:hs.x,z:hs.z},'cold/wet: shelter')}
     seekItem2(m=>D.items[m.kind]&&(D.items[m.kind].warmth||D.items[m.kind].fuel),u*.7,'cold: find clothes/wood')}
    if(hot){for(const k of e.worn)add(u*1.1,'take_off',{kind:k},'hot: undress');
-    if(!W.sheltered(w,e)){const hs=nearest(wellMem('place','house').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(u*.7,'go_to',{x:hs.x,z:hs.z},'hot: shade')}}
-   if(w.rain&&!W.sheltered(w,e)){const hs=nearest(wellMem('place','house').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(.12+tr.N*.1,'go_to',{x:hs.x,z:hs.z},'rain: shelter')}}
+    if(!W.sheltered(w,e)){const hs=nearest(P.recall(e,'place',m=>m.offers&&m.offers.includes('shelter')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(u*.7,'go_to',{x:hs.x,z:hs.z},'hot: shade')}}
+   if(w.rain&&!W.sheltered(w,e)){const hs=nearest(P.recall(e,'place',m=>m.offers&&m.offers.includes('shelter')).map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));if(hs)add(.12+tr.N*.1,'go_to',{x:hs.x,z:hs.z},'rain: shelter')}}
   // social: talk to a person nearby (belonging). Helpers do it more.
   const ppl=pc.people.filter(p=>W.dist(e,p)<D.talkR&&p.ref.alive);const pp=nearest(ppl.map(p=>p.ref));
   const uB=BRAIN.MIND.urgency(e,'belonging')*(.6+.8*tr.E)*(.6+.8*tr.A);
@@ -51,6 +51,10 @@ BRAIN.MIND={
   if(hurt){const a=w.ents.find(x=>x.id===hurt.who);if(a&&a.alive&&W.dist(a,e)<30){const dx=e.x-a.x,dz=e.z-a.z,l=Math.hypot(dx,dz)||1;add(N.safety*(.5+tr.N),'flee',{x:e.x+dx/l*30,z:e.z+dz/l*30},'run')}}
   // loot the dead nearby
   for(const o of W.near(w,e.x,e.z,D.reach*2,w.ents))if(!o.alive&&Object.keys(o.inv).length)add(.2+uH*.5,'loot',{target:o.id},'loot body');
+  // search buildings I have seen and not emptied. Kind hints what is inside (grocery: food, pharmacy: bandages...). Need makes it urgent; otherwise curiosity.
+  {const hint={grocery:Math.max(uH,uT),pharmacy:e.hp<.7?1-e.hp:.1,hardware:Math.max(0,(.5-e.temp)*2),gunshop:tr.A<.4?.3:.1,house:.5*Math.max(uH,uT)+.1};
+   for(const m of P.recall(e,'place',m=>m.bld&&!m.searched&&m.left!==0)){const p=w.places.find(q=>q.id===m.id);if(!p||!p.stock||!p.stock.length)continue;const d=W.dist(e,p.door),near=Math.hypot(e.x-p.door.x,e.z-p.door.z)<D.reach+.5;
+    const sc=((hint[p.kind]||.1)+.05+.1*tr.O)*(1-Math.min(.6,d/400));add(sc,near?'search':'go_to',near?{place:p.id}:{x:p.door.x,z:p.door.z},'search building')}}
   // idle-with-life: never stand still. Explore (finds things) or sit by a fire.
   const fire=nearest(wellMem('place','fire').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));
   if(fire&&W.dist(e,fire)<D.reach)add(.05+.05*(1-tr.O),'rest',{place:fire.id},'sit by fire');
