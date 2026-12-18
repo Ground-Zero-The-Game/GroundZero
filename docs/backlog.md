@@ -271,3 +271,4 @@ Owner: RTS thread (orders, stance), Zombies thread (noise/hearing hooks), Animat
 - **I1 Furnished interiors:** fill Demo_City buildings with Synty furniture by room type (kitchen, bedroom, living room, bathroom, garage, shop shelves), solid and correctly scaled (ties to W2/W3). Room tags drive loot tables. Owner: World thread (new Interiors thread if usage allows).
 - **I2 Lootable containers:** drawers, cabinets, fridge, shelves, lockers as smart objects (stand spot, open animation, loot table by room type and building tier; ties to E1/E2 and O3 animated looting). Player searches with a key; squad does it via O1–O4.
 - Order: I1 first (furniture exists), then I2 on top.
+- **C3 goal (user, Dec 18):** shooting a horde must feel SATISFYING, a dopamine hit per bullet: new tracer, impact sparks, blood spray, hit-marker tick + sound (stronger on headshot/kill), small kick, optional tiny hit-stop on headshot kills.
