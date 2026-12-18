@@ -2,6 +2,7 @@ extends Node
 # RTS mode (Tab): camera, selection, orders and the HUD overlay. main.gd owns the view switch and calls
 # enter()/leave(); everything about the squad lives here. Units are rts/unit.gd, orders rts/command.gd.
 const Unit := preload("res://rts/unit.gd")
+const Pilot := preload("res://rts/pilot.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -16,7 +17,8 @@ class Overlay extends Control:
 	func _draw() -> void: ctl.call("draw_overlay", self)
 
 var main: Node
-var units: Array[Node3D] = []
+var units: Array[Node3D] = []       # the squad and, last, the player's pilot (rts/pilot.gd)
+var pilot: Node3D
 var active: bool = false
 var focus: Vector3 = Vector3.ZERO
 var yaw: float = 0.0
@@ -49,6 +51,8 @@ func spawn_squad(start: Vector3, weapon: Resource) -> void:
 		u.setup_unit(main, KEYS[i], NAMES[i], weapon, 80.0)
 		units.append(u); (main.get("squad") as Array[Node3D]).append(u)
 		u.tree_exiting.connect(func() -> void: units.erase(u))
+	var pl := Pilot.new(); pl.setup(main, main.get("player") as Node3D)       # the player is a squad member in RTS mode
+	pilot = pl; units.append(pl)
 
 func live_units() -> Array[Node3D]:
 	var out: Array[Node3D] = []
@@ -125,6 +129,7 @@ func enter() -> void:
 
 func leave() -> void:
 	active = false; _down = false; _drag = false; _pan = false
+	if pilot != null: pilot.call("release")
 	_overlay.visible = false; _panel.visible = false
 
 # --- per frame: camera, HUD -----------------------------------------------------------

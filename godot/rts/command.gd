@@ -27,3 +27,12 @@ static func formation(centre: Vector3, n: int, facing: Vector3 = Vector3.FORWARD
 		var in_row := mini(cols, n - rw * cols)           # a short last row stays centred
 		out.append(centre + r * ((c - (in_row - 1) * 0.5) * spacing) - f * ((rw - (rows - 1) * 0.5) * spacing))
 	return out
+
+# The green ring shown under a selected unit (squad member or the player).
+static func make_ring() -> MeshInstance3D:
+	var r := MeshInstance3D.new()
+	var t := TorusMesh.new(); t.inner_radius = 0.55; t.outer_radius = 0.68; t.rings = 24; t.ring_segments = 4
+	r.mesh = t; r.scale = Vector3(1, 0.15, 1); r.position.y = 0.06
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = Color(0.25, 0.9, 0.35)
+	r.material_override = mat; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.visible = false
+	return r

@@ -68,6 +68,8 @@ func _on_skeleton_updated() -> void:
 	# The skeleton faces +Z but the body faces -Z (the model is turned half a circle), so pitch and roll change sign.
 	_sway = Vector3(clampf(-e.x * 0.9, -0.45, 0.45), 0.0, clampf(-e.z * 1.2, -0.35, 0.35))
 
+var rts_dir: Vector3 = Vector3.ZERO      # RTS hook (rts/pilot.gd): a world-space walk direction while the RTS view runs the player; zero = stand
+
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
 
@@ -102,6 +104,8 @@ func _physics_process(dt: float) -> void:
 		if Input.is_key_pressed(KEY_S): v.z += 1.0
 		if Input.is_key_pressed(KEY_A): v.x -= 1.0
 		if Input.is_key_pressed(KEY_D): v.x += 1.0
+	elif rts_dir != Vector3.ZERO and not dead:      # ordered about from the RTS view: turn toward the way and run forward
+		yaw = lerp_angle(yaw, atan2(-rts_dir.x, -rts_dir.z), clampf(dt * 10.0, 0.0, 1.0)); v.z = -1.0
 	v = v.normalized()
 	var sprint := ctl and Input.is_key_pressed(KEY_SHIFT) and v.z < -0.5 and not crouch and not aiming
 	var sp := stats.run_speed
