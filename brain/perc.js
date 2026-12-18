@@ -10,11 +10,12 @@ BRAIN.PERC={
   const items=W.near(w,e.x,e.z,R,w.items).filter(see);
   const places=W.near(w,e.x,e.z,R,w.places);
   const heard=w.noise.filter(n=>n.src!==e.id&&Math.hypot(n.x-e.x,n.z-e.z)<=n.r*BRAIN.DATA.hearScale).map(n=>({kind:n.kind,x:n.x,z:n.z}));
+  const zeds=(w.zeds||[]).filter(z=>z.alive&&Math.hypot(z.x-e.x,z.z-e.z)<=R*.8).map(z=>({id:z.id,x:z.x,z:z.z}));
   for(const it of items)BRAIN.PERC.remember(e,w,'item',{kind:it.kind,x:it.x,z:it.z,id:it.id});
   for(const p of places)BRAIN.PERC.remember(e,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:!!p.rect});
   for(const h of heard)BRAIN.PERC.remember(e,w,'noise',h);
-  return{people,items,places,heard}},
- armed(o){for(const k in o.inv)if(o.inv[k]>0&&BRAIN.DATA.items[k]&&BRAIN.DATA.items[k].weapon)return true;return false},
+  return{people,items,places,heard,zeds}},
+ armed(o){const WP=BRAIN.WEAPONS||{};for(const k in o.inv)if(o.inv[k]>0&&WP[k]&&WP[k].range>3)return true;return false},
  // memory: capped list; same (type,id) updates in place; old entries fade
  remember(e,w,type,d){
   const m=e.mem,cap=BRAIN.DATA.memCap;let r=d.id?m.find(x=>x.type===type&&x.id===d.id):null;
