@@ -7,7 +7,7 @@ const REF := "res://animation/src_ref/PolygonSyntyCharacter.fbx"
 const CHAR := "res://Assets/Synty/PolygonApocalypse/Prefabs/Characters/SM_Chr_Soldier_Male_01.tscn"
 const OUT := "res://animation/polygon_anims.res"
 const SKIP: Array[String] = ["Thumb", "IndexFinger", "Finger", "Prop", "Eyes", "Eyebrows", "Jaw"]
-const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir"]
+const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir", "KnockDown_Loop"]
 const FPS := 30.0
 # Rokoko gun takes (Mixamo skeleton): long mocap takes, cut into named clips below.
 const MX_SRC := "res://animation/src_rokoko/"
