@@ -65,7 +65,7 @@ func _reach(x: float) -> Marker3D:
 	return mk
 
 # --- distance tiers (see zombie_stats) -----------------------------------------------
-var lod: int = 0                       # 0 near, 1 mid, 2 far
+var lod: int = 0                       # 0 near .. 3 far / off screen (see zombie_stats.lod_dist)
 var _acc: float = 0.0                  # animation time not yet played (mid and far zombies animate at a lower rate)
 var _ptick: int = 0                    # far zombies run their physics step every few ticks
 var _meshes: Array[MeshInstance3D] = []
@@ -85,8 +85,17 @@ func _set_lod() -> void:
 	var pl := main.get("player") as Node3D
 	if pl == null: return
 	var d := global_position.distance_to(pl.global_position)
-	lod = 0 if d < stats.lod_mid else (1 if d < stats.lod_far else 2)
-	var want := d < stats.shadow_range
+	lod = 3
+	for i in 3:
+		if d < stats.lod_dist[i]: lod = i; break
+	if lod > 0 and d > 4.0:                                               # nobody sees a zombie behind the camera: it can animate slowly
+		var cam := get_viewport().get_camera_3d()
+		if cam != null and not cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)): lod = 3
+	var nearer := 0                                                       # how many live zombies are closer to the player than this one
+	for z: Node in (main.get("zombies") as Array):
+		if z != self and is_instance_valid(z) and not (z.get("dead") as bool) and (z as Node3D).global_position.distance_squared_to(pl.global_position) < d * d: nearer += 1
+	if lod == 0 and nearer >= stats.anim_full: lod = 1                    # budget: a crowd animates at full rate only for its nearest members
+	var want := d < stats.shadow_range and nearer < stats.shadow_max      # same for shadows
 	if want != _shadow:
 		_shadow = want
 		for mi in _meshes: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -94,7 +103,8 @@ func _set_lod() -> void:
 func _process(dt: float) -> void:
 	if _frozen: return
 	_acc += dt
-	var step := 0.0 if lod == 0 else 1.0 / (stats.anim_hz_mid if lod == 1 else stats.anim_hz_far)
+	var hz := stats.anim_hz[lod]
+	var step := 0.0 if hz <= 0.0 else 1.0 / hz
 	if _acc < step: return
 	anim.advance(_acc); skeleton.advance(_acc); _acc = 0.0
 	if dead and not anim.is_playing(): _frozen = true; set_physics_process(false)             # lying still: stop updating
@@ -322,9 +332,9 @@ func _rest() -> void:
 
 # --- every physics frame ----------------------------------------------------------
 func _physics_process(dt: float) -> void:
-	if lod > 0:                                                           # mid and far zombies think and move at a lower rate
+	if lod > 1:                                                           # far zombies think and move at a lower rate
 		_ptick += 1
-		var every := 2 if lod == 1 else 4
+		var every := 2 if lod == 2 else 4
 		if _ptick % every != 0: return
 		dt *= every
 	apply_gravity(dt)
@@ -366,7 +376,7 @@ func _physics_process(dt: float) -> void:
 	else:
 		_think -= dt
 		if _think <= 0.0:
-			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else 3.0)
+			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
 			_set_lod(); _look_around()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			_rest()

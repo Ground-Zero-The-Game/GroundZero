@@ -4,11 +4,11 @@ extends RefCounted
 const NAMES := ["Low", "Medium", "High"]
 const PRESETS := [
 	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 30.0,
-	 "zombie_shadow": 0.0, "anim_mid": 10.0, "anim_far": 4.0, "lod_mid": 15.0, "lod_far": 30.0},
+	 "zombie_shadow": 0.0, "shadow_max": 0, "anim_full": 4, "lod_dist": [6.0, 15.0, 30.0], "anim_hz": [0.0, 20.0, 10.0, 4.0]},
 	{"msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 60.0,
-	 "zombie_shadow": 14.0, "anim_mid": 15.0, "anim_far": 5.0, "lod_mid": 18.0, "lod_far": 38.0},
+	 "zombie_shadow": 14.0, "shadow_max": 6, "anim_full": 6, "lod_dist": [7.0, 18.0, 38.0], "anim_hz": [0.0, 30.0, 12.0, 5.0]},
 	{"msaa": Viewport.MSAA_2X, "fxaa": false, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "shadow_dist": -1.0,
-	 "zombie_shadow": 20.0, "anim_mid": 15.0, "anim_far": 6.0, "lod_mid": 22.0, "lod_far": 45.0},
+	 "zombie_shadow": 20.0, "shadow_max": 12, "anim_full": 8, "lod_dist": [8.0, 22.0, 45.0], "anim_hz": [0.0, 30.0, 15.0, 6.0]},
 ]
 
 static func apply(root: Node, level: int) -> void:
@@ -23,5 +23,5 @@ static func apply(root: Node, level: int) -> void:
 		var d := p["shadow_dist"] as float
 		light.directional_shadow_max_distance = light.get_meta("gfx_dist") as float if d < 0.0 else minf(d, light.get_meta("gfx_dist") as float)
 	var z := load("res://enemies/zombie.tres") as Resource                  # the one shared stats resource of all zombies
-	z.set("shadow_range", p["zombie_shadow"]); z.set("anim_hz_mid", p["anim_mid"]); z.set("anim_hz_far", p["anim_far"])
-	z.set("lod_mid", p["lod_mid"]); z.set("lod_far", p["lod_far"])
+	z.set("shadow_range", p["zombie_shadow"]); z.set("shadow_max", p["shadow_max"]); z.set("anim_full", p["anim_full"])
+	z.set("lod_dist", PackedFloat32Array(p["lod_dist"])); z.set("anim_hz", PackedFloat32Array(p["anim_hz"]))

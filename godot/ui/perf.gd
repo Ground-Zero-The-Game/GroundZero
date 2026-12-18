@@ -27,12 +27,12 @@ func _process(dt: float) -> void:
 	for k: String in ["proc", "phys", "nav", "gpu", "cpu", "calls", "tris"]: _sum[k] = (_sum.get(k, 0.0) as float) + _read(k)
 	if _acc < 0.5: return
 	var main := get_parent()
-	var alive := 0; var tier := [0, 0, 0]
+	var alive := 0; var tier := [0, 0, 0, 0]
 	for z: Node in (main.get("zombies") as Array):
 		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1; tier[z.get("lod") as int] += 1
 	var f := 1.0 / float(_n)
-	label.text = "FPS %d   frame %.1f ms\nzombies %d alive (near %d  mid %d  far %d)\nprocess (scripts, animation) %.1f ms\nphysics %.1f ms   navigation %.1f ms\nrender: cpu %.1f ms  gpu %.1f ms\ndraw calls %d   triangles %dk" % [
-		Engine.get_frames_per_second(), _acc * 1000.0 * f, alive, tier[0], tier[1], tier[2],
+	label.text = "FPS %d   frame %.1f ms\nzombies %d alive (tiers %d/%d/%d/%d)\nprocess (scripts, animation) %.1f ms\nphysics %.1f ms   navigation %.1f ms\nrender: cpu %.1f ms  gpu %.1f ms\ndraw calls %d   triangles %dk" % [
+		Engine.get_frames_per_second(), _acc * 1000.0 * f, alive, tier[0], tier[1], tier[2], tier[3],
 		(_sum["proc"] as float) * f * 1000.0, (_sum["phys"] as float) * f * 1000.0, (_sum["nav"] as float) * f * 1000.0,
 		(_sum["cpu"] as float) * f, (_sum["gpu"] as float) * f, int((_sum["calls"] as float) * f), int((_sum["tris"] as float) * f / 1000.0)]
 	_acc = 0.0; _n = 0; _sum.clear()
