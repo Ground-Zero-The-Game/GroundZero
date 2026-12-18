@@ -12,3 +12,5 @@ Download rule: Godot version if offered, else FBX SourceFiles, else Unity (Sidek
 | city-zombies-fbx | POLYGON City Zombies | FBX + textures | Zombies and survivors (blood colour via texture alts). |
 | boss-zombies-fbx | POLYGON Boss Zombies | FBX + textures | Giant mutants: the Brute (backlog Z11). |
 | woodland-map-fbx | POLYGON Woodland Apocalypse Map | FBX + textures | A ready map; needs Apocalypse + Alpine Mountain (both here). |
+| military-godot | POLYGON Military | Godot 4.6.2 project | Soldiers, guns, vehicles, helicopters, base gear. |
+| military-warehouse-fbx | POLYGON Military Warehouse | FBX + textures | Warehouse interiors and storage. |
