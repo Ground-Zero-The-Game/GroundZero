@@ -55,6 +55,8 @@ BRAIN.ACT=(()=>{
   search:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';if(Math.hypot(a.x-p.door.x,a.z-p.door.z)>D().reach+1)return'too_far';return p.stock&&p.stock.length?null:'empty'},
    done:(w,a,g)=>{const p=find(w.places,g.place);const take1=p.stock.splice(0,3);for(const s of take1)give(a,s.kind,s.n);p.searched=true;W().noise(w,a.x,a.z,'search',a);w.metrics.searches++;W().metric(w,'search',a.id);W().ev(w,'search',a,null,{place:p.kind,got:take1.length});if(take1.length)SAY(w,a,'find_loot',null);
     P().remember(a,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:true,left:p.stock.length})}},
+  forage:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.offers.includes('forage'))return'no_site';if(!reach(a,p))return'too_far';return p.food>0?null:'barren'},
+   done:(w,a,g)=>{const p=find(w.places,g.place);if(p.food<=0)return'gone';p.food--;give(a,'berries',1);if(p.food<D().forage.yield&&!(p.next>w.t))p.next=w.t+D().forage.regrowHours*3600;w.metrics.forages=(w.metrics.forages||0)+1}},
   // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
   give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);

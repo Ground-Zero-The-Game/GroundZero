@@ -18,13 +18,16 @@ BRAIN.WORLD={
   if(map){
    for(const b of map.bldgs){const p=Wd.place(w,b.kind,b.x,b.z);p.rect={x0:b.x-b.w/2,z0:b.z-b.d/2,x1:b.x+b.w/2,z1:b.z+b.d/2};p.w=b.w;p.d=b.d;
     const f={S:[0,1],N:[0,-1],E:[1,0],W:[-1,0]}[b.face]||[0,1];p.door={x:b.x+f[0]*(b.w/2+1),z:b.z+f[1]*(b.d/2+1)};
-    p.stock=[];for(const[k,c,n]of Wd.lootTable[b.kind]||Wd.lootTable.house)if(rng()<c)p.stock.push({kind:k,n:rng.int(1,n)});p.searched=false}
+    p.stock=[];Wd.fill(w,p,b.kind,1);p.searched=false;p.kindKey=b.kind}
    const L=map.lake;for(let i=0;i<10;i++){const a=i/10*6.283;Wd.place(w,'water',L.x+Math.cos(a)*(L.rx+2),L.z+Math.sin(a)*(L.rz+2))}
   }
+  for(let i=0;i<Math.round(BRAIN.DATA.forage.sites);i++){const q=Wd.spawnPt(w,rng,.3),p=Wd.place(w,'forage',q.x,q.z);p.food=BRAIN.DATA.forage.yield;p.next=0}
   for(let i=0;i<(o.wells??4);i++)Wd.place(w,'well',rng.range(-100,180),rng.range(-120,100));
   for(let i=0;i<(o.items??40);i++){const k=rng.pick(['apple','apple','ration','bottle','bandage','jacket','wood','wood','scrap']);const p=Wd.spawnPt(w,rng);Wd.item(w,k,p.x,p.z)}
   for(let i=0;i<(o.people??40);i++){const p=Wd.spawnPt(w,rng,.6);Wd.person(w,p.x,p.z)}
   return w},
+ // put loot into a building: each table row is rolled; loot.scale scales chance and amount; frac < 1 is a partial refill
+ fill(w,p,kind,frac){const S=BRAIN.DATA.loot.scale,rng=w.rng;for(const[k,c,n]of BRAIN.WORLD.lootTable[kind]||BRAIN.WORLD.lootTable.house)if(rng()<Math.min(1,c*S)*frac){const have=p.stock.find(x=>x.kind===k);const amt=Math.max(1,Math.round(rng.int(1,n)*Math.min(S,2)));if(have)have.n=Math.min(have.n+amt,n*2);else p.stock.push({kind:k,n:amt})}},
  inLake(w,x,z){const L=w.map&&w.map.lake;return L?Math.hypot((x-L.x)/L.rx,(z-L.z)/L.rz)<1.05:false},
  // random outdoor point, not in the lake; bias=chance to land in the town area
  spawnPt(w,rng,bias=.5){for(let i=0;i<30;i++){const town=rng()<bias,x=town?rng.range(0,160):rng.range(-220,220),z=town?rng.range(-70,100):rng.range(-220,220);
@@ -43,7 +46,7 @@ BRAIN.WORLD={
    needs:{hunger:r.range(0,.4),thirst:r.range(0,.4),sleep:r.range(0,.4),safety:0,belonging:r.range(0,.4),purpose:r.range(0,.3)},
    emo:{fear:0,anger:0,joy:0},voice:r.int(0,11),inv:{},worn:[],temp:.5,wet:0,mem:[],rel:{},grp:null,goal:null,act:null,move:null,thinkAt:r.range(0,D.thinkEvery),mood:0,stress:0,speed:D.speed};
   // each person starts with a little of their own
-  const add=(k,n)=>{e.inv[k]=(e.inv[k]||0)+n};if(r()<.8)add(r.pick(['apple','ration']),r.int(1,3));if(r()<.6)add('bottle',1);if(r()<.4)add(r.pick(['jacket','shirt','coat']),1);
+  const add=(k,n)=>{e.inv[k]=(e.inv[k]||0)+n};if(BRAIN.DATA.start.food>=1&&r()<.8)add(r.pick(['apple','ration']),r.int(1,Math.round(BRAIN.DATA.start.food)));if(r()<.6)add('bottle',1);if(r()<.4)add(r.pick(['jacket','shirt','coat']),1);
   w.ents.push(e);return e},
  dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)},
  los(w,a,b){return true},   // open ground for now; walls later

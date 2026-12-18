@@ -10,6 +10,8 @@ BRAIN.LAB={
   w.amb=Math.max(0,Math.min(1,.5+.2*Math.sin((day-.3)*Math.PI*2)-(w.rain?.06:0)));
   for(const p of w.places)if(p.kind==='fire'&&p.lit){p.fuel-=dt;if(p.fuel<=0)p.lit=false}
   if(w.record&&w.t>=(w.nextFrame||0)){w.nextFrame=w.t+w.record;w.frames.push({t:Math.round(w.t),rain:w.rain,p:w.ents.map(e=>[e.id,Math.round(e.x*10)/10,Math.round(e.z*10)/10,e.alive?Math.round(e.hp*100):-1,e.arch[0],e.grp?1:0])})}
+  {const L=D.loot;if(L.restockFrac>0&&w.t>=(w.nextRestock||L.restockHours*3600)){w.nextRestock=w.t+L.restockHours*3600;for(const p of w.places)if(p.rect){p.stock=p.stock||[];W.fill(w,p,p.kindKey||'house',L.restockFrac)}}
+   for(const p of w.places)if(p.kind==='forage'&&p.food<D.forage.yield&&w.t>=(p.next||0)){p.food++;p.next=w.t+D.forage.regrowHours*3600}}
   let thinks=0;const cap=Math.max(D.thinksPerTick,Math.ceil(w.ents.length*dt/D.thinkEvery*2));
   for(const e of w.ents){
    if(!e.alive)continue;
@@ -42,7 +44,7 @@ BRAIN.LAB={
   return{seed:w.seed,days:+(w.t/86400).toFixed(2),people:n,alive:alive.length,deaths:m.deaths.length,
    causes:m.deaths.reduce((o,d)=>(o[d.cause]=(o[d.cause]||0)+1,o),{}),acts:m.acts,fails:m.fails,first:m.first,
    groups:Object.keys(w.groups).length,avgTrust:+(c?trust/c:0).toFixed(3),idlePct:+(100*m.idle/Math.max(1,m.ticks*n)).toFixed(2),
-   temp:+(alive.reduce((s,e)=>s+e.temp,0)/Math.max(1,alive.length)).toFixed(2),kills:m.kills,searches:m.searches,shares:m.shares,trades:m.trades,lines:Object.keys(m.lines||{}).length,said:m.said||{},moods:m.moods||{},hunger:+avg('hunger').toFixed(2),thirst:+avg('thirst').toFixed(2),sleep:+avg('sleep').toFixed(2),thinks:m.thinks}}
+   temp:+(alive.reduce((s,e)=>s+e.temp,0)/Math.max(1,alive.length)).toFixed(2),kills:m.kills,forages:m.forages||0,searches:m.searches,shares:m.shares,trades:m.trades,lines:Object.keys(m.lines||{}).length,said:m.said||{},moods:m.moods||{},hunger:+avg('hunger').toFixed(2),thirst:+avg('thirst').toFixed(2),sleep:+avg('sleep').toFixed(2),thinks:m.thinks}}
 };
 if(typeof require!=='undefined'&&require.main===module){
  const fs=require('fs'),path=require('path');
