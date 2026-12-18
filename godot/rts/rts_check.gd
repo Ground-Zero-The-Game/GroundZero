@@ -73,6 +73,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for i in units.size():
 		for j in range(i + 1, units.size()):
 			if _flat((units[i] as Node3D).global_position, (units[j] as Node3D).global_position) < 0.45: fails.append("rts: %s and %s stand on top of each other" % [units[i].get("unit_name"), units[j].get("unit_name")])
+	# fog of war: sight around the squad, nothing far away, memory after leaving, enemies out of sight hidden
+	var fog: Node = ctl.get("fog")
+	fog.call("update_mask")
+	var u0p := (units[0] as Node3D).global_position
+	if (fog.call("seen_at", u0p) as float) < 0.9: fails.append("rts fog: the ground under a unit is not in sight")
+	var far := u0p + Vector3(150, 0, 0)
+	if (fog.call("seen_at", far) as float) > 0.0 or (fog.call("explored_at", far) as bool): fails.append("rts fog: ground 150 m away is already revealed")
+	for z: Node3D in m.get("zombies"):
+		if is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
 	# order preview: a held right-click shows one ghost per selected unit; commit gives each a move order (facing and cover data on it)
 	var prev: Node = ctl.get("preview")
 	prev.call("begin", goal)
