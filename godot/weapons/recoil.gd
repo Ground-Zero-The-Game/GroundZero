@@ -42,6 +42,11 @@ func shot(scale: float) -> void:
 	_tip_v += s.recoil_tip * s.recoil_gun_speed * scale * PEAK
 	_roll_v += randf_range(-1.0, 1.0) * s.recoil_roll * s.recoil_gun_speed * PEAK
 
+# A small shove with no shot (racking the bolt): `amount` is a fraction of a shot's kick.
+func jolt(amount: float) -> void:
+	_back_v += stats.recoil_kick * stats.recoil_gun_speed * PEAK * amount
+	_roll_v += stats.recoil_roll * stats.recoil_gun_speed * PEAK * amount
+
 func update(dt: float) -> void:
 	var s := stats
 	_since += dt

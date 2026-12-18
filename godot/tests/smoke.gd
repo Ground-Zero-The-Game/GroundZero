@@ -143,6 +143,20 @@ func _init() -> void:
 	if not is_instance_valid(cn): fails.append("casing vanished before it came to rest")
 	elif (casing.get("vel") as Vector3).length() > 0.01 or cn.global_position.y - p.global_position.y > 0.05: fails.append("casing did not come to rest on the ground")
 	elif (casing.get("bounces") as int) < 2: fails.append("casing did not bounce")
+	# sound: a shot plays its layers, an empty gun clicks and then reloads with its sounds
+	var plays0 := fx.get("plays") as int
+	p.call("fire")
+	await _wait(0.1)
+	if (fx.get("plays") as int) - plays0 < 3: fails.append("a shot played %d sound layers (want 3+)" % ((fx.get("plays") as int) - plays0))
+	w.set("ammo", 0); plays0 = fx.get("plays") as int
+	p.call("fire")
+	if (w.get("dry_fires") as int) != 1 or (fx.get("plays") as int) != plays0 + 1: fails.append("no dry-fire click on an empty gun")
+	await _wait(0.6)
+	if not (w.call("is_reloading") as bool): fails.append("empty gun did not start reloading after the click")
+	plays0 = fx.get("plays") as int
+	await _wait((w.get("stats") as Resource).get("reload_time") as float)
+	if (fx.get("plays") as int) - plays0 < 3: fails.append("reload played %d sounds (want 3)" % ((fx.get("plays") as int) - plays0))
+	if (w.get("ammo") as int) != ((w.get("stats") as Resource).get("mag_size") as int): fails.append("reload did not fill the magazine")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:

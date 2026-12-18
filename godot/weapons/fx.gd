@@ -6,6 +6,7 @@ const Surfaces := preload("res://weapons/surfaces.gd")
 const MAX_BITS := 320
 const MAX_HOLES := 60
 const FADE_STEPS := 6
+const VOICES := 32               # a shot is 4 layers and tails overlap in full auto
 const TRACER_SPEED := 240.0
 const TRACER_LEN := 5.0
 
@@ -34,6 +35,7 @@ var _fades := {}
 var _solids := {}
 var _shot_n: int = 0
 var _tink: AudioStreamWAV
+var plays: int = 0                # sounds started so far (tests read this)
 var last_impact: String = ""      # surface kind of the latest impact (tests read this)
 
 func _ready() -> void:
@@ -49,10 +51,7 @@ func _ready() -> void:
 	_mat["flash_core"] = _flat(Color(1.0, 0.95, 0.8), true)
 	_mat["hole"] = _flat(Color(0.07, 0.065, 0.06), false)
 	_tink = _make_tink()
-	var idx := AudioServer.bus_count           # suppressed shots: quieter and muffled
-	AudioServer.add_bus(idx); AudioServer.set_bus_name(idx, "Suppressed")
-	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 1500.0; AudioServer.add_bus_effect(idx, lp)
-	for i in 8:
+	for i in VOICES:
 		var p := AudioStreamPlayer.new(); add_child(p); _players.append(p)
 
 func _flat(c: Color, glow: bool) -> StandardMaterial3D:
@@ -231,13 +230,34 @@ func _aim(b: Bit) -> void:
 	if b.vel.length() > 0.1 and absf(b.vel.normalized().y) < 0.99: b.node.look_at(b.node.global_position + b.vel, Vector3.UP)
 
 # --- sound -------------------------------------------------------------------------------
+# Plays one layer (sound_layer.gd). `at` = INF plays it in the player's ears; a position plays it in the world.
+func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
+	if l == null or l.get("stream") == null: return
+	if at != Vector3.INF and not (l.get("far") as bool): return
+	var d := l.get("delay") as float
+	if d > 0.0: await get_tree().create_timer(d).timeout
+	var pv := l.get("pitch_var") as float; var vv := l.get("volume_var") as float
+	var vol := (l.get("volume_db") as float) + gain_db + randf_range(-vv, vv)
+	var pitch := (l.get("pitch") as float) * randf_range(1.0 - pv, 1.0 + pv)
+	if at == Vector3.INF: play(l.get("stream"), vol, pitch)
+	else: play_at(l.get("stream"), at, vol + 6.0, pitch)
+
+func play_layers(list: Array, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
+	for l: Resource in list: play_layer(l, at, gain_db)
+
 func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Master") -> void:
 	if stream == null: return
-	var p := _players[_next]; _next = (_next + 1) % _players.size()
+	var p: AudioStreamPlayer = null
+	for i in _players.size():                 # a free voice if there is one, else the one that started longest ago
+		var c := _players[(_next + i) % _players.size()]
+		if not c.playing: p = c; _next = (_next + i + 1) % _players.size(); break
+	if p == null: p = _players[_next]; _next = (_next + 1) % _players.size()
 	p.stream = stream; p.volume_db = volume_db; p.pitch_scale = pitch; p.bus = bus; p.play()
+	plays += 1
 
 func play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float = 14.0) -> void:
 	if stream == null: return
 	var p := AudioStreamPlayer3D.new(); p.stream = stream; p.unit_size = unit_size; p.max_distance = 150.0
 	p.volume_db = volume_db; p.pitch_scale = pitch
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
+	plays += 1

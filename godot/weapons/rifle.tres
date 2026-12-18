@@ -1,15 +1,114 @@
-[gd_resource type="Resource" load_steps=5 format=3]
+[gd_resource type="Resource" load_steps=22 format=3]
 
 [ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
-[ext_resource type="AudioStream" path="res://weapons/audio/ak_shot_full.wav" id="2"]
-[ext_resource type="AudioStream" path="res://weapons/audio/ak_shot_dry.wav" id="3"]
-[ext_resource type="AudioStream" path="res://weapons/audio/ak_reload.wav" id="4"]
+[ext_resource type="Script" path="res://weapons/sound_layer.gd" id="2"]
+[ext_resource type="AudioStream" path="res://weapons/audio/ak_mag_in.wav" id="a_ak_mag_in"]
+[ext_resource type="AudioStream" path="res://weapons/audio/ak_mag_out.wav" id="a_ak_mag_out"]
+[ext_resource type="AudioStream" path="res://weapons/audio/ak_rack.wav" id="a_ak_rack"]
+[ext_resource type="AudioStream" path="res://weapons/audio/dry_click.wav" id="a_dry_click"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_body.wav" id="a_rifle_body"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_mech.wav" id="a_rifle_mech"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_suppressed.wav" id="a_rifle_suppressed"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_tail.wav" id="a_rifle_tail"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_thump.wav" id="a_rifle_thump"]
+
+[sub_resource type="Resource" id="body"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_body")
+volume_db = -8.0
+pitch = 1.0
+pitch_var = 0.04
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="thump"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_thump")
+volume_db = -8.0
+pitch = 1.0
+pitch_var = 0.07
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="mech"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_mech")
+volume_db = -17.0
+pitch = 1.0
+pitch_var = 0.08
+delay = 0.015
+far = false
+
+[sub_resource type="Resource" id="tail"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_tail")
+volume_db = -11.0
+pitch = 1.0
+pitch_var = 0.025
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="sup"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_suppressed")
+volume_db = -9.0
+pitch = 1.0
+pitch_var = 0.05
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="supmech"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_mech")
+volume_db = -10.0
+pitch = 0.95
+pitch_var = 0.08
+delay = 0.01
+far = false
+
+[sub_resource type="Resource" id="dry"]
+script = ExtResource("2")
+stream = ExtResource("a_dry_click")
+volume_db = -8.0
+pitch = 1.0
+pitch_var = 0.05
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="magout"]
+script = ExtResource("2")
+stream = ExtResource("a_ak_mag_out")
+volume_db = -7.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="magin"]
+script = ExtResource("2")
+stream = ExtResource("a_ak_mag_in")
+volume_db = -7.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="rack"]
+script = ExtResource("2")
+stream = ExtResource("a_ak_rack")
+volume_db = -8.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
 
 [resource]
 script = ExtResource("1")
 art_key = "gun.rifle"
-shot_sound = ExtResource("2")
-suppressed_sound = ExtResource("3")
-reload_sound = ExtResource("4")
+shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("mech"), SubResource("tail")])
+suppressed_layers = Array[ExtResource("2")]([SubResource("sup"), SubResource("supmech")])
+dry_sound = SubResource("dry")
+reload_sounds = Array[ExtResource("2")]([SubResource("magout"), SubResource("magin"), SubResource("rack")])
+reload_sound_times = PackedFloat32Array(0.33, 0.6, 0.8)
 recoil_pattern = PackedVector2Array(0.5, 0.0, 0.46, 0.05, 0.42, 0.1, 0.36, 0.14, 0.3, 0.1, 0.26, -0.06, 0.22, -0.16, 0.2, -0.2, 0.18, -0.12, 0.18, 0.06, 0.18, 0.18, 0.18, 0.22, 0.18, 0.1, 0.18, -0.1, 0.18, -0.2, 0.18, -0.16)
 recoil_loop = 8

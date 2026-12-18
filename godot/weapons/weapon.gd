@@ -25,6 +25,9 @@ var _rbase: Vector3 = Vector3.ZERO      # smoothed rotation from the reload moti
 var _heat: float = 0.0                  # barrel heat in shots; drives the lingering smoke
 var _since_shot: float = 99.0
 var _wisp: float = 0.0
+var _reload_k: float = 0.0              # how far the reload was last frame (0..1), to fire its sounds once
+var _dry_wait: float = 0.0              # after a dry click: time until the reload starts
+var dry_fires: int = 0
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
 var suppressed: bool = false
 var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
@@ -61,18 +64,19 @@ func is_reloading() -> bool: return _reload > 0.0
 
 func reload() -> void:
 	if _reload <= 0.0 and ammo < stats.mag_size:
-		_reload = stats.reload_time
-		var fx := _effects()
-		if fx != null:
-			if positional_sound: fx.call("play_at", stats.reload_sound, global_position, -6.0, 1.2)
-			else: fx.call("play", stats.reload_sound, -8.0, 1.2)
+		_reload = stats.reload_time; _reload_k = 0.0; _dry_wait = 0.0
+
+func _sound(l: Resource) -> void:
+	var fx := _effects()
+	if fx != null: fx.call("play_layer", l, muzzle.global_position if positional_sound else Vector3.INF)
 
 func can_fire() -> bool: return _cool <= 0.0 and _reload <= 0.0 and ammo > 0
 
 # Hitscan from the camera (origin, dir); the tracer starts at the muzzle. Returns true if a shot left.
 func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> bool:
 	if not can_fire():
-		if ammo <= 0: reload()
+		if ammo <= 0 and _reload <= 0.0 and _dry_wait <= 0.0:     # empty: the hammer clicks, then the reload starts by itself
+			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
 	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = 1.5 if suppressed else 6.0
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0
@@ -88,10 +92,7 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 		fx.call("shell", global_transform * Transform3D(Basis(), stats.eject), floor_y)
 		if not hit.is_empty():
 			fx.call("impact", hit.position, hit.normal, hit.collider)
-		var snd: AudioStream = stats.suppressed_sound if suppressed else stats.shot_sound
-		var pitch := randf_range(0.96, 1.05) * (1.25 if suppressed else 1.0)
-		if positional_sound: fx.call("play_at", snd, mpos, -10.0 if suppressed else 0.0, pitch)
-		else: fx.call("play", snd, -16.0 if suppressed else -7.0, pitch, "Suppressed" if suppressed else "Master")
+		fx.call("play_layers", stats.suppressed_layers if suppressed else stats.shot_layers, mpos if positional_sound else Vector3.INF)
 	fired.emit(muzzle.global_position, end, hit)
 	return true
 
@@ -110,9 +111,16 @@ func _process(dt: float) -> void:
 	var p := hold
 	var rot := hold_rot
 	support.position = stats.support
+	if _dry_wait > 0.0:
+		_dry_wait -= dt
+		if _dry_wait <= 0.0 and ammo <= 0: reload()
 	if _reload > 0.0:
 		_reload -= dt
 		var k := 1.0 - _reload / stats.reload_time            # 0..1 through the reload
+		for i in mini(stats.reload_sounds.size(), stats.reload_sound_times.size()):     # each sound as the motion reaches it
+			if _reload_k <= stats.reload_sound_times[i] and k > stats.reload_sound_times[i]: _sound(stats.reload_sounds[i])
+		if _reload_k <= stats.reload_rack_time and k > stats.reload_rack_time: recoil.jolt(0.4)
+		_reload_k = k
 		var dip := sin(clampf(k, 0.0, 1.0) * PI)               # gun tilts down and rolls, then returns
 		rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
 		var grab := sin(clampf((k - 0.15) / 0.7, 0.0, 1.0) * PI)     # left hand: to the magazine, pull down, back
