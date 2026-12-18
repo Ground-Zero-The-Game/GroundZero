@@ -2,7 +2,7 @@ extends "res://core/actor.gd"
 # Zombie: stands or strolls until it sees someone or hears a shot, goes to look, chases, winds up and hits,
 # gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
-const Zone := preload("res://enemies/zombie_zone.gd")
+const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
@@ -10,9 +10,9 @@ const Gore := preload("res://enemies/gore.gd")
 const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
-const BODY_LAYER := 32      # the walking capsule: not hit by shots (they hit the zones, layer 2)
+const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
 var stats: ZombieStats
-var zones: Array[StaticBody3D] = []
+var zones: Array[Dictionary] = []      # hit capsules: {zone, bone, tip, off (tip offset in bone space), r, on}. No physics bodies: they are tested by script when a shot lands
 var zone_dmg: Dictionary = {}          # zone -> damage taken there so far (limb reactions build on this)
 var last_zone: StringName = &""
 var severed: Array[StringName] = []     # zones that have been shot off
@@ -46,8 +46,9 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
 	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
-	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)                        # zombies block each other: no stacking
-	_make_zones(); _neck = skeleton.find_bone("Neck")
+	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
+	_make_hitbody(); _setup_lod()                        # zombies block each other: no stacking
+	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
 	pose.head_roll = randf_range(-s.head_roll, s.head_roll); pose.head_pitch = randf_range(s.head_pitch.x, s.head_pitch.y)
@@ -63,29 +64,95 @@ func _reach(x: float) -> Marker3D:
 	var mk := Marker3D.new(); mk.position = Vector3(x, 1.28, -0.5); add_child(mk)
 	return mk
 
-# Hit areas: a capsule per row of stats.zone_parts, each on its own bone, so they follow the animation.
+# --- distance tiers (see zombie_stats) -----------------------------------------------
+var lod: int = 0                       # 0 near, 1 mid, 2 far
+var _acc: float = 0.0                  # animation time not yet played (mid and far zombies animate at a lower rate)
+var _ptick: int = 0                    # far zombies run their physics step every few ticks
+var _meshes: Array[MeshInstance3D] = []
+var _shadow: bool = true
+var _frozen: bool = false              # a dead zombie that has finished falling: nothing updates any more
+
+func _setup_lod() -> void:
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL      # we step it ourselves, at the tier's rate
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	for n in skeleton.get_children():                                     # the Synty prefab carries ~30 hidden outfit variants: drop them
+		if n is MeshInstance3D:
+			if (n as MeshInstance3D).visible: _meshes.append(n)
+			else: n.queue_free()
+	_acc = randf() * 0.05; _ptick = randi() % 3
+
+func _set_lod() -> void:
+	var pl := main.get("player") as Node3D
+	if pl == null: return
+	var d := global_position.distance_to(pl.global_position)
+	lod = 0 if d < stats.lod_mid else (1 if d < stats.lod_far else 2)
+	var want := d < stats.shadow_range
+	if want != _shadow:
+		_shadow = want
+		for mi in _meshes: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _process(dt: float) -> void:
+	if _frozen: return
+	_acc += dt
+	var step := 0.0 if lod == 0 else 1.0 / (stats.anim_hz_mid if lod == 1 else stats.anim_hz_far)
+	if _acc < step: return
+	anim.advance(_acc); skeleton.advance(_acc); _acc = 0.0
+	if dead and not anim.is_playing(): _frozen = true; set_physics_process(false)             # lying still: stop updating
+
+var _hitbody: StaticBody3D
+func _make_hitbody() -> void:
+	_hitbody = HitBody.new(); (_hitbody as Object).set("zombie", self)
+	_hitbody.collision_layer = 2; _hitbody.collision_mask = 0
+	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 2.0
+	cs.shape = cap; cs.position.y = 0.9; _hitbody.add_child(cs); add_child(_hitbody)
+
+# Hit areas: one row per capsule in stats.zone_parts, each on its own bone, so they follow the animation.
+# They are plain data (no physics bodies, which cost a lot when 50 zombies move 15 each every frame):
+# the zombie's one body catches the shot, and zone_at() then finds the capsule the bullet really went through.
 func _make_zones() -> void:
 	for row: Array in stats.zone_parts:
 		var bone := skeleton.find_bone(row[1] as String)
 		if bone < 0: continue
 		var rest := skeleton.get_bone_global_rest(bone)
-		var a := rest.origin
 		var tip := skeleton.find_bone(row[2] as String)
-		var b: Vector3 = skeleton.get_bone_global_rest(tip).origin if tip >= 0 else a + (row[4] as Vector3)
-		var r := row[3] as float
-		var at := BoneAttachment3D.new(); skeleton.add_child(at); at.bone_idx = bone
-		var body := Zone.new(); body.zombie = self; body.zone = StringName(row[0] as String); body.bone = bone
-		body.collision_layer = 2; body.collision_mask = 0
-		var cap := CapsuleShape3D.new(); cap.radius = r; cap.height = a.distance_to(b) + r * 2.0
-		var cs := CollisionShape3D.new(); cs.shape = cap
-		var y := (b - a).normalized()
-		var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-		cs.transform = rest.affine_inverse() * Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
-		body.add_child(cs); at.add_child(body); zones.append(body)
+		var tip_rest: Vector3 = skeleton.get_bone_global_rest(tip).origin if tip >= 0 else rest.origin + (row[4] as Vector3)
+		zones.append({"zone": StringName(row[0] as String), "bone": bone, "tip": tip, "off": rest.affine_inverse() * tip_rest, "r": row[3] as float, "on": true})
 
-# The old call (weapon -> player -> here), kept for anything that has no zone to give.
-func hit(dmg: float, head: bool) -> void:
-	hit_zone(&"head" if head else &"torso", dmg)
+# Bone poses only include the posture and IK while the skeleton is updating, so the capsule ends are taken
+# from the skeleton_updated signal (every `zone_stride` updates: far zombies refresh less often).
+var zone_stride: int = 1
+var _zc: int = 0
+func _cache_zones() -> void:
+	_zc += 1
+	if _zc % zone_stride != 0 or dead: return
+	var xf := skeleton.global_transform
+	for z: Dictionary in zones:
+		if not (z["on"] as bool): continue
+		var pb := skeleton.get_bone_global_pose(z["bone"] as int)
+		z["a"] = xf * pb.origin
+		z["b"] = xf * (skeleton.get_bone_global_pose(z["tip"] as int).origin if (z["tip"] as int) >= 0 else pb * (z["off"] as Vector3))
+
+# The zone a bullet went through: the live capsule the ray (at pos, travelling along dir) passes closest to.
+func zone_at(pos: Vector3, dir: Vector3) -> StringName:
+	var d := dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
+	var best := &"torso"; var best_gap := 1e9
+	var o := pos - d * 0.7
+	for z: Dictionary in zones:
+		if not (z["on"] as bool): continue
+		if not z.has("a"): continue
+		var a := z["a"] as Vector3; var b := z["b"] as Vector3
+		var gap: float
+		if d == Vector3.ZERO: gap = (Geometry3D.get_closest_point_to_segment(pos, a, b) - pos).length() - (z["r"] as float)
+		else:
+			var c := Geometry3D.get_closest_points_between_segments(o, o + d * 1.6, a, b)
+			gap = c[0].distance_to(c[1]) - (z["r"] as float)
+		if gap < best_gap: best_gap = gap; best = z["zone"] as StringName
+	return best
+
+# Shots arrive here (the weapon hits the zombie's body, on layer 2). pos/dir: where it landed and which way it went.
+func hit(dmg: float, head: bool = false, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
+	if pos == Vector3.INF: hit_zone(&"head" if head else &"torso", dmg); return
+	hit_zone(zone_at(pos, dir), dmg, pos, dir)
 
 # zone: "head", "torso", "arm_l", "arm_r", "leg_l", "leg_r". pos/dir: where the shot landed and its direction.
 func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
@@ -114,13 +181,13 @@ func _sever(zone: StringName, kind: String, dir: Vector3) -> void:
 	if bone < 0: return
 	severed.append(zone); cutter.cut.append(bone)
 	var length := 0.0; var radius := 0.06
-	for zb in zones:
-		var b := (zb as Zone).bone
+	for z: Dictionary in zones:
+		var b := z["bone"] as int
 		while b >= 0 and b != bone: b = skeleton.get_bone_parent(b)
-		if b == bone:                                                     # this hit area is on the lost part
-			zb.collision_layer = 0
-			var cap := (zb.get_child(0) as CollisionShape3D).shape as CapsuleShape3D
-			length += cap.height - cap.radius; radius = maxf(radius, cap.radius)
+		if b == bone and (z["on"] as bool):                               # this hit area is on the lost part
+			z["on"] = false
+			var seg := (z["off"] as Vector3).length() if (z["tip"] as int) < 0 else (skeleton.get_bone_global_rest(z["tip"] as int).origin - skeleton.get_bone_global_rest(z["bone"] as int).origin).length()
+			length += seg + (z["r"] as float); radius = maxf(radius, z["r"] as float)
 	var at := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
 	dir.y = 0.0; dir = dir.normalized()
 	var gore := Gore.of(main)
@@ -190,8 +257,7 @@ func _drop() -> void:
 	_stagger = anim.current_animation_length / 1.3 + 0.3
 
 func die() -> void:
-	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false
-	for zb in zones: zb.collision_layer = 0
+	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false; _hitbody.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
 	if _kd == 1 or _kd == 2:                                              # already on its back: stays there
@@ -256,6 +322,11 @@ func _rest() -> void:
 
 # --- every physics frame ----------------------------------------------------------
 func _physics_process(dt: float) -> void:
+	if lod > 0:                                                           # mid and far zombies think and move at a lower rate
+		_ptick += 1
+		var every := 2 if lod == 1 else 4
+		if _ptick % every != 0: return
+		dt *= every
 	apply_gravity(dt)
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
@@ -295,8 +366,8 @@ func _physics_process(dt: float) -> void:
 	else:
 		_think -= dt
 		if _think <= 0.0:
-			_think = 0.3 + randf() * 0.2
-			_look_around()
+			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else 3.0)
+			_set_lod(); _look_around()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			_rest()
 		hunting = tgt != null and (state == &"chase" or state == &"attack")

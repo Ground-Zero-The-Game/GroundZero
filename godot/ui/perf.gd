@@ -1,0 +1,48 @@
+extends CanvasLayer
+# F3: performance overlay. FPS, frame time, zombie count and tiers, and where the time goes
+# (script/animation process, physics, navigation, GPU render, draw calls, triangles). Averaged over half a second.
+var label: Label
+var _acc := 0.0
+var _n := 0
+var _sum := {}
+var _vp: RID
+
+func _ready() -> void:
+	layer = 100
+	label = Label.new(); label.position = Vector2(8, 96); label.visible = false
+	label.add_theme_font_size_override("font_size", 14)
+	label.add_theme_color_override("font_color", Color(0.7, 1.0, 0.7)); label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 4)
+	add_child(label)
+	_vp = get_viewport().get_viewport_rid()
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F3:
+		label.visible = not label.visible
+		RenderingServer.viewport_set_measure_render_time(_vp, label.visible)
+
+func _process(dt: float) -> void:
+	if not label.visible: return
+	_acc += dt; _n += 1
+	for k: String in ["proc", "phys", "nav", "gpu", "cpu", "calls", "tris"]: _sum[k] = (_sum.get(k, 0.0) as float) + _read(k)
+	if _acc < 0.5: return
+	var main := get_parent()
+	var alive := 0; var tier := [0, 0, 0]
+	for z: Node in (main.get("zombies") as Array):
+		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1; tier[z.get("lod") as int] += 1
+	var f := 1.0 / float(_n)
+	label.text = "FPS %d   frame %.1f ms\nzombies %d alive (near %d  mid %d  far %d)\nprocess (scripts, animation) %.1f ms\nphysics %.1f ms   navigation %.1f ms\nrender: cpu %.1f ms  gpu %.1f ms\ndraw calls %d   triangles %dk" % [
+		Engine.get_frames_per_second(), _acc * 1000.0 * f, alive, tier[0], tier[1], tier[2],
+		(_sum["proc"] as float) * f * 1000.0, (_sum["phys"] as float) * f * 1000.0, (_sum["nav"] as float) * f * 1000.0,
+		(_sum["cpu"] as float) * f, (_sum["gpu"] as float) * f, int((_sum["calls"] as float) * f), int((_sum["tris"] as float) * f / 1000.0)]
+	_acc = 0.0; _n = 0; _sum.clear()
+
+func _read(k: String) -> float:
+	match k:
+		"proc": return Performance.get_monitor(Performance.TIME_PROCESS)
+		"phys": return Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)
+		"nav": return Performance.get_monitor(Performance.TIME_NAVIGATION_PROCESS)
+		"gpu": return RenderingServer.viewport_get_measured_render_time_gpu(_vp)
+		"cpu": return RenderingServer.viewport_get_measured_render_time_cpu(_vp)
+		"calls": return Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		_: return Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)

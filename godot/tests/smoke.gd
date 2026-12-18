@@ -68,6 +68,22 @@ func _posture(z: Node3D) -> void:
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
+# Frame time with 50 zombies hunting the player (headless: CPU side only, scripts + animation + physics).
+# The budget is generous because CI machines are slow; it catches a 5x regression, not a few percent.
+func _perf(m: Node) -> void:
+	var p := m.get("player") as Node3D
+	m.call("spawn_zombies", 50, p.global_position, 6.0, 30.0)
+	for z: Node3D in (m.get("zombies") as Array): z.set("hp", 1e6); z.set("state", &"chase"); z.set("tgt", p)
+	await _wait(1.0)
+	await _wait(3.0)                                  # let the spawn hitch pass (the Performance monitors only update once a second, so time frames ourselves)
+	var t0 := Time.get_ticks_usec()
+	for i in 60: await process_frame
+	var ms := (Time.get_ticks_usec() - t0) / 60000.0
+	print("PERF 50 zombies hunting: %.1f ms per frame (headless: scripts + animation + physics, no rendering)" % ms)
+	if ms > 25.0: fails.append("50 zombies cost %.1f ms per frame of scripts, animation and physics (budget 25)" % ms)
+	for z: Node3D in (m.get("zombies") as Array):
+		if (z.get("hp") as float) > 1e5: z.set("hp", 3.0); z.set("state", &"idle"); z.set("tgt", null)
+
 # Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
 func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
@@ -79,15 +95,15 @@ func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
-	var head := Vector3.ZERO                      # the head zone rides on the posed bone (hunch included)
-	for zb: Node3D in (a.get("zones") as Array):
-		if String(zb.get("zone")) == "head": head = (zb.get_child(0) as Node3D).global_position
-	var q := PhysicsRayQueryParameters3D.create(head + Vector3(0, 0.5, 0), head, 2)   # from just above it: zombies bunch up, and a hunched back is behind the head
+	var head := Vector3.ZERO                      # aim at the head capsule as it is posed (hunch included), from above
+	for zz: Dictionary in (a.get("zones") as Array):
+		if String(zz["zone"]) == "head": head = ((zz["a"] as Vector3) + (zz["b"] as Vector3)) * 0.5
+	var q := PhysicsRayQueryParameters3D.create(head + Vector3(0, 0.5, 0), head - Vector3(0, 0.2, 0), 2)   # from just above: zombies bunch up
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head" or (hit.collider as Object).get("zombie") != a:
-		fails.append("a shot at a zombie's head did not find the head zone"); return
+	if hit.is_empty() or not (hit.collider as Object).has_method("hit") or String(a.call("zone_at", head, Vector3.DOWN)) != "head":
+		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s)" % [hit.get("collider"), a.call("zone_at", head, Vector3.DOWN)]); return
 	var dmg := (a.get("hp") as float) * 0.9
-	(hit.collider as Object).call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
+	a.call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
 	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_Head_L": fails.append("a kill from the left did not play the left death")
 	b.set("hp", 1000.0)
@@ -354,6 +370,7 @@ func _init() -> void:
 			await _wait(0.4)
 			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
 	await _wait(0.5)
+	await _perf(m)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
 	quit(0 if fails.is_empty() else 1)
