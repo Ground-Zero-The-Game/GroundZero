@@ -1,6 +1,6 @@
 # Colony & Emergent NPC Design (Dec 18)
 
-Owner: **Colony thread** (`GZ · Colony`). Status: design agreed by Justin on a voice calls (Dec 18, two sessions); nothing built yet. See **Decisions**. This doc is the contract for every thread that touches NPCs, factions, bases or loot.
+Owner: **Colony thread** (`GZ · Colony`). Status: design agreed by Justin on voice calls (Dec 18); nothing built yet. See **Decisions**. This doc is the contract for every thread that touches NPCs, factions, bases or loot.
 
 ## The vision in one paragraph
 
@@ -26,6 +26,16 @@ A new game is a **clean slate: day zero, the end of the world.** No factions exi
 | **Dunbar's number** | A person can keep about 150 relationships, with layers around 5 (closest), 15, 50 and 150. Groups above about 150 get strained and **split**, which is how factions fracture and new ones form naturally. |
 | **Social identity / in-group bias** | People favour "us" over "them" quickly. Shared hardship bonds; a visible enemy hardens the group. Drives faction loyalty and conflict. |
 | **Stress and trauma** | Repeated hunger, fear and loss lower morale and raise irritability. Breakdowns, desertion and violence become likelier. Safety and routine recover it. |
+
+## Core principle: a real mind, the player's toolbox (Justin, Dec 18)
+
+This is a **science experiment**, not scripted AI. We do **not** program NPCs to do certain things. We give each one a **sentient mind** (needs, personality, memory, free will) and **access to the same tools the player has**. The tools are simple game functions: `pick_up(item)`, `eat`, `drink`, `go_to`, `open_door`, `loot`, `trade(offer)`, `talk(target, words)`, `team_up(target)`, `attack`, `flee`, `build`, `repair`, `join_group`, `claim_base`. The mind decides which to call and when.
+
+- **One action API for player and NPC.** Anything the player can do goes through the same functions, so NPCs can do it too, and body-swap is trivial (a different caller drives the same functions).
+- **Each tool is a small, named, validated function** with preconditions and a result the NPC can observe. No hidden NPC-only cheats (no free resources, no seeing through walls).
+- **Observation is limited and honest:** NPCs perceive what a person could (sight, hearing, memory, what others tell them), not the whole world state.
+- Utility scoring (below) is the baseline decision layer; a language-model brain can sit on top for near NPCs and choose among the same tools. Either way the **tools are the contract**.
+- Emergent behaviour (factions, gangs, trade routes) must come from these tools being used, never from special-cased scripts.
 
 ## NPC mind: the model
 
