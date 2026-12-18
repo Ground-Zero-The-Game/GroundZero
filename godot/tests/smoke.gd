@@ -40,6 +40,8 @@ func _key(code: Key, down: bool) -> void:
 func wcarry(w: Node) -> float:
 	return w.get("carry_weight") as float
 
+func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T"]
+
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
 
@@ -488,6 +490,26 @@ func _init() -> void:
 			var carry_grip: float = carry_grip_a[0]
 			if carry_grip > 0.03: fails.append("right hand %.1f cm off the gun grip in %s with gun %d" % [carry_grip * 100.0, state[0], g])
 			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
+	# the state -> clip table: every clip it names exists, and the one-shots (start-run, hit, holster/draw) really play
+	var tbl_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	for tbl_k: String in ClipTable_T().keys():
+		var tbl_row: Dictionary = ClipTable_T()[tbl_k]
+		for tbl_c: String in ((tbl_row.clips as Array) if tbl_row.has("clips") else [tbl_row.clip]):
+			if not tbl_lib.has_animation(tbl_c): fails.append("clip table row '%s' names missing clip %s" % [tbl_k, tbl_c])
+	await _wait(1.0)
+	var tbl_anim := p.get("anim") as AnimationPlayer
+	p.call("damage", 6.0)
+	await _wait(0.2)
+	if tbl_anim.current_animation != "Rifle_Shielding_Face": fails.append("hit reaction did not play (%s)" % tbl_anim.current_animation)
+	await _wait(1.6)
+	p.set("hp", (p.get("stats") as Resource).get("max_hp"))
+	_key(KEY_W, true)
+	await _wait(0.3)
+	if tbl_anim.current_animation != "Rifle_Start_Run": fails.append("start-run did not play when starting to run (%s)" % tbl_anim.current_animation)
+	await _wait(1.3)
+	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
+	_key(KEY_W, false)
+	await _wait(0.5)
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
 	var ads_cam := p.get("cam") as Camera3D

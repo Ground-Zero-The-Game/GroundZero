@@ -3,6 +3,7 @@ extends "res://core/actor.gd"
 const Weapon := preload("res://weapons/weapon.gd")
 const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
+const ClipTable := preload("res://animation/clip_table.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -32,6 +33,12 @@ var _head: Vector3 = Vector3.ZERO      # head position after animation + IK, in 
 var _head_bone: int = -1
 var _chest_bone: int = -1
 var _chest_rest: Basis = Basis()       # chest bone rest basis, skeleton space
+var _os_t: float = 0.0              # seconds left of a one-shot clip (start-run, hit, holster...)
+var _os_clip: String = ""
+var _idle_t: float = 0.0            # how long we have stood still
+var _idle_clip_t: float = 0.0
+var _was_still: bool = true
+var _sw_phase: int = 0              # weapon switch: 0 none, 1 holstered, 2 drawn
 var _sway: Vector3 = Vector3.ZERO      # animation's chest bob/twist, applied to the gun mount
 var _fp_phase: float = 0.0
 
@@ -118,9 +125,46 @@ func _physics_process(dt: float) -> void:
 	_regen += dt
 	if _regen > 6.0 and hp < stats.max_hp: hp = minf(stats.max_hp, hp + dt * 4.0)
 
+func _one_shot(key: String) -> void:
+	var r: Dictionary = ClipTable.T[key]
+	_os_clip = key; _os_t = r.max_s as float
+	anim.play(r.clip as String, 0.12); anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
+
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
-	if _air > 0.2: play("InAir_FallShort"); return
-	if v.length() < 0.1: play("Idle_Crouching" if crouch else "Rifle_Idle"); return
+	var dt := get_physics_process_delta_time()
+	var still := v.length() < 0.1
+	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
+		_os_t -= dt
+		if _os_t > 0.0 and not (not still and _os_clip != "start_run") and not (_os_clip == "start_run" and (sprint or crouch or aiming)): return
+		_os_t = 0.0
+	if weapon.is_switching() and still and not crouch and _air <= 0.2:      # lower the old gun, raise the new one
+		var half: float = weapon.loadout.switch_time * 0.5 if weapon.loadout != null else 0.25
+		var left: float = weapon.get("_switch")
+		if _sw_phase == 0: _sw_phase = 1; _one_shot("holster"); return
+		if _sw_phase == 1 and left <= half: _sw_phase = 2; _one_shot("draw"); return
+	elif not weapon.is_switching(): _sw_phase = 0
+	if _air > 0.2: play("InAir_FallShort"); _was_still = false; return
+	if still:
+		_was_still = true
+		if crouch: play(ClipTable.T.crouch_idle.clip as String); return
+		_idle_t += dt; _idle_clip_t += dt
+		var fid: Dictionary = ClipTable.T.fidget
+		var limit: float = fid.after_s_hurt if hp < stats.max_hp * (fid.hurt_below as float) else fid.after_s
+		if _idle_t > limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
+			_idle_t = 0.0; _one_shot("fidget"); return
+		var idle: Dictionary = ClipTable.T.idle
+		var names: Array = idle.clips; var loops: Array = idle.loops
+		var cur := names.find(anim.current_animation)
+		if cur < 0: cur = 0; play(names[0] as String); _idle_clip_t = 0.0
+		elif _idle_clip_t > (loops[cur] as int) * anim.current_animation_length:
+			cur = (cur + 1) % names.size(); play(names[cur] as String); _idle_clip_t = 0.0
+		else: play(names[cur] as String)
+		return
+	_idle_t = 0.0
+	var d0 := "F" if absf(v.z) >= absf(v.x) and v.z < 0.0 else "x"
+	if _was_still and d0 == "F" and not sprint and not crouch and not aiming and _hot <= 0.0 and sp > stats.walk_speed * 1.2:
+		_was_still = false; _one_shot("start_run"); return
+	_was_still = false
 	if sprint: play("Sprint_F", sp / 6.2); return
 	var gait := "Crouch" if crouch else ("Walk" if sp <= stats.walk_speed * 1.2 else "Run")
 	var ref := 1.4 if crouch else (1.5 if gait == "Walk" else 4.0)
@@ -129,9 +173,9 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	else: d = "L" if v.x < 0.0 else "R"
 	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
 	if d == "F":
-		if crouch: play("Rifle_Crouch_Walk", minf(sp / 0.51, 2.0)); return
-		if aiming or _hot > 0.0: play("Shoot_Rifle", sp / 1.76); return      # walking with the gun up
-		play("Walk_With_Rifle" if gait == "Walk" else "Rifle_Run", sp / (2.14 if gait == "Walk" else 3.64)); return
+		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; play(ct.clip as String, minf(sp / (ct.ref as float), ct.max_scale as float)); return
+		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; play(aw.clip as String, sp / (aw.ref as float)); return      # walking with the gun up
+		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; play(lc.clip as String, sp / (lc.ref as float)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
@@ -219,6 +263,7 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 func damage(n: float) -> void:
 	if dead: return
 	hp -= n; _regen = 0.0
+	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5: _one_shot("hit")
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		play("Rifle_Death", 1.0, 0.1)
+		play(ClipTable.T.death.clip as String, 1.0, 0.1)
