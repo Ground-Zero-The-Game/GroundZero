@@ -82,47 +82,48 @@ func _unhandled_input(e: InputEvent) -> void:
 		var pm := main.get("pause_menu") as Node
 		var d := weapon.recoil.absorb(Vector2(-mm.relative.y * (-1.0 if (pm.get("invert_y") as bool) else 1.0), -mm.relative.x) * sens)   # pulling against recoil cancels it first
 		yaw += d.y; pitch = clampf(pitch + d.x, -1.2, 1.2)
-	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_RIGHT:
+	elif e.is_action_pressed("aim", false, true) and e is InputEventMouseButton:
 		if (main.get("pause_menu") as Node).get("aim_toggle") as bool: _aim_latch = not _aim_latch
-	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		var k := (e as InputEventKey).keycode
-		if k == KEY_V: fp = not fp
-		elif k == KEY_R: weapon.reload()
-		elif k == KEY_T: weapon.set_suppressed(not weapon.suppressed)
-		elif k >= KEY_1 and k <= KEY_9: weapon.switch_to(k - KEY_1)   # the guns are weapons/loadout.tres
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:     # keys are InputMap actions (ui/keys.gd)
+		if e.is_action_pressed("view"): fp = not fp
+		elif e.is_action_pressed("reload"): weapon.reload()
+		elif e.is_action_pressed("suppressor"): weapon.set_suppressed(not weapon.suppressed)
+		else:
+			for i in 5:
+				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.switch_to(i)   # the guns are weapons/loadout.tres
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(dt: float) -> void:
 	if dead:
 		apply_gravity(dt); velocity.x = 0.0; velocity.z = 0.0; move_and_slide()
-		if Input.is_key_pressed(KEY_R): get_tree().reload_current_scene()
+		if Input.is_action_pressed("reload"): get_tree().reload_current_scene()
 		return
 	var ctl := controllable()
 	rotation.y = yaw; pivot.rotation.x = pitch
-	crouch = ctl and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C))
+	crouch = ctl and Input.is_action_pressed("crouch")
 	var toggle_aim := (main.get("pause_menu") as Node).get("aim_toggle") as bool       # Settings > Gameplay
 	if not ctl or not toggle_aim: _aim_latch = false
-	aiming = ctl and (aim_override or ((_aim_latch if toggle_aim else Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
+	aiming = ctl and (aim_override or ((_aim_latch if toggle_aim else Input.is_action_pressed("aim")) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
 	var v := Vector3.ZERO
 	if ctl:
-		if Input.is_key_pressed(KEY_W): v.z -= 1.0
-		if Input.is_key_pressed(KEY_S): v.z += 1.0
-		if Input.is_key_pressed(KEY_A): v.x -= 1.0
-		if Input.is_key_pressed(KEY_D): v.x += 1.0
+		if Input.is_action_pressed("move_fwd"): v.z -= 1.0
+		if Input.is_action_pressed("move_back"): v.z += 1.0
+		if Input.is_action_pressed("move_left"): v.x -= 1.0
+		if Input.is_action_pressed("move_right"): v.x += 1.0
 	elif rts_dir != Vector3.ZERO and not dead:      # ordered about from the RTS view: turn toward the way and run forward
 		yaw = lerp_angle(yaw, atan2(-rts_dir.x, -rts_dir.z), clampf(dt * 10.0, 0.0, 1.0)); v.z = -1.0
 	v = v.normalized()
-	var sprint := ctl and Input.is_key_pressed(KEY_SHIFT) and v.z < -0.5 and not crouch and not aiming
+	var sprint := ctl and Input.is_action_pressed("sprint") and v.z < -0.5 and not crouch and not aiming
 	var sp := stats.run_speed
 	if crouch: sp = stats.crouch_speed
-	elif aiming or (ctl and Input.is_key_pressed(KEY_ALT)): sp = stats.walk_speed
+	elif aiming or (ctl and Input.is_action_pressed("walk")): sp = stats.walk_speed
 	elif sprint: sp = stats.sprint_speed
 	var w := global_transform.basis * v * sp
 	var accel := clampf(dt * (12.0 if is_on_floor() else 3.0), 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, w.x, accel); velocity.z = lerpf(velocity.z, w.z, accel)
 	apply_gravity(dt)
-	if ctl and is_on_floor() and Input.is_key_pressed(KEY_SPACE) and not crouch: velocity.y = stats.jump_speed
+	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch: velocity.y = stats.jump_speed
 	step_up(dt)
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt
@@ -130,7 +131,7 @@ func _physics_process(dt: float) -> void:
 	v_moving = v.length() > 0.1 and v.z < -0.3 and not crouch
 	_animate(v, sp, sprint)
 	_aim_and_camera(dt)
-	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("fire"):
 		fire()
 	_regen += dt
 	if _regen > 6.0 and hp < stats.max_hp: hp = minf(stats.max_hp, hp + dt * 4.0)

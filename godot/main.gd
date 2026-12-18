@@ -11,6 +11,7 @@ const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
+const Keys := preload("res://ui/keys.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
@@ -28,6 +29,7 @@ var pause_menu: Pause
 var bug_report: BugReport
 
 func _ready() -> void:
+	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())
 	add_child(Atmosphere.new())                # time of day + street lamps (atmosphere/)
@@ -104,7 +106,7 @@ func _process(dt: float) -> void:
 	hud_ui.update_from(self, dt)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_TAB:
+	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and e.is_action_pressed("rts"):
 		toggle_rts()
 	if rts: rts_ctl.handle_input(e)
 

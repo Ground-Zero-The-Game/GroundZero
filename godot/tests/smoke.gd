@@ -662,6 +662,11 @@ func _init() -> void:
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
 	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
 	ust.call("reset"); pm.call("_apply_all")
+	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
+	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
+	K.call("bind", "reload", ["k:G"])
+	if (K.call("codes_of", "reload") as Array) != ["k:G"]: fails.append("rebinding reload to G failed")
+	K.call("reset_all")
 	var hud := m.get("hud_ui") as Node                         # HUD api: toast, prompt, damage arc must not error
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)

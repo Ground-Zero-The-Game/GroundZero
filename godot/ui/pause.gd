@@ -6,7 +6,7 @@ extends CanvasLayer
 # of this one and have `build_menu(box)` get the Debug tab automatically (atmosphere/ time of day).
 const Gfx := preload("res://ui/gfx.gd")
 const Settings := preload("res://ui/settings.gd")
-const Bindings := preload("res://ui/bindings.gd")
+const Keys := preload("res://ui/keys.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const TABS := ["Graphics", "Audio", "Controls", "Gameplay", "Debug"]
@@ -84,12 +84,50 @@ func _build_audio(b: VBoxContainer) -> void:
 	var mute := Widgets.toggle("Mute all  (M)", AudioServer.is_bus_mute(0), func(on: bool) -> void: AudioServer.set_bus_mute(0, on))
 	b.add_child(mute); _syncers.append(func() -> void: mute.set_pressed_no_signal(AudioServer.is_bus_mute(0)))
 
+var _rebinding: String = ""            # action waiting for a key press ("" = none)
+var _key_buttons: Dictionary = {}      # action -> Button
+
 func _build_controls(b: VBoxContainer) -> void:
 	var g := GridContainer.new(); g.columns = 2; b.add_child(g)
-	for r: Array in Bindings.LIST:
-		var l := Widgets.label(r[0] as String); l.custom_minimum_size = Vector2(250, 0); g.add_child(l)
-		g.add_child(Widgets.label(r[1] as String, UITheme.FS, UITheme.C_ACCENT))
-	b.add_child(Widgets.label("Rebinding comes with the input rework.", UITheme.FS_SMALL, UITheme.C_MUTED))
+	for r: Array in Keys.ACTIONS:
+		var act := r[0] as String
+		var l := Widgets.label(r[1] as String); l.custom_minimum_size = Vector2(230, 0); g.add_child(l)
+		var btn := Widgets.button("", func() -> void: _start_rebind(act)); btn.custom_minimum_size = Vector2(190, 30); g.add_child(btn)
+		_key_buttons[act] = btn
+	for r: Array in Keys.FIXED:
+		g.add_child(Widgets.label(r[0] as String, UITheme.FS, UITheme.C_MUTED)); g.add_child(Widgets.label(r[1] as String, UITheme.FS, UITheme.C_MUTED))
+	b.add_child(Widgets.label("Click a key, then press the new one (Esc cancels).", UITheme.FS_SMALL, UITheme.C_MUTED))
+	b.add_child(Widgets.button("Reset keys to default", func() -> void: Keys.reset_all(); Keys.save_all(); _refresh_keys()))
+	_syncers.append(_refresh_keys); _refresh_keys()
+
+func _refresh_keys() -> void:
+	for act: String in _key_buttons:
+		(_key_buttons[act] as Button).text = "Press a key..." if act == _rebinding else Keys.label_of(Keys.codes_of(act))
+
+func _start_rebind(act: String) -> void:
+	_rebinding = act; _refresh_keys()
+
+func _input(e: InputEvent) -> void:
+	if _rebinding == "" or not panel.visible: return
+	var code := ""
+	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		if (e as InputEventKey).keycode == KEY_ESCAPE: _rebinding = ""; _refresh_keys(); get_viewport().set_input_as_handled(); return
+		code = Keys.code_of_event(e)
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and (e as InputEventMouseButton).button_index <= MOUSE_BUTTON_MIDDLE:
+		code = Keys.code_of_event(e)
+	if code == "": return
+	get_viewport().set_input_as_handled()
+	var mine := Keys.codes_of(_rebinding)
+	for r: Array in Keys.ACTIONS:           # a key used elsewhere: that action takes this action's old first key (swap)
+		var other := r[0] as String
+		if other == _rebinding: continue
+		var oc := Keys.codes_of(other)
+		if code in oc:
+			oc.erase(code)
+			if mine.size() > 0 and not (mine[0] in oc): oc.append(mine[0])
+			Keys.bind(other, oc)
+	Keys.bind(_rebinding, [code]); Keys.save_all()
+	_rebinding = ""; _refresh_keys()
 
 func _build_gameplay(b: VBoxContainer) -> void:
 	_slider(b, "Mouse sensitivity", "mouse_sens", 0.2, 3.0); _slider(b, "Field of view", "fov", 50.0, 100.0, "%d°", 1.0)
