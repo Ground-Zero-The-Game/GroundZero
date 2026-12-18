@@ -4,6 +4,7 @@ extends "res://core/actor.gd"
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Horde := preload("res://enemies/horde.gd")
+const Voice := preload("res://enemies/zombie_voice.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
@@ -47,7 +48,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
-	_make_hitbody(); _setup_lod(); Horde.of(m)                        # zombies block each other: no stacking
+	_make_hitbody(); _setup_lod(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
@@ -80,6 +81,13 @@ func _setup_lod() -> void:
 			if (n as MeshInstance3D).visible: _meshes.append(n)
 			else: n.queue_free()
 	_acc = randf() * 0.05; _ptick = randi() % 3
+
+# Sounds (data in zombie_sounds.tres): far zombies stay silent, and a global voice cap keeps a crowd cheap.
+var _voice_t: float = 0.0
+var _step_i: int = 0
+func say(key: String) -> void:
+	if lod >= 3: return
+	Voice.of(main).say(key, global_position + Vector3(0, 1.5, 0), self)
 
 # Called by the horde manager every 0.2 s: rank 0 is the zombie nearest the player.
 var crowd_push: Vector3 = Vector3.ZERO  # set by the horde manager: away from neighbours that are too close
@@ -185,6 +193,7 @@ func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vec
 	_shot_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	last_zone = zone; zone_dmg[zone] = (zone_dmg.get(zone, 0.0) as float) + d
 	hp -= d
+	if hp > 0.0: say("hit")
 	if hp <= 0.0:
 		if kind == "head" and randf() < stats.head_pop: _sever(zone, kind, dir)
 		die(); return
@@ -244,7 +253,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	arms.active = false
 	_burst += d
 	if _burst >= stats.knockdown:                                         # thrown on its back; gets up again
-		_set_prone(true); _kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
+		say("knockdown"); _set_prone(true); _kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
 		anim.play("KnockDown_Begin", 0.08); anim.speed_scale = 1.0; return
 	var heavy := d >= stats.heavy_hit                                     # a big hit staggers, a small one flinches
 	if heavy: _stagger *= 1.5
@@ -275,6 +284,7 @@ func _drop() -> void:
 	_stagger = anim.current_animation_length / 1.3 + 0.3
 
 func die() -> void:
+	say("death")
 	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false; _hitbody.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
@@ -318,6 +328,7 @@ func _look_around() -> void:
 		tgt = cand; goal = cand.global_position; _lost = 0.0
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
+			say("runner" if runner else "moan")
 			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
 		state = &"search"; _lost = 0.0                                     # lost sight: go to where it last saw them
@@ -343,6 +354,10 @@ func _physics_process(dt: float) -> void:
 	_sway += dt
 	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
 	var hunting := state == &"chase" or state == &"attack"
+	_voice_t -= dt                                                        # groans now and then; more often while hunting
+	if _voice_t <= 0.0:
+		_voice_t = randf_range(3.0, 8.0) if hunting else randf_range(5.0, 14.0)
+		say("chase" if hunting else "idle")
 	var swing := 0.0                                                      # attack: -1 arms drawn back .. +1 thrown forward
 	if state == &"attack": swing = -1.0 if _wind > 0.0 else 1.0
 	if crawling:
@@ -367,7 +382,7 @@ func _physics_process(dt: float) -> void:
 		if _kd_t <= 0.0:
 			_kd += 1
 			if _kd == 2: anim.play("KnockDown_Loop", 0.1); _kd_t = stats.knock_time
-			elif _kd == 3: anim.play("KnockDown_End", 0.1); anim.speed_scale = 1.3; _kd_t = 2.03 / 1.3
+			elif _kd == 3: say("getup"); anim.play("KnockDown_End", 0.1); anim.speed_scale = 1.3; _kd_t = 2.03 / 1.3
 			else: _kd = 0; pose.influence = 1.0; _set_prone(false)
 	var v := Vector3.ZERO
 	var pace := 0.0
@@ -403,7 +418,7 @@ func _physics_process(dt: float) -> void:
 			&"chase":
 				pace = top
 				if dist <= reach:
-					state = &"attack"; _wind = stats.attack_windup; _struck = false
+					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling: anim.play("Attack_LightCombo01A", 0.1); anim.speed_scale = 0.8 / maxf(stats.attack_interval, 0.3)
 			&"attack":
 				_wind -= dt
@@ -415,6 +430,10 @@ func _physics_process(dt: float) -> void:
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:
 			var ph := anim.current_animation_position / anim.current_animation_length * TAU
 			step = 1.0 + _gait * sin(ph); pose.lurch = sin(ph) * stats.lurch
+			var si := int(ph / PI)                                          # two foot-falls per walk cycle
+			if si != _step_i:
+				_step_i = si
+				if lod <= 1: say("step_run" if pace > 2.4 else "step_shuffle")
 		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 		if pace > 0.0 and dist > 0.05:
 			var heading := d                                                # walk the navmesh path round walls; straight in when close

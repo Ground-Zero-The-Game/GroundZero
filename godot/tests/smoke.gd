@@ -72,6 +72,21 @@ func _posture(z: Node3D) -> void:
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
+# Zombie voices: every key in the table has sounds that load; a voice plays near the listener but not 200 m away;
+# a flood of 60 sounds never plays more than the voice cap at once.
+func _voices(m: Node, p: Node3D) -> void:
+	var V := load("res://enemies/zombie_voice.gd") as GDScript
+	var v: Node = V.call("of", m)
+	await _wait(0.2)
+	var t := load("res://enemies/zombie_sounds.tres") as Resource
+	for k: String in (t.get("sounds") as Dictionary):
+		for path: String in (((t.get("sounds") as Dictionary)[k] as Dictionary)["files"] as Array):
+			if load(path) == null: fails.append("zombie sound %s (%s) does not load" % [k, path])
+	if not (v.call("say", "death", p.global_position + Vector3(3, 1, 0), null) as bool): fails.append("a zombie sound next to the player did not play")
+	if v.call("say", "death", p.global_position + Vector3(300, 1, 0), null) as bool: fails.append("a zombie sound 300 m away played")
+	for i in 60: v.call("say", "idle", p.global_position + Vector3(5 + i * 0.1, 1, 0), null)
+	if (v.call("active") as int) > (t.get("voice_cap") as int): fails.append("more zombie voices than the cap")
+
 # Frame time with 50 zombies hunting the player (headless: CPU side only, scripts + animation + physics).
 # The budget is generous because CI machines are slow; it catches a 5x regression, not a few percent.
 func _perf(m: Node) -> void:
@@ -105,7 +120,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	var head := Vector3.ZERO                      # aim at the head capsule as it is posed (hunch included), from above
 	for zz: Dictionary in (a.get("zones") as Array):
 		if String(zz["zone"]) == "head": head = ((zz["a"] as Vector3) + (zz["b"] as Vector3)) * 0.5
-	var q := PhysicsRayQueryParameters3D.create(head + (-a.global_basis.z) * 2.0, head, 2)   # from the front at head height
+	var q := PhysicsRayQueryParameters3D.create(head + (-a.global_basis.z) * 2.0, head + a.global_basis.z * 1.5, 2)   # a shot from the front at head height, carrying on through the body (a lunging head sticks out of the hit capsule)
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or not (hit.collider as Object).has_method("hit") or String(a.call("zone_at", head, a.global_basis.z)) != "head":
 		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s, head %s, body %s, state %s, crawl %s, kd %s, lod %s)" % [hit.get("collider"), a.call("zone_at", head, a.global_basis.z), head, a.global_position, a.get("state"), a.get("crawling"), a.get("_kd"), a.get("lod")]); return
@@ -406,6 +421,7 @@ func _init() -> void:
 	for q in [0, 1, 2]:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
+	await _voices(m, p)
 	await _perf(m)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
