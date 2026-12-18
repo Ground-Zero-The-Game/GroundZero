@@ -88,13 +88,13 @@ How the simple maths works:
 | 5 | **Far tier**: cells move counts downhill, absorb/fight by formula, genes averaged per cell; RTS density view. | M | Brings thousands, and the "world feels alive" part. |
 | 6 | **Director** (stress meter, pacing, spawn out of sight). | M | Turns a sandbox into a game. |
 | 7 | **Pile height per wall** and climb state. | M | Z9/Z17, needs steps 4-5. |
-| 8 | **Selection and player-learning counters** (flank the weak side). | M | Needs the headless lab from `colony-design.md` to tune safely. |
+| 8 | **Selection per population + rare mutant roll** (no player-habit learning). | M | Needs the headless lab from `colony-design.md` to tune safely. |
 
 Rough size: S about a session each, M two to three. Steps 1-3 can start now; nothing in them blocks on the colony brain.
 
 ## Decisions for you
 
-1. **Fairness of learning (keep it light):** should zombies adapt to *your* habits (flank your usual firing spot), or only evolve slowly as a population? Adapting is more impressive but feels harsher. *Recommended:* slow population evolution always, short-term flanking only on higher difficulty.
+1. **DECIDED (Justin, Dec 18): slow population evolution, plus rare mutants.** No flanking your habits. The whole population drifts slowly by selection (see Evolution above). On top of that, a **small share of zombies mutate far outside the norm** and become special zombies (very fast, huge, climbers, screamers that call hordes; ties to Z11 Brute and Z12 Climbers). Mutants are rare, visible and capped, appear as an extreme roll on the genes (so no new code path), and a herd record keeps a mutant count so they exist in the far tier too. Step 8 shrinks to: selection per population + mutant roll.
 2. **Director on or off by default:** a pacing director guarantees good drama but is a hand on the dial, against "emergence over scripting". *Recommended:* on, but it only decides *when* herds may come, never invents zombies where the world has none.
 3. **Where to start:** step 1-3 first (smarter, readable zombies now) or step 4-5 first (thousands and hordes, bigger risk)? *Recommended:* 1-3, then 4.
 
