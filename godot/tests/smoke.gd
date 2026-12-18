@@ -109,6 +109,7 @@ func _init() -> void:
 	var p2 := p.global_position
 	await _wait(1.0)
 	if _flat(p2, p.global_position) > 0.2: fails.append("player keeps moving after releasing W")
+	p.set("hp", 1.0e9)      # the weapon checks below take a while; zombies must not kill the player meanwhile
 	var sk := p.get("skeleton") as Skeleton3D
 	var w := p.get("weapon") as Node3D
 	_sk = sk; _w = w
