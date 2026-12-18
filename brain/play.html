@@ -1,0 +1,12 @@
+<!DOCTYPE html><meta charset=utf-8><title>Ground Zero 2D simulator</title>
+<style>html,body{margin:0;height:100%;background:#111;color:#ddd;font:13px sans-serif;overflow:hidden}canvas{display:block;width:100vw;height:100vh}
+#bar{position:fixed;left:8px;top:8px;background:#000a;padding:6px 8px;border-radius:4px;line-height:1.6}#log{position:fixed;left:8px;bottom:8px;width:420px;background:#000a;padding:6px 8px;border-radius:4px;max-height:200px;overflow:hidden}
+#help{position:fixed;right:8px;top:8px;background:#000a;padding:6px 8px;border-radius:4px;max-width:280px}button{margin:1px}b.on{color:#7f7}</style>
+<canvas id=c></canvas>
+<div id=bar><span id=hud>loading...</span><br>
+<button id=bp>Pause</button><button id=b1>x1</button><button id=b4>x4</button><button id=b16>x16</button>
+seed <input id=seed size=6 value=1> <button id=br>Reset</button> formation <button id=bf>line</button></div>
+<div id=help><b>Controls</b><br>Left click / drag box: select<br>Right click: move (formation) or attack the zombie under the cursor<br>A + left click: attack-move<br>H hold, S stop, F formation, Shift+right click: run<br>Space pause, 1/2/3 speed, R reset<br>Wheel zoom, arrows/WASD or middle-drag: pan<br>Blue = your squad, green = NPCs, dark red = zombies. Rings = noise.</div>
+<div id=log></div>
+<script src=rng.js></script><script src=data.js></script><script src=datafiles.js></script><script src=world.js></script><script src=talk.js></script>
+<script src=perc.js></script><script src=act.js></script><script src=mind.js></script><script src=zombie.js></script><script src=squad.js></script><script src=lab.js></script><script src=play.js></script>

@@ -5,7 +5,7 @@
 // it widens the search or restarts from somewhere new (loop protection). Everything is logged for the morning review.
 //   node brain/tuner.js --hours 8 --pop 16 --seeds 4 --days 3 --people 40 [--workers N] [--out brain/out/tune] [--resume]
 const {Worker,isMainThread,parentPort}=require('worker_threads'),fs=require('fs'),path=require('path'),os=require('os');
-function load(){for(const f of['rng','data','world','talk','perc','act','mind','lab','params'])require('./'+f)}
+function load(){for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','lab','params'])require('./'+f)}
 if(!isMainThread){load();BRAIN.PARAMS.save();
  parentPort.on('message',m=>{BRAIN.PARAMS.reset();BRAIN.PARAMS.apply(m.values);const r=BRAIN.LAB.run(m.seed,{days:m.days,people:m.people});BRAIN.PARAMS.reset();
   parentPort.postMessage({id:m.id,cand:m.cand,r})});return}

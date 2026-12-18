@@ -237,3 +237,20 @@ User: fog of war must be beautiful, moody, and match the game's graphics and vib
 
 ## S1 Playable 2D simulator for fast tactics/RTS tests (user idea, Dec 18)
 Owner: Sandbox/Simulator thread (`brain/`). User wants a super simple 2D game that has ALL the functions and ALL the brains of the real game, to test tactics, RTS orders, factions and zombies fast, then port the winners into the Godot game. Today `brain/` is a headless sim with a replay viewer (needs, loot, personality, dialogue, no zombies/combat/RTS yet). Make it INTERACTIVE: a top-down 2D view where the user can select squad units (click/box), give orders (move, attack, hold, clear/loot/barricade a building per O1-O4), watch NPC/zombie brains (Z-brain steps in docs/zombie-brain.md), speed up time, and reset with seeds. Keep rules and numbers in data files (`brain/data/*.json`) so the Godot game reads the same data; Godot ports the logic from the spec.
+
+## R2 Order preview and cover points, Men of War style (user, Dec 18)
+Owner: RTS thread (godot/rts/), with Zombies/World for cover data later.
+User reference: **Men of War: Assault Squad 2**. When you give a move order, the game shows **an outline of where each unit will stand, and where they will take cover**.
+- **Move preview:** while the right-click is held (and after it), draw a ghost silhouette/outline of each selected unit at its destination in formation, with facing; thin path line along the route (dashed for queued moves, shift). Hold right-click and drag to set the facing direction (formation rotates).
+- **Cover points:** the map marks cover spots (behind cars, walls, sandbags, corners, doorways, windows) as data (cover nodes with direction and low/high height). When the destination is near cover, units snap to the best cover spot facing the nearest threat, and the preview outline shows the crouched/covered pose at that exact spot. Show cover points as small shield icons when in order mode.
+- **Behaviour:** units in cover crouch/lean, take less hit chance, peek to shoot; they leave cover when the player gives a new move; auto-pick another spot when the cover is destroyed or flanked.
+- Data-driven: cover nodes baked from level props (cars, jersey barriers, low walls) into a cover table; tune accuracy/defence bonuses in .tres.
+- After RTS attack/hold/attack-move. Also fits the simulator S1 later.
+
+## R3 RTS fundamentals: commands, stances, formations, squad bar (user, Dec 18)
+Owner: RTS thread (godot/rts/). Priority: right after "player selectable" and attack/hold/attack-move; before cover (R2) and fog (R1).
+- **Commands (hotkeys + buttons):** move, attack, attack-move, hold, stop, **patrol** (set 2+ waypoints, shift-click to add, loops, engages on contact then resumes), **ambush** (squad holds fire and stays hidden in a spot, opens fire together when an enemy enters a chosen kill zone/range; or when the first unit fires), guard/follow a unit later. Orders are data (Command resources), queueable with Shift.
+- **Stances (per unit/squad, shown on the bar):** aggressive (chases, fires at will), defensive (fires at will, returns to post), hold fire (never fires unless ordered; also the ambush pre-state), plus movement stance stand/crouch (prone later).
+- **Formations:** line, column, wedge, circle/box (F cycles or buttons); spacing data in .tres.
+- **Bottom UI bar** (appears when units are selected, art direction: moody/rough polyart style): left = **squad profile cards**, one per member: face portrait (render of the character's head via SubViewport, placeholder icon if not ready), name, **weapon-type icon** (melee, pistol, rifle, shotgun, sniper, later SMG/LMG/launcher; stable icon keys by weapon class from weapon stats data), **health bar**, ammo count, stance dot; click a card = select only that unit, shift-click = add/remove, double-click = centre camera on them, dead/downed cards grey out. Centre = command buttons (the commands above with hotkeys). Right = formation and stance toggles.
+- Weapon class must come from weapon data (add a `class` field to weapon stats if missing): melee, pistol, rifle, shotgun, sniper.
