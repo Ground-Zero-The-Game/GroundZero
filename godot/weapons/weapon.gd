@@ -14,6 +14,9 @@ var stats: WeaponStats
 var ammo: int = 0
 var hold: Vector3 = Vector3.ZERO        # where the owner wants the gun (relative to the aim pivot)
 var fp_hands: bool = false              # set by the holder in first person: uses the *_fp_shift hand offsets
+var aim_point: Vector3 = Vector3.INF    # world point the barrel should converge on (the crosshair point); INF = none
+var aim_weight: float = 1.0             # 0 = ignore aim_point (sprint carry), 1 = barrel on the crosshair point
+var _conv: Vector3 = Vector3.ZERO       # smoothed pitch/yaw that turns the barrel onto aim_point
 var hold_rot: Vector3 = Vector3.ZERO    # carry rotation the owner wants (for example the sprint carry)
 var floor_y: float = 0.0                # ground height under the holder, for falling casings
 var grip: Marker3D
@@ -218,4 +221,13 @@ func _process(dt: float) -> void:
 	# recoil goes on top, unsmoothed: the gun swings with the view (so the sights stay on the aim), then kicks
 	var v := recoil.view()
 	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back))
-	rotation = _rbase + Vector3(v.x + recoil.tip, v.y, recoil.roll)
+	# Convergence: whatever the pose, the barrel points at the crosshair point (hold offsets only move where the
+	# gun is, never where it points). Poses that want the muzzle off the aim (sprint carry, reload tilt) lower aim_weight.
+	var conv := Vector3.ZERO
+	if aim_point.is_finite() and aim_weight > 0.0 and get_parent() is Node3D:
+		var to_t: Vector3 = (get_parent() as Node3D).to_local(aim_point) - _base
+		if to_t.length() > 0.5:
+			var d := to_t.normalized()
+			conv = Vector3(asin(clampf(d.y, -1.0, 1.0)), atan2(-d.x, -d.z), 0.0) * aim_weight
+	_conv = _conv.lerp(conv, clampf(dt * 20.0, 0.0, 1.0))
+	rotation = _rbase + _conv + Vector3(v.x + recoil.tip, v.y, recoil.roll)

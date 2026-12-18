@@ -68,6 +68,14 @@ func _posture(z: Node3D) -> void:
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
+# Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
+func _nav(z: Node3D, p: Node3D, m: Node) -> void:
+	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
+	z.set("state", &"chase"); z.set("tgt", p)
+	await _wait(1.0)
+	if z.get("dead") as bool: return
+	if (z.get("_way") as Vector3) == Vector3.ZERO: fails.append("a chasing zombie never asked the level for a path")
+
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
@@ -122,14 +130,14 @@ func _init() -> void:
 	var clip := ap.current_animation
 	var t1 := ap.current_animation_position
 	await _wait(0.25)
-	if not clip.begins_with("Run"): fails.append("walking plays '%s', not a Run clip" % clip)
+	if not (clip.begins_with("Run") or clip == "Rifle_Run"): fails.append("running plays '%s', not a run clip" % clip)
 	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
 	# the clip must actually move the legs (a bake bug once produced clips that were one frozen pose)
-	var run: Animation = ap.get_animation("Run_F")
+	var run: Animation = ap.get_animation("Rifle_Run")
 	var knee := run.find_track(NodePath("Skeleton3D:LowerLeg_L"), Animation.TYPE_ROTATION_3D)
 	var swing := 0.0
 	for k in 10: swing = maxf(swing, run.rotation_track_interpolate(knee, 0.0).angle_to(run.rotation_track_interpolate(knee, run.length * k / 10.0)))
-	if rad_to_deg(swing) < 20.0: fails.append("Run_F barely moves the knee (%.0f deg): the clip is frozen" % rad_to_deg(swing))
+	if rad_to_deg(swing) < 20.0: fails.append("Rifle_Run barely moves the knee (%.0f deg): the clip is frozen" % rad_to_deg(swing))
 	_leg_bone = sk_leg(p); (p.get("skeleton") as Skeleton3D).skeleton_updated.connect(_measure_leg)
 	await _wait(0.25)
 	(p.get("skeleton") as Skeleton3D).skeleton_updated.disconnect(_measure_leg)
@@ -162,6 +170,15 @@ func _init() -> void:
 	sk.skeleton_updated.disconnect(_measure_hands)
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
+	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
+	p.set("_hot", 2.5); p.set("pitch", 0.3)
+	await _wait(0.8)
+	p.set("_hot", 2.5)
+	var gun_fwd: Vector3 = -w.global_basis.z
+	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
+	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
+	if aim_off > 4.0: fails.append("barrel is %.1f deg off the crosshair point (hip)" % aim_off)
+	p.set("pitch", 0.0)
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
 	if (w.get("ammo") as int) != ammo0 - 1: fails.append("firing did not use ammo")
@@ -273,6 +290,7 @@ func _init() -> void:
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
 	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
 	if live.size() >= 3: await _senses(live[2] as Node3D, p, w)
+	if live.size() >= 4: await _nav(live[3] as Node3D, p, m)
 	if live.size() >= 1: await _posture(live[0] as Node3D)
 	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")

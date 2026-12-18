@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1")
 max_hp = 100.0
+crouch_speed = 0.95

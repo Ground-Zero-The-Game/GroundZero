@@ -188,3 +188,20 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 - **Z17 Corpse piles:** when zombies die near a wall or building, their bodies stay and count toward a **pile** there. The pile has a height (grows with the number of bodies, shrinks as bodies decay or are cleared) and a ramp shape. Living zombies **know** a pile is climbable: pathfinding treats the pile as walkable ground that gets higher, so a horde pushes toward the lowest, tallest approach to the player on a roof. Shoot the climbers and their bodies add to the pile (the more you kill, the faster they reach you). Shooting or exploding the pile (grenades, fire, vehicles) knocks bodies loose and lowers it.
 - **How (not real physics):** the pile is a height field per wall segment, not thousands of rigid bodies. Near the camera, bodies are real posed corpse meshes on the ramp (cap about 100-200, oldest fade to the height field); far away it's one growing mound shape with impostors. Climbing = zombies path up the height field with a climb clip. Corpses despawn on a timer or when the cap is reached, but the pile height persists so the pile doesn't collapse visually.
 - Depends on Z9 (pile-ups), Z13 (horde level of detail) and the zombie death/ragdoll work. Owner: Zombies thread (+ World for which walls and roofs count).
+
+## Dev loop: live updates while playing (idea, Dec 18)
+Owner: Godot (tooling) after Milestone 1.
+User wants to play on one monitor while threads fix the game from the other, and see changes land without a manual restart.
+- L1 (cheap, soon): in-game "update ready" toast. The game checks for a newer build; one key press swaps in only the changed game pack (.pck) and relaunches in about 5 s. No itch app step.
+- L2 (later): dev mode that hot-reloads scripts and data (.tres) while the game runs, no relaunch for tuning values (recoil, sway, zombie speed).
+- L3 (optional): run the game on a rented cloud GPU PC and stream it to the user's screen, so threads can edit files live there. Costs per hour, fiddly; only if L1/L2 are not enough.
+Note: the Claude threads already run in the cloud; renting GPUs only helps the game itself and AI asset generation.
+
+## Performance rule: runs on potatoes (Dec 18)
+Owner: every Godot thread; Zombies (zombie cost), World (buildings/props), Godot core (settings, tests).
+User: the game must run well on low-end PCs. Be clever about what is drawn and simulated.
+- Zombies: distance tiers (see Z13): full detail near, cheap mid, minimal far.
+- Buildings/props: LOD meshes (Godot visibility ranges), cull or fade far props and small clutter, simple far buildings (low-poly or flat-shaded silhouette), distance fog hides pop-in, stream/hide far city blocks, merge static meshes where possible, occlusion culling.
+- Shadows: short shadow distance, off for far and small objects.
+- Graphics presets Low / Medium / High (shadow distance, view distance, zombie anim rate, post effects); Low must hold 60 FPS on a weak PC.
+- F3 perf overlay; smoke test fails the build on a big frame-time regression.

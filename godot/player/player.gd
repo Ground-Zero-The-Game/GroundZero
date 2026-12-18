@@ -20,6 +20,7 @@ var crouch: bool = false
 var pivot: Node3D                  # camera pivot (eye)
 var mount: Node3D                  # weapon mount: rides on the upper body so the gun moves with it
 var sprinting: bool = false
+var _hot: float = 0.0                # seconds the gun stays raised (hip pose) after a shot or aim
 var cam: Camera3D
 var weapon: Weapon
 var _regen: float = 0.0
@@ -40,6 +41,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	mount = Node3D.new(); mount.position.y = EYE; add_child(mount)
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
+	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
 	_chest_bone = skeleton.find_bone("Spine_03"); _chest_rest = skeleton.get_bone_global_rest(_chest_bone).basis.orthonormalized()
@@ -54,7 +56,8 @@ func _on_skeleton_updated() -> void:
 	# aim lean (arm_ik spine_pitch) is removed, so only the animation's bob, twist and breathing are left.
 	var chest := skeleton.get_bone_global_pose(_chest_bone).basis.orthonormalized() * _chest_rest.inverse()
 	var e := chest.get_euler(EULER_ORDER_YXZ)
-	_sway = Vector3((e.x - arms.spine_pitch * 0.7) * 1.6, 0.0, e.z * 1.6)
+	# The skeleton faces +Z but the body faces -Z (the model is turned half a circle), so pitch and roll change sign.
+	_sway = Vector3(clampf((-e.x - arms.spine_pitch * 0.7) * 0.9, -0.45, 0.45), 0.0, clampf(-e.z * 1.2, -0.35, 0.35))
 
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
@@ -121,6 +124,11 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var d := "F"
 	if absf(v.z) >= absf(v.x): d = "F" if v.z < 0.0 else "B"
 	else: d = "L" if v.x < 0.0 else "R"
+	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
+	if d == "F":
+		if crouch: play("Rifle_Crouch_Walk", minf(sp / 0.51, 2.0)); return
+		if aiming or _hot > 0.0: play("Shoot_Rifle", sp / 1.76); return      # walking with the gun up
+		play("Walk_With_Rifle" if gait == "Walk" else "Rifle_Run", sp / (2.14 if gait == "Walk" else 3.64)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
@@ -137,6 +145,14 @@ func _aim_and_camera(dt: float) -> void:
 	arms.hide_head = fp
 	var ws := weapon.stats
 	weapon.fp_hands = fp and aiming
+	_hot = 2.5 if aiming else maxf(0.0, _hot - dt)
+	var low_ready := not fp and not aiming and not sprinting and _hot <= 0.0 and not weapon.is_reloading()
+	# the barrel converges on where the crosshair points: the camera ray's hit, or 25 m out (never closer than 5 m)
+	var ray_o := cam.global_position; var ray_d := -cam.global_basis.z
+	var aim_hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray_o, ray_o + ray_d * 25.0, SHOT_MASK, [get_rid()]))
+	var aim_dist := 25.0 if aim_hit.is_empty() else clampf(ray_o.distance_to(aim_hit.position as Vector3), 4.0, 25.0)
+	weapon.aim_point = ray_o + ray_d * aim_dist
+	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
@@ -153,8 +169,10 @@ func _aim_and_camera(dt: float) -> void:
 	arms.spine_yaw = lerpf(arms.spine_yaw, -0.12 if sprinting else -0.5, k)
 	if sprinting:      # sprint carry: gun across the chest, both hands still on it
 		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
+	elif low_ready:    # low-ready: muzzle down, both hands on the gun, nothing aimed
+		weapon.hold = ws.hold_low; weapon.hold_rot = ws.hold_low_rot
 	else:
-		weapon.hold_rot = Vector3.ZERO
+		weapon.hold_rot = ws.hold_fp_hip_rot if (fp and not aiming) else Vector3.ZERO
 		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
 		else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
 	cam.fov = lerpf(cam.fov, (50.0 if aiming else 70.0) if not fp else (55.0 if aiming else 75.0), k)
@@ -194,4 +212,4 @@ func damage(n: float) -> void:
 	hp -= n; _regen = 0.0
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		play("Death_B_01", 1.0, 0.1)
+		play("Rifle_Death", 1.0, 0.1)
