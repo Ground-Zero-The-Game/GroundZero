@@ -3,6 +3,34 @@
 Owner: Zombies thread (`GZ · Godot · Zombies`), companion to the colony brain (`docs/colony-design.md`). Research only, no code yet.
 Confidence note: links marked ✔ were opened in search this session. Others are from memory of public talks and interviews, so check them before we quote them.
 
+## DECIDED (Justin, relayed by HQ, Dec 18)
+
+1. **Adaptive zombies:** slow population evolution always, plus rare capped mutants. **No flanking for now (user, Dec 18 19:08): zombies do not flank on any difficulty yet; revisit later.** (Earlier plan was flanking on the harder difficulty only.)
+2. **Director ON by default.** It decides only **when** herds may come. It never teleports zombies onto the player and never spawns zombies the world does not have.
+3. **Start with steps 1-3** (noise and last-known spot, genes, light and night). Grid and horde scale come after.
+No scent. Waves, raid types, night learning and route heat map: see the sections below.
+
+## Build spec for steps 1-3 (Zombies thread, Godot)
+
+Rules: data in `.tres` (extend `enemies/zombie_stats.gd`, new `enemies/sound_table.tres`), logic in `enemies/zombie.gd` and the horde manager `enemies/horde.gd` (it already owns the spatial grid `CELL=3`, merged `alert(at, radius)` and one shot listener). Zombie tiers per `docs/zombie-horde.md`: only the **near** tier runs this brain; mid/far get only the genes. Nothing per frame that allocates.
+
+**Step 1: noise table and last-known spot (S)**
+- New resource `SoundTable`: rows `{id, loudness_m, kind}`; start with: shot 70, shot_suppressed 9, run 12, walk 4, door 10, glass 25, melee 8, vehicle 40, explosion 120, alarm 60. Anyone can call `Horde.noise(id, pos)` (player, NPCs, props, later the colony brain); it queues into the existing `alert()` list, so the merged-alert path stays the only way sound reaches zombies.
+- In `zombie.gd`: replace the fixed `hear_shot` / `hear_suppressed` with `Horde.noise`. Add `last_known: Vector3` plus `last_known_age`. Set it when prey is seen or a noise is heard. On losing sight: go to `last_known`, look around 2-3 s, then give up (today it gives up after `lose_time = 9` regardless). Louder noise overrides a quieter one; the zombie keeps the loudest in the last few seconds. No trail, no scent.
+- Add `Horde.noise` to the F3 overlay (count per second). Smoke: a shot makes a zombie 30 m away go to the spot; a door slam 8 m away does too; 40 m away does not.
+
+**Step 2: genes (S)**
+- New `ZombieGenes` (small Resource or Dictionary on the zombie): `speed`, `size`, `strength`, `sight`, `hearing`, `night` (all floats around 1.0), `mutant: StringName` (empty or `brute`/`sprinter`/`climber`/`screamer`). Rolled at spawn in `setup()` from a **population record** (mean and spread per gene; one per herd/region, stored in the horde manager), so the whole population can drift later. Genes scale the existing `ZombieStats` numbers (walk/run speed, `sight_range`, hear radius, scale, damage); they never replace them.
+- Hard caps in the `.tres` (e.g. speed 0.7..1.6, size 0.8..1.5, mutant chance about 1 in 200, mutants capped to a few alive at once). Mutants use the Boss pack models later; until then a scaled, tinted placeholder with the same art-key idea.
+- No selection yet (that is step 8). Smoke: 100 spawns stay inside caps; a mutant exists and is within caps.
+
+**Step 3: light and night (S)**
+- Needs from World/Core: `Level.is_night()` or time of day, and a way to ask "how lit is this point" (start simple: a list of light sources `{pos, radius, strength}` kept by the horde manager; base lights and the player's flashlight register themselves; no raycasts).
+- In `_can_see`: sight range `*= lerp(day_mult, night_mult, darkness)`, boosted if the target stands in a registered light (lit target seen from far, dark target seen only close). Gene `night` shifts how well each zombie copes with darkness. Also light is a mild lure: a lit, recently-noisy spot raises the "investigate" chance at night.
+- Hunting preference at night is only a number for now (`night` gene feeds step 8 later). Smoke: at night a lit target is seen further than an unlit one; by day the difference is small.
+
+**Order and cost:** 1, then 2, then 3, one session each, each merged on its own with the zombie smoke test passing. Hooks other threads must offer: Core (time of day), Weapons (call `Horde.noise` instead of their own listener when ready), World (light list later). Not in this spec: grid, flow field, herds, director, waves (steps 4+).
+
 ## The one-paragraph answer
 
 The smartest zombie we can afford is not one clever brain. It is **three cheap layers**: (1) a **director** that decides *when and where* pressure happens, (2) a **world of signals** (noise and light only) that zombies react to, and (3) **very simple bodies** that follow those signals. Most "smart" behaviour in the best games is the director plus signals, not deep AI per zombie. That scales to thousands, fits our near/mid/far split, and lets zombie evolution be a handful of numbers.
@@ -121,10 +149,6 @@ How it stays cheap: a raid type is just **a few numbers on a herd record** (size
 
 **Build plan additions:** step 6 (Director) gains the threat level, wave sizing and breathers; step 8 gains `night_bias` and the heat map. Cost: S each once the grid (step 4) exists.
 
-## Decisions for you
+## Decisions
 
-1. **DECIDED (Justin, Dec 18): slow population evolution, plus rare mutants.** No flanking your habits. The whole population drifts slowly by selection (see Evolution above). On top of that, a **small share of zombies mutate far outside the norm** and become special zombies (very fast, huge, climbers, screamers that call hordes; ties to Z11 Brute and Z12 Climbers). Mutants are rare, visible and capped, appear as an extreme roll on the genes (so no new code path), and a herd record keeps a mutant count so they exist in the far tier too. Step 8 shrinks to: selection per population + mutant roll.
-2. **Director (Justin likes it; wave design above, still to confirm on/off default):** a pacing director guarantees good drama but is a hand on the dial, against "emergence over scripting". *Recommended:* on, but it only decides *when* herds may come, never invents zombies where the world has none.
-3. **Where to start:** step 1-3 first (smarter, readable zombies now) or step 4-5 first (thousands and hordes, bigger risk)? *Recommended:* 1-3, then 4.
-
-(Also: what did you mean by "Ebbtide"?)
+All three are decided, see "DECIDED" at the top.

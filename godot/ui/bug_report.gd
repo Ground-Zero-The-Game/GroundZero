@@ -1,8 +1,12 @@
 extends CanvasLayer
 # Bug reporter. Keeps the last ~10 s of the screen as small frames. F8 starts a report (game
 # pauses, microphone records, you can type a note); F8 again or Enter saves it as one zip in
-# user://bug_reports/. Each zip: frames/*.jpg (the 10 s before F8), state.json, note.txt, voice.wav.
+# user://bug_reports/ and sends it to the bugbox Worker (BUGBOX_URL). Each zip: frames/*.jpg (the 10 s before F8), state.json, note.txt, voice.wav.
 const DIR := "user://bug_reports"
+# Where reports are sent: the "bugbox" Cloudflare Worker (see docs/debugger.md). No token lives in the game.
+# Until the Worker is deployed leave this empty: reports then just stay saved locally.
+const BUGBOX_URL := ""
+const MAX_SEND := 8 * 1024 * 1024   # the Worker refuses bigger zips
 const FRAME_EVERY := 0.2
 const KEEP := 50                 # 50 frames x 0.2 s = 10 s
 const FRAME_W := 640
@@ -19,6 +23,9 @@ var _rec: AudioEffectRecord
 var _mic: AudioStreamPlayer
 var _snapshot: Array[PackedByteArray] = []
 var _state: Dictionary = {}
+var _http: HTTPRequest
+var _queue: Array[String] = []     # zip paths waiting to be sent, one at a time
+var _sending: String = ""
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -37,6 +44,10 @@ func _ready() -> void:
 	_toast.add_theme_color_override("font_outline_color", Color.BLACK); _toast.add_theme_constant_override("outline_size", 6)
 	add_child(_toast)
 	_setup_mic()
+	_http = HTTPRequest.new(); _http.request_completed.connect(_on_sent); add_child(_http)
+	for f: String in DirAccess.get_files_at(DIR):        # retry anything an earlier run could not send
+		if f.begins_with("report_") and f.ends_with(".zip"): _queue.append(DIR + "/" + f)
+	_send_next()
 
 func _setup_mic() -> void:
 	var idx := AudioServer.bus_count
@@ -108,6 +119,48 @@ func _finish() -> void:
 	_close()
 	var path := save_report(_snapshot, _state, note, voice)
 	_toast.text = "Bug report saved: " + path; _toast_t = 6.0
+	if BUGBOX_URL != "" and path.ends_with(".zip"):
+		_queue.append(DIR + "/" + path.get_file()); _toast.text = "Sending report..."; _send_next()
+
+# Upload: one zip at a time. The note and a short state summary travel as headers, the zip as the body.
+func _send_next() -> void:
+	if BUGBOX_URL == "" or _sending != "" or _queue.is_empty(): return
+	var path: String = _queue.pop_front()
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty() or bytes.size() > MAX_SEND:
+		push_warning("bug report not sent (empty or too big): " + path); _send_next(); return
+	var st := {}
+	var zr := ZIPReader.new()
+	if zr.open(path) == OK:
+		var j: Variant = JSON.parse_string(zr.read_file("state.json").get_string_from_utf8())
+		if j is Dictionary: st = j
+		var note := zr.read_file("note.txt").get_string_from_utf8() if zr.file_exists("note.txt") else ""
+		zr.close()
+		st["_note"] = note
+	var hdr := PackedStringArray([
+		"Content-Type: application/zip", "X-GZ-Client: gz-bugbox-1",
+		"X-GZ-Build: " + str(st.get("build", "?")).uri_encode().substr(0, 80),
+		"X-GZ-Note: " + str(st.get("_note", "")).substr(0, 600).uri_encode(),
+		"X-GZ-State: " + JSON.stringify(_summary(st)).substr(0, 1500).uri_encode()])
+	_sending = path
+	if _http.request_raw(BUGBOX_URL, hdr, HTTPClient.METHOD_POST, bytes) != OK:
+		_sending = ""; _toast.text = "Saved locally, will retry"; _toast_t = 6.0
+
+func _summary(st: Dictionary) -> Dictionary:
+	var pl: Dictionary = st.get("player", {})
+	return {"fps": st.get("fps"), "rts": st.get("rts"), "zombies_alive": st.get("zombies_alive"), "time": st.get("time"),
+		"pos": pl.get("pos"), "hp": pl.get("hp"), "clip": pl.get("clip"), "aiming": pl.get("aiming"), "first_person": pl.get("first_person")}
+
+func _on_sent(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
+	var path := _sending; _sending = ""
+	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+		DirAccess.make_dir_recursive_absolute(DIR + "/sent")
+		DirAccess.rename_absolute(path, DIR + "/sent/" + path.get_file())
+		_toast.text = "Report sent"
+	else:
+		_toast.text = "Saved locally, will retry"   # stays in DIR; next launch retries
+	_toast_t = 6.0
+	if result == HTTPRequest.RESULT_SUCCESS and code < 300: _send_next()
 
 func save_report(frames: Array[PackedByteArray], state: Dictionary, note: String, voice: AudioStreamWAV) -> String:
 	DirAccess.make_dir_recursive_absolute(DIR)
