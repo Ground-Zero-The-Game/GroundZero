@@ -196,3 +196,12 @@ User wants to play on one monitor while threads fix the game from the other, and
 - L2 (later): dev mode that hot-reloads scripts and data (.tres) while the game runs, no relaunch for tuning values (recoil, sway, zombie speed).
 - L3 (optional): run the game on a rented cloud GPU PC and stream it to the user's screen, so threads can edit files live there. Costs per hour, fiddly; only if L1/L2 are not enough.
 Note: the Claude threads already run in the cloud; renting GPUs only helps the game itself and AI asset generation.
+
+## Performance rule: runs on potatoes (Dec 18)
+Owner: every Godot thread; Zombies (zombie cost), World (buildings/props), Godot core (settings, tests).
+User: the game must run well on low-end PCs. Be clever about what is drawn and simulated.
+- Zombies: distance tiers (see Z13): full detail near, cheap mid, minimal far.
+- Buildings/props: LOD meshes (Godot visibility ranges), cull or fade far props and small clutter, simple far buildings (low-poly or flat-shaded silhouette), distance fog hides pop-in, stream/hide far city blocks, merge static meshes where possible, occlusion culling.
+- Shadows: short shadow distance, off for far and small objects.
+- Graphics presets Low / Medium / High (shadow distance, view distance, zombie anim rate, post effects); Low must hold 60 FPS on a weak PC.
+- F3 perf overlay; smoke test fails the build on a big frame-time regression.
