@@ -134,6 +134,14 @@ func _init() -> void:
 	await _wait(0.25)
 	(p.get("skeleton") as Skeleton3D).skeleton_updated.disconnect(_measure_leg)
 	if _leg_max - _leg_min < 0.05: fails.append("legs do not move on screen while running (%.3f m)" % (_leg_max - _leg_min))
+	# the gun is carried by the body: while running it must bob with the animation, not hang rigid
+	var gun := p.get("weapon") as Node3D
+	var gy_min := 1e9; var gy_max := -1e9
+	for i in 45:
+		await physics_frame
+		var gy := p.to_local(gun.global_position).y
+		gy_min = minf(gy_min, gy); gy_max = maxf(gy_max, gy)
+	if gy_max - gy_min < 0.012: fails.append("gun does not follow the running body (bob %.3f m)" % (gy_max - gy_min))
 	_key(KEY_W, false)
 	var moved := p.global_position - p0
 	var dist := _flat(p0, p.global_position)
