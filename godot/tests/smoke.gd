@@ -93,6 +93,13 @@ func _init() -> void:
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
 	if (w.get("ammo") as int) != ammo0 - 1: fails.append("firing did not use ammo")
+	var lv := m.get("level") as Node3D      # world/level.gd: the level answers where things can stand
+	if lv == null: fails.append("main has no level")
+	else:
+		var spots := lv.call("spawn_spots", lv.call("player_start"), 4) as Array
+		if spots.size() < 4: fails.append("only %d of 4 spawn spots found" % spots.size())
+		for s: Vector3 in spots:
+			if s.y > 1.0 or _flat(s, lv.call("player_start")) < 11.9: fails.append("bad spawn spot %s" % s)
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:

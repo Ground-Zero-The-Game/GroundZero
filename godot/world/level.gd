@@ -1,0 +1,76 @@
+extends Node3D
+# The level: loads the city (or the flat test level), its environment, the fallback ground, and
+# answers "where can things stand". Everything else asks this node; nobody else touches the city.
+const Art := preload("res://core/art.gd")
+const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
+const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
+
+var city: Node                             # the Synty city scene; null in the flat test level
+
+func _ready() -> void:
+	if OS.has_environment("GZ_NOCITY"): _test_level()
+	else:
+		city = Art.scene("city").instantiate(); add_child(city)
+		var c := city.get_node_or_null("Main Camera")
+		if c: c.queue_free()
+		_tune_env((city.get_node("WorldEnvironment") as WorldEnvironment).environment)
+	_fallback_ground()
+
+func player_start() -> Vector3: return START
+
+# --- building the level --------------------------------------------------------
+func _fallback_ground() -> void:   # a huge floor at y=0, so nothing can fall out of the world
+	var g := StaticBody3D.new(); g.collision_layer = GROUND_LAYER
+	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500)
+	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
+
+func _test_level() -> void:   # flat lit ground, for fast tests without the city
+	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.8, 0.6, 0); l.shadow_enabled = true; add_child(l)
+	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.55, 0.6, 0.7); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color.WHITE; e.ambient_light_energy = 0.6; we.environment = e; add_child(we)
+	var m := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); m.mesh = pm; add_child(m)
+	var curb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 0.15, 6)
+	cs.shape = bx; curb.add_child(cs); var cm := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; cm.mesh = bm; curb.add_child(cm)
+	add_child(curb); curb.position = Vector3(0, 0.075, -6.0)      # a 15 cm curb 3 m ahead of the start, for the step-up test
+
+func _tune_env(e: Environment) -> void:   # the look the user likes: do not change
+	e.fog_enabled = true
+	e.fog_light_color = Color(1.0, 0.72, 0.45)
+	e.fog_density = 0.002
+	e.volumetric_fog_enabled = true
+	e.volumetric_fog_density = 0.006
+	e.volumetric_fog_albedo = Color(1.0, 0.78, 0.55)
+	e.glow_enabled = true
+	e.glow_intensity = 0.3
+
+# --- open ground ------------------------------------------------------------------
+func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
+
+# The street-level ground under (x, z), or null if the top surface there is a roof, a prop or a slope.
+func ground_at(x: float, z: float) -> Variant:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -5, z), 1)
+	var r := _space().intersect_ray(q)
+	if r.is_empty() or (r.normal as Vector3).y < 0.9 or (r.position as Vector3).y > 1.0: return null
+	return r.position
+
+# ground_at, but only if a sphere of radius `clear` standing there touches nothing.
+func open_spot(x: float, z: float, clear: float) -> Variant:
+	var g: Variant = ground_at(x, z)
+	if g == null: return null
+	var sh := SphereShape3D.new(); sh.radius = clear
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1
+	q.transform = Transform3D(Basis(), (g as Vector3) + Vector3(0, clear + 0.6, 0))
+	if not _space().intersect_shape(q, 1).is_empty(): return null
+	return g
+
+# Up to n open street spots in a ring (rmin..rmax metres) around a position. May return fewer.
+func spawn_spots(around: Vector3, n: int, rmin: float = 12.0, rmax: float = 35.0, clear: float = 1.0) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var tries := 0
+	while out.size() < n and tries < 800:
+		tries += 1
+		var a := randf() * TAU; var r := randf_range(rmin, rmax)
+		var s: Variant = open_spot(around.x + cos(a) * r, around.z + sin(a) * r, clear)
+		if s != null: out.append(s as Vector3)
+	return out

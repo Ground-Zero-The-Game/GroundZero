@@ -10,11 +10,11 @@ The Godot 4.6 project is `godot/`. Licensed Synty files stay in `synty/` (privat
 | `godot/animation/` | Animation & Physics | `arm_ik.gd` (hands on the gun, spine aim, finger curl, FP head hide), `polygon_anims.res` (the baked clip library the game plays), `bake_anims.gd` + `src_*` (converts Synty/Mixamo FBX clips onto the Apocalypse skeleton). |
 | `godot/weapons/` | Weapons | `weapon.gd` (held gun: hand targets, hitscan, ammo, recoil, reload), `weapon_stats.gd` + `rifle.tres`, `fx.gd` (muzzle flash, tracer, casings, impacts, gun sounds), `audio/`, `fx_src/`. |
 | `godot/enemies/` | Zombies | `zombie.gd`, `zombie.tres`. Zombies only: no friendly or civilian NPCs yet. |
-| `godot/world/` | World | Level, lighting, spawning, collision, navigation. (Level setup still lives in `main.gd`; move it here.) |
+| `godot/world/` | World | `level.gd`: loads the city (or the flat test level), environment, fallback ground; `player_start()`, `ground_at(x,z)`, `open_spot(x,z,clear)`, `spawn_spots(around,n,...)`. Reach it as `main.level`. Collision fixes and navigation come next. |
 | `godot/ui/` | (shared for now) | `pause.gd` (pause + settings), `bug_report.gd` (F8 reports). |
 | `godot/squad/` | (parked) | `squad.gd`, kept for the Tab RTS view; not spawned. |
 | `godot/core/` | shared | `actor.gd` (base for anything that walks: capsule, model, animation player, IK, gravity, step-up), `art.gd` (art keys -> scenes), `character_stats.gd`. |
-| `godot/main.tscn`, `main.gd` | shared | Builds the level, spawns player and zombies, HUD, Tab RTS view. |
+| `godot/main.tscn`, `main.gd` | shared | Wires the level, player and zombies together; HUD, Tab RTS view. |
 | `godot/tests/` | shared | `smoke.gd` + `run.sh`. |
 
 Shared files (`core/`, `main.gd`, `tests/`, the workflow): keep changes small and say so in the commit message.
