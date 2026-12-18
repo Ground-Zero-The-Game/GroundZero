@@ -69,6 +69,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
 		fails.append("rts: move order not reached after 25 s (distances to goal:%s)" % far)
 	if _flat(p_start, goal) > 6.0 and _flat(p_start, pl.global_position) < 3.0: fails.append("rts: the player did not move on the order")
+	await tree.create_timer(1.5).timeout            # let the squad settle, then nobody stands on a mate
+	for i in units.size():
+		for j in range(i + 1, units.size()):
+			if _flat((units[i] as Node3D).global_position, (units[j] as Node3D).global_position) < 0.45: fails.append("rts: %s and %s stand on top of each other" % [units[i].get("unit_name"), units[j].get("unit_name")])
 	# shooting: a zombie 8 m from a unit, in the open, is fired at
 	var shots := [0]
 	for u: Node3D in units: (u.get("weapon") as Node).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shots[0] += 1)
