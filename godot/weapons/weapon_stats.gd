@@ -6,10 +6,26 @@ extends Resource
 @export var max_range: float = 150.0
 @export var mag_size: int = 30
 @export var reload_time: float = 3.0
-@export var recoil_kick: float = 0.035      # metres the gun jumps back per shot
-@export var recoil_pitch: float = 0.004     # radians the aim climbs per shot and keeps
-@export var recoil_punch: float = 0.014     # radians the camera snaps up per shot, then settles
-@export var recoil_side: float = 0.006      # random sideways camera snap per shot
+# Recoil (see recoil.gd). Angles in the pattern are degrees; the rest are radians and metres.
+@export var recoil_pattern: PackedVector2Array = PackedVector2Array()   # per shot of a burst: (climb up, drift left) in degrees
+@export var recoil_loop: int = 1            # how many entries at the end of the pattern repeat in a long burst
+@export var recoil_jitter: float = 0.05     # random degrees added to every step
+@export var recoil_max_climb: float = 7.0   # degrees: the aim never climbs further than this
+@export var recoil_reset_time: float = 0.3  # seconds without firing before the pattern starts over
+@export var recoil_recover_delay: float = 0.16   # seconds after the last shot before the aim comes back down
+@export var recoil_recover_speed: float = 7.0    # how fast it comes back (higher = snappier)
+@export var recoil_aim_mult: float = 0.6    # recoil multiplier while aiming down sights
+@export var recoil_crouch_mult: float = 0.8 # and while crouched (both stack)
+@export var recoil_pitch: float = 0.004     # radians of climb per shot when there is no pattern
+@export var recoil_punch: float = 0.011     # radians the camera snaps up per shot, then springs back
+@export var recoil_side: float = 0.004      # random sideways camera snap per shot
+@export var recoil_punch_speed: float = 34.0     # camera spring: stiffness and damping (1 = no bounce)
+@export var recoil_punch_damp: float = 0.75
+@export var recoil_kick: float = 0.03       # metres the gun jumps back per shot
+@export var recoil_tip: float = 0.035       # radians the muzzle tips up per shot
+@export var recoil_roll: float = 0.03       # random roll per shot
+@export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
+@export var recoil_gun_damp: float = 0.6
 @export var suppressed: bool = false
 @export var shot_sound: AudioStream
 @export var suppressed_sound: AudioStream

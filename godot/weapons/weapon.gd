@@ -3,6 +3,7 @@ extends Node3D
 # Space: forward -Z, up +Y. The owner parents it to its aim pivot and sets `hold`.
 const Art := preload("res://core/art.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
+const Recoil := preload("res://weapons/recoil.gd")
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 
@@ -15,16 +16,19 @@ var support: Marker3D
 var muzzle: Marker3D
 var flash: OmniLight3D
 var _cool: float = 0.0
-var _kick: float = 0.0
+var recoil: Recoil
+var aimed: bool = false                 # set by the holder: steadier, so less recoil
+var braced: bool = false
+var _base: Vector3 = Vector3.ZERO       # smoothed hold position, before recoil
+var _rbase: Vector3 = Vector3.ZERO      # smoothed rotation from the reload motion
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
 var suppressed: bool = false
 var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
-var _roll: float = 0.0
 var _can: MeshInstance3D                # placeholder suppressor
 var _fx: Node
 
 func setup(s: WeaponStats) -> void:
-	stats = s; ammo = s.mag_size; suppressed = s.suppressed
+	stats = s; ammo = s.mag_size; suppressed = s.suppressed; recoil = Recoil.new(s)
 	var vis := Art.visual(s.art_key); vis.rotation.y = PI; add_child(vis)
 	grip = _marker(s.grip, Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)))   # palm left, fingers forward
 	var fingers := Vector3(0.85, 0.0, -0.5).normalized()
@@ -66,8 +70,8 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 	if not can_fire():
 		if ammo <= 0: reload()
 		return false
-	_cool = stats.fire_interval; ammo -= 1; _kick = stats.recoil_kick; flash.light_energy = 1.5 if suppressed else 6.0
-	_roll = randf_range(-0.05, 0.05)
+	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = 1.5 if suppressed else 6.0
+	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0))
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * stats.max_range, mask, exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var end: Vector3 = hit.position if not hit.is_empty() else origin + dir * stats.max_range
@@ -88,10 +92,10 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 
 func _process(dt: float) -> void:
 	_cool -= dt
-	_kick = lerpf(_kick, 0.0, clampf(dt * 18.0, 0.0, 1.0))
+	recoil.update(dt)
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * 80.0)
-	var p := hold + Vector3(0, 0, _kick)
-	var rot := Vector3(_kick * 2.2, 0, _roll * (_kick / maxf(stats.recoil_kick, 0.001)))
+	var p := hold
+	var rot := Vector3.ZERO
 	support.position = stats.support
 	if _reload > 0.0:
 		_reload -= dt
@@ -102,5 +106,9 @@ func _process(dt: float) -> void:
 		var pull := sin(clampf((k - 0.3) / 0.4, 0.0, 1.0) * PI)
 		support.position = stats.support.lerp(stats.magazine + Vector3(0, -0.12 * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
 		if _reload <= 0.0: ammo = stats.mag_size
-	position = position.lerp(p, clampf(dt * 16.0, 0.0, 1.0))
-	rotation = rotation.lerp(rot, clampf(dt * 16.0, 0.0, 1.0))
+	_base = _base.lerp(p, clampf(dt * 16.0, 0.0, 1.0))
+	_rbase = _rbase.lerp(rot, clampf(dt * 16.0, 0.0, 1.0))
+	# recoil goes on top, unsmoothed: the gun swings with the view (so the sights stay on the aim), then kicks
+	var v := recoil.view()
+	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back))
+	rotation = _rbase + Vector3(v.x + recoil.tip, v.y, recoil.roll)
