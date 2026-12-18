@@ -57,6 +57,12 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
+## Engine: moving to Godot 4 (decided Dec 18)
+
+- **The browser version (JavaScript/Three.js) is frozen.** No new features there; fix only what blocks testing. It stays as the reference for how things should behave.
+- The game is being rebuilt in **Godot 4.6** in `godot/`, with the Synty packs in `synty/` (private, licensed: read `synty/README.md`). Step 1 is the proof-of-concept scene (thread **GZ · Engine · Godot POC**). If it works, each thread rebuilds its own part in Godot, in order: core and cameras, combat, world, characters and zombies, then the simulation.
+- Until your thread's Godot turn comes, **plan only**: write how your part maps to Godot (nodes, scenes, data) in your section of `docs/threads.md`. Keep logic data-driven so it ports.
+
 ## Rule 1: placeholders only (decided Dec 17)
 
 **Don't make anything look good. Make it work.** All final art comes later from asset packs and AI-generated models, so every thread builds **simple placeholders**: plain boxes, cylinders or the existing models, flat colours, a text label if that helps. Spend the effort on functionality: it does what it should, with no bugs, no glitches and good performance.
