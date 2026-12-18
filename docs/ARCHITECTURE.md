@@ -37,6 +37,10 @@ Shared files (`core/`, `main.gd`, `tests/`, the workflow): keep changes small an
 - Never push to `main` with a failing or skipped smoke test. If you add a feature, add a check for it to `tests/smoke.gd`.
 - CI also runs the smoke test on every `gz-*` branch push (no itch upload there).
 
+## Version numbers
+
+The HUD shows `v<VERSION>.<build>`, for example `v0.3.61`. `godot/VERSION` holds the first two numbers (bump the second for a milestone); the last is the CI run number, so every build is unique. Launch is 1.0; everything before it stays 0.x.
+
 ## Not done yet
 
 - Player, weapon and zombie are built in code, not saved as their own `.tscn` scenes.
