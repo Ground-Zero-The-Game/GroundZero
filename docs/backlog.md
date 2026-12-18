@@ -159,3 +159,10 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
   - **Far / RTS / a skyscraper-high pile:** **impostors**: flat pictures of the low-poly zombie rendered from a few angles (they look like the 3D model but cost almost nothing), packed into a moving mass; the pile itself is a growing ramp shape covered in them. Slightly soft, never an eyesore.
   - Switch smoothly by distance and camera height (more detail in first person, less in RTS). Same art keys at every level.
   - Owner: Characters (meshes, impostors) + Command & AI (crowd sim). Target engine: Godot 4.
+
+## Godot look and atmosphere (Dec 18)
+
+- The user likes the POC's **vibrant, moody colours** (golden sky, warm haze, lavender shadows). Keep that grade as the baseline; don't "correct" it.
+- **G1 Weather:** rain, fog banks, wind, storms, snow per region; wet surfaces and puddles; lightning. Owner: World (Godot).
+- **G2 Ambient sound:** wind, distant groans, birds by day, crickets at night, city creaks, far-off gunfire; per area and time of day. Sources: Sonniss GDC bundle, Kenney, freesound CC0. Owner: World + a later Audio pass.
+- Working style for Godot: **small, simple steps, one feature per build**, each pushed so the user can play it.
