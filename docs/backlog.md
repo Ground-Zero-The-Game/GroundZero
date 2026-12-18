@@ -196,3 +196,20 @@ User wants to play on one monitor while threads fix the game from the other, and
 - L2 (later): dev mode that hot-reloads scripts and data (.tres) while the game runs, no relaunch for tuning values (recoil, sway, zombie speed).
 - L3 (optional): run the game on a rented cloud GPU PC and stream it to the user's screen, so threads can edit files live there. Costs per hour, fiddly; only if L1/L2 are not enough.
 Note: the Claude threads already run in the cloud; renting GPUs only helps the game itself and AI asset generation.
+
+## Performance rule: runs on potatoes (Dec 18)
+Owner: every Godot thread; Zombies (zombie cost), World (buildings/props), Godot core (settings, tests).
+User: the game must run well on low-end PCs. Be clever about what is drawn and simulated.
+- Zombies: distance tiers (see Z13): full detail near, cheap mid, minimal far.
+- Buildings/props: LOD meshes (Godot visibility ranges), cull or fade far props and small clutter, simple far buildings (low-poly or flat-shaded silhouette), distance fog hides pop-in, stream/hide far city blocks, merge static meshes where possible, occlusion culling.
+- Shadows: short shadow distance, off for far and small objects.
+- Graphics presets Low / Medium / High (shadow distance, view distance, zombie anim rate, post effects); Low must hold 60 FPS on a weak PC.
+- F3 perf overlay; smoke test fails the build on a big frame-time regression.
+
+## Cyborg super boss and chipped zombies (Dec 18, future; asset not added yet)
+
+- **Z18 Cyborg boss faction ("the Chip"):** a super boss somewhere in the massive open world (not the end of the game, just one more character out there to find), a zombie cyborg (a failed experiment turned boss; Justin will add the model later) with **its own base**. Its **minions are zombies with an AI chip**: they are controlled by the boss, act as a coordinated army (flank, hold, retreat, focus a target), and are fast, smart and lethal, far above normal zombies. The player must track down the boss base and kill the boss; killing it **breaks the control** (chipped zombies go back to normal, or go wild), so the hunt is the goal.
+- **How it fits (no new engine):** chipped zombies are a separate faction/herd type in the far tier (`docs/zombie-brain.md`): same grid and herd records, but the herd takes its goal from the boss's own director-like brain instead of noise/light, and near-tier chipped zombies use a richer behaviour set (squad tactics) than the 5-state zombie. Boss base is a normal base with its own threat output feeding the wave director. Gives the director a real "enemy brain" for the waves it sends. Players can meet it early or late, or never, depending on where they roam.
+- **Needs first:** zombie brain steps 1-6 (`docs/zombie-brain.md`), herd records, the faction system (`docs/colony-design.md`), and the boss model. Owner: Zombies thread + Colony/Command & AI; Asset Pipeline or Justin supplies the model.
+- **Z18 note, "a faction that introduces itself" (Justin, Dec 18):** the Chip is not placed on the map for you to stumble on. It **announces itself**: first strange signs (a few chipped zombies that flank and retreat instead of rushing, a hijacked radio signal, survivors' rumours, a scout that watches and leaves), then a direct contact or demand, then raids. Like any faction in `docs/colony-design.md` it appears through the world's own rules and then makes itself known; the director decides when it first shows up and how fast it escalates.
+- **Z18 note, raid types (Justin, Dec 18):** the Chip (and the director) send different raid types, e.g. a **blitz**: a pack of chipped sprinters hits one tiny spot of the fence out of the dark, no early warning, to jump it and overwhelm it. See "Raid types" in `docs/zombie-brain.md`.

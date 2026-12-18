@@ -88,14 +88,43 @@ How the simple maths works:
 | 5 | **Far tier**: cells move counts downhill, absorb/fight by formula, genes averaged per cell; RTS density view. | M | Brings thousands, and the "world feels alive" part. |
 | 6 | **Director** (stress meter, pacing, spawn out of sight). | M | Turns a sandbox into a game. |
 | 7 | **Pile height per wall** and climb state. | M | Z9/Z17, needs steps 4-5. |
-| 8 | **Selection and player-learning counters** (flank the weak side). | M | Needs the headless lab from `colony-design.md` to tune safely. |
+| 8 | **Selection per population + rare mutant roll** (no player-habit learning). | M | Needs the headless lab from `colony-design.md` to tune safely. |
 
 Rough size: S about a session each, M two to three. Steps 1-3 can start now; nothing in them blocks on the colony brain.
 
+## Night learning, routes and base waves (Justin, Dec 18)
+
+All of this is **population-level and slow** (decision 1): the horde as a whole learns, no single zombie does. It reuses the same grid, so it costs almost nothing.
+
+**1. Night attacks (learned, not scripted).** Each herd keeps one number, `night_bias` (0 to 1), starting low. After each attack, if it did better at night than by day (more kills or more wall damage per zombie lost), nudge it up; if worse, nudge it down. Herds with a high bias rest by day and move at night; high-bias herds also pick night for attacking bases. Lights-off bases are harder for them to find; lit bases are easier (light is a signal). Bounded between 0.1 and 0.9 so day attacks never fully vanish.
+
+**2. Route learning ("they learn your trade routes").** One **heat map on the grid**: each cell holds a small number that rises when the player or your colonists/caravans pass or fight there, and fades over days. It is another signal on the grid, not a memory per zombie. Herds weigh it into their goal choice, so over time they drift toward your busy roads and loiter near them. Result: the roads you use most become dangerous, and you must vary routes, escort caravans or clear them. Rate is slow and capped, so it never feels like zombies read your mind.
+
+**3. Ambush (simple version).** A herd that sits on a hot cell goes quiet (a sleeping herd, like Days Gone nests) and wakes when a person or a loud noise enters the cell. That alone looks like an ambush: no planning, just waiting where the traffic is.
+
+**4. Base-attack waves that grow with how deep you are.** The director owns a **threat level** `T` that rises with your progress: days survived, base size and defences, people, loot and lights/noise you make. Each wave is: pick a herd (or merge several), set its size from `T`, send it to the base. Shape of the curve:
+- Small probing waves early (a handful, day or dusk).
+- A wave about every few days, **each one bigger than the last**; a **breather** after each so you can repair and rebuild.
+- Every N waves a **big one**: more zombies, a rare mutant or boss (Brute, Blobber, Slobber, Wretch from the Boss pack) leading, arriving at night if the herds have learned it.
+- Waves are made from **zombies that already exist** (herds merging and walking in), per decision 2, so a big wave means the map really did gather a horde. If the map is short of zombies, the wave is smaller, not invented.
+- Bigger waves need warning: the player sees the horde coming on the RTS map (density mass moving toward them) and hears it (noise grid), so defending is a decision, not a surprise.
+- Scales with the defences too: strong walls and guns push `T` up faster, so turtling does not make you safe. A setting lets players tilt the curve (gentler or harder).
+
+**5. Raid types (Justin, Dec 18).** A wave has a **type**, not just a size, so no two attacks feel the same. The director (or, later, the Chip faction's own brain) picks the type from the threat level and from what the herd has learned:
+- **Mass wave:** the big slow horde above. Long warning (you see it coming), wins by numbers.
+- **Blitz (sprinter strike):** a small pack of fast zombies sent at **one tiny spot** of the fence or wall, to jump it and overwhelm that point before the defenders can shift. Little or no warning: they travel at night, lights out, quiet, and only the last 100 m is fast. Defence answer: cover the weak spot, a reserve squad, lights and alarms, kill zone behind the wall.
+- **Probe:** a few zombies test several spots; the herd learns where the defence is thin and the next blitz hits there (base-level heat map, same idea as the route heat map).
+- **Distraction + strike:** noise on one side, blitz on the other (the grid already makes noise a lure).
+- **Siege/pile:** hordes pile on a wall and climb (Z9/Z17).
+- **Elite raid:** mutants or bosses leading, or the Chip's chipped squads with flank and retreat tactics.
+How it stays cheap: a raid type is just **a few numbers on a herd record** (size, speed, target cell, approach quiet or loud, target spot on the wall). Blitz uses the same grid: the herd waits in the dark a few cells out, then the last leg is a short fast flow-field run to the target spot. Only the final seconds are near-tier bodies. No warning does not mean unfair: the player always has *some* cue (a lookout's call, a dog, a motion sensor, a flicker at the edge of the light), and a bigger watch means earlier warning.
+
+**Build plan additions:** step 6 (Director) gains the threat level, wave sizing and breathers; step 8 gains `night_bias` and the heat map. Cost: S each once the grid (step 4) exists.
+
 ## Decisions for you
 
-1. **Fairness of learning (keep it light):** should zombies adapt to *your* habits (flank your usual firing spot), or only evolve slowly as a population? Adapting is more impressive but feels harsher. *Recommended:* slow population evolution always, short-term flanking only on higher difficulty.
-2. **Director on or off by default:** a pacing director guarantees good drama but is a hand on the dial, against "emergence over scripting". *Recommended:* on, but it only decides *when* herds may come, never invents zombies where the world has none.
+1. **DECIDED (Justin, Dec 18): slow population evolution, plus rare mutants.** No flanking your habits. The whole population drifts slowly by selection (see Evolution above). On top of that, a **small share of zombies mutate far outside the norm** and become special zombies (very fast, huge, climbers, screamers that call hordes; ties to Z11 Brute and Z12 Climbers). Mutants are rare, visible and capped, appear as an extreme roll on the genes (so no new code path), and a herd record keeps a mutant count so they exist in the far tier too. Step 8 shrinks to: selection per population + mutant roll.
+2. **Director (Justin likes it; wave design above, still to confirm on/off default):** a pacing director guarantees good drama but is a hand on the dial, against "emergence over scripting". *Recommended:* on, but it only decides *when* herds may come, never invents zombies where the world has none.
 3. **Where to start:** step 1-3 first (smarter, readable zombies now) or step 4-5 first (thousands and hordes, bigger risk)? *Recommended:* 1-3, then 4.
 
 (Also: what did you mean by "Ebbtide"?)
