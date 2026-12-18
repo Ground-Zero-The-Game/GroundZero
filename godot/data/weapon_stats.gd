@@ -17,7 +17,7 @@ extends Resource
 @export var eject: Vector3 = Vector3(0.03, 0.06, -0.08)        # where casings leave the gun
 # Hold points in gun space (forward = -Z, up = +Y), metres.
 @export var grip: Vector3 = Vector3(0.035, -0.04, 0.07)        # right wrist
-@export var support: Vector3 = Vector3(-0.07, 0.005, -0.33)    # left wrist, under the handguard
+@export var support: Vector3 = Vector3(-0.06, 0.03, -0.33)    # left wrist, under the handguard
 @export var magazine: Vector3 = Vector3(-0.05, -0.16, -0.2)    # left wrist while reloading
 @export var muzzle: Vector3 = Vector3(0.0, 0.09, -0.74)
 @export var sight_height: float = 0.155

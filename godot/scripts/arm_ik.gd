@@ -7,7 +7,9 @@ var left_target: Node3D
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hide_head: bool = false
-var finger_curl: float = 0.9
+var finger_curl: float = 0.9          # right hand (pistol grip)
+var support_curl: float = 0.5         # left hand (wraps a thick handguard, so it stays more open)
+var _rel_rest := {}       # side -> Basis: hand relative to forearm in the T-pose
 var _ref_hand := {}       # side -> Basis: maps a "fingers -Z, palm -Y" frame onto the hand bone
 
 func _ready() -> void:
@@ -18,6 +20,8 @@ func _ready() -> void:
 		var fingers := Vector3.RIGHT if side == "L" else Vector3.LEFT
 		var frame := _frame(fingers, Vector3.DOWN)
 		_ref_hand[side] = frame.inverse() * sk.get_bone_global_rest(h).basis.orthonormalized()
+		var e := sk.find_bone("Elbow_" + side)
+		_rel_rest[side] = sk.get_bone_global_rest(e).basis.orthonormalized().inverse() * sk.get_bone_global_rest(h).basis.orthonormalized()
 
 static func _frame(fingers: Vector3, palm: Vector3) -> Basis:
 	var z := -fingers.normalized(); var y := -palm.normalized()
@@ -69,10 +73,22 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var e_now := sk.get_bone_global_pose(e).origin
 	var h_now := sk.get_bone_global_pose(h).origin
 	_aim_bone(sk, e, (h_now - e_now).normalized(), (new_h - e_now).normalized())
+	var hand_basis := t.basis.orthonormalized() * (_ref_hand[side] as Basis)
+	# Share the wrist twist with the forearm; otherwise the sleeve pinches flat at the wrist.
+	var fg := sk.get_bone_global_pose(e)
+	var axis := (sk.get_bone_global_pose(h).origin - fg.origin).normalized()
+	var fb := fg.basis.orthonormalized()
+	var delta := (fb.inverse() * hand_basis * (_rel_rest[side] as Basis).inverse()).get_rotation_quaternion()
+	var al := (fb.inverse() * axis).normalized()
+	var twist := 2.0 * atan2(Vector3(delta.x, delta.y, delta.z).dot(al), delta.w)
+	twist = wrapf(twist, -PI, PI)
+	fg.basis = Basis(axis, twist * 0.65) * fg.basis
+	sk.set_bone_global_pose(e, fg)
 	var hg := sk.get_bone_global_pose(h)
-	hg.basis = t.basis.orthonormalized() * (_ref_hand[side] as Basis)
+	hg.basis = hand_basis
 	sk.set_bone_global_pose(h, hg)
-	if finger_curl > 0.0: _curl(sk, side, hg.basis)
+	var curl := finger_curl if side == "R" else support_curl
+	if curl > 0.0: _curl(sk, side, hg.basis, curl)
 
 func _aim_bone(sk: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
 	if from.distance_to(to) < 0.0001: return
@@ -80,7 +96,7 @@ func _aim_bone(sk: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
 	g.basis = Basis(Quaternion(from, to)) * g.basis
 	sk.set_bone_global_pose(bone, g)
 
-func _curl(sk: Skeleton3D, side: String, hand: Basis) -> void:
+func _curl(sk: Skeleton3D, side: String, hand: Basis, amount: float) -> void:
 	# fingers start along -Z of the hand frame and close toward the palm (-Y): axis = fingers x palm
 	var frame := hand * (_ref_hand[side] as Basis).inverse()
 	var axis := (frame * Vector3(0, 0, -1)).cross(frame * Vector3(0, -1, 0)).normalized()
@@ -89,5 +105,5 @@ func _curl(sk: Skeleton3D, side: String, hand: Basis) -> void:
 			var i := sk.find_bone("%s_0%d_%s" % [base, j, side])
 			if i < 0: continue
 			var g := sk.get_bone_global_pose(i)
-			g.basis = Basis(axis, finger_curl * 0.85) * g.basis
+			g.basis = Basis(axis, amount * 0.85) * g.basis
 			sk.set_bone_global_pose(i, g)

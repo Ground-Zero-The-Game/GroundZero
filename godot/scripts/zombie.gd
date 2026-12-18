@@ -15,7 +15,7 @@ func setup(m: Node, s: CharacterStats, art_key: String) -> void:
 	_think = randf() * 0.3; _sway = randf() * 10.0
 	make_body(art_key, 2, 1)
 	arms.right_target = _reach(0.2); arms.left_target = _reach(-0.2)
-	arms.finger_curl = 0.35
+	arms.finger_curl = 0.35; arms.support_curl = 0.35
 	model.rotation.x = -0.14          # hunched forward
 	rotation.y = randf() * TAU
 	play("Idle_Standing")
