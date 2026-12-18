@@ -168,7 +168,7 @@ const BLD=(()=>{
  const SCAF=ccol(0xc8a870);
  // angle that turns local +z (the front) toward the base's flag
  const facing=(b,f)=>f.ry!=null?f.ry:Math.atan2(b.x-f.x,b.z-f.z);
- function drawOne(b,f){if(f.conv||f.seg||f.wt||(f.emp&&!f.built))return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,f.emp?GY0(f.x,f.z)-(f.pit?f.pit.dep:0):groundY(f.x,f.z),f.z);
+ function drawOne(b,f){if(f.conv||f.seg||f.wt||f.br||(f.emp&&!f.built))return;const md=model(f.t);MB.makeRotationY(facing(b,f));MB.setPosition(f.x,f.emp?GY0(f.x,f.z)-(f.pit?f.pit.dep:0):groundY(f.x,f.z),f.z);
   if(f.built){for(const q of md.parts)put(q,q.col);return}
   const k=clamp(f.prog/FT[f.t].work,0,1),cut=.12+k*(md.top-.12);
   for(const q of md.parts){if(q.y>=cut&&q.y>.01)continue;
