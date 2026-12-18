@@ -21,7 +21,7 @@ BRAIN.DATA={
  placeKinds:{ well:{offers:['drink']}, bed:{offers:['sleep']}, fire:{offers:['rest','social']}, house:{offers:['shelter']} },
  // body temperature: e.temp 0=freezing .5=comfy 1=overheating. ambient is 0..1 too (weather, day/night, rain).
  temp:{comfy:.5,band:.12,lag:1/1800,wetRate:1/600,dryRate:1/1800,wetChill:.15,shelterPull:.55,fireWarm:.3,fireR:5,shelterR:8,insMax:.8,dmg:.002,fireBurn:1800,rainChance:.25,rainLen:3600},
- durations:{wear:3,take_off:2,light_fire:6,eat:3,drink:2,pick_up:1,drop:1,loot:4,rest:8,sleep:30,talk:5,trade:6,treat:6,attack:1},
+ durations:{give:2,wear:3,take_off:2,light_fire:6,eat:3,drink:2,pick_up:1,drop:1,loot:4,rest:8,sleep:30,talk:5,trade:6,treat:6,attack:1},
  noise:{shot:60,door:12,fight:25,voice:8,footstep:3},
  thinkEvery:3, commit:12, memCap:40, thinksPerTick:8,
  // starting mix from disaster research: mostly helpers, a few opportunists, very few predators

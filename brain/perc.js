@@ -6,7 +6,7 @@ BRAIN.PERC={
  // returns {people,items,places,heard}; also writes sightings to memory
  sense(w,e){
   const W=BRAIN.WORLD,R=BRAIN.PERC.sightR(w,e),see=o=>W.los(w,e,o);
-  const people=W.near(w,e.x,e.z,R,w.ents).filter(o=>o!==e&&see(o)).map(o=>({id:o.id,x:o.x,z:o.z,armed:BRAIN.PERC.armed(o),hp:o.hp,ref:o}));
+  const people=W.near(w,e.x,e.z,R,w.ents).filter(o=>o!==e&&see(o)).map(o=>({id:o.id,x:o.x,z:o.z,armed:BRAIN.PERC.armed(o),hungry:o.needs.hunger>.6,thirsty:o.needs.thirst>.6,hp:o.hp,ref:o}));
   const items=W.near(w,e.x,e.z,R,w.items).filter(see);
   const places=W.near(w,e.x,e.z,R,w.places);
   const heard=w.noise.filter(n=>n.src!==e.id&&Math.hypot(n.x-e.x,n.z-e.z)<=n.r*BRAIN.DATA.hearScale).map(n=>({kind:n.kind,x:n.x,z:n.z}));

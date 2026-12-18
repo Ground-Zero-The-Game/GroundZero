@@ -19,6 +19,8 @@ BRAIN.WORLD={
   const e={id:w.nextId++,x,z,hp:1,alive:true,arch,traits:tr,rng:r,
    needs:{hunger:r.range(0,.4),thirst:r.range(0,.4),sleep:r.range(0,.4),safety:0,belonging:r.range(0,.4),purpose:r.range(0,.3)},
    inv:{},worn:[],temp:.5,wet:0,mem:[],rel:{},grp:null,goal:null,act:null,move:null,thinkAt:r.range(0,D.thinkEvery),mood:0,stress:0,speed:D.speed};
+  // each person starts with a little of their own: some food, maybe water, maybe a layer
+  const add=(k,n)=>{e.inv[k]=(e.inv[k]||0)+n};if(r()<.8)add(r.pick(['apple','ration']),r.int(1,3));if(r()<.6)add('bottle',1);if(r()<.4)add(r.pick(['jacket','shirt','coat']),1);
   w.ents.push(e);return e},
  dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)},
  // line of sight: stub is open ground. Game adapter checks walls.
