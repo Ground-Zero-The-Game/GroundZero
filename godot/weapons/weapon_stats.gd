@@ -67,5 +67,6 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var support_fp_shift: Vector3 = Vector3.ZERO    # first person, aiming down the sights: same for the support hand
 @export var hold_sprint: Vector3 = Vector3(0.02, -0.42, -0.2)          # sprint carry: gun across the chest
 @export var hold_sprint_rot: Vector3 = Vector3(0.55, 0.95, -0.25)    # muzzle up and to the left
-@export var hold_fp_hip: Vector3 = Vector3(0.12, -0.2, -0.24)
+@export var hold_fp_hip: Vector3 = Vector3(0.15, -0.3, -0.42)
+@export var hold_fp_hip_rot: Vector3 = Vector3(0.28, 0.17, 0.0)     # first person hip: muzzle turned in and up so the barrel points at the crosshair
 @export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)
