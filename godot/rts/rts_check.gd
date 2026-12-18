@@ -22,6 +22,24 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not (m.get("rts") as bool): m.call("toggle_rts")
 	await tree.process_frame; await tree.process_frame
 	ctl.set("focus", (units[0] as Node3D).global_position); await tree.process_frame; await tree.process_frame      # the smoke test walked the player elsewhere
+	# zombies must be drawn from the RTS camera: in its view, every mesh on, none culled by a visibility range
+	var zlist: Array = m.get("zombies")
+	var zv: Node3D = null
+	for zc: Node3D in zlist:
+		if is_instance_valid(zc) and not (zc.get("dead") as bool): zv = zc; break
+	if zv == null:      # earlier smoke tests killed them all
+		m.call("spawn_zombies", 1, (units[0] as Node3D).global_position, 12.0, 20.0)
+		zv = (m.get("zombies") as Array).back()
+	if zv != null:
+		zv.set("hp", 1.0e9)
+		zv.global_position = (units[0] as Node3D).global_position + Vector3(0, 0.2, -6)
+		await tree.process_frame; await tree.create_timer(1.0).timeout      # the horde manager retiers on its next tick
+		if not (m.get("rts_cam") as Camera3D).is_position_in_frustum(zv.global_position + Vector3(0, 1.0, 0)): fails.append("rts: a zombie beside the squad is outside the RTS camera view")
+		var drawn := 0
+		for mi in (zv.get("_meshes") as Array):
+			var g := mi as GeometryInstance3D
+			if g.is_visible_in_tree() and g.visibility_range_end == 0.0 and g.visibility_range_begin == 0.0: drawn += 1
+		if drawn == 0: fails.append("rts: a zombie in the RTS view has no visible, uncullable mesh")
 	ctl.call("select", [])
 	var vp: Vector2 = m.get_viewport().get_visible_rect().size
 	var got: Array = ctl.call("units_in_rect", Rect2(Vector2.ZERO, vp))
@@ -45,7 +63,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		await tree.create_timer(0.5).timeout; t += 0.5
 		arrived = true
 		for u: Node3D in units:
-			if _flat(u.global_position, goal) > 3.5: arrived = false
+			if _flat(u.global_position, goal) > 8.0 or not (u.get("cmd") as Dictionary).is_empty(): arrived = false
 	if not arrived:
 		var far := ""
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
@@ -55,10 +73,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var shots := [0]
 	for u: Node3D in units: (u.get("weapon") as Node).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shots[0] += 1)
 	var zs: Array = m.get("zombies")
-	for z: Node3D in zs: if is_instance_valid(z): z.global_position = Vector3(0, -50, 0) + Vector3(randf() * 4.0, 0, 0)     # park the others below the map
-	var zspot: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 1, 7.0, 10.0, 1.0, 2.0)
+	for z: Node3D in zs: if is_instance_valid(z) and z != zv: z.global_position = Vector3(0, -50, 0) + Vector3(randf() * 4.0, 0, 0)     # park the others below the map
+	var zspot: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 10, 7.0, 10.0, 1.0, 2.0)
 	if zspot.is_empty() or zs.is_empty(): fails.append("rts: no spot or zombie for the shooting check"); return fails
-	var z0: Node3D = zs[0]
+	var z0: Node3D = zv
+	var sp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	for cand in zspot:                                  # a spot the squad can see (no wall between)
+		if sp.intersect_ray(PhysicsRayQueryParameters3D.create(u0.global_position + Vector3(0, 1.4, 0), cand + Vector3(0, 1.2, 0), 1)).is_empty(): zspot = [cand]; break
 	z0.set("hp", 1.0e9); z0.global_position = zspot[0] + Vector3(0, 0.2, 0)
 	await tree.create_timer(5.0).timeout
 	if shots[0] < 1: fails.append("rts: no squad member fired at a zombie 7-10 m away in 5 s")

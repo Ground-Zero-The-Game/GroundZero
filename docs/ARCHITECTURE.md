@@ -48,3 +48,6 @@ The HUD shows `v<VERSION>.<build>`, for example `v0.3.61`. `godot/VERSION` holds
 - Player, weapon and zombie are built in code, not saved as their own `.tscn` scenes.
 - Aim, fire and reload have no clips (procedural IK motion). Zombies reuse the human walk.
 - No hit zones, limb damage or gore beyond a few chunks; zombies do not use `level.path()` yet.
+
+## RTS controls (godot/rts/, Tab view)
+LMB select (drag = box, shift = add, double-click = all on screen) | RMB ground = move, on a zombie = attack, shift queues | **F + click** attack-move | H hold | X stop | P patrol (click waypoints, Enter/RMB to start) | U ambush | C crouch | **G** cycle formation (line, column, wedge, circle) | WASD/arrows/MMB pan, Q/E rotate, wheel zoom. Stances (aggressive, defensive, hold fire, stealth) are buttons on the bottom bar and rows in `rts/rts.tres`. The 2D sim's F-for-formation / A-click scheme differs on purpose: here A is camera pan.

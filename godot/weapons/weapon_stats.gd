@@ -3,6 +3,7 @@ const SoundLayer := preload("res://weapons/sound_layer.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
 @export var display_name: String = "Rifle"
+@export var weapon_class: String = "rifle"   # melee, pistol, rifle, shotgun, sniper: picks the icon on the RTS squad bar
 @export var art_key: String = "gun.rifle"
 @export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
 @export var automatic: bool = true          # false: one shot per trigger pull
