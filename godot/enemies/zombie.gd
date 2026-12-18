@@ -63,10 +63,15 @@ func hit(dmg: float, head: bool) -> void:
 	hit_zone(&"head" if head else &"torso", dmg)
 
 # zone: "head", "torso", "arm_l", "arm_r", "leg_l", "leg_r". pos/dir: where the shot landed and its direction.
-func hit_zone(zone: StringName, dmg: float, _pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
+func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
 	if dead: return
 	var kind := String(zone).get_slice("_", 0)
 	var d := dmg * (stats.zone_mult.get(kind, 1.0) as float)
+	if stats.gore > 0.0:                                                   # blood scales with the damage done
+		if pos == Vector3.INF: pos = global_position + Vector3(0, 1.2, 0)
+		var gore := Gore.of(main); var feet := global_position
+		gore.call("spray", pos, dir.normalized(), d * stats.gore, feet.y)
+		if d >= 1.0: gore.call("pool", Vector3(pos.x, feet.y, pos.z) + dir.normalized() * 0.4, stats.pool_hit * minf(d, 5.0) * stats.gore)
 	last_zone = zone; zone_dmg[zone] = (zone_dmg.get(zone, 0.0) as float) + d
 	hp -= d
 	if hp <= 0.0:
@@ -96,6 +101,7 @@ func _sever(zone: StringName, kind: String, dir: Vector3) -> void:
 	gore.call("chunks", at, dir, 6, 3.0, 0.5, global_position.y)
 	if kind == "head": gore.call("chunks", at + Vector3(0, 0.1, 0), Vector3.UP, 8, 3.5, 0.6, global_position.y)
 	else: gore.call("limb", at, dir * 2.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)), length, radius, global_position.y)
+	if stats.gore > 0.0: gore.call("pool", Vector3(at.x, global_position.y, at.z), stats.pool_sever * stats.gore)
 	if kind == "arm":
 		if zone == &"arm_r": arms.right_target = null
 		else: arms.left_target = null
@@ -133,8 +139,12 @@ func die() -> void:
 	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false
 	for zb in zones: zb.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0
+	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
 	if not crawling:                                                      # a crawler is already on the ground
-		anim.play("Death_B_01" if randf() < 0.5 else "Death_F_01", 0.1); anim.speed_scale = 1.0
+		var back := randf() < 0.5
+		anim.play("Death_B_01" if back else "Death_F_01", 0.1); anim.speed_scale = 1.0
+		fall *= -0.8 if back else 0.8
+	if stats.gore > 0.0: Gore.of(main).call("pool", global_position + fall, stats.pool_death * stats.gore)
 	get_tree().create_timer(30.0).timeout.connect(queue_free)
 
 func _physics_process(dt: float) -> void:

@@ -70,6 +70,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if not cut.has(&"arm_r") or not cut.has(&"leg_l"): fails.append("limbs were not shot off: %s" % [cut])
 	var gore := b.get_tree().get_first_node_in_group("gore")
 	if gore == null or (gore.get("bits") as Array).is_empty(): fails.append("no gore from a severed limb")
+	elif (gore.get("pools") as Array).is_empty(): fails.append("no blood pool from kills and severed limbs")
 
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
@@ -126,6 +127,13 @@ func _init() -> void:
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
 	if (w.get("ammo") as int) != ammo0 - 1: fails.append("firing did not use ammo")
+	var lv := m.get("level") as Node3D      # world/level.gd: the level answers where things can stand
+	if lv == null: fails.append("main has no level")
+	else:
+		var spots := lv.call("spawn_spots", lv.call("player_start"), 4) as Array
+		if spots.size() < 4: fails.append("only %d of 4 spawn spots found" % spots.size())
+		for s: Vector3 in spots:
+			if s.y > 1.0 or _flat(s, lv.call("player_start")) < 11.9: fails.append("bad spawn spot %s" % s)
 	# recoil: a burst climbs (but stays controllable), then the aim and the gun settle back
 	var rc: RefCounted = w.get("recoil")
 	await _wait(0.6)
