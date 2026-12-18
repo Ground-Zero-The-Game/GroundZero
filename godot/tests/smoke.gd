@@ -144,6 +144,16 @@ func _init() -> void:
 	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
 	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")
+	if OS.has_environment("GZ_NOCITY") and not (p.get("dead") as bool):      # walking up a ramp must not add speed
+		p.global_position = Vector3(40.0, 0.3, 0.0); p.set("yaw", 0.0); p.set("pitch", 0.0); p.velocity = Vector3.ZERO
+		await _wait(0.5)
+		_key(KEY_W, true); await _wait(1.0)
+		var r0 := p.global_position
+		await _wait(1.5); _key(KEY_W, false)
+		var rise := p.global_position.y - r0.y
+		var flat := _flat(r0, p.global_position)
+		if rise < 0.5: fails.append("did not walk up the ramp (rise %.2f m)" % rise)
+		if flat > 4.0 * 1.5 * 1.1: fails.append("gains speed on a ramp: %.1f m in 1.5 s" % flat)
 	await _wait(0.5)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
