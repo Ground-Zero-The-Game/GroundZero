@@ -18,6 +18,7 @@ const BUILD=(()=>{
   gate:{n:'Gate',cost:8,work:8,col:0x5a4230,d:'A 4 m gate in a wall'},
   trench:{n:'Trench',cost:1,work:8,col:0x4a3a28,d:'Dug by builders along the line you draw'},
   bags:{n:'Sandbags',cost:2,work:3,col:0xb09a70,d:'Draw a line of sandbags: it follows the ground and breaks round buildings. Low cover; zombies must break it'},
+  bridge:{n:'Rooftop bridge',cost:10,work:12,col:0x7a5a3a,d:'Drag from one of your buildings to the one next to it: a plank bridge from roof to roof'},
   wtower:{n:'Wall tower',cost:12,work:14,col:0x6a6a5a,d:'A tower on the wall line'},
   mortar:{n:'Mortar pit',cost:12,work:12,col:0x3a3e3a,d:'A mortar in a sandbag pit'},
   mgpit:{n:'MG pit',cost:10,work:10,col:0x2a2a28,d:'A machine gun in a sandbag pit'},
@@ -71,7 +72,7 @@ const BUILD=(()=>{
  const ITEMS=[{k:'beds',c:0},{k:'storage',c:0},{k:'barracks',c:0,need:'drills'},
   {k:'garden',c:1},{k:'well',c:1},{k:'workshop',c:1},{k:'blacksmith',c:1,need:'metal'},
   {k:'infirmary',c:2,convNeed:'medicine',convN:'Hospital'},
-  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(EMP).map(k=>({k:'emp',e:k,c:5,d:EMP[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
+  {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},{k:'bridge',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(EMP).map(k=>({k:'emp',e:k,c:5,d:EMP[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
  const label=it=>it.e?EMP[it.e].n:it.k==='wall'?TIER[it.tier]:it.sty?sty(it).n:FT[it.k].n;
  // creative mode (decided Dec 18): everything is unlocked for now; the research tree stays as data for later
@@ -110,6 +111,7 @@ const BUILD=(()=>{
   for(const[sx,sz]of[[-1,-1],[1,-1],[-1,1],[1,1]])if(Math.hypot(x+sx*hw-b.x,z+sz*hd-b.z)>R0)return'Outside the build zone';
   for(const H of houses)if(Math.abs(x-H.x)<H.hw+hw+.6&&Math.abs(z-H.z)<H.hd+hd+.6)return'A building is in the way';
   for(const B2 of bases)for(const f of B2.fac){if(f===skip||f.conv)continue;if(f.seg){const q=segD(f.seg,x,z);if(q.d<Math.min(hw,hd)+.3)return'A wall is in the way';continue}
+   if(f.br)continue;
    if(f.wt){if(Math.abs(x-f.x)<hw+1.6&&Math.abs(z-f.z)<hd+1.6)return'A tower is in the way';continue}
    const m=BLD.model(f.t),r=Math.abs(Math.sin(f.ry||0))>.5,fw=r?m.fd:m.fw,fd=r?m.fw:m.fd;if(Math.abs(x-f.x)<fw+hw+.4&&Math.abs(z-f.z)<fd+hd+.4)return'Another building is in the way'}
   if(TER.wet(x,z))return'In the water';if(TER.rough(x,z,Math.max(hw,hd))>.9)return'Too steep';return''}
@@ -119,7 +121,7 @@ const BUILD=(()=>{
   for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.hypot(x-b.x,z-b.z)>zoneR(b))return'Outside the build zone';
    if(houses.some(H=>Math.abs(x-H.x)<H.hw+.3&&Math.abs(z-H.z)<H.hd+.3))return'Runs into a building';if(TER.wet(x,z))return'In the water';if(dig&&paved(x,z))return'Paved: cannot dig here';if(solid(x,z,.2))return'Something is in the way'}
   for(const f of b.fac){if(f.seg){const m={x:(s.x0+s.x1)/2,z:(s.z0+s.z1)/2};if(Math.hypot(m.x-f.x,m.z-f.z)<.6)return'A wall is already there';continue}
-   if(f.conv||f.wt)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
+   if(f.conv||f.wt||f.br)continue;const m=BLD.model(f.t);for(let k=0;k<=4;k++){const x=s.x0+(s.x1-s.x0)*k/4,z=s.z0+(s.z1-s.z0)*k/4;if(Math.abs(x-f.x)<m.fw+.3&&Math.abs(z-f.z)<m.fd+.3)return'Runs into a building'}}
   return L<.5?'Too short':''}
  /* ---- generative walls: a freehand line becomes straight runs with towers, gates and clean ends ----
   1. the ends snap onto walls already there; drawing back to the start closes the loop
@@ -127,6 +129,18 @@ const BUILD=(()=>{
   3. a piece over a road or sidewalk becomes a gate; a piece that runs into a house, water or anything solid is left out
   4. towers go at corners (a turn over 25 degrees), at open ends, every 5 pieces on a long run, either side of a gate,
      and where the wall stops short of an obstacle; none on the road, none within 3 m of another */
+ /* ---- rooftop bridges (B6): between two of your buildings, roof edge to roof edge ----
+    The anchors are where the line between the two centres leaves one footprint and enters the other, at roof
+    height (floors x FH); different heights make a sloped bridge. bridgeList() is a hook for nav.js (roof links). */
+ const own=H=>bases.some(o=>o.hq===H||o.fac.some(f=>f.conv===H));
+ const exitPt=(H,dx,dz)=>{const t=Math.min(dx?H.hw/Math.abs(dx):1e9,dz?H.hd/Math.abs(dz):1e9);return{x:H.x+dx*t,z:H.z+dz*t}};
+ function bridgeLayout(A,B){if(A===B)return null;const dx=B.x-A.x,dz=B.z-A.z,a=exitPt(A,dx,dz),c=exitPt(B,-dx,-dz),L=Math.hypot(c.x-a.x,c.z-a.z);
+  let y0=A.nf*FH,y1=B.nf*FH,e0='roof',e1='roof';let why='';
+  // roofs a storey or more apart: the high end goes into the taller building's wall at the lower roof's height (a doorway)
+  if(Math.abs(y1-y0)>L*.6){if(y0>y1){y0=y1;e0='wall'}else{y1=y0;e1='wall'}}if(!own(B))why='Both ends must be your HQ or converted buildings';else if(L>16)why='Too far: 16 m at most';else if(L<.8)why='Too close';
+  else if(Math.abs(y1-y0)>L*.6)why='Too steep between these roofs';else if(bases.some(o=>o.fac.some(f=>f.br&&((f.br.A===A&&f.br.B===B)||(f.br.A===B&&f.br.B===A)))))why='Already bridged';
+  else for(let k=1;k<6;k++){const x=a.x+(c.x-a.x)*k/6,z=a.z+(c.z-a.z)*k/6;if(houses.some(H=>H!==A&&H!==B&&Math.abs(x-H.x)<H.hw&&Math.abs(z-H.z)<H.hd&&H.nf*FH>Math.min(y0,y1)-.5)){why='Another building is in the way';break}}
+  return{A,B,x0:a.x,z0:a.z,y0,x1:c.x,z1:c.z,y1,e0,e1,lv0:Math.round(y0/FH),lv1:Math.round(y1/FH),cost:Math.ceil(6+L*1.5),why}}
  // does a wall piece cut across a road's driving lanes (not run along it, not just touch a sidewalk)?
  function crossesRoad(s){const mx=(s.x0+s.x1)/2,mz=(s.z0+s.z1)/2,L=Math.hypot(s.x1-s.x0,s.z1-s.z0)||1;
   for(const r of LAYOUT.roads){if(LAYOUT.near(r,mx,mz)>r.w/2+.4)continue;let bi=0,bd=1e9;
@@ -220,6 +234,11 @@ const BUILD=(()=>{
    if(!cb)st.why=st.why||'That building is outside the build zone';else if(CONV.convOf(H))st.why=st.why||'Already converted';else if(locked(it.convNeed))st.why=`Research ${RS[it.convNeed].n} to convert houses`;
    st.b=cb||b;const m=ghost(0);m.material=st.why?BAD:OK;m.position.set(H.x,H.nf*FH/2,H.z);m.scale.set(H.hw*2+.4,H.nf*FH+.4,H.hd*2+.4);m.rotation.set(0,0,0);m.visible=true;
    st.ok=!st.why;return hint(`${st.why?'⚠ '+st.why:`Convert to ${it.convN||FT[it.k].n}`} · ${cost} scrap`)}
+  if(it.k==='bridge'){const A=st.path?st.bA:houseAt(g.x,g.z),Bh=st.path?houseAt(g.x,g.z):null,br=A&&Bh?bridgeLayout(A,Bh):null;st.br=br;
+   if(!br){const m=ghost(0);m.material=A&&own(A)?OK:BAD;const H=A||{x:g.x,z:g.z,hw:.5,hd:.5,nf:0};m.position.set(H.x,(H.nf||0)*FH+.1,H.z);m.scale.set(H.hw*2+.3,.2,H.hd*2+.3);m.rotation.set(0,0,0);m.visible=true;
+    st.ok=false;st.why=!A?'Start on one of your buildings':!own(A)?'Only your HQ or a converted building':'';return hint(st.why?'⚠ '+st.why:'Drag to the next building')}
+   const m=ghost(0),L=Math.hypot(br.x1-br.x0,br.z1-br.z0);m.material=br.why?BAD:OK;m.position.set((br.x0+br.x1)/2,(br.y0+br.y1)/2+.2,(br.z0+br.z1)/2);m.scale.set(L,.3,1.3);m.rotation.set(0,Math.atan2(-(br.z1-br.z0),br.x1-br.x0),Math.atan2(br.y1-br.y0,L));m.visible=true;
+   st.ok=!br.why;st.why=br.why;return hint(br.why?'⚠ '+br.why:`Rooftop bridge · ${L.toFixed(1)} m · ${br.cost} scrap`)}
   if(it.k==='emp'){const E=EMP[it.e],L=empLayout(b,E,it.e,g.x,g.z);st.emp=L;let n=0;
    if(!L){const m=ghost(0);m.material=BAD;m.position.set(g.x,groundY(g.x,g.z)+.5,g.z);m.scale.set(1.5,1,1.5);m.rotation.set(0,0,0);m.visible=true;st.ok=false;st.why='Point at a trench: it goes in front of it';return hint('⚠ '+st.why)}
    for(const q of L.bags.concat(L.link?[L.link]:[])){const m=ghost(n++),Ln=Math.hypot(q.x1-q.x0,q.z1-q.z0),mx=(q.x0+q.x1)/2,mz=(q.z0+q.z1)/2,h=q===L.link?.3:E.bh;
@@ -258,6 +277,7 @@ const BUILD=(()=>{
  const fac=(b,o)=>{const f=Object.assign({slot:-1,built:false,prog:0,paid:0,wk:0},o);b.fac.push(f);facDirty=wallDirty=true;return f};
  function place(ev){const it=st.it,b=st.b;if(!st.ok||!b){if(st.why)log(st.why);return}
   if(st.conv)CONV.convert(baseFor(st.conv.x,st.conv.z),st.conv,it.k);
+  else if(it.k==='bridge'){const br=st.br;if(!br)return;const bb=bases.find(o=>o.hq===br.A||o.fac.some(f=>f.conv===br.A))||b;fac(bb,{t:'bridge',br,cost:br.cost,x:(br.x0+br.x1)/2,z:(br.z0+br.z1)/2});log(`Rooftop bridge planned at ${bb.name}.`)}
   else if(it.k==='emp'){const E=EMP[it.e],L=st.emp;for(const q of L.bags)fac(b,{t:'bags',tier:6,cost:2,seg:q,x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2});
    if(L.link){const q=L.link,ux=q.x1-q.x0,uz=q.z1-q.z0;fac(b,{t:'trench',cost:1,seg:Object.assign({w:.8,dep:1.7,par:.25,pad:.25,fs:1},q),x:(q.x0+q.x1)/2,z:(q.z0+q.z1)/2})}
    fac(b,{t:it.e,emp:true,pit:L.pit,x:L.cx,z:L.cz,ry:L.ry});log(`${E.n} planned at ${b.name}.`)}
@@ -307,6 +327,7 @@ const BUILD=(()=>{
  addEventListener('mousemove',ev=>{st.hover=ev.target===cvs;if(st.on&&st.it)update()},true);
  addEventListener('mousedown',ev=>{if(!st.on||!st.it||S.mode!=='rts'||ev.target!==cvs)return;
   if(ev.button===2){ev.stopImmediatePropagation();pick(null);return}if(ev.button!==0)return;ev.stopImmediatePropagation();
+  if(st.it.k==='bridge'){const g=groundAt(ev.clientX,ev.clientY);st.bA=houseAt(g.x,g.z);if(st.bA&&own(st.bA)){st.path=[{x:g.x,z:g.z}];update()}return}
   if(st.it.k==='bags'||st.it.k==='trench'||st.it.k==='wall'){const g=groundAt(ev.clientX,ev.clientY);st.path=[{x:g.x,z:g.z}];update();return}
   place(ev)},true);
  addEventListener('mouseup',ev=>{if(!st.on||S.mode!=='rts')return;
@@ -346,4 +367,5 @@ const BUILD=(()=>{
 #bhint{position:fixed;z-index:21;pointer-events:none;background:rgba(18,19,16,.9);border:1px solid #55564c;border-radius:4px;padding:3px 7px;font-size:12px;color:#e8e0c8}#bhint.bad{color:#f0a090}`;document.head.appendChild(css);
  // the research a building type still needs (conv: as a conversion), or ''
  function lockOf(t,conv){const it=ITEMS.find(i=>i.k===t);if(!it)return'';const n=locked(it.need)?it.need:conv&&locked(it.convNeed)?it.convNeed:'';return n?RS[n].n:''}
- return{broadcast,lockOf,open,close,tick,RS,R,ITEMS,get st(){return st},pick,place:ev=>place(ev||{}),update,researchers}})();
+ function bridgeList(){const out=[];for(const b of bases)for(const f of b.fac)if(f.br&&f.built)out.push(f.br);return out}
+ return{bridgeList,broadcast,lockOf,open,close,tick,RS,R,ITEMS,get st(){return st},pick,place:ev=>place(ev||{}),update,researchers}})();
