@@ -36,6 +36,7 @@ var _solids := {}
 var _shot_n: int = 0
 var _tink: AudioStreamWAV
 var plays: int = 0                # sounds started so far (tests read this)
+var last_flash: float = 0.0        # size of the latest muzzle flash (tests read this)
 var last_impact: String = ""      # surface kind of the latest impact (tests read this)
 
 func _ready() -> void:
@@ -125,22 +126,21 @@ func _rand_dir(spread: float) -> Vector3:
 	return Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))
 
 # --- the pieces of one shot ---------------------------------------------------------------
-# `size` scales the flash (1 = a rifle); a suppressor passes a small number.
-func muzzle_flash(muzzle: Node3D, suppressed: bool, size: float = 1.0) -> void:
-	var s := size * (0.35 if suppressed else 1.0)
-	_shot_n += 1
-	var big := not suppressed and _shot_n % 3 == 0          # every third shot blooms wider, so a burst flickers
+# `size` scales the flash (1 = a bare rifle), `smoke` the smoke; attachments pass smaller numbers.
+func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks: bool = true) -> void:
+	_shot_n += 1; last_flash = size
+	var big := size >= 0.8 and _shot_n % 3 == 0             # every third shot blooms wider, so a burst flickers
 	_flash_part(muzzle, "FX_Sphere_Spikes_01" if randf() < 0.5 else "FX_Sphere_Spikes_02", "flash",
-		Vector3(1, 1, 1.3) * 0.05 * s * randf_range(0.8, 1.2) * (1.35 if big else 1.0), 0.05)
-	_flash_part(muzzle, "FX_Sphere_Spikes_02", "flash_core", Vector3(0.45, 0.45, 2.4) * 0.05 * s * randf_range(0.8, 1.3), 0.034)   # long hot tongue
+		Vector3(1, 1, 1.3) * 0.05 * size * randf_range(0.8, 1.2) * (1.35 if big else 1.0), 0.05)
+	_flash_part(muzzle, "FX_Sphere_Spikes_02", "flash_core", Vector3(0.45, 0.45, 2.4) * 0.05 * size * randf_range(0.8, 1.3), 0.034)   # long hot tongue
 	var fwd := -muzzle.global_basis.z
 	var at := muzzle.global_position + fwd * 0.08
-	if not suppressed:
+	if sparks:
 		for k in randi_range(1, 3):                         # a few burning grains thrown forward
 			var sp := _bit("FX_Spark_01", "spark", at, fwd * randf_range(8.0, 16.0) + _rand_dir(2.5), randf_range(0.05, 0.12), 0.05)
 			sp.gravity = 6.0; _aim(sp)
-	for k in (1 if suppressed else 2):
-		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(0.8, 2.2) + Vector3(0, 0.35, 0) + _rand_dir(0.35), randf_range(0.7, 1.1), 0.3 * s + 0.1)
+	for k in (2 if smoke >= 0.8 else 1):
+		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(0.8, 2.2) + Vector3(0, 0.35, 0) + _rand_dir(0.35), randf_range(0.7, 1.1), 0.3 * smoke + 0.1)
 		b.grow = 3.0; b.drag = 3.0; b.fade = _smoke_mats(Color(0.82, 0.8, 0.77), 0.4); b.spin = _rand_dir(1.5)
 
 func _flash_part(muzzle: Node3D, mesh_key: String, mat_key: String, scale: Vector3, life: float) -> void:

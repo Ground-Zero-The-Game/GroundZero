@@ -1,7 +1,8 @@
-[gd_resource type="Resource" load_steps=22 format=3]
+[gd_resource type="Resource" load_steps=23 format=3]
 
 [ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
 [ext_resource type="Script" path="res://weapons/sound_layer.gd" id="2"]
+[ext_resource type="Resource" path="res://weapons/suppressor.tres" id="3"]
 [ext_resource type="AudioStream" path="res://weapons/audio/ak_mag_in.wav" id="a_ak_mag_in"]
 [ext_resource type="AudioStream" path="res://weapons/audio/ak_mag_out.wav" id="a_ak_mag_out"]
 [ext_resource type="AudioStream" path="res://weapons/audio/ak_rack.wav" id="a_ak_rack"]
@@ -105,6 +106,7 @@ far = false
 [resource]
 script = ExtResource("1")
 art_key = "gun.rifle"
+suppressor = ExtResource("3")
 shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("mech"), SubResource("tail")])
 suppressed_layers = Array[ExtResource("2")]([SubResource("sup"), SubResource("supmech")])
 dry_sound = SubResource("dry")

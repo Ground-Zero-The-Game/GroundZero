@@ -1,5 +1,6 @@
 extends Resource
 const SoundLayer := preload("res://weapons/sound_layer.gd")
+const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
 @export var art_key: String = "gun.rifle"
 @export var damage: float = 1.0
@@ -32,7 +33,10 @@ const SoundLayer := preload("res://weapons/sound_layer.gd")
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
 @export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
 @export var smoke_cool: float = 5.0         # shots of heat lost per second
-@export var suppressed: bool = false
+@export var flash_light: float = 6.0        # brightness of the light the flash throws
+@export var flash_range: float = 8.0
+@export var suppressor: Attachment          # the muzzle attachment T fits and removes (none = this gun cannot take one)
+@export var suppressed: bool = false        # starts with it fitted
 # Sound: layers are sound_layer.gd resources. Reload sounds play when the reload reaches each time (0..1).
 @export var shot_layers: Array[SoundLayer] = []
 @export var suppressed_layers: Array[SoundLayer] = []

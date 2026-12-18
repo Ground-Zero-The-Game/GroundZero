@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/attachment.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "suppressor"
+slot = "muzzle"
+art_key = "att.suppressor"
+length = 0.235
+suppresses = true
+flash_mult = 0.3
+light_mult = 0.1
+smoke_mult = 0.5
+sparks = false
+recoil_mult = 0.85

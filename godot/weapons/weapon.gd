@@ -4,6 +4,7 @@ extends Node3D
 const Art := preload("res://core/art.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const Recoil := preload("res://weapons/recoil.gd")
+const Attachment := preload("res://weapons/attachment.gd")
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 
@@ -29,28 +30,56 @@ var _reload_k: float = 0.0              # how far the reload was last frame (0..
 var _dry_wait: float = 0.0              # after a dry click: time until the reload starts
 var dry_fires: int = 0
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
-var suppressed: bool = false
+var suppressed: bool = false           # a fitted attachment is quietening the gun
+var attachments := {}                   # slot -> Attachment
+var _att_nodes := {}                    # slot -> its model
 var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
-var _can: MeshInstance3D                # placeholder suppressor
 var _fx: Node
 
 func setup(s: WeaponStats) -> void:
-	stats = s; ammo = s.mag_size; suppressed = s.suppressed; recoil = Recoil.new(s)
+	stats = s; ammo = s.mag_size; recoil = Recoil.new(s)
 	var vis := Art.visual(s.art_key); vis.rotation.y = PI; add_child(vis)
 	grip = _marker(s.grip, Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)))   # palm left, fingers forward
 	var fingers := Vector3(0.85, 0.0, -0.5).normalized()
 	var y := Vector3.DOWN; var z := -fingers
 	support = _marker(s.support, Basis(y.cross(z).normalized(), y, z))                       # palm up, fingers across
 	muzzle = _marker(s.muzzle, Basis())
-	flash = OmniLight3D.new(); flash.light_color = Color(1.0, 0.8, 0.4); flash.omni_range = 8.0; flash.light_energy = 0.0
+	flash = OmniLight3D.new(); flash.light_color = Color(1.0, 0.8, 0.4); flash.omni_range = s.flash_range; flash.light_energy = 0.0
 	muzzle.add_child(flash)
-	_can = MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 0.022; cyl.bottom_radius = 0.022; cyl.height = 0.2
-	_can.mesh = cyl; _can.rotation.x = PI / 2; _can.position = s.muzzle + Vector3(0, 0, -0.08)
-	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.08, 0.08, 0.09); _can.material_override = cm
-	_can.visible = suppressed; add_child(_can)
+	if s.suppressed: set_suppressed(true)
+
+# Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
+func attach(a: Attachment) -> void:
+	detach(a.slot)
+	attachments[a.slot] = a
+	var vis := Art.visual(a.art_key); vis.rotation.y = PI; add_child(vis)
+	if a.slot == "muzzle": vis.position = stats.muzzle
+	_att_nodes[a.slot] = vis
+	_refresh()
+
+func detach(slot: String) -> void:
+	if not attachments.has(slot): return
+	(_att_nodes[slot] as Node).queue_free()
+	attachments.erase(slot); _att_nodes.erase(slot)
+	_refresh()
+
+func _refresh() -> void:
+	var m := attachments.get("muzzle") as Attachment
+	muzzle.position = stats.muzzle + Vector3(0, 0, -(m.length if m != null else 0.0))
+	suppressed = false
+	for a: Attachment in attachments.values():
+		if a.suppresses: suppressed = true
+
+# Product of one number over every fitted attachment (for example "flash_mult").
+func _mult(prop: String) -> float:
+	var v := 1.0
+	for a: Attachment in attachments.values(): v *= a.get(prop) as float
+	return v
 
 func set_suppressed(on: bool) -> void:
-	suppressed = on; _can.visible = on
+	if stats.suppressor == null: return
+	if on: attach(stats.suppressor)
+	else: detach(stats.suppressor.slot)
 
 func _effects() -> Node:
 	if _fx == null: _fx = get_tree().get_first_node_in_group("fx")
@@ -78,16 +107,18 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 		if ammo <= 0 and _reload <= 0.0 and _dry_wait <= 0.0:     # empty: the hammer clicks, then the reload starts by itself
 			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
-	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = 1.5 if suppressed else 6.0
+	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = stats.flash_light * _mult("light_mult")
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0
-	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0))
+	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0) * _mult("recoil_mult"))
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * stats.max_range, mask, exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var end: Vector3 = hit.position if not hit.is_empty() else origin + dir * stats.max_range
 	var fx := _effects()
 	if fx != null:
-		var mpos := muzzle.global_position + (-global_basis.z * (0.2 if suppressed else 0.0))
-		fx.call("muzzle_flash", muzzle, suppressed, stats.flash_size)
+		var mpos := muzzle.global_position
+		var sparks := true
+		for a: Attachment in attachments.values(): sparks = sparks and a.sparks
+		fx.call("muzzle_flash", muzzle, stats.flash_size * _mult("flash_mult"), _mult("smoke_mult"), sparks)
 		fx.call("tracer", mpos, end)
 		fx.call("shell", global_transform * Transform3D(Basis(), stats.eject), floor_y)
 		if not hit.is_empty():
@@ -107,7 +138,7 @@ func _process(dt: float) -> void:
 			_wisp = 0.07
 			var fx := _effects()
 			if fx != null: fx.call("barrel_smoke", muzzle)
-	flash.light_energy = maxf(0.0, flash.light_energy - dt * 80.0)
+	flash.light_energy = maxf(0.0, flash.light_energy - dt * stats.flash_light * 13.0)
 	var p := hold
 	var rot := hold_rot
 	support.position = stats.support

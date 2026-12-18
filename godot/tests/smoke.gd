@@ -160,6 +160,19 @@ func _init() -> void:
 	await _wait((w.get("stats") as Resource).get("reload_time") as float)
 	if (fx.get("plays") as int) - plays0 < 3: fails.append("reload played %d sounds (want 3)" % ((fx.get("plays") as int) - plays0))
 	if (w.get("ammo") as int) != ((w.get("stats") as Resource).get("mag_size") as int): fails.append("reload did not fill the magazine")
+	# suppressor: a real attachment with a model, a longer barrel, a small flash and its own sound
+	var mz := w.get("muzzle") as Node3D
+	var mz0 := mz.position.z
+	var parts0 := w.get_child_count()
+	w.call("set_suppressed", true)
+	if not (w.get("suppressed") as bool) or w.get_child_count() != parts0 + 1: fails.append("suppressor did not attach as a part")
+	if mz0 - mz.position.z < 0.15: fails.append("suppressor did not move the muzzle forward")
+	await _wait(0.3); plays0 = fx.get("plays") as int
+	p.call("fire"); await _wait(0.1)
+	if (fx.get("last_flash") as float) > 0.5: fails.append("suppressed flash is not smaller (%.2f)" % (fx.get("last_flash") as float))
+	if (fx.get("plays") as int) - plays0 != 2: fails.append("suppressed shot played %d layers (want 2)" % ((fx.get("plays") as int) - plays0))
+	w.call("set_suppressed", false); await _wait(0.1)
+	if (w.get("suppressed") as bool) or not is_equal_approx(mz.position.z, mz0) or w.get_child_count() != parts0: fails.append("suppressor did not come off cleanly")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
