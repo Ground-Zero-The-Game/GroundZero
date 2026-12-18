@@ -136,6 +136,8 @@ func _aim_and_camera(dt: float) -> void:
 	arms.spine_pitch = pitch
 	arms.hide_head = fp
 	var ws := weapon.stats
+	weapon.fp_hands = fp and aiming
+	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	var follow := 0.0 if arms == null else 1.0

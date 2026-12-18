@@ -8,7 +8,8 @@ var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hide_head: bool = false
 var finger_curl: float = 0.9          # right hand (pistol grip)
-var support_curl: float = 0.5         # left hand (wraps a thick handguard, so it stays more open)
+var support_curl: float = 0.5
+var support_curl_boost: float = 0.0   # extra support-hand curl (first person, aiming: fingers wrap tight under the handguard)         # left hand (wraps a thick handguard, so it stays more open)
 var _last_twist := {}
 var _rel_rest := {}       # side -> Basis: hand relative to forearm in the T-pose
 var _ref_hand := {}       # side -> Basis: maps a "fingers -Z, palm -Y" frame onto the hand bone
@@ -93,7 +94,7 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var hg := sk.get_bone_global_pose(h)
 	hg.basis = hand_basis
 	sk.set_bone_global_pose(h, hg)
-	var curl := finger_curl if side == "R" else support_curl
+	var curl := finger_curl if side == "R" else minf(1.0, support_curl + support_curl_boost)
 	if curl > 0.0: _curl(sk, side, hg.basis, curl)
 
 func _aim_bone(sk: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
