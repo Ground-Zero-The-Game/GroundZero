@@ -1,0 +1,277 @@
+extends Node
+# Atmosphere (thread GZ · Atmosphere). Time of day and street lamps. Data: atmosphere.tres (atmo_data.gd).
+# Hook: main.gd adds one Atmosphere after the level. It only READS the level's environment and sun lights and nudges
+# them when the clock is scrubbed; at the default time it leaves the level's own look untouched.
+# Debug keys: [ and ] scrub the clock back / forward (hold Shift: faster), \ returns to the default golden hour.
+# Env var GZ_TOD=<hour> starts at that hour (for screenshots).
+const Data := preload("res://atmosphere/atmo_data.gd")
+const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
+const DATA_PATH := "res://atmosphere/atmosphere.tres"
+
+var data: Resource
+var hour: float = 18.0
+var touched: bool = false            # the clock moved: from now on we drive the environment
+var lamp_level: float = 0.0          # 0..1 how much the lamps are lit right now
+
+var _env: Environment
+var _key: DirectionalLight3D         # warm, shadow-casting
+var _fill: DirectionalLight3D        # cool fill
+var _base: Dictionary = {}           # the level's own values, captured at start
+var _keys: Array = []                # data.keys merged over the baseline, sorted by time
+var _lamps: Array[Dictionary] = []   # {pos, color, works, flicker, phase}
+var _halo_mat: ShaderMaterial
+var _lights: Array[OmniLight3D] = []
+var _pick_timer: float = 0.0
+var _label: Label
+var _label_t: float = 0.0
+var auto_cycle: bool = false         # the day/night cycle runs (off by default)
+var cycle_minutes: float = 5.0       # real minutes for 24 game hours while the cycle runs
+var _hour_label: Label
+var _auto_box: CheckButton
+var _slider: HSlider
+var _speed_label: Label
+var _syncing: bool = false
+var _quality: int = -1
+var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
+
+func _ready() -> void:
+	data = load(DATA_PATH)
+	hour = data.get("default_time") as float
+	cycle_minutes = (data.get("day_seconds") as float) / 60.0 if (data.get("day_seconds") as float) > 0.0 else cycle_minutes
+	auto_cycle = (data.get("day_seconds") as float) > 0.0
+	_load_settings()
+	if OS.has_environment("GZ_TOD"):
+		hour = OS.get_environment("GZ_TOD").to_float(); touched = true
+	var level: Node = get_parent().get("level") as Node
+	if level == null: return
+	var we := _find(level, "WorldEnvironment") as WorldEnvironment
+	if we != null: _env = we.environment
+	for l: Node in level.find_children("*", "DirectionalLight3D", true, false):
+		var dl := l as DirectionalLight3D
+		if _key == null or (dl.shadow_enabled and not _key.shadow_enabled): _key = dl
+	for l: Node in level.find_children("*", "DirectionalLight3D", true, false):
+		if l != _key: _fill = l as DirectionalLight3D
+	_capture_base()
+	_build_keys()
+	var city := level.get("city") as Node
+	if city != null: _scan_lamps(city)
+	_build_halos()
+	_build_lights()
+	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
+	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
+	_apply()
+
+func _find(root: Node, cls: String) -> Node:
+	var r := root.find_children("*", cls, true, false)
+	return r[0] if not r.is_empty() else null
+
+# --- data -------------------------------------------------------------------------------
+func _capture_base() -> void:
+	_base = {"lamp": 0.0, "elev": 33.0, "az": 0.0}
+	if _key != null:
+		_base["sun_color"] = _key.light_color; _base["sun_energy"] = _key.light_energy
+		var f := -_key.global_transform.basis.z
+		_base["elev"] = rad_to_deg(asin(clampf(-f.y, -1.0, 1.0)))
+		_base["base_az"] = rad_to_deg(atan2(f.x, f.z))
+	if _fill != null:
+		_base["fill_color"] = _fill.light_color; _base["fill_energy"] = _fill.light_energy
+	if _env != null:
+		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
+		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
+		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
+		_base["exposure"] = _env.tonemap_exposure
+		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
+
+func _build_keys() -> void:
+	_keys.clear()
+	for k: Dictionary in data.get("keys") as Array:
+		var m := _base.duplicate(); m.merge(k, true)
+		_keys.append(m)
+	_keys.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["t"] as float) < (b["t"] as float))
+
+func _sample(t: float) -> Dictionary:
+	var n := _keys.size()
+	if n == 0: return _base
+	var i1 := 0
+	while i1 < n and (_keys[i1]["t"] as float) <= t: i1 += 1
+	var a: Dictionary = _keys[(i1 - 1 + n) % n]; var b: Dictionary = _keys[i1 % n]
+	var ta := a["t"] as float; var tb := b["t"] as float
+	if i1 == 0: ta -= 24.0
+	if i1 == n: tb += 24.0
+	var u := clampf((t - ta) / maxf(tb - ta, 0.001), 0.0, 1.0); u = u * u * (3.0 - 2.0 * u)
+	var out := {}
+	for f: String in a.keys():
+		var va: Variant = a[f]; var vb: Variant = b.get(f, va)
+		out[f] = lerp(va, vb, u)
+	return out
+
+# --- apply ------------------------------------------------------------------------------
+func _apply() -> void:
+	var s := _sample(hour)
+	lamp_level = s.get("lamp", 0.0) as float
+	if _halo_mat != null: _halo_mat.set_shader_parameter("lamps_on", lamp_level)
+	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
+	if _key != null:
+		_key.light_color = s["sun_color"] as Color; _key.light_energy = s["sun_energy"] as float
+		var el := deg_to_rad(s["elev"] as float); var az := deg_to_rad((_base.get("base_az", 0.0) as float) + (s.get("az", 0.0) as float))
+		var fwd := Vector3(cos(el) * sin(az), -sin(el), cos(el) * cos(az))      # the way the light travels
+		_key.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), _key.global_position)
+	if _fill != null:
+		_fill.light_color = s["fill_color"] as Color; _fill.light_energy = s["fill_energy"] as float
+	if _env != null:
+		_env.fog_light_color = s["fog_color"] as Color; _env.fog_density = s["fog_density"] as float
+		_env.volumetric_fog_albedo = s["vfog_albedo"] as Color; _env.volumetric_fog_density = s["vfog_density"] as float
+		_env.ambient_light_color = s["ambient_color"] as Color; _env.ambient_light_energy = s["ambient_energy"] as float
+		_env.tonemap_exposure = s["exposure"] as float
+		if absf(hour - (data.get("default_time") as float)) < 0.01:
+			_env.background_mode = _bg_mode             # back at the default hour: the level's own sky
+		else:
+			_env.background_mode = Environment.BG_COLOR; _env.background_color = s["sky"] as Color
+
+# --- lamps ------------------------------------------------------------------------------
+func _scan_lamps(city: Node) -> void:
+	var heads := data.get("lamp_heads") as Dictionary
+	var cold_share := data.get("cold_share") as float; var dead := data.get("dead_share") as float; var fl := data.get("flicker_share") as float
+	var st: Array[Node] = [city]
+	while not st.is_empty():
+		var n: Node = st.pop_back(); st.append_array(n.get_children())
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null: continue
+		var key := mi.mesh.resource_path.get_file().get_basename()
+		if not heads.has(key): continue
+		var p := mi.global_transform * (heads[key] as Vector3)
+		var r := _rand(p)
+		_lamps.append({"pos": p, "color": (data.get("cold") as Color) if r < cold_share else (data.get("sodium") as Color),
+			"works": r2(r) >= dead, "flicker": 0.0 if r2(r) < dead or r3(r) >= fl else 0.35 + 0.5 * r3(r), "phase": r3(r)})
+
+func _rand(p: Vector3) -> float: return fposmod(sin(p.x * 12.9898 + p.z * 78.233 + p.y * 3.1) * 43758.5453, 1.0)
+func r2(r: float) -> float: return fposmod(r * 91.7 + 0.37, 1.0)
+func r3(r: float) -> float: return fposmod(r * 53.3 + 0.71, 1.0)
+
+func _build_halos() -> void:
+	if _lamps.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true; mm.use_custom_data = true
+	var q := QuadMesh.new(); q.size = Vector2.ONE; mm.mesh = q
+	mm.instance_count = _lamps.size()
+	var sz := data.get("halo_size") as float
+	for i in _lamps.size():
+		var l := _lamps[i]
+		mm.set_instance_transform(i, Transform3D(Basis(), l["pos"] as Vector3))
+		mm.set_instance_color(i, l["color"] as Color)
+		mm.set_instance_custom_data(i, Color(1.0 if l["works"] else 0.0, l["flicker"] as float, l["phase"] as float, sz))
+	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO_SHADER
+	_halo_mat.set_shader_parameter("max_dist", data.get("halo_max_dist") as float)
+	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = _halo_mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.custom_aabb = AABB(Vector3(-1000, -50, -1000), Vector3(2000, 200, 2000))   # the lamps span the whole map
+	add_child(mmi)
+
+func _build_lights() -> void:
+	for l in _lights: l.queue_free()
+	_lights.clear()
+	var q := clampi(_quality, 0, 2)
+	var n := (data.get("lights_by_quality") as PackedInt32Array)[q] if _lamps.size() > 0 else 0
+	for i in n:
+		var o := OmniLight3D.new(); o.omni_range = data.get("lamp_range") as float
+		o.shadow_enabled = false; o.omni_attenuation = 1.4; o.light_energy = 0.0; o.visible = false
+		add_child(o); _lights.append(o)
+
+func _flicker(l: Dictionary) -> float:
+	var f := l["flicker"] as float
+	if f <= 0.0: return 1.0
+	var ph := l["phase"] as float; var t := Time.get_ticks_msec() * 0.001
+	var burst := 1.0 if fposmod(t * 0.45 + ph, 1.0) >= 0.62 else 0.0
+	return 1.0 - f * burst * (0.5 + 0.5 * sin(t * (25.0 + ph * 30.0) + ph * 50.0))
+
+func _pick_lights() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _lights.is_empty(): return
+	var cp := cam.global_position
+	var r2m := (data.get("light_pick_radius") as float) ** 2
+	var cand: Array[Dictionary] = []
+	for l in _lamps:
+		if not (l["works"] as bool): continue
+		var d := cp.distance_squared_to(l["pos"] as Vector3)
+		if d < r2m: cand.append({"d": d, "l": l})
+	cand.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["d"] as float) < (b["d"] as float))
+	for i in _lights.size():
+		var o := _lights[i]
+		if i < cand.size():
+			var l := cand[i]["l"] as Dictionary
+			o.set_meta("lamp", l); o.global_position = (l["pos"] as Vector3) + Vector3(0, -0.4, 0); o.light_color = l["color"] as Color; o.visible = true
+		else:
+			o.set_meta("lamp", null); o.visible = false
+
+func _process(dt: float) -> void:
+	var pm: Variant = get_parent().get("pause_menu")
+	if pm != null and (pm.get("quality") as int) != _quality:
+		_quality = pm.get("quality") as int; _build_lights(); _pick_timer = 0.0
+	if auto_cycle:
+		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
+	_apply()
+	_pick_timer -= dt
+	if _pick_timer <= 0.0: _pick_timer = 0.25; _pick_lights()
+	var e := data.get("lamp_energy") as float
+	for o in _lights:
+		var l: Variant = o.get_meta("lamp") if o.has_meta("lamp") else null
+		o.light_energy = 0.0 if l == null else e * lamp_level * _flicker(l as Dictionary)
+	if _label_t > 0.0:
+		_label_t -= dt; _label.visible = _label_t > 0.0
+
+func set_hour(h: float) -> void:
+	hour = fposmod(h, 24.0); touched = true; _apply(); _sync_menu()
+	_label.text = "Time %02d:%02d" % [int(hour), int((hour - floorf(hour)) * 60.0)]; _label.visible = true; _label_t = 2.0
+
+func _unhandled_input(e: InputEvent) -> void:
+	var k := e as InputEventKey
+	if k == null or not k.pressed: return
+	var step := 1.0 if k.shift_pressed else 0.25
+	match k.keycode:
+		KEY_BRACKETLEFT: set_hour(hour - step)
+		KEY_BRACKETRIGHT: set_hour(hour + step)
+		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
+
+# --- settings menu (hook: ui/pause.gd calls build_menu(box) when it builds the pause panel) ----------
+const CFG := "user://settings.cfg"
+func _hhmm(h: float) -> String: return "%02d:%02d" % [int(h) % 24, int((h - floorf(h)) * 60.0)]
+
+func build_menu(box: VBoxContainer) -> void:
+	_hour_label = Label.new(); box.add_child(_hour_label)
+	_slider = HSlider.new(); _slider.min_value = 0.0; _slider.max_value = 24.0; _slider.step = 0.05
+	_slider.custom_minimum_size = Vector2(400, 28); box.add_child(_slider)
+	_slider.value_changed.connect(func(v: float) -> void:
+		if _syncing: return
+		set_hour(v); _save_settings())
+	_auto_box = CheckButton.new(); _auto_box.text = "Auto (day/night cycle)"; box.add_child(_auto_box)
+	_auto_box.toggled.connect(func(on: bool) -> void:
+		if _syncing: return
+		auto_cycle = on; _save_settings())
+	_speed_label = Label.new(); box.add_child(_speed_label)
+	var sp := HSlider.new(); sp.min_value = 0.5; sp.max_value = 30.0; sp.step = 0.5; sp.value = cycle_minutes
+	sp.custom_minimum_size = Vector2(400, 28); box.add_child(sp)
+	sp.value_changed.connect(func(v: float) -> void: cycle_minutes = v; _sync_menu(); _save_settings())
+	var b := Button.new(); b.text = "Reset to golden hour"; b.custom_minimum_size = Vector2(0, 40); box.add_child(b)
+	b.pressed.connect(func() -> void: auto_cycle = false; set_hour(data.get("default_time") as float); _save_settings())
+	_sync_menu()
+
+func _sync_menu() -> void:
+	if _hour_label == null: return
+	_syncing = true
+	_hour_label.text = "Time of day: %s" % _hhmm(hour)
+	_slider.value = hour; _auto_box.button_pressed = auto_cycle
+	_speed_label.text = "Cycle speed: %.1f min per day" % cycle_minutes
+	_syncing = false
+
+func _load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(CFG) != OK or not cf.has_section("atmosphere"): return
+	hour = cf.get_value("atmosphere", "hour", hour) as float
+	auto_cycle = cf.get_value("atmosphere", "auto", auto_cycle) as bool
+	cycle_minutes = cf.get_value("atmosphere", "minutes", cycle_minutes) as float
+	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new(); cf.load(CFG)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes)
+	cf.save(CFG)

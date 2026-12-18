@@ -254,3 +254,21 @@ Owner: RTS thread (godot/rts/). Priority: right after "player selectable" and at
 - **Formations:** line, column, wedge, circle/box (F cycles or buttons); spacing data in .tres.
 - **Bottom UI bar** (appears when units are selected, art direction: moody/rough polyart style): left = **squad profile cards**, one per member: face portrait (render of the character's head via SubViewport, placeholder icon if not ready), name, **weapon-type icon** (melee, pistol, rifle, shotgun, sniper, later SMG/LMG/launcher; stable icon keys by weapon class from weapon stats data), **health bar**, ammo count, stance dot; click a card = select only that unit, shift-click = add/remove, double-click = centre camera on them, dead/downed cards grey out. Centre = command buttons (the commands above with hotkeys). Right = formation and stance toggles.
 - Weapon class must come from weapon data (add a `class` field to weapon stats if missing): melee, pistol, rifle, shotgun, sniper.
+
+## R4 Stealth mode and silent melee kills (user, Dec 18)
+Owner: RTS thread (orders, stance), Zombies thread (noise/hearing hooks), Animation (crouch-walk/crawl, melee takedown clips).
+- **Stealth stance** (extends R3 stances): unit or whole squad goes quiet: hold fire, crouch/crawl movement (slower), small noise radius, small visual profile (zombies see them from less far, esp. in the dark; light matters). Works with Ambush (R3).
+- **Silent melee takedown:** a squad member with a melee weapon (knife, bat, axe, machete, crowbar) moves up to a zombie and kills it with one quiet strike, much less noise than a gun (data: noise per weapon class in the zombie sounds table, `docs/zombie-brain.md` step 1). Ranged units in the same squad stay on hold fire while melee units do the killing; optional order "Stealth attack" on a zombie (right-click with stealth stance on) sends the nearest melee unit; sneaking from behind = instant kill, from the front = struggle/noisy.
+- **Zombie side:** noise from a kill is a small event (radius from the weapon class); zombies hear by distance and walls; a kill in view of another zombie may alert it; stealth vs sight in dark (night/light from zombie brain step 3).
+- **Data:** per weapon `class` (melee/pistol/rifle/shotgun/sniper, see R3) + `noise` + `stealth_kill` flag in weapon .tres; stealth stance multipliers in a stance .tres.
+- Animation needs: crouch walk/crawl (have Rifle_Crouch_Walk; need melee crouch and takedown clips: add to Mixamo list when started).
+- **R4 note (user, Dec 18):** stealth squads must **use cover while moving**: pathing prefers routes along cover (walls, cars, building edges, shadows), moving cover to cover in short bounds, not walking as one tight group in the open; units stagger and spread (spacing from formation data), pause at cover spots, and avoid open ground and lit areas when stealthy. Needs the cover point data from R2.
+
+## Bullet look (Dec 18, user playtest)
+- **C3 Better bullets:** user says current tracers look fake. Rework in-flight look and impacts in `weapons/fx.gd`: hot-core streak with fading tail, ~1 in 4 rounds tracer, believable speed/length, per-surface impact sparks/dust/chips, short flash lights, cheap and pooled, Low/Med/High aware. Owner: Weapons thread. Sent Dec 18.
+
+## Furnished interiors and looting buildings (Dec 18, user request, next after current batch)
+- **I1 Furnished interiors:** fill Demo_City buildings with Synty furniture by room type (kitchen, bedroom, living room, bathroom, garage, shop shelves), solid and correctly scaled (ties to W2/W3). Room tags drive loot tables. Owner: World thread (new Interiors thread if usage allows).
+- **I2 Lootable containers:** drawers, cabinets, fridge, shelves, lockers as smart objects (stand spot, open animation, loot table by room type and building tier; ties to E1/E2 and O3 animated looting). Player searches with a key; squad does it via O1–O4.
+- Order: I1 first (furniture exists), then I2 on top.
+- **C3 goal (user, Dec 18):** shooting a horde must feel SATISFYING, a dopamine hit per bullet: new tracer, impact sparks, blood spray, hit-marker tick + sound (stronger on headshot/kill), small kick, optional tiny hit-stop on headshot kills.

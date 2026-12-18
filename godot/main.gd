@@ -9,6 +9,8 @@ const BugReport := preload("res://ui/bug_report.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
+const UITheme := preload("res://ui/theme.gd")
+const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
 var player: Player
@@ -27,6 +29,7 @@ var bug_report: BugReport
 func _ready() -> void:
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())
+	add_child(Atmosphere.new())                # time of day + street lamps (atmosphere/)
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
@@ -38,10 +41,10 @@ func _ready() -> void:
 
 func _hud() -> void:
 	var cl := CanvasLayer.new(); add_child(cl)
-	hud = Label.new(); hud.position = Vector2(16, 12); hud.add_theme_font_size_override("font_size", 20)
+	hud = Label.new(); hud.theme = UITheme.get_theme(); hud.position = Vector2(16, 12); hud.add_theme_font_size_override("font_size", 20)
 	hud.add_theme_color_override("font_outline_color", Color.BLACK); hud.add_theme_constant_override("outline_size", 6)
 	cl.add_child(hud)
-	cross = Label.new(); cross.text = "+"; cross.add_theme_font_size_override("font_size", 28)
+	cross = Label.new(); cross.theme = UITheme.get_theme(); cross.text = "+"; cross.add_theme_font_size_override("font_size", 28)
 	cross.set_anchors_preset(Control.PRESET_CENTER); cross.position -= Vector2(8, 18); cl.add_child(cross)
 
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
