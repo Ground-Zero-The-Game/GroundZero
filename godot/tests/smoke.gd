@@ -55,6 +55,7 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	var st := z.get("state") as StringName
 	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
 	w.emit_signal("fired", p.global_position, p.global_position, {})
+	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
 	var heard := (z.get("state") as StringName) == &"search"
 	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
 
@@ -100,13 +101,14 @@ func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
+	if (a.get("crawling") as bool) or (a.get("_kd") as int) > 0: return      # lying down: tested by the prone hit shape instead
 	var head := Vector3.ZERO                      # aim at the head capsule as it is posed (hunch included), from above
 	for zz: Dictionary in (a.get("zones") as Array):
 		if String(zz["zone"]) == "head": head = ((zz["a"] as Vector3) + (zz["b"] as Vector3)) * 0.5
-	var q := PhysicsRayQueryParameters3D.create(head + Vector3(0, 0.5, 0), head - Vector3(0, 0.2, 0), 2)   # from just above: zombies bunch up
+	var q := PhysicsRayQueryParameters3D.create(head + (-a.global_basis.z) * 2.0, head, 2)   # from the front at head height
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or not (hit.collider as Object).has_method("hit") or String(a.call("zone_at", head, Vector3.DOWN)) != "head":
-		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s)" % [hit.get("collider"), a.call("zone_at", head, Vector3.DOWN)]); return
+	if hit.is_empty() or not (hit.collider as Object).has_method("hit") or String(a.call("zone_at", head, a.global_basis.z)) != "head":
+		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s, head %s, body %s, state %s, crawl %s, kd %s, lod %s)" % [hit.get("collider"), a.call("zone_at", head, a.global_basis.z), head, a.global_position, a.get("state"), a.get("crawling"), a.get("_kd"), a.get("lod")]); return
 	var dmg := (a.get("hp") as float) * 0.9
 	a.call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
