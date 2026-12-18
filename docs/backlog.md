@@ -128,3 +128,8 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 ## Process
 - Treat production as an assembly line: many small threads, each owning one objective. Run as many in parallel as the budget allows.
 - Goal: ship on Steam (Early Access first), aiming for $1M in revenue.
+
+## Player combat feel (top priority for the solo game, Dec 18)
+
+- **C1 Combat feel pass:** first and third person (over-the-shoulder) must feel better than Project Zomboid. Aim, recoil, hit reactions, shove and stagger, stamina, dodge, melee swings with weight, headshots, sound. Benchmarks: the best third-person shooters and melee survival games. Owner: Combat & Health thread (with Weapons and Animations).
+- **C2 Third-person camera:** over-the-shoulder with shoulder swap, aim zoom, no clipping indoors.

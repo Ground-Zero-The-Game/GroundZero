@@ -36,6 +36,7 @@ Each thread works **only in its own folder**. `core/` is shared: keep changes th
 | Animations | `anim/` | Clip library, retargeting onto the Polyart skeleton, blending, movement states for people, zombies and animals |
 | Weapons | `weapons/` | Guns and melee: models (from `assets/quaternius/guns`, plus Claude-built), attachments, holding and firing, the weapon editor |
 | Gear | `gear/` | Worn gear: vests, helmets, packs, pouches, clothing layers on the Polyart bodies |
+| Asset Pipeline | `tools/gen3d/`, `assets/gen/`, `docs/asset-requests.md` | Turns requested objects into game models: style prompt → image (FLUX schnell) → 3D (Hunyuan3D-2 on the Runpod pod) → cleanup (decimate, flat shade, palette, real scale, pivot at base) → `assets/gen/<art key>.glb` |
 | Command & AI | `command/` | NPC and faction AI (`ai.js`), orders and voice commands (`orders.js`), squads, RTS controls, the map view |
 
 When a feature needs another thread's folder, add a small hook in your own code and describe the change you need in your merge summary. Don't rewrite their files.
@@ -65,6 +66,7 @@ When a feature needs another thread's folder, add a small hook in your own code 
   - keep size, pivot (the base, at real-world scale), the attachment points (hand, muzzle, seat, door) and collision as data next to the key, separate from the mesh;
   - animation states are named (idle, walk, aim…) even if the placeholder just slides or bobs.
 - When the real asset arrives, only the look function and the data for that key change.
+- **Need a model?** Add a row to `docs/asset-requests.md` (art key, one object, real size). The Asset Pipeline thread makes it.
 
 ## Rules
 

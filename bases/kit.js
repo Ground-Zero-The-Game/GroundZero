@@ -7,7 +7,7 @@ const BAGC=[0xb09a70,0xa08a62,0xbca67a,0x988258];
 const bhash=(a,k)=>{const s=Math.sin(a*12.9898+k*78.233)*43758.5453;return s-Math.floor(s)};
 function KIT(MAXB,MAXC){const IB=instanced(BOX,MAXB,true),IC=instanced(CYL,MAXC,true);
  const D=new THREE.Object3D(),MF=new THREE.Matrix4(),MP=new THREE.Matrix4();let nb=0,nc=0,GR=false;
- const lift=()=>{if(GR)MP.elements[13]+=groundY(MP.elements[12],MP.elements[14])};
+ const lift=()=>{if(GR)MP.elements[13]+=GY0(MP.elements[12],MP.elements[14])};
  const K={IB,IC,
   begin(){nb=nc=0;GR=false},
   end(){IB.count=nb;IC.count=nc;for(const I of[IB,IC]){I.instanceMatrix.needsUpdate=true;if(I.instanceColor)I.instanceColor.needsUpdate=true}},

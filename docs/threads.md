@@ -109,3 +109,22 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 > 3. Later: morale, suppression, cover, friendly fire.
 >
 > What Weapons already provides: `WEAP.gunFor(e)` and `e.gun`/`e.att` loadouts by archetype, `WEAP.muzzle(e)` for flashes, `WEAP.onKill(t)` drops guns on death. Run `node tools/smoke.js` before every merge to main.
+
+## Asset Pipeline (new thread, Dec 17; folders `tools/gen3d/`, `assets/gen/`)
+
+**Goal:** an automated flow that turns the request list (`docs/asset-requests.md`) into game-ready low-poly models, so the art pass is a data swap (Rule 1 art keys).
+
+**Flow:** request row → style prompt → image (FLUX.1-schnell, Apache 2.0, our fixed style) → 3D shape (Hunyuan3D-2mini turbo, shape only) → cleanup (decimate to a low-poly budget, flat shading, recolour to our palette, real-world scale from the row, pivot at the base, forward = +Z) → `assets/gen/<key>.glb` → status `done`.
+
+**Known working on the pod (Dec 17):** RTX 4090, PyTorch image, CUDA 13.2 nvcc vs torch cu129 (so the texture rasterizer does NOT build; we don't need it). Pins that work: `transformers==4.49.0 diffusers==0.32.2 huggingface-hub==0.30.2 gradio==5.23.3 accelerate==1.4.0`. The Gradio web page loops on 307 behind the Runpod proxy, so use scripts, not the web UI. `/workspace/gen.py` turns every image in `/workspace/in` into a `.glb` (shape only).
+
+**The user runs the pod by hand** (Runpod MCP and REST are blocked from cloud sessions). So everything on the pod must be **one paste-able command** and the results come back as downloads or an upload. Keep instructions short and plain; the user is not a developer.
+
+**Steps:**
+1. Write the style prompt from the art direction (`docs/assets.md`, art direction v3: clean low-poly, POLYGON-like but our own, chunkier Valheim-ish shapes, muted colours; one object, centred, plain light-grey background, 3/4 view, no text). Never use Synty or other studio images as input.
+2. `tools/gen3d/batch.py`: reads a requests file, makes images with FLUX schnell, then models with Hunyuan, skips anything already made. One command on the pod.
+3. `tools/gen3d/cleanup` (headless Blender or Python trimesh here in the cloud session): decimate, flat shade, palette, scale, pivot. Check results with `tools/assetview`.
+4. Do the first 10 rows, show the user an assetview grid, then scale up.
+5. Ask the other threads (through HQ) what objects they need; scan the code for art keys that have no model yet.
+
+**Costs:** pod about $0.90/hour; remind the user to Stop it after every batch.
