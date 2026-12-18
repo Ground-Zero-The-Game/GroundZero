@@ -30,3 +30,4 @@ Same licence rules: private, never published. Extract only the clips a build nee
 | SIMPLE_Farm_Animals_SourceFiles | 6 farm animals | Farms |
 
 No gun (rifle/pistol) or zombie animation pack here yet.
+| POLYGON_Particle_FX_SourceFiles_v2 | 56 low-poly effect meshes (FBX/OBJ) and 27 textures: bullet trail, shell, spark, smoke, fire, debris etc. No ready-made particle systems | Build Godot effects from these meshes and textures |
