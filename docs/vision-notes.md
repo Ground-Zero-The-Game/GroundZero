@@ -64,3 +64,18 @@ The game starts on the East Coast. A train is the way out: it carries great loot
 - **Pestbound** (pestbound.com): another low-poly reference, not reviewed yet.
 - **Our position:** Ebbtide's scale + Project Zomboid's granularity + State of Decay's colony. You **start solo** and grow to an army. The solo game must be the best part: **first- and third-person combat that feels better than Project Zomboid** (Zomboid's combat is weak). Study the best third-person shooters and melee games for feel: aim, recoil, hit reactions, shoves, stamina, dodges.
 - Art direction stays low-poly. Push: simple models, strong sun and shadows, dense grass and ground clutter, readable from the high camera.
+
+## Regions and the early-access roadmap (Dec 18)
+
+- One giant world, split into **regions** (East Coast town first, then city, military base and airport, desert, West Coast with the Marines and the carrier). Regions reuse shared packs, recoloured and re-dressed per region, plus a generator for nature and layout (backlog W9).
+- **Early access ships with one region.** The others are visible on the map but locked; travel unlocks them in play (train east to west, later boat and plane).
+- **Public roadmap tied to support:** each sales milestone funds the next region and its asset packs. Word it as goals, not promises (Steam early-access rules).
+
+## Synty asset plan (Dec 18)
+
+- Buy from **syntystore.com**, not the Unity Asset Store: Synty's own one-time licence is not limited by engine (Godot is fine; some packs ship a Godot version). Unity Asset Store copies fall under Unity's EULA.
+- **MVP buy (region 1 only), about $235-420 depending on sales:** POLYGON Town (houses, suburb), POLYGON City Zombies (zombies + survivors), POLYGON Military (soldiers, guns, vehicles, helicopters). Add POLYGON Apocalypse (barricades, wrecks, ruins) when it is on sale.
+- Watch for a Synty **Humble Bundle** (the last one was about $30 for many packs) before buying anything.
+- The Synty Pass subscription (about $30-40/month) covers development only while active; risky for a multi-year early access. Prefer one-time licences.
+- Quaternius and our AI pipeline fill gaps, recoloured to match.
+- Licence care: never put Synty source files in a public place. The repo stays private; a public web demo must not serve the raw model files (use the packed Godot export, or keep the web link private).
