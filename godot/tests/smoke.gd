@@ -54,6 +54,7 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	if z.get("dead") as bool: return
 	var st := z.get("state") as StringName
 	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
+	(z.get("genes") as Dictionary)["hearing"] = 1.0; (z.get("genes") as Dictionary)["sight"] = 1.0         # genes vary the radius: test with the average
 	w.emit_signal("fired", p.global_position, p.global_position, {})
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
 	var heard := (z.get("state") as StringName) == &"search"
@@ -111,6 +112,23 @@ func _night(m: Node, p: Node3D) -> void:
 	if not lit: fails.append("at night a lit target 18 m away was not seen")
 	if not day: fails.append("by day a target 18 m away was not seen")
 	z.global_position = pos + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
+
+# City Zombies: every outfit in the mix builds a skinned mesh on the Polygon rig, and two of the same outfit share mesh, skin and material.
+func _city_zombies() -> void:
+	var Art = load("res://core/art.gd")
+	var CZ = load("res://enemies/city_zombie.gd")
+	for stem: String in CZ.MIX:
+		var v := Art.visual("chr.zombie.city." + stem) as Node3D
+		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
+		var mis := sk.find_children("*", "MeshInstance3D", false, false)
+		if sk == null or sk.find_bone("Hips") < 0 or mis.size() != 1: fails.append("city zombie %s did not build" % stem)
+		else:
+			var mi := mis[0] as MeshInstance3D
+			var v2 := Art.visual("chr.zombie.city." + stem) as Node3D
+			var mi2 := v2.find_child("City_" + stem, true, false) as MeshInstance3D
+			if mi.mesh != mi2.mesh or mi.skin != mi2.skin or mi.material_override != mi2.material_override: fails.append("city zombie %s does not share its mesh, skin and material" % stem)
+			v2.free()
+		v.free()
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
@@ -526,6 +544,7 @@ func _init() -> void:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
 	await _voices(m, p)
+	_city_zombies()
 	_genes(m)
 	await _night(m, p)
 	await _perf(m)

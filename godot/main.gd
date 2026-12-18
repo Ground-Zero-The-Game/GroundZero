@@ -2,6 +2,7 @@ extends Node3D
 # Ground Zero (Godot): wires the level (world/level.gd), the player and the zombies together; HUD and the Tab RTS view.
 const Player := preload("res://player/player.gd")
 const Zombie := preload("res://enemies/zombie.gd")
+const Art := preload("res://core/art.gd")
 const Squad := preload("res://squad/squad.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
@@ -66,7 +67,7 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 	var made := 0
 	for s in level.spawn_spots(around, count, rmin, rmax):
 		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
-		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
+		z.setup(self, zs, Art.random_zombie_key())
 		zombies.append(z); made += 1
 		z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)
 	return made

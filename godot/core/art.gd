@@ -25,6 +25,8 @@ static func scene(key: String) -> PackedScene:
 # A model to look at only: the Synty prefabs ship with their own physics bodies, which must not
 # collide with the actor that carries them (that was the "flying sideways" bug).
 static func visual(key: String) -> Node3D:
+	if key.begins_with("chr.zombie.city."):                     # City Zombies pack on the Apocalypse zombie rig (enemies/city_zombie.gd)
+		return (load("res://enemies/city_zombie.gd") as GDScript).call("build", load("res://core/art.gd"), key.trim_prefix("chr.zombie.city.")) as Node3D
 	var n := scene(key).instantiate() as Node3D
 	_strip_physics(n)
 	return n
@@ -38,3 +40,9 @@ static func _strip_physics(n: Node) -> void:
 			n.remove_child(c); c.queue_free()
 		else:
 			_strip_physics(c)
+
+# A random zombie look for spawning: the 4 Apocalypse zombies and the 12 City Zombies outfits, equal chance each.
+static func random_zombie_key() -> String:
+	var mix: Array = (load("res://enemies/city_zombie.gd") as GDScript).get("MIX")
+	var i := randi() % (4 + mix.size())
+	return "chr.zombie.%d" % i if i < 4 else "chr.zombie.city." + (mix[i - 4] as String)
