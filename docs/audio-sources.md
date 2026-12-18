@@ -37,3 +37,5 @@ Owned by the Atmosphere thread. Mono OGG conversions (32 kHz). Sound keys and le
 | city hum | generated with ffmpeg (low-passed brown noise) | none: placeholder | no licence issue | `bed_hum.ogg` |
 
 Considered and not used: "Dog barking mono" (OpenGameArt, CC-BY 3.0: needs attribution). Replace the generated gunfire and hum with real recordings when the Sonniss pack arrives.
+
+Weather sounds (godot/atmosphere/audio/): `bed_rain.ogg` (filtered pink noise) and `thunder_1-2.ogg` (filtered brown noise with an envelope and echo) are generated with ffmpeg: placeholders, no licence issue.
