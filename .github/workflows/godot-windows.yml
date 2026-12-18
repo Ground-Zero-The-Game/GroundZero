@@ -40,6 +40,7 @@ jobs:
       - name: Export
         run: |
           cd godot && mkdir -p build
+          echo "${GITHUB_SHA::7}" > version.txt
           godot --headless --export-release "Windows Desktop" build/GroundZero.exe
           ls -la build
       - name: Zip

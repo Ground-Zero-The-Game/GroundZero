@@ -4,6 +4,7 @@ const Art := preload("res://scripts/art.gd")
 const Player := preload("res://scripts/player.gd")
 const Zombie := preload("res://scripts/zombie.gd")
 const Squad := preload("res://scripts/squad.gd")
+const Pause := preload("res://scripts/pause.gd")
 const START := Vector3(0.0, 0.2, 0.0)
 const ZOMBIES := 6
 const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
@@ -19,6 +20,8 @@ var hud: Label
 var cross: Label
 var city: Node
 var _snd: AudioStreamWAV
+var version: String = "dev"
+var pause_menu: Pause
 
 func _ready() -> void:
 	if OS.has_environment("GZ_NOCITY"): _test_level()
@@ -31,6 +34,8 @@ func _ready() -> void:
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500)
 	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
 	_hud()
+	pause_menu = Pause.new(); add_child(pause_menu)
+	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_spawn_all()
@@ -136,8 +141,8 @@ func _process(dt: float) -> void:
 	if player.dead: hud.text = "YOU DIED - press R to restart"
 	else:
 		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
-		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view" % [
-			int(player.hp), ammo, alive, mode]
+		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view  Esc pause/settings  M mute      build %s" % [
+			int(player.hp), ammo, alive, mode, version]
 	cross.visible = not rts and not player.dead
 	if rts:
 		var v := Vector3.ZERO
@@ -181,7 +186,7 @@ func sfx(pos: Vector3) -> void:
 	if _snd == null:
 		_snd = AudioStreamWAV.new(); _snd.format = AudioStreamWAV.FORMAT_8_BITS; _snd.mix_rate = 22050
 		var b := PackedByteArray(); b.resize(2400)
-		for i in 2400: b[i] = int(128 + (randf() - 0.5) * 220 * exp(-float(i) / 500.0)) & 255
+		for i in 2400: b[i] = int(128 + (randf() - 0.5) * 160 * exp(-float(i) / 350.0)) & 255
 		_snd.data = b
-	var p := AudioStreamPlayer3D.new(); p.stream = _snd; p.unit_size = 12.0; p.max_distance = 120.0; p.volume_db = -4.0
+	var p := AudioStreamPlayer3D.new(); p.stream = _snd; p.unit_size = 12.0; p.max_distance = 120.0; p.volume_db = -20.0
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)

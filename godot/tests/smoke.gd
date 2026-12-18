@@ -41,7 +41,14 @@ func _init() -> void:
 	if _flat(p0, p.global_position) > 0.2: fails.append("player drifts with no input: %.2f m" % _flat(p0, p.global_position))
 	if absf(p.global_position.y - p0.y) > 0.5: fails.append("player height unstable")
 	var fwd := -p.global_basis.z
-	_key(KEY_W, true); await _wait(1.5); _key(KEY_W, false)
+	_key(KEY_W, true); await _wait(1.0)
+	var ap := p.get("anim") as AnimationPlayer
+	var clip := ap.current_animation
+	var t1 := ap.current_animation_position
+	await _wait(0.25)
+	if not clip.begins_with("Run"): fails.append("walking plays '%s', not a Run clip" % clip)
+	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
+	await _wait(0.25); _key(KEY_W, false)
 	var moved := p.global_position - p0
 	var dist := _flat(p0, p.global_position)
 	if dist < 2.0 or dist > 9.0: fails.append("W for 1.5 s moved %.2f m (want 2-9)" % dist)

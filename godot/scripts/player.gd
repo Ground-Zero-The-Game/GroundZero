@@ -41,7 +41,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not controllable(): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var mm := e as InputEventMouseMotion
-		var sens := 0.0016 if aiming else 0.0025
+		var sens := (0.0016 if aiming else 0.0025) * ((main.get("pause_menu") as Node).get("mouse_sens") as float)
 		yaw -= mm.relative.x * sens; pitch = clampf(pitch - mm.relative.y * sens, -1.2, 1.2)
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var k := (e as InputEventKey).keycode
