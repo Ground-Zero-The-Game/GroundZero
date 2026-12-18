@@ -49,8 +49,6 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not arrived:
 		var far := ""
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
-		var u1: Node3D = units[1]
-		print("rts dbg: nav ", m.get("level").get("nav").get("ready_to_use"), " path ", u1.get("_path"), " pi ", u1.get("_pi"), " pos ", u1.global_position, " goal ", goal, " vel ", u1.get("velocity"), " stuck ", u1.get("_stuck"), " retries ", u1.get("_retries"))
 		fails.append("rts: move order not reached after 25 s (distances to goal:%s)" % far)
 	if _flat(p_start, goal) > 6.0 and _flat(p_start, pl.global_position) < 3.0: fails.append("rts: the player did not move on the order")
 	# shooting: a zombie 8 m from a unit, in the open, is fired at
@@ -64,5 +62,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	z0.set("hp", 1.0e9); z0.global_position = zspot[0] + Vector3(0, 0.2, 0)
 	await tree.create_timer(5.0).timeout
 	if shots[0] < 1: fails.append("rts: no squad member fired at a zombie 7-10 m away in 5 s")
+	# attack order: the whole selection (squad and player) goes after a zombie and kills it
+	ctl.call("order_hold")
+	for u: Node3D in units:
+		if (u.get("cmd") as Dictionary).get("type", &"") != &"hold": fails.append("rts: hold order not taken by %s" % u.get("unit_name"))
+	z0.set("hp", 3.0)
+	ctl.call("order_attack", z0)
+	t = 0.0
+	while t < 10.0 and not (z0.get("dead") as bool):
+		await tree.create_timer(0.5).timeout; t += 0.5
+	if not (z0.get("dead") as bool): fails.append("rts: attack order did not kill the zombie in 10 s")
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails

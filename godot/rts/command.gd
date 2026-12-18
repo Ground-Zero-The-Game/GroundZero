@@ -4,10 +4,23 @@ extends RefCounted
 #   { type: StringName, pos: Vector3, tgt: Node3D (or null), queued: bool }
 const MOVE := &"move"            # walk to pos (formation spot), nothing else
 const STOP := &"stop"            # drop the current order, stand and shoot what is in range
-# Planned (O1-O4 in docs/backlog.md): &"attack", &"attack_move", &"hold", &"clear_building", &"loot", &"barricade".
+const HOLD := &"hold"            # stand where you are and shoot what comes into range
+const ATTACK := &"attack"        # tgt: walk until in range and in sight, then shoot it until it is dead
+const ATTACK_MOVE := &"attack_move"   # walk to pos, stopping to shoot whatever is in sight on the way
+# Planned (O1-O4 in docs/backlog.md): &"clear_building", &"loot", &"barricade".
+const ATTACK_RANGE := 22.0       # an attack order walks until the target is this close and visible
 
 static func move(pos: Vector3, queued: bool = false) -> Dictionary:
 	return {"type": MOVE, "pos": pos, "tgt": null, "queued": queued}
+
+static func hold() -> Dictionary:
+	return {"type": HOLD, "pos": Vector3.ZERO, "tgt": null, "queued": false}
+
+static func attack(target: Node3D, queued: bool = false) -> Dictionary:
+	return {"type": ATTACK, "pos": target.global_position, "tgt": target, "queued": queued}
+
+static func attack_move(pos: Vector3, queued: bool = false) -> Dictionary:
+	return {"type": ATTACK_MOVE, "pos": pos, "tgt": null, "queued": queued}
 
 static func stop() -> Dictionary:
 	return {"type": STOP, "pos": Vector3.ZERO, "tgt": null, "queued": false}

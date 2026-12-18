@@ -18,6 +18,11 @@ var dead: bool : get = _get_dead
 var weapon: Node : get = _get_weapon
 var _walk := Walker.new()
 var _ring: MeshInstance3D
+var _forced: Node3D
+var _tgt: Node3D
+var _atk_t: float = 0.0
+var _think: float = 0.0
+var _cd: float = 0.0
 
 func setup(m: Node, p: Node3D) -> void:
 	main = m; player = p; p.add_child(self)
@@ -38,24 +43,72 @@ func order(c: Dictionary) -> void:
 	queue.clear(); _begin(c)
 
 func _begin(c: Dictionary) -> void:
-	cmd = c
+	cmd = c; _forced = null; _atk_t = 0.0
 	match c.type:
-		Cmd.MOVE: _walk.plan(main.get("level").get("nav"), player.global_position, c.pos)
+		Cmd.MOVE, Cmd.ATTACK_MOVE: _walk.plan(main.get("level").get("nav"), player.global_position, c.pos)
+		Cmd.HOLD: _walk.stop(); player.set("rts_dir", Vector3.ZERO)
+		Cmd.ATTACK: _forced = c.tgt as Node3D
 		_: cmd = {}; _walk.stop(); player.set("rts_dir", Vector3.ZERO)
 
 func busy() -> bool: return not cmd.is_empty()
 
 # Back to direct control (Tab): orders end and the player stands.
 func release() -> void:
-	cmd = {}; queue.clear(); _walk.stop(); player.set("rts_dir", Vector3.ZERO)
+	cmd = {}; queue.clear(); _walk.stop(); _forced = null; player.set("rts_dir", Vector3.ZERO)
 
-func _physics_process(dt: float) -> void:
-	if dead or not (main.get("rts") as bool) or cmd.is_empty() or cmd.type != Cmd.MOVE:
-		if not cmd.is_empty() and not (main.get("rts") as bool): release()
-		return
+func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
+
+func _next() -> void:
+	cmd = {}; _forced = null; player.set("rts_dir", Vector3.ZERO)
+	if not queue.is_empty(): _begin(queue.pop_front())
+
+func _walk_on(dt: float) -> bool:
 	if _walk.tick(main.get("level").get("nav"), player.global_position, dt):
 		var d := _walk.dest - player.global_position; d.y = 0.0
-		player.set("rts_dir", d.normalized())
-	else:
-		cmd = {}; player.set("rts_dir", Vector3.ZERO)
-		if not queue.is_empty(): _begin(queue.pop_front())
+		player.set("rts_dir", d.normalized()); return true
+	return false
+
+func _physics_process(dt: float) -> void:
+	var in_rts := main.get("rts") as bool
+	if not in_rts:
+		if not cmd.is_empty(): release()
+		return
+	if dead: return
+	_think -= dt; _cd -= dt
+	if _think <= 0.0:                                     # the same targeting as a squad member: nearest in range, in sight
+		_think = 0.25
+		_tgt = _forced if _alive(_forced) else main.call("nearest_zombie", player.global_position, 45.0) as Node3D
+		if _tgt != null:
+			var q := PhysicsRayQueryParameters3D.create(player.global_position + Vector3(0, 1.4, 0), _tgt.global_position + Vector3(0, 1.2, 0), 1)
+			if not player.get_world_3d().direct_space_state.intersect_ray(q).is_empty(): _tgt = null
+	var walking := false
+	if not cmd.is_empty():
+		match cmd.type:
+			Cmd.MOVE:
+				walking = _walk_on(dt)
+				if not walking: _next()
+			Cmd.ATTACK_MOVE:
+				if not _alive(_tgt):
+					walking = _walk_on(dt)
+					if not walking: _next()
+			Cmd.ATTACK:
+				var t := cmd.tgt as Node3D
+				if not _alive(t): _next()
+				elif _tgt == t and player.global_position.distance_to(t.global_position) <= Cmd.ATTACK_RANGE: pass
+				else:
+					_atk_t -= dt
+					if _atk_t <= 0.0: _atk_t = 1.0; _walk.plan(main.get("level").get("nav"), player.global_position, t.global_position)
+					walking = _walk_on(dt)
+			Cmd.HOLD: pass
+	if not walking: player.set("rts_dir", Vector3.ZERO)
+	if not hold_fire and _alive(_tgt):                    # auto-fire; the player turns to face a target while standing
+		var w := player.get("weapon") as Node
+		var aim: Vector3 = (_tgt.global_position + Vector3(0, 0.4 if _tgt.get("crawling") else 1.2, 0) - (w.get("muzzle") as Node3D).global_position)
+		if not walking and aim.length() > 0.5:
+			player.set("yaw", lerp_angle(player.get("yaw") as float, atan2(-aim.x, -aim.z), clampf(dt * 14.0, 0.0, 1.0)))
+		if _cd <= 0.0:
+			_cd = 0.12
+			aim = aim.normalized() + Vector3(randf_range(-0.02, 0.02), randf_range(-0.02, 0.02), randf_range(-0.02, 0.02))
+			w.set("floor_y", player.global_position.y)
+			var ex: Array[RID] = [player.get_rid()]
+			w.call("try_fire", (w.get("muzzle") as Node3D).global_position, aim.normalized(), ex, 3)
