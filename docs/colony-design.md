@@ -1,6 +1,6 @@
 # Colony & Emergent NPC Design (Dec 18)
 
-Owner: **Colony thread** (`GZ · Colony`). Status: design agreed by Justin on a voice call; nothing built yet. This doc is the contract for every thread that touches NPCs, factions, bases or loot.
+Owner: **Colony thread** (`GZ · Colony`). Status: design agreed by Justin on a voice calls (Dec 18, two sessions); nothing built yet. See **Decisions**. This doc is the contract for every thread that touches NPCs, factions, bases or loot.
 
 ## The vision in one paragraph
 
@@ -139,12 +139,75 @@ Each phase is small, testable, and ships on its own.
 7. **C7 Mind LOD.** Abstract far-away simulation and hydration.
 8. **C8 Authored seeds.** Optional situations for specific NPCs.
 
-## Open questions for Justin
+## Decisions (Justin, voice call, Dec 18)
 
-- How hostile should the default world be? (Disaster research says mostly cooperative; games usually feel better with more danger. A difficulty slider that shifts the helper/predator mix is cheap.)
-- Permadeath for NPCs, and do their memories and grudges persist across your death/respawn?
-- Should NPCs ever have spoken dialogue (barks only, full conversations, or LLM-driven later)?
-- How much of the sim should keep running while you are off-map?
+These replace the open questions. Everything here is Justin's call unless marked.
+
+1. **Difficulty: properly hard.** The default world is reasonably hostile: Project Zomboid, Kenshi and Escape from Tarkov levels of challenge. Hard but doable ("still doable"). The challenge is part of the enjoyment and the reward; the loot system ties into it (surviving and finding good loot is the payoff). A difficulty setting can still exist, but the *default* is hard.
+2. **NPC death is permanent.**
+3. **A new character is a fresh face.** If you die, by default the whole world restarts. Grudges don't carry to a "new you" because the world resets.
+4. **Body-swap (core feature).** You can take over any character in your faction ("plug in"). Your main character carries your name. When the main dies you may **continue as another member of your faction** (the world keeps running, and anyone who hated your faction still does) **or restart the game**.
+5. **Every NPC talks.** Fully voiced, dynamic, generative dialogue for every NPC, not just important ones. NPCs talk to each other as well as to the player.
+6. **The world runs everywhere, cheaply** (tiered simulation below).
+7. **Zombies learn and evolve** (below).
+8. **Engine: Godot 4.** Justin chose it on the call ("we're gonna run it in Godot"). Still pending: HQ's one-street Godot test (`GZ · HQ · Main` asked, no answer recorded yet).
+
+## Dialogue and voice (generative)
+
+- Every NPC has its **own voice**, fully dynamic and generative, driven by the scenario. Nothing is pre-written lines.
+- Each NPC's AI brain can say whatever it needs to reach its goals (ask for food, bargain, lie, warn, recruit, threaten, comfort). We give it **guardrails** (setting, knowledge limits, personality, what it may know and want), then let it speak.
+- **AI-to-AI conversation is first class.** NPCs greet, trade, argue and gossip with each other in the zombie apocalypse while chasing survival goals. Then the player walks into the middle of it.
+- Conversations feed the same systems as everything else: they change trust, memory and reputation and can start trades, alliances or fights. Speech is an *action* in the utility AI, not decoration.
+- **Cost caveat (from the voice assistant, needs real planning):** a live language-model brain plus voice for every NPC costs money and compute. Plan: only NPCs near the player run live voice and language; others use cheaper tiers (below). Needs a budget, latency and fallback plan (cached or template barks when offline or out of budget) before we promise "every NPC talks" at scale.
+- Pitch from Justin: "every NPC in this game is sentient and thrown into a zombie post-apocalypse... they program human needs into these NPCs and give them free will." This is the game's hook and the marketing video. Keep it honest and demonstrable.
+
+## How survivors decide to trust each other
+
+- **Reciprocity (tit-for-tat):** start cautious, give a little, and trust grows each time the other pays it back. Betrayal cuts trust sharply and is remembered.
+- **Fast first impressions:** is the stranger armed, sharing food, or similar to me (same group, look, behaviour)? Weight by the observer's traits (high Agreeableness trusts faster, high Neuroticism slower).
+- Feeds `rel[otherId].trust`, scaled up to group-to-group trust for factions. Gossip spreads reputation, so trust can move without direct contact.
+
+## Tiered simulation (the world is "math" when you're away)
+
+Justin's idea: NPCs far from the camera still exist and live, as numbers. They aren't spawned or rendered. They make simple yes/no economic decisions (trade X for Y? raid? move?). When you come near, they become physically present and continue from where the maths left them. This is how Bannerlord handles armies and caravans. We add a middle tier:
+
+| Tier | Where | Body | Mind | Voice |
+|---|---|---|---|---|
+| **Math** | Far away, off-screen | None | Statistical/abstract: needs tick, binary economic and travel decisions, group-level events resolved by formula | None |
+| **Simple** | Mid distance | Cheap representation, simple movement | Slower think rate, no live language model | Template barks at most |
+| **Full** | Around the player / in view | Full body and animation | Full utility AI plus language brain | Full generative voice |
+
+- **Hydration:** switching Math → Simple → Full must restore position, task, needs, mood, relationships and what they were doing. Dehydration writes it back. This is the hard part; design the state so it is *the same record* at every tier.
+- The whole world keeps running everywhere. That answers "how much runs off-map": all of it, at low cost.
+- Everything stays deterministic enough to debug (seeded randomness per NPC).
+
+## Evolving zombies (artificial natural selection)
+
+- Zombies are **a shell of a human with one desire: brains** (eat people). Deliberately dumb, simple ones-and-zeros brains. But **they learn.** Every NPC, zombies included, can learn and self-correct.
+- **Genes per zombie:** speed (walk → sprint), size, strength, when it hunts (day vs night), sensing range, and group behaviour (band together).
+- **Selection:** zombies that feed the most pass their traits on. The horde adapts to how players play. Examples Justin wants: they start walking and later sprint; one that ate ten people becomes huge; they learn that **attacking at night works better** (easier to break in), so they start banding up.
+- The longer the game runs, the smarter and more adapted they become. This is a difficulty ramp that comes from the simulation, not a timer.
+- Design cautions: keep it **readable** (player can tell why zombies changed), **bounded** (caps on speed and size so it stays fair and fun), and cheap (genes are a few numbers; evolve per group or per generation, not per frame). Tie "feeding" into the same needs system.
+- Fits the Math tier: unseen zombie populations evolve by formula.
+
+## Resolved and still open
+
+Resolved: all four earlier questions (see Decisions).
+
+Still open:
+- Voice and language-model provider, cost per NPC-hour and offline fallback.
+- Where the player's "main character with your name" and faction membership live in the data (a faction roster with a controlled-by-player flag).
+- Whether the world restart keeps any meta-progression (unlocks, cosmetics) between restarts.
+- Permadeath edge cases: injuries, revival, and whether killing a leader always splits the faction.
+- How zombie evolution is exposed to the player (codex, rumours, visible changes).
+
+## Build order additions
+
+Add to the phases above:
+- **C9 Body-swap:** control any faction member; continue-or-restart on main character death.
+- **C10 Tiered sim:** Math/Simple/Full with hydration (supersedes the short "Mind LOD" in C7).
+- **C11 Zombie evolution:** genes, selection, night-hunting and banding.
+- **C12 Generative dialogue:** guardrailed language brain and voice, nearest NPCs first, AI-to-AI talk, budget and fallback.
 
 ## Sources to read (for whoever builds it)
 
