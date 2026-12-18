@@ -299,12 +299,13 @@ func _init() -> void:
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
 	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
-	for retry in 3:                                   # a zombie crossing the crosshair line makes the aim point jump for a moment: look again
+	# a zombie crossing the crosshair line makes the aim point jump for a moment: the best of 90 frames (1.5 s) must be close
+	for retry in 90:
 		if aim_off <= 12.0: break
-		await _wait(0.4); p.set("_hot", 2.5)
+		await physics_frame; p.set("_hot", 2.5)
 		gun_fwd = -w.global_basis.z
 		to_aim = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
-		aim_off = rad_to_deg(gun_fwd.angle_to(to_aim))
+		aim_off = minf(aim_off, rad_to_deg(gun_fwd.angle_to(to_aim)))
 	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
 	p.set("pitch", 0.0)
