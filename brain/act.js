@@ -47,6 +47,10 @@ BRAIN.ACT=(()=>{
   flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true}},dur:0},
   treat:{pre:(w,a,g)=>{const o=find(w.ents,g.target||a.id);if(!o||!o.alive)return'no_target';if(!has(a,'bandage'))return'no_item';return W().dist(a,o)<=D().reach?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target||a.id);take(a,'bandage');o.hp=Math.min(1,o.hp+D().items.bandage.heal)}},
+  wear:{pre:(w,a,g)=>{const d=D().items[g.kind];if(!d||!d.warmth)return'not_clothing';if(!has(a,g.kind))return'no_item';return a.worn.includes(g.kind)?'already_worn':null},done:(w,a,g)=>{take(a,g.kind);a.worn.push(g.kind)}},
+  take_off:{pre:(w,a,g)=>a.worn.includes(g.kind)?null:'not_worn',done:(w,a,g)=>{a.worn.splice(a.worn.indexOf(g.kind),1);give(a,g.kind)}},
+  light_fire:{pre:(w,a,g)=>{if(!has(a,'wood'))return'no_fuel';if(w.rain&&!W().sheltered(w,a))return'too_wet';return W().fireNear(w,a)?'fire_here':null},
+   done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id)}},
   // registered but not built yet (honest failures show in metrics)
   open_door:{pre:()=>'not_built'},build:{pre:()=>'not_built'},repair:{pre:()=>'not_built'},claim_base:{pre:()=>'not_built'},join_group:{pre:()=>'not_built'}
  };
