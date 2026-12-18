@@ -3,6 +3,7 @@
 Ground Zero (formerly Holdout) is a voxel zombie survival game. It starts as one survivor, as deep as Project Zomboid, and grows into a faction war: Kenshi-style colonies, a Bannerlord-style trade economy, and Men of War-style RTS command of huge armies.
 - `docs/vision-notes.md` holds the design vision. Read it before you add a feature.
 - `ROADMAP.md` lists the phases.
+- `docs/colony-design.md` is the design for NPC minds, needs and emergent factions (Dec 18). The game starts on a clean slate with no pre-made factions; NPCs have needs, personalities and free will, and form factions on their own. Read it before touching NPCs, factions or colonists. Engine direction: Godot 4 (pending HQ's one-street test), so keep NPC logic data-driven.
 
 This is a **browser prototype**: Three.js r128, plain JavaScript and no build step. It will move to a real engine later, so favour clear systems and data over engine tricks.
 

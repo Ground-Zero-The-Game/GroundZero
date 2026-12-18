@@ -26,6 +26,8 @@ Sessions are named `GZ · <group> · <thread>` so they sort together. One sessio
 | Systems | Core: camera, input, sim, settings | `core/` | running |
 | Systems | Quality of Life: menus, loading screen, UI polish | `core/` (UI files) | running |
 | Command | Command & AI: NPC brains, factions, RTS orders | `command/` | later |
+| Brain | **Simulator** (was Brain; Justin Dec 18): the whole game as a headless 2D simulation, minds for NPCs and zombies, shared action API, genes, headless simulation lab. See `docs/colony-design.md` | `brain/` (new) | running (Dec 18): action API, survival needs, map and loot, batch lab, viewer built; see `docs/brain-foundation.md` |
+| Colony | **Colony**: NPC needs, personality, free will, emergent factions. Design: `docs/colony-design.md` | design in `docs/`, code via `command/` and `economy/colony.js` | design done, build next |
 | Story | Quests: set pieces, the train | `quests/` | later |
 
 ## Animations (new thread, folder `anim/`)
@@ -128,3 +130,7 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 5. Ask the other threads (through HQ) what objects they need; scan the code for art keys that have no model yet.
 
 **Costs:** pod about $0.90/hour; remind the user to Stop it after every batch.
+
+## How ideas reach threads (Dec 18)
+
+The user gives every new idea to **HQ (Main)**. HQ writes it into `docs/backlog.md` (or the thread's design doc) under the owning thread, with the owner named, and pushes to `main`. Each thread reads its backlog section when it starts its next task. HQ messages a thread directly only when the idea changes work it is doing right now.

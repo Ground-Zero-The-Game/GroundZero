@@ -1,0 +1,29 @@
+<!DOCTYPE html><meta charset=utf-8><title>Simulator viewer</title>
+<style>body{margin:0;background:#111;color:#ddd;font:13px sans-serif;display:flex;height:100vh}#side{width:300px;padding:8px;overflow:auto;box-sizing:border-box}canvas{flex:1;min-width:0}#ev div{border-bottom:1px solid #222;padding:1px 0}button,input{margin:2px}</style>
+<div id=side><b>Simulator viewer</b><br>
+Open a replay file made by <code>node brain/lab.js --replay brain/out/r.json</code> or <code>node brain/batch.js</code>.<br>
+<input type=file id=f accept=.json><br>
+<button id=pl>Play/Pause</button> speed <input id=sp type=range min=1 max=60 value=10 style="width:90px"><br>
+<input id=sc type=range min=0 max=0 value=0 style="width:280px"><div id=info></div>
+<div>Green=helper, yellow=opportunist, red=predator, grey X=dead. Ring=in a group. Blue=rain.</div><div id=ev></div></div>
+<canvas id=c></canvas>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');let map,rep,fi=0,play=true,view={s:1,x:0,z:0};
+fetch('data/map.json').then(r=>r.json()).then(m=>{map=m;draw()}).catch(()=>{});
+document.getElementById('f').onchange=e=>{const r=new FileReader();r.onload=()=>{rep=JSON.parse(r.result);fi=0;sc.max=rep.frames.length-1;draw()};r.readAsText(e.target.files[0])};
+document.getElementById('pl').onclick=()=>play=!play;const sc=document.getElementById('sc');sc.oninput=()=>{fi=+sc.value;draw()};
+function fit(){cv.width=cv.clientWidth;cv.height=cv.clientHeight;const H=map?map.half:230;view.s=Math.min(cv.width,cv.height)/(2*H);view.x=cv.width/2;view.z=cv.height/2}
+const X=x=>view.x+x*view.s,Z=z=>view.z+z*view.s,col={h:'#5c5',o:'#ee4',p:'#e44'};
+function draw(){fit();cx.fillStyle='#1b2a1b';cx.fillRect(0,0,cv.width,cv.height);if(!map)return;
+ cx.fillStyle='#234a6b';cx.beginPath();cx.ellipse(X(map.lake.x),Z(map.lake.z),map.lake.rx*view.s,map.lake.rz*view.s,0,0,7);cx.fill();
+ for(const r of map.roads){cx.strokeStyle='#555';cx.lineWidth=Math.max(1,r.w*view.s);cx.beginPath();r.pts.forEach((p,i)=>i?cx.lineTo(X(p[0]),Z(p[1])):cx.moveTo(X(p[0]),Z(p[1])));cx.stroke()}
+ const bc={house:'#8a7a6a',grocery:'#4a8',pharmacy:'#a4a',gunshop:'#c55',hardware:'#ca4'};
+ for(const b of map.bldgs){cx.fillStyle=bc[b.kind]||'#888';cx.fillRect(X(b.x-b.w/2),Z(b.z-b.d/2),b.w*view.s,b.d*view.s)}
+ if(!rep)return;const f=rep.frames[fi];if(!f)return;
+ if(f.rain){cx.fillStyle='rgba(60,100,200,.12)';cx.fillRect(0,0,cv.width,cv.height)}
+ for(const p of f.p){const[id,x,z,hp,a,g]=p;if(hp<0){cx.strokeStyle='#888';cx.beginPath();cx.moveTo(X(x)-3,Z(z)-3);cx.lineTo(X(x)+3,Z(z)+3);cx.moveTo(X(x)+3,Z(z)-3);cx.lineTo(X(x)-3,Z(z)+3);cx.stroke();continue}
+  cx.fillStyle=col[a]||'#fff';cx.globalAlpha=.4+.6*hp/100;cx.beginPath();cx.arc(X(x),Z(z),3,0,7);cx.fill();cx.globalAlpha=1;if(g){cx.strokeStyle='#fff';cx.beginPath();cx.arc(X(x),Z(z),5,0,7);cx.stroke()}}
+ const alive=f.p.filter(p=>p[3]>=0).length;document.getElementById('info').textContent=`day ${(f.t/86400).toFixed(2)}  alive ${alive}/${f.p.length}  seed ${rep.seed}`;
+ const ev=rep.events.filter(e=>e.t<=f.t&&e.t>f.t-1800&&e.type!=='search').slice(-18).reverse();document.getElementById('ev').innerHTML=ev.map(e=>e.type==='say'?`<div style="color:#9cf">#${e.a} (${e.mood}): “${e.text}”</div>`:`<div>${(e.t/3600).toFixed(1)}h ${e.type} #${e.a||''}${e.b?' → #'+e.b:''} ${e.cause||e.kind||e.place||''}</div>`).join('')}
+let last=0;function loop(ts){if(play&&rep&&ts-last>1000/ +document.getElementById('sp').value){last=ts;if(fi<rep.frames.length-1){fi++;sc.value=fi}draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);onresize=draw;
+</script>
