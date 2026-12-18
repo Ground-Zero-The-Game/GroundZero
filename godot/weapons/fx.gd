@@ -7,8 +7,21 @@ const MAX_BITS := 320
 const MAX_HOLES := 60
 const FADE_STEPS := 6
 const VOICES := 32               # a shot is 4 layers and tails overlap in full auto
-const TRACER_SPEED := 240.0
-const TRACER_LEN := 5.0
+const TRACER_SPEED := 420.0      # m/s; fast enough to read as a bullet, slow enough to follow
+const POOL := 24                 # streak nodes made once and reused
+const QUALITY_SCALE := [0.45, 0.8, 1.0]   # Low / Medium / High: how many bits and how much glitter
+const STREAK_SHADER := """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+uniform float bright = 1.0;
+uniform vec3 core : source_color = vec3(1.0, 0.96, 0.82);
+uniform vec3 rim : source_color = vec3(1.0, 0.45, 0.12);
+void fragment() {
+	float across = pow(clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0), 1.4);   // thin hot centre, soft edges
+	float along = pow(clamp(1.0 - UV.y, 0.0, 1.0), 2.2) * smoothstep(0.0, 0.03, UV.y);   // bright head, long fading tail
+	ALBEDO = mix(rim, core, pow(1.0 - UV.y, 2.5)) * across * along * bright * 6.0;
+	ALPHA = 1.0;
+}
+"""
 
 class Bit:
 	var node: MeshInstance3D
@@ -30,6 +43,15 @@ var _mesh := {}
 var _mat := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
+var _streak_mesh: ArrayMesh
+var _streak_mat: ShaderMaterial
+var _streak_dim: ShaderMaterial
+var _streaks: Array = []                  # flying streaks: [node, dir, from, dist, travelled, length]
+var _free_streaks: Array[MeshInstance3D] = []
+var _lights: Array = []                   # pooled impact lights: [OmniLight3D, energy]
+var _scale: float = 1.0
+var _scale_t: float = 0.0
+var _q: int = 1
 var _holes: Array[MeshInstance3D] = []
 var _fades := {}
 var _solids := {}
@@ -52,6 +74,8 @@ func _ready() -> void:
 	_mat["flash_core"] = _flat(Color(1.0, 0.95, 0.8), true)
 	_mat["hole"] = _flat(Color(0.07, 0.065, 0.06), false)
 	_tink = _make_tink()
+	_build_streaks()
+	(_mat["brass"] as StandardMaterial3D).metallic = 0.7; (_mat["brass"] as StandardMaterial3D).roughness = 0.35   # brass catches the light
 	for i in VOICES:
 		var p := AudioStreamPlayer.new(); add_child(p); _players.append(p)
 
@@ -90,7 +114,7 @@ func _make_tink() -> AudioStreamWAV:
 	return w
 
 func _bit(mesh_key: String, mat_key: String, pos: Vector3, vel: Vector3, life: float, scale: float) -> Bit:
-	if _bits.size() >= MAX_BITS:
+	if _bits.size() >= int(MAX_BITS * _scale):
 		var old: Bit = _bits.pop_front(); old.node.queue_free()
 	var b := Bit.new()
 	b.node = MeshInstance3D.new(); b.node.mesh = _mesh[mesh_key]
@@ -103,6 +127,10 @@ func _bit(mesh_key: String, mat_key: String, pos: Vector3, vel: Vector3, life: f
 	return b
 
 func _process(dt: float) -> void:
+	_move_streaks(dt)
+	for l: Array in _lights:
+		if (l[1] as float) > 0.0:
+			l[1] = maxf(0.0, (l[1] as float) - dt * 60.0); (l[0] as OmniLight3D).light_energy = l[1]
 	var i := 0
 	while i < _bits.size():
 		var b := _bits[i]
@@ -157,21 +185,82 @@ func barrel_smoke(muzzle: Node3D) -> void:
 	var b := _bit("SM_Particle_Smoke_01", "", muzzle.global_position, Vector3(0, randf_range(0.35, 0.6), 0) + _rand_dir(0.12), randf_range(1.0, 1.6), 0.12)
 	b.grow = 1.6; b.drag = 0.6; b.fade = _smoke_mats(Color(0.85, 0.85, 0.85), 0.28); b.spin = _rand_dir(1.0)
 
-func tracer(from: Vector3, to: Vector3) -> void:
+# --- bullets in flight ----------------------------------------------------------------------
+# Two crossed strips with a shader: a hot white head and a tail that fades to orange. Added light, so it
+# glows without being a solid stick. About one round in four is a tracer (bright, long); the rest leave
+# only a faint short streak so you can still follow the shot.
+func _build_streaks() -> void:
+	var v := PackedVector3Array(); var uv := PackedVector2Array(); var idx := PackedInt32Array()
+	for plane in 2:
+		var o := plane * 4
+		var w := Vector3(0.5, 0, 0) if plane == 0 else Vector3(0, 0.5, 0)
+		v.append_array([-w, w, -w + Vector3(0, 0, 1), w + Vector3(0, 0, 1)])
+		uv.append_array([Vector2(0, 0), Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)])
+		idx.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
+	_streak_mesh = ArrayMesh.new()
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = idx
+	_streak_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	_streak_mesh.custom_aabb = AABB(Vector3(-1, -1, -0.1), Vector3(2, 2, 1.2))
+	var sh := Shader.new(); sh.code = STREAK_SHADER
+	_streak_mat = ShaderMaterial.new(); _streak_mat.shader = sh
+	_streak_dim = ShaderMaterial.new(); _streak_dim.shader = sh; _streak_dim.set_shader_parameter("bright", 0.3)
+	for i in POOL:
+		var mi := MeshInstance3D.new(); mi.mesh = _streak_mesh; mi.visible = false
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi); _free_streaks.append(mi)
+	for i in 3:
+		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.8, 0.5); l.omni_range = 4.0; l.light_energy = 0.0; l.shadow_enabled = false
+		add_child(l); _lights.append([l, 0.0])
+
+# `chance` = the share of rounds that are tracers.
+func tracer(from: Vector3, to: Vector3, chance: float = 0.25) -> void:
 	var d := to - from; var dist := d.length()
-	if dist < 1.5: return
-	var mi := MeshInstance3D.new(); mi.mesh = _mesh["FX_Bullet_Trail_01"]; mi.material_override = _mat["tracer"]
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var seg := minf(TRACER_LEN, dist * 0.6)
-	mi.scale = Vector3(1.4, 1.4, seg / 16.5)          # the mesh is 16.5 m long along +Z (it trails behind)
+	if dist < 2.0 or _free_streaks.is_empty(): return
+	var lit := randf() < chance
+	if not lit and _quality() == 0: return          # Low: tracers only
+	var mi: MeshInstance3D = _free_streaks.pop_back()
+	var width := randf_range(0.12, 0.2) if lit else 0.07
+	var length := randf_range(3.0, 6.5) if lit else randf_range(1.2, 2.4)
+	mi.material_override = _streak_mat if lit else _streak_dim
+	mi.visible = true
 	var dir := d / dist
-	var start := from + dir * seg
-	mi.global_position = start
-	if absf(dir.y) < 0.99: mi.look_at(start + dir, Vector3.UP)
-	var tw := create_tween()
-	tw.tween_property(mi, "global_position", to, maxf(0.03, (dist - seg) / TRACER_SPEED))
-	tw.tween_callback(mi.queue_free)
+	mi.global_position = from
+	mi.look_at(from + dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT)
+	mi.scale = Vector3(width, width, 0.01)
+	_streaks.append([mi, dir, from, dist, 0.0, length, width])
+
+func _move_streaks(dt: float) -> void:
+	var i := 0
+	while i < _streaks.size():
+		var s: Array = _streaks[i]
+		var mi: MeshInstance3D = s[0]
+		s[4] += TRACER_SPEED * dt
+		var dist := s[3] as float; var trav := s[4] as float; var length := s[5] as float
+		if trav >= dist + length:
+			mi.visible = false; _free_streaks.append(mi); _streaks.remove_at(i); continue
+		var head := minf(trav, dist)
+		var tail := maxf(trav - length, 0.0)
+		mi.global_position = (s[2] as Vector3) + (s[1] as Vector3) * head
+		mi.scale = Vector3(s[6], s[6], maxf(head - tail, 0.01))
+		i += 1
+
+func _quality() -> int:
+	_scale_t -= get_process_delta_time()
+	if _scale_t <= 0.0:
+		_scale_t = 1.0
+		var pm: Variant = get_tree().current_scene.get("pause_menu") if get_tree().current_scene != null else null
+		var q := clampi((pm.get("quality") as int) if pm != null else 1, 0, 2)
+		_scale = QUALITY_SCALE[q]; _q = q
+	return _q
+
+# A hot spark of light where a round lands (pooled lights, a frame or two).
+func _impact_light(pos: Vector3, normal: Vector3, energy: float) -> void:
+	if _quality() == 0: return
+	var best: Array = _lights[0]
+	for l: Array in _lights:
+		if (l[1] as float) < (best[1] as float): best = l
+	var light: OmniLight3D = best[0]
+	light.global_position = pos + normal * 0.25; best[1] = energy; light.light_energy = energy
 
 # A spent casing: thrown out of the port, bounces and rolls on whatever is under it, tinks, then lies there.
 func shell(eject: Transform3D, floor_y: float, scale: float = 0.75, color: Color = Color(0.75, 0.6, 0.25)) -> void:
@@ -199,11 +288,16 @@ func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
 	var kind := Surfaces.kind(collider)
 	var r: Dictionary = Surfaces.RECIPES[kind]
 	last_impact = kind
-	for k in (r["sparks"] as int):
+	_quality()
+	if r["sparks"] as int > 0 or r.has("glint") or kind == "concrete":
+		var fl := _bit("FX_Sphere_Spikes_01", "flash_core", pos + normal * 0.03, Vector3.ZERO, 0.05, 0.03 * randf_range(0.8, 1.4))
+		if absf(normal.y) < 0.99: fl.node.look_at(pos + normal, Vector3.UP)
+		_impact_light(pos, normal, 2.5 if r.has("glint") else 1.4)
+	for k in maxi(1 if (r["sparks"] as int) > 0 else 0, int(round((r["sparks"] as int) * _scale * 1.3))):
 		var s := _bit("FX_Spark_01", "spark", pos, normal * randf_range(3.0, 8.0) + _rand_dir(3.5), randf_range(0.12, 0.3), randf_range(0.1, 0.2))
 		s.gravity = 9.0; _aim(s)
 	var chips: Array = r["chips"]
-	for k in (chips[1] as int):
+	for k in int(round((chips[1] as int) * _scale)):
 		var c := _bit(chips[0], "", pos, normal * randf_range(1.0, 3.2) + _rand_dir(1.7), randf_range(0.6, 1.0), (chips[2] as float) * randf_range(0.6, 1.3))
 		c.node.material_override = _solid(chips[3]); c.gravity = 12.0; c.spin = _rand_dir(12.0)
 	var dust: Array = r["dust"]

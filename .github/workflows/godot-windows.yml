@@ -38,6 +38,11 @@ jobs:
           timeout 600 godot --headless --fixed-fps 60 -s res://tests/smoke.gd 2>&1 | tee smoke.log | grep -E "SMOKE|SCRIPT ERROR|Parse Error" || true
           grep -q "SMOKE OK" smoke.log
           ! grep -qE "SCRIPT ERROR|Parse Error" smoke.log
+      - name: Packed build check (zombies must have a visible mesh in the exported pack)
+        run: |
+          cd godot && mkdir -p /tmp/pk && godot --headless --export-pack "Windows Desktop" /tmp/pk/game.pck
+          cd /tmp/pk && GZ_NOCITY=1 timeout 300 godot --headless --main-pack game.pck -s res://tests/packed_check.gd 2>&1 | tee packed.log | grep -E "PACKED|SCRIPT ERROR" || true
+          grep -q "PACKED OK" packed.log
       - name: Export
         run: |
           cd godot && mkdir -p build

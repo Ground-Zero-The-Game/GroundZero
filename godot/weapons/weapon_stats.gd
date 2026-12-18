@@ -3,6 +3,7 @@ const SoundLayer := preload("res://weapons/sound_layer.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
 @export var display_name: String = "Rifle"
+@export var weapon_class: String = "rifle"   # melee, pistol, rifle, shotgun, sniper: picks the icon on the RTS squad bar
 @export var art_key: String = "gun.rifle"
 @export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
 @export var automatic: bool = true          # false: one shot per trigger pull
@@ -37,6 +38,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
 @export var recoil_gun_damp: float = 0.6
 # Effects
+@export var tracer_chance: float = 0.25    # share of rounds that are bright tracers (the rest leave a faint streak)
 @export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
 @export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
@@ -71,6 +73,6 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var carry_pitch_sprint: float = -22.0                          # same while sprinting
 @export var hold_sprint: Vector3 = Vector3(-0.02, -0.4, -0.34)          # sprint carry: gun across the chest
 @export var hold_sprint_rot: Vector3 = Vector3(-0.2, 0.7, 0.0)    # muzzle up and to the left
-@export var hold_fp_hip: Vector3 = Vector3(0.14, -0.2, -0.43)
+@export var hold_fp_hip: Vector3 = Vector3(0.04, -0.2, -0.43)
 @export var hold_fp_hip_rot: Vector3 = Vector3.ZERO     # extra turn on top of the automatic aim convergence
-@export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)
+@export var hold_fp_aim: Vector3 = Vector3(0.0, -0.15, -0.38)

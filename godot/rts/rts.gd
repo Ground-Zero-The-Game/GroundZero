@@ -3,6 +3,7 @@ extends Node
 # enter()/leave(); everything about the squad lives here. Units are rts/unit.gd, orders rts/command.gd.
 const Unit := preload("res://rts/unit.gd")
 const Pilot := preload("res://rts/pilot.gd")
+const Bar := preload("res://rts/bar.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -30,9 +31,14 @@ var _drag: bool = false
 var _mouse: Vector2 = Vector2.ZERO
 var _last_click_ms: int = 0
 var _pan: bool = false
-var _amove: bool = false          # A pressed: the next left click is an attack-move
 var _overlay: Overlay
 var _panel: Label
+var _bar: Bar
+var stats: Resource = preload("res://rts/rts.tres")
+var formation_kind: StringName = &"line"
+var _mode: StringName = &""             # a pending order that needs map clicks: amove, patrol
+var _patrol_pts: Array[Vector3] = []
+var _ambush_id: int = 0
 
 func setup(m: Node) -> void:
 	main = m
@@ -41,7 +47,8 @@ func setup(m: Node) -> void:
 	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; _overlay.visible = false; cl.add_child(_overlay)
 	_panel = Label.new(); _panel.position = Vector2(16, 0); _panel.add_theme_font_size_override("font_size", 16)
 	_panel.add_theme_color_override("font_outline_color", Color.BLACK); _panel.add_theme_constant_override("outline_size", 5)
-	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -120); _panel.visible = false; cl.add_child(_panel)
+	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -146); _panel.visible = false; cl.add_child(_panel)
+	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
 func spawn_squad(start: Vector3, weapon: Resource) -> void:
@@ -84,7 +91,7 @@ func _spread(pos: Vector3, queued: bool, amove: bool) -> void:
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
 	mid /= sel.size()
-	var spots := Cmd.formation(pos, sel.size(), pos - mid)
+	var spots := Cmd.formation(pos, sel.size(), pos - mid, stats.get("spacing") as float, formation_kind)
 	var left: Array = sel.duplicate()
 	for s in spots:
 		var best: Node3D = null; var bd := 1e18
@@ -102,6 +109,53 @@ func order_attack(t: Node3D, queued: bool = false) -> void:
 # Same spread as order_move, but each walks with eyes open (stops to shoot what it sees).
 func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 	_spread(pos, queued, true)
+
+func order_patrol(points: Array[Vector3], queued: bool = false) -> void:
+	var sel := selected_units()
+	if sel.is_empty() or points.is_empty(): return
+	var mid := Vector3.ZERO
+	for u in sel: mid += u.global_position
+	mid /= sel.size()
+	for u in sel:
+		var off := u.global_position - mid; off.y = 0.0
+		var pts: Array[Vector3] = [u.global_position]
+		for p in points: pts.append(p + off)
+		u.call("order", Cmd.patrol(pts, queued))
+
+# Ambush: the selection holds fire where it stands; the first enemy inside the range sets them all off.
+func order_ambush() -> void:
+	_ambush_id += 1
+	for u in selected_units(): u.call("order", Cmd.ambush(_ambush_id, stats.get("ambush_range") as float))
+
+func ambush_fire(group: int) -> void:
+	for u in live_units():
+		var c := u.get("cmd") as Dictionary
+		if c.get("type", &"") == Cmd.AMBUSH and c.get("group", -1) == group: u.call("end_ambush")
+
+func set_formation(kind: StringName) -> void: formation_kind = kind
+
+func cycle_formation() -> void:
+	set_formation(Cmd.FORMATIONS[(Cmd.FORMATIONS.find(formation_kind) + 1) % Cmd.FORMATIONS.size()])
+
+func set_stance(st: StringName) -> void:
+	for u in selected_units(): u.call("set_stance", st)
+
+func toggle_crouch() -> void:
+	var sel := selected_units()
+	if sel.is_empty(): return
+	var on := not (sel[0].get("crouched") as bool)
+	for u in sel: u.call("set_crouch", on)
+
+func centre_on(u: Node3D) -> void: focus = u.global_position
+
+# The bar's command buttons and the hotkeys land here.
+func command_button(c: StringName) -> void:
+	match c:
+		&"hold": order_hold()
+		&"stop": order_stop()
+		&"ambush": order_ambush()
+		&"amove": _mode = &"amove" if not selected_units().is_empty() else &""
+		&"patrol": _mode = &"patrol" if not selected_units().is_empty() else &""; _patrol_pts.clear()
 
 func order_stop() -> void:
 	for u in selected_units(): u.call("order", Cmd.stop())
@@ -146,12 +200,12 @@ func enter() -> void:
 	active = true; _down = false; _drag = false
 	focus = (main.get("player") as Node3D).global_position
 	yaw = 0.0; _h_goal = height
-	_overlay.visible = true; _panel.visible = true
+	_overlay.visible = true; _panel.visible = true; _bar.visible = true
 
 func leave() -> void:
 	active = false; _down = false; _drag = false; _pan = false
 	if pilot != null: pilot.call("release")
-	_overlay.visible = false; _panel.visible = false
+	_overlay.visible = false; _panel.visible = false; _bar.visible = false; _mode = &""
 
 # --- per frame: camera, HUD -----------------------------------------------------------
 func _process(dt: float) -> void:
@@ -171,23 +225,21 @@ func _process(dt: float) -> void:
 	c.global_position = focus + Vector3(0, height, height * 0.55).rotated(Vector3.UP, yaw)
 	c.look_at(focus, Vector3.UP)
 	_overlay.queue_redraw()
-	_panel.text = _panel_text()
+	_panel.text = _panel_text(); _bar.refresh()
 
 func _panel_text() -> String:
-	var sel := selected_units()
-	var live := live_units().size()
-	if sel.is_empty(): return "Squad %d alive. Click or drag to select.   LMB select  Shift add  dbl-click all  RMB move/attack  F+LMB attack-move  H hold  X stop  WASD/MMB pan  Q/E rotate  wheel zoom  Tab back" % live
-	var lines := PackedStringArray()
-	for u in sel:
-		var w: Variant = u.get("weapon")
-		var ammo := "%d/%d" % [w.ammo, w.stats.mag_size] if w != null else "-"
-		lines.append("%s   HP %d   Ammo %s   %s" % [u.get("unit_name"), int(u.get("hp")), ammo, String((u.get("cmd") as Dictionary).get("type", "ready"))])
-	return "\n".join(lines)
+	if _mode == &"amove": return "ATTACK-MOVE: left-click the destination (Esc cancels)"
+	if _mode == &"patrol": return "PATROL: left-click waypoints (%d set), Enter or right-click to start, Esc cancels" % _patrol_pts.size()
+	return "LMB select  RMB move/attack  drag box  Shift add/queue  WASD pan  Q/E rotate  wheel zoom  Tab back"
 
 func draw_overlay(c: Control) -> void:
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
+	for z: Node3D in main.get("zombies"):                       # from 55 m a zombie is a few pixels in muted colours: mark each one
+		if not is_instance_valid(z) or (z.get("dead") as bool) or _cam().is_position_behind(z.global_position): continue
+		var zp := _cam().unproject_position(z.global_position + Vector3(0, 0.3, 0))
+		c.draw_circle(zp, 6.0, Color(0.9, 0.12, 0.1, 0.75)); c.draw_arc(zp, 6.0, 0.0, TAU, 14, Color(0, 0, 0, 0.8), 1.5)
 	for u in live_units():
 		if not _on_screen(u): continue
 		var p := _cam().unproject_position(u.global_position + Vector3(0, 2.1, 0))
@@ -212,10 +264,10 @@ func handle_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: if mb.pressed: _h_goal = minf(H_MAX, _h_goal / 0.88)
 			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
-				if mb.pressed and _amove:
-					_amove = false
+				if mb.pressed and _mode != &"":
 					var ga: Variant = ground_under(mb.position)
-					if ga != null: order_attack_move(ga as Vector3, mb.shift_pressed)
+					if ga != null and _mode == &"amove": order_attack_move(ga as Vector3, mb.shift_pressed); _mode = &""
+					elif ga != null and _mode == &"patrol": _patrol_pts.append(ga as Vector3)
 				elif mb.pressed: _down = true; _drag = false; _press = mb.position
 				elif _down:
 					_down = false
@@ -223,7 +275,9 @@ func handle_input(e: InputEvent) -> void:
 					_drag = false
 			MOUSE_BUTTON_RIGHT:
 				if mb.pressed:
-					_amove = false
+					if _mode != &"":
+						if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
+						_mode = &""; return
 					var z := zombie_at(mb.position)
 					var g: Variant = ground_under(mb.position)
 					if z != null: order_attack(z, mb.shift_pressed)
@@ -232,8 +286,15 @@ func handle_input(e: InputEvent) -> void:
 		match (e as InputEventKey).keycode:
 			KEY_X: order_stop()
 			KEY_H: order_hold()
-			KEY_F: _amove = not selected_units().is_empty()
-			KEY_ESCAPE: _amove = false
+			KEY_F: command_button(&"amove")
+			KEY_P: command_button(&"patrol")
+			KEY_U: order_ambush()
+			KEY_C: toggle_crouch()
+			KEY_G: cycle_formation()
+			KEY_ENTER:
+				if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
+				_mode = &""
+			KEY_ESCAPE: _mode = &""
 			KEY_F1: select(live_units())
 
 func _finish_select(add: bool) -> void:

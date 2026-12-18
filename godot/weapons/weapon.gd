@@ -169,7 +169,7 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + d * stats.max_range, mask, exclude))
 		var end: Vector3 = hit.position if not hit.is_empty() else origin + d * stats.max_range
 		if fx != null:
-			fx.call("tracer", mpos, end)
+			fx.call("tracer", mpos, end, stats.tracer_chance)
 			if not hit.is_empty(): fx.call("impact", hit.position, hit.normal, hit.collider)
 		fired.emit(mpos, end, hit)
 	return true

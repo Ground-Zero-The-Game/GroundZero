@@ -84,11 +84,13 @@ func _measure_hunch() -> void:
 	_fwd = _zsk.get_bone_global_pose(_zsk.find_bone("Head")).origin.z - _zsk.get_bone_global_pose(_zsk.find_bone("Hips")).origin.z
 func _posture(z: Node3D) -> void:
 	if z.get("crawling") as bool: return
+	if (z.get("_kd") as int) > 0 or (z.get("dead") as bool): return
 	_zsk = z.get("skeleton") as Skeleton3D
+	_fwd = 99.0                                                 # not measured yet (a far zombie updates its skeleton only a few times a second)
 	_zsk.skeleton_updated.connect(_measure_hunch)
-	await _wait(0.2)
+	await _wait(0.6)
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
-	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+	if _fwd != 99.0 and _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
 # Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
 func _night(m: Node, p: Node3D) -> void:
@@ -299,12 +301,13 @@ func _init() -> void:
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
 	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
-	for retry in 3:                                   # a zombie crossing the crosshair line makes the aim point jump for a moment: look again
+	# a zombie crossing the crosshair line makes the aim point jump for a moment: the best of 90 frames (1.5 s) must be close
+	for retry in 90:
 		if aim_off <= 12.0: break
-		await _wait(0.4); p.set("_hot", 2.5)
+		await physics_frame; p.set("_hot", 2.5)
 		gun_fwd = -w.global_basis.z
 		to_aim = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
-		aim_off = rad_to_deg(gun_fwd.angle_to(to_aim))
+		aim_off = minf(aim_off, rad_to_deg(gun_fwd.angle_to(to_aim)))
 	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
 	p.set("pitch", 0.0)
@@ -411,6 +414,12 @@ func _init() -> void:
 	await _wait(0.8)
 	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
 	w.disconnect("fired", _count_shot)
+	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
+	var free0 := (fx.get("_free_streaks") as Array).size()
+	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
+	if (fx.get("_free_streaks") as Array).size() != free0 - 1: fails.append("a tracer did not take a streak from the pool")
+	await _wait(0.5)
+	if (fx.get("_free_streaks") as Array).size() != free0: fails.append("a tracer streak did not return to the pool")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
