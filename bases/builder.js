@@ -73,7 +73,9 @@ const BUILD=(()=>{
   {k:'tower',c:3},...[1,2,3,4,5].map(t=>({k:'wall',tier:t,c:3,need:WNEED[t]})),{k:'gate',c:3},...Object.keys(TRN).map(k=>({k:'trench',sty:k,c:5,d:TRN[k].d})),...Object.keys(EMP).map(k=>({k:'emp',e:k,c:5,d:EMP[k].d})),...Object.keys(BAGS).map(k=>({k:'bags',sty:k,c:3,d:BAGS[k].d})),
   {k:'lab',c:4},{k:'radio',c:4,need:'radio'}];
  const label=it=>it.e?EMP[it.e].n:it.k==='wall'?TIER[it.tier]:it.sty?sty(it).n:FT[it.k].n;
- const locked=n=>n&&!R.done.has(n);
+ // creative mode (decided Dec 18): everything is unlocked for now; the research tree stays as data for later
+ const CREATIVE=true;
+ const locked=n=>!CREATIVE&&!!n&&!R.done.has(n);
  const canConv=it=>CONV.TYPES.includes(it.k);
  const bestTier=()=>{let t=1;for(let i=2;i<=5;i++)if(!locked(WNEED[i]))t=i;return t};
 
