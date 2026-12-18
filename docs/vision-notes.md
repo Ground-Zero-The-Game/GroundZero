@@ -79,3 +79,14 @@ The game starts on the East Coast. A train is the way out: it carries great loot
 - The Synty Pass subscription (about $30-40/month) covers development only while active; risky for a multi-year early access. Prefer one-time licences.
 - Quaternius and our AI pipeline fill gaps, recoloured to match.
 - Licence care: never put Synty source files in a public place. The repo stays private; a public web demo must not serve the raw model files (use the packed Godot export, or keep the web link private).
+
+## The target scene (Dec 18, drawn on the POLYGON Apocalypse screenshot)
+
+High camera over a ruined downtown. Your squad (cyan) is selected with a drag lasso, already in cover behind a car, shooting zombies (green) tactically. Right-click a building, "Loot": they go in and loot it, animated. Another faction (orange) has banded together on its own and drives a transport truck. A small friendly gang (blue) holds a rooftop: tent, a bit of food, a plank bridge they built to the next roof, shooting into the street. You can walk over and talk to them. Everyone has free will and is just surviving (see `docs/colony-design.md`).
+
+## NPC voices: pre-recorded library, not live (Dec 18)
+
+- Write a line library (barks, greetings, trade, orders, fear, jokes, about 1,000+ lines), generate each line **once** per voice with ElevenLabs (or a free open-source voice model on the Runpod pod), and ship them as sound files. Playback costs nothing.
+- Multiply voices cheaply: a few dozen base voices x small pitch/speed/filter changes per NPC.
+- The NPC brain picks the right line (by intent, mood, personality); only rare unique lines would ever need live generation, cached after first use.
+- Rough cost: 1,000 lines x about 60 characters = 60k characters, inside one month of ElevenLabs' cheaper paid tier (check current prices; commercial use needs a paid plan). 20 voices x 300 lines is about 360k characters, a higher tier for a month or two. An open-source voice model on the pod is pennies.
