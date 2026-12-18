@@ -25,6 +25,8 @@ BRAIN.WORLD={
   for(let i=0;i<(o.wells??4);i++)Wd.place(w,'well',rng.range(-100,180),rng.range(-120,100));
   for(let i=0;i<(o.items??40);i++){const k=rng.pick(['apple','apple','ration','bottle','bandage','jacket','wood','wood','scrap']);const p=Wd.spawnPt(w,rng);Wd.item(w,k,p.x,p.z)}
   for(let i=0;i<(o.people??40);i++){const p=Wd.spawnPt(w,rng,.6);Wd.person(w,p.x,p.z)}
+  if(o.zombies&&BRAIN.ZED)BRAIN.ZED.spawn(w,o.zombies===true?BRAIN.ZCFG.count:o.zombies);
+  if(o.squad&&BRAIN.SQUAD)BRAIN.SQUAD.spawn(w,o.squad===true?4:o.squad,o.squadAt);
   return w},
  // put loot into a building: each table row is rolled; loot.scale scales chance and amount; frac < 1 is a partial refill
  fill(w,p,kind,frac){const S=BRAIN.DATA.loot.scale,rng=w.rng;for(const[k,c,n]of BRAIN.WORLD.lootTable[kind]||BRAIN.WORLD.lootTable.house)if(rng()<Math.min(1,c*S)*frac){const have=p.stock.find(x=>x.kind===k);const amt=Math.max(1,Math.round(rng.int(1,n)*Math.min(S,2)));if(have)have.n=Math.min(have.n+amt,n*2);else p.stock.push({kind:k,n:amt})}},
@@ -51,7 +53,7 @@ BRAIN.WORLD={
  dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)},
  los(w,a,b){return true},   // open ground for now; walls later
  near(w,x,z,r,list){const out=[];for(const o of list){if(o.alive===false)continue;if(Math.hypot(o.x-x,o.z-z)<=r)out.push(o)}return out},
- noise(w,x,z,kind,src){w.noise.push({x,z,kind,src:src?src.id:0,r:BRAIN.DATA.noise[kind]||5,ttl:2})},
+ noise(w,x,z,kind,src){const S=BRAIN.SOUNDS;w.noiseId=(w.noiseId||0)+1;w.noise.push({id:w.noiseId,x,z,kind,src:src?src.id:0,r:(S&&S[kind])??BRAIN.DATA.noise[kind]??5,ttl:2})},
  sheltered(w,e){for(const p of w.places)if((p.kind==='house'||p.rect)&&p.rect&&e.x>=p.rect.x0&&e.x<=p.rect.x1&&e.z>=p.rect.z0&&e.z<=p.rect.z1)return p;return null},
  fireNear(w,e){for(const p of w.places)if(p.kind==='fire'&&p.lit&&Math.hypot(p.x-e.x,p.z-e.z)<=BRAIN.DATA.temp.fireR)return p;return null},
  // event log (kept for replays and the analysis loop)

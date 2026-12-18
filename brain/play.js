@@ -1,0 +1,76 @@
+'use strict';
+// Playable top-down 2D simulator: you command a squad of 4; NPCs and zombies run live on the same sim code as the headless lab.
+const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
+let w=null,speed=1,paused=false,sel=new Set(),view={s:2,x:60,z:10},form='line',amode=false,drag=null,mouse={x:0,z:0,sx:0,sy:0},keys={},logLines=[],seenEv=0;
+const FORMS=['line','column','wedge'],SPEEDS={1:1,2:4,3:16};
+async function start(seed){await BRAIN.loadData();w=BRAIN.WORLD.make(seed,{people:30,zombies:true,squad:4,wells:4});w.fx=[];w.t=.3*86400;sel=new Set(w.squad.map(u=>u.id));seenEv=0;logLines=[];view.x=24;view.z=6;view.s=3}
+const sx=x=>(x-view.x)*view.s+cv.width/2,sz=z=>(z-view.z)*view.s+cv.height/2,wx=x=>(x-cv.width/2)/view.s+view.x,wz=y=>(y-cv.height/2)/view.s+view.z;
+function resize(){cv.width=innerWidth;cv.height=innerHeight}onresize=resize;resize();
+function step(dt){BRAIN.LAB.tick(w,dt)}
+let last=0,acc=0;
+function frame(ts){const el=Math.min(.1,(ts-last)/1000);last=ts;
+ if(w&&!paused){acc+=el*speed;let n=0;while(acc>=.1&&n<200){step(.1);acc-=.1;n++}if(n>=200)acc=0}
+ pan(el);if(w)draw();requestAnimationFrame(frame)}
+function pan(el){if(!w)return;const v=300/view.s*el;if(keys.ArrowLeft||keys.a&&!amode&&0)view.x-=v;if(keys.ArrowRight)view.x+=v;if(keys.ArrowUp)view.z-=v;if(keys.ArrowDown)view.z+=v;
+ if(keys.w)view.z-=v;if(keys.d)view.x+=v;if(keys.s&&0)view.z+=v}
+const colA={helper:'#5c5',opportunist:'#ee4',predator:'#e55',squad:'#4af'};
+function darkness(){return BRAIN.ZED.darkness(w)}
+function draw(){const m=w.map,dark=darkness();cx.fillStyle='#1d2b1d';cx.fillRect(0,0,cv.width,cv.height);
+ cx.fillStyle='#234a6b';cx.beginPath();cx.ellipse(sx(m.lake.x),sz(m.lake.z),m.lake.rx*view.s,m.lake.rz*view.s,0,0,7);cx.fill();
+ for(const r of m.roads){cx.strokeStyle='#555';cx.lineWidth=Math.max(1,r.w*view.s);cx.beginPath();r.pts.forEach((p,i)=>i?cx.lineTo(sx(p[0]),sz(p[1])):cx.moveTo(sx(p[0]),sz(p[1])));cx.stroke()}
+ const bc={house:'#8a7a6a',grocery:'#4a8',pharmacy:'#a4a',gunshop:'#c55',hardware:'#ca4'};
+ for(const p of w.places){if(p.rect){cx.fillStyle=bc[p.kind]||'#888';cx.globalAlpha=p.stock&&p.stock.length?1:.45;cx.fillRect(sx(p.rect.x0),sz(p.rect.z0),(p.rect.x1-p.rect.x0)*view.s,(p.rect.z1-p.rect.z0)*view.s);cx.globalAlpha=1}
+  else if(p.kind==='fire'&&p.lit){cx.fillStyle='#fa3';cx.beginPath();cx.arc(sx(p.x),sz(p.z),3,0,7);cx.fill()}
+  else if(p.kind==='forage'&&p.food>0){cx.fillStyle='#6b4';cx.fillRect(sx(p.x)-2,sz(p.z)-2,4,4)}}
+ // noise rings
+ for(const n of w.noise){cx.strokeStyle='rgba(255,255,160,'+Math.max(0,n.ttl/2)*.5+')';cx.lineWidth=1;cx.beginPath();cx.arc(sx(n.x),sz(n.z),Math.max(2,n.r*view.s*(1-n.ttl/2*.6)),0,7);cx.stroke()}
+ for(const e of w.ents){if(!e.alive){cx.strokeStyle='#777';cx.beginPath();cx.moveTo(sx(e.x)-3,sz(e.z)-3);cx.lineTo(sx(e.x)+3,sz(e.z)+3);cx.moveTo(sx(e.x)+3,sz(e.z)-3);cx.lineTo(sx(e.x)-3,sz(e.z)+3);cx.stroke();continue}
+  if(e.ctrl==='player')continue;cx.fillStyle=colA[e.arch]||'#fff';cx.beginPath();cx.arc(sx(e.x),sz(e.z),Math.max(2,1*view.s*.9),0,7);cx.fill()}
+ for(const z of w.zeds){if(!z.alive){cx.fillStyle='#411';cx.fillRect(sx(z.x)-2,sz(z.z)-2,4,4);continue}
+  const r=Math.max(2,view.s*.9*z.genes.size);cx.fillStyle=z.genes.mutant?'#f3a':z.state==='chase'?'#e22':'#933';cx.fillRect(sx(z.x)-r,sz(z.z)-r,2*r,2*r);if(z.genes.mutant){cx.strokeStyle='#fff';cx.strokeRect(sx(z.x)-r,sz(z.z)-r,2*r,2*r)}}
+ // squad: orders, bodies, selection, hp
+ for(const u of w.squad){if(!u.alive)continue;const s=sel.has(u.id);
+  if(s&&u.order&&u.order.x!==undefined&&u.order.type!=='hold'){cx.strokeStyle=u.order.type==='attackmove'?'#f93':'#4af';cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(sx(u.x),sz(u.z));cx.lineTo(sx(u.order.x),sz(u.order.z));cx.stroke();cx.setLineDash([])}
+  cx.fillStyle='#4af';cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(3,1.1*view.s),0,7);cx.fill();if(s){cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(5,1.8*view.s),0,7);cx.stroke()}
+  cx.fillStyle='#000';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18,3);cx.fillStyle=u.hp>.5?'#4d4':u.hp>.25?'#fd4':'#f44';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18*Math.max(0,u.hp),3)}
+ // tracers
+ w.fx=w.fx.filter(f=>w.t-f.t<.4);for(const f of w.fx){cx.strokeStyle='#ff9';cx.lineWidth=1;cx.beginPath();cx.moveTo(sx(f.x1),sz(f.z1));cx.lineTo(sx(f.x2),sz(f.z2));cx.stroke()}
+ // night: darken, with light around fires
+ if(dark>.02){cx.fillStyle='rgba(5,8,30,'+(.6*dark)+')';cx.fillRect(0,0,cv.width,cv.height)}
+ if(drag){cx.strokeStyle='#8f8';cx.lineWidth=1;cx.strokeRect(drag.sx,drag.sy,mouse.sx-drag.sx,mouse.sy-drag.sy)}
+ const alive=w.ents.filter(e=>e.alive&&e.ctrl!=='player').length,za=w.zeds.filter(z=>z.alive).length,f=(w.t/86400)%1,hh=Math.floor(f*24),mm=Math.floor((f*24-hh)*60);
+ $('hud').innerHTML=`Day ${Math.floor(w.t/86400)+1} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} ${dark>.5?'(night)':''} | squad ${w.squad.filter(u=>u.alive).length}/4 | NPCs ${alive} | zombies ${za} | zombie kills ${w.metrics.zedKills||0} | speed <b class=on>x${speed}</b>${paused?' PAUSED':''} | ${amode?'<b class=on>ATTACK-MOVE: click target</b>':''}`;
+ logEvents()}
+function logEvents(){for(;seenEv<w.events.length;seenEv++){const e=w.events[seenEv];let t=null;
+  if(e.type==='zed_killed')t=`#${e.a} killed a zombie`;else if(e.type==='death')t=`#${e.a} died (${e.cause})`;else if(e.type==='say'&&(e.a<w.squad[0].id+4&&e.a>=w.squad[0].id||Math.hypot(0,0)===0&&false))t=null;
+  else if(e.type==='bite'&&w.squad.some(u=>u.id===e.b))t=`squad member bitten (-${e.dmg})`;
+  if(t){logLines.unshift(`${(e.t/3600).toFixed(1)}h ${t}`);if(logLines.length>9)logLines.pop()}}
+ $('log').innerHTML=logLines.join('<br>')}
+// ---- input ----
+const ptr=e=>{mouse.sx=e.offsetX;mouse.sy=e.offsetY;mouse.x=wx(e.offsetX);mouse.z=wz(e.offsetY)};
+const squadAt=(x,z)=>w.squad.filter(u=>u.alive).find(u=>Math.hypot(u.x-x,u.z-z)<2.2);
+const zedAt=(x,z)=>{let b=null,bd=3.2;for(const q of w.zeds){if(!q.alive)continue;const d=Math.hypot(q.x-x,q.z-z);if(d<bd){bd=d;b=q}}return b};
+cv.oncontextmenu=e=>e.preventDefault();
+cv.onmousedown=e=>{if(!w)return;ptr(e);
+ if(e.button===1){drag={pan:1,x:e.offsetX,y:e.offsetY,vx:view.x,vz:view.z};return}
+ if(e.button===0){if(amode){BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'attackmove',x:mouse.x,z:mouse.z,formation:form});amode=false;return}drag={sx:e.offsetX,sy:e.offsetY,shift:e.shiftKey}}
+ else if(e.button===2){const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);if(!us.length)return;const z=zedAt(mouse.x,mouse.z);
+  if(z)BRAIN.SQUAD.order(w,us,{type:'attack',target:z.id,run:e.shiftKey});else BRAIN.SQUAD.order(w,us,{type:'move',x:mouse.x,z:mouse.z,formation:form,run:e.shiftKey})}};
+cv.onmousemove=e=>{ptr(e);if(drag&&drag.pan){view.x=drag.vx-(e.offsetX-drag.x)/view.s;view.z=drag.vz-(e.offsetY-drag.y)/view.s}};
+cv.onmouseup=e=>{if(!w||!drag)return;if(drag.pan){drag=null;return}ptr(e);
+ const dx=Math.abs(e.offsetX-drag.sx),dy=Math.abs(e.offsetY-drag.sy);if(!drag.shift)sel=new Set();
+ if(dx<5&&dy<5){const u=squadAt(mouse.x,mouse.z);if(u)sel.add(u.id)}
+ else{const x0=wx(Math.min(drag.sx,e.offsetX)),x1=wx(Math.max(drag.sx,e.offsetX)),z0=wz(Math.min(drag.sy,e.offsetY)),z1=wz(Math.max(drag.sy,e.offsetY));for(const u of w.squad)if(u.alive&&u.x>=x0&&u.x<=x1&&u.z>=z0&&u.z<=z1)sel.add(u.id)}
+ drag=null};
+cv.onwheel=e=>{view.s=Math.max(.6,Math.min(14,view.s*(e.deltaY<0?1.15:1/1.15)));e.preventDefault()};
+onkeydown=e=>{keys[e.key]=true;const k=e.key.toLowerCase();if(!w)return;
+ if(k===' '){paused=!paused;e.preventDefault()}else if(k in SPEEDS)setSpeed(SPEEDS[k]);else if(k==='r')reset();else if(k==='f')cycleForm();
+ else if(k==='h')BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'hold'});else if(k==='s')BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'stop'});
+ else if(k==='a')amode=true;else if(k==='escape')amode=false};
+onkeyup=e=>{keys[e.key]=false};
+function setSpeed(s){speed=s;paused=false}
+function cycleForm(){form=FORMS[(FORMS.indexOf(form)+1)%3];$('bf').textContent=form}
+function reset(){start(+$('seed').value||1)}
+$('bp').onclick=()=>paused=!paused;$('b1').onclick=()=>setSpeed(1);$('b4').onclick=()=>setSpeed(4);$('b16').onclick=()=>setSpeed(16);$('br').onclick=reset;$('bf').onclick=cycleForm;
+window.PLAY={get w(){return w},sel:()=>sel,setSpeed,order:(o)=>BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),o)};
+start(1).then(()=>requestAnimationFrame(frame));

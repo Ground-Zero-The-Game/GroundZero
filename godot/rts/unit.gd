@@ -1,33 +1,25 @@
 extends "res://squad/squad.gd"
 # An RTS squad member: the existing squad body (model, rifle, auto-fire at the nearest visible zombie)
-# plus orders (rts/command.gd), street pathing along level.path(), and a selection ring.
+# plus orders (rts/command.gd), street pathing (rts/walker.gd), and a selection ring.
 # Squad._physics_process does the walking toward `dest` while `moving`; this class feeds it waypoints.
 const Cmd := preload("res://rts/command.gd")
-const REACH := 0.6                  # a waypoint counts as reached inside this
+const Walker := preload("res://rts/walker.gd")
 const RING_COLOUR := Color(0.25, 0.9, 0.35)
 
 var unit_name: String = "Survivor"
 var selected: bool = false : set = _set_selected
+var max_health: float = 80.0
 var cmd: Dictionary = {}            # the order being carried out (empty: none)
 var queue: Array[Dictionary] = []   # shift-queued orders behind it
-var _path: PackedVector3Array = PackedVector3Array()
-var _pi: int = 0
+var _walk := Walker.new()
 var _ring: MeshInstance3D
-var _stuck: float = 0.0
-var _last: Vector3 = Vector3.ZERO
+var _atk_t: float = 0.0
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
 	unit_name = uname
 	setup(m, art_key, w, max_hp)
 	max_health = max_hp
-	_ring = MeshInstance3D.new()
-	var t := TorusMesh.new(); t.inner_radius = 0.55; t.outer_radius = 0.68; t.rings = 24; t.ring_segments = 4
-	_ring.mesh = t; _ring.scale = Vector3(1, 0.15, 1); _ring.position.y = 0.06
-	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = RING_COLOUR
-	_ring.material_override = mat; _ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_ring.visible = false; add_child(_ring)
-
-var max_health: float = 80.0
+	_ring = Cmd.make_ring(); add_child(_ring)
 
 func _set_selected(v: bool) -> void:
 	selected = v
@@ -42,33 +34,41 @@ func order(c: Dictionary) -> void:
 	_begin(c)
 
 func _begin(c: Dictionary) -> void:
-	cmd = c; _stuck = 0.0
+	cmd = c; forced_tgt = null; _atk_t = 0.0
 	match c.type:
-		Cmd.MOVE:
-			var nav: Node = main.get("level").get("nav")
-			var goal: Vector3 = nav.call("snap", c.pos)
-			_path = nav.call("path", global_position, goal); _pi = 1 if _path.size() > 1 else 0
-		_:
-			cmd = {}; _path = PackedVector3Array(); moving = false
+		Cmd.MOVE, Cmd.ATTACK_MOVE: _walk.plan(main.get("level").get("nav"), global_position, c.pos)
+		Cmd.HOLD: _walk.stop(); moving = false
+		Cmd.ATTACK: forced_tgt = c.tgt as Node3D
+		_: cmd = {}; _walk.stop(); moving = false
 
 func _next_order() -> void:
-	cmd = {}; moving = false
+	cmd = {}; moving = false; forced_tgt = null
 	if not queue.is_empty(): _begin(queue.pop_front())
 
 func busy() -> bool: return not cmd.is_empty()
 
+func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
+
 func _physics_process(dt: float) -> void:
-	if not dead and not cmd.is_empty() and cmd.type == Cmd.MOVE:
-		while _pi < _path.size() - 1 and Vector2(_path[_pi].x - global_position.x, _path[_pi].z - global_position.z).length() < REACH: _pi += 1
-		var wp := _path[mini(_pi, _path.size() - 1)] if _path.size() > 0 else cmd.pos as Vector3
-		var last := _pi >= _path.size() - 1
-		if last and Vector2(wp.x - global_position.x, wp.z - global_position.z).length() < 0.5: _next_order()
-		else:
-			dest = wp; moving = true
-			_stuck += dt                          # wedged against something for a while: give up the order
-			if global_position.distance_to(_last) > 0.3 * 3.8 * dt: _stuck = 0.0      # moving at a third of speed or better
-			_last = global_position
-			if _stuck > 2.5: _next_order()
+	if not dead and not cmd.is_empty():
+		var nav: Node = main.get("level").get("nav")
+		match cmd.type:
+			Cmd.MOVE:
+				if _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				else: _next_order()
+			Cmd.ATTACK_MOVE:
+				if _alive(tgt): moving = false                        # something in sight: stop and shoot it
+				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				else: _next_order()
+			Cmd.ATTACK:
+				var t := cmd.tgt as Node3D
+				if not _alive(t): _next_order()
+				elif tgt == t and global_position.distance_to(t.global_position) <= Cmd.ATTACK_RANGE: moving = false
+				else:                                                # out of range or out of sight: close in (path refreshed every second)
+					_atk_t -= dt
+					if _atk_t <= 0.0: _atk_t = 1.0; _walk.plan(nav, global_position, t.global_position)
+					_walk.tick(nav, global_position, dt); dest = _walk.dest; moving = true
+			Cmd.HOLD: moving = false
 	super(dt)
 
 func damage(n: float) -> void:

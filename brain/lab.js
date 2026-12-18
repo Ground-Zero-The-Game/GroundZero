@@ -12,6 +12,7 @@ BRAIN.LAB={
   if(w.record&&w.t>=(w.nextFrame||0)){w.nextFrame=w.t+w.record;w.frames.push({t:Math.round(w.t),rain:w.rain,p:w.ents.map(e=>[e.id,Math.round(e.x*10)/10,Math.round(e.z*10)/10,e.alive?Math.round(e.hp*100):-1,e.arch[0],e.grp?1:0])})}
   {const L=D.loot;if(L.restockFrac>0&&w.t>=(w.nextRestock||L.restockHours*3600)){w.nextRestock=w.t+L.restockHours*3600;for(const p of w.places)if(p.rect){p.stock=p.stock||[];W.fill(w,p,p.kindKey||'house',L.restockFrac)}}
    for(const p of w.places)if(p.kind==='forage'&&p.food<D.forage.yield&&w.t>=(p.next||0)){p.food++;p.next=w.t+D.forage.regrowHours*3600}}
+  if(BRAIN.ZED)BRAIN.ZED.tick(w,dt);if(BRAIN.SQUAD)BRAIN.SQUAD.tick(w,dt);
   let thinks=0;const cap=Math.max(D.thinksPerTick,Math.ceil(w.ents.length*dt/D.thinkEvery*2));
   for(const e of w.ents){
    if(!e.alive)continue;
@@ -24,13 +25,13 @@ BRAIN.LAB={
     let eq=T.comfy+(amb-T.comfy)*(1-ins)-e.wet*T.wetChill+(fire?T.fireWarm:0);
     e.temp+=(eq-e.temp)*T.lag*dt*4;e.needs.temp=Math.min(1,Math.abs(e.temp-T.comfy)*2);
     if(e.temp<.1||e.temp>.9){e.hp-=T.dmg*dt;e.cause=e.temp<.5?'cold':'heat'}}
-   if(e.hp<=0){e.alive=false;e.act=null;e.move=null;m.deaths.push({id:e.id,t:Math.round(w.t),cause:e.cause||'violence',arch:e.arch});if(!e.cause)m.kills++;W.ev(w,'death',e,null,{cause:e.cause||'violence'});for(const x of W.near(w,e.x,e.z,20,w.ents)){x.emo.fear=Math.min(1,x.emo.fear+.25*(.5+x.traits.N));const t=(x.rel[e.id]||{trust:0}).trust;if(t>.5||x.grp&&x.grp===e.grp){x.emo.anger=Math.min(1,x.emo.anger+.3);BRAIN.TALK&&BRAIN.TALK.say(w,x,'grief_death',e)}}continue}
+   if(e.hp<=0){e.alive=false;e.act=null;e.move=null;m.deaths.push({id:e.id,t:Math.round(w.t),cause:e.cause||(e.lastHitBy==='zed'?'zombie':'violence'),arch:e.arch});if(!e.cause){if(e.lastHitBy==='zed')m.zedDeaths=(m.zedDeaths||0)+1;else m.kills++}W.ev(w,'death',e,null,{cause:e.cause||(e.lastHitBy==='zed'?'zombie':'violence')});for(const x of W.near(w,e.x,e.z,20,w.ents)){x.emo.fear=Math.min(1,x.emo.fear+.25*(.5+x.traits.N));const t=(x.rel[e.id]||{trust:0}).trust;if(t>.5||x.grp&&x.grp===e.grp){x.emo.anger=Math.min(1,x.emo.anger+.3);BRAIN.TALK&&BRAIN.TALK.say(w,x,'grief_death',e)}}continue}
    {const em=e.emo,k=1-dt/900;em.fear*=k;em.anger*=k;em.joy*=k;let top=0;for(const n of['hunger','thirst','sleep','temp'])top=Math.max(top,e.needs[n]||0);e.stress=Math.min(1,top*.7+em.fear*.5+(e.hp<.5?.2:0)-em.joy*.3)}
    // move
    if(e.move){const dx=e.move.x-e.x,dz=e.move.z-e.z,d=Math.hypot(dx,dz),sp=(e.move.run?D.runSpeed:D.speed)*dt;if(d<=sp){e.x=e.move.x;e.z=e.move.z;e.move=null}else{e.x+=dx/d*sp;e.z+=dz/d*sp}}
    BRAIN.ACT.step(w,e,dt);
    if(!e.act&&!e.move){if(e.busy)e.thinkAt=w.t;e.busy=false;m.idle+=dt}else e.busy=true;
-   if(w.t>=e.thinkAt&&thinks<cap&&(!e.act||w.t>=(e.goal?e.goal.until:0))){e.thinkAt=w.t+D.thinkEvery*(.8+.4*e.rng());thinks++;BRAIN.MIND.think(w,e)}
+   if(e.ctrl!=='player'&&w.t>=e.thinkAt&&thinks<cap&&(!e.act||w.t>=(e.goal?e.goal.until:0))){e.thinkAt=w.t+D.thinkEvery*(.8+.4*e.rng());thinks++;BRAIN.MIND.think(w,e)}
   }
  },
  run(seed,o={}){
@@ -48,7 +49,7 @@ BRAIN.LAB={
 };
 if(typeof require!=='undefined'&&require.main===module){
  const fs=require('fs'),path=require('path');
- for(const f of['rng','data','world','talk','perc','act','mind'])require('./'+f);
+ for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad'])require('./'+f);
  const a=process.argv.slice(2),g=k=>{const i=a.indexOf(k);return i<0?null:a[i+1]};
  const[s0,s1]=(g('--seeds')||'1..3').split('..').map(Number),days=+(g('--days')||1),people=+(g('--people')||40),replay=g('--replay');
  const reps=[];for(let s=s0;s<=(s1||s0);s++){const r=BRAIN.LAB.run(s,{days,people,record:replay?120:0,keep:!!replay});if(replay){const w=r.world;delete r.world;fs.mkdirSync(path.dirname(replay),{recursive:true});fs.writeFileSync(replay,JSON.stringify({seed:s,frames:w.frames,events:w.events}))}reps.push(r);console.log(JSON.stringify(r))}

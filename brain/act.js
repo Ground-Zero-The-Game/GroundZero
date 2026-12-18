@@ -11,7 +11,8 @@ BRAIN.ACT=(()=>{
  const reach=(a,o)=>W().dist(a,o)<=D().reach;
  const clamp=(v)=>Math.max(0,Math.min(1,v));
  const find=(list,id)=>list.find(x=>x.id===id);
- const bestWeapon=e=>{let b=null,d=0;for(const k in e.inv){const w=D().items[k]&&D().items[k].weapon;if(w>d){d=w;b=k}}return{kind:b,dmg:d}};
+ const bestWeapon=e=>{const WP=BRAIN.WEAPONS||{};let b='fist';for(const k in e.inv)if(WP[k]&&WP[k].dmg>WP[b].dmg)b=k;return Object.assign({kind:b},WP[b])};
+ const targetOf=(w,id)=>find(w.ents,id)||(w.zeds&&find(w.zeds,id));
  // tool table: pre(w,a,args)->null|reason ; done(w,a,args)->effects applied when the action finishes
  const T={
   go_to:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:!!g.run}},dur:0},
@@ -41,9 +42,15 @@ BRAIN.ACT=(()=>{
     for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id);w.metrics.trades++;SAY(w,a,'trade_accept',o);SAY(w,o,'trade_accept',a);W().ev(w,'trade',a,o,{give:g.give,want:g.want})}},
   team_up:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';const r=o.rel[a.id];return r&&r.trust>=.6?null:'refused'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id);W().ev(w,'group',a,o,{grp:id});{const G=w.groups[id];G.leader=G.members.map(i=>w.ents.find(x=>x.id===i)).filter(x=>x&&x.alive).sort((x,y)=>y.traits.Ld-x.traits.Ld)[0].id}SAY(w,a,'invite_group',o);SAY(w,o,'accept_group',a);feel(a,'joy',.3);feel(o,'joy',.3)}},
-  attack:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';const wp=bestWeapon(a);const rng=wp.kind==='pistol'?20:1.8;return W().dist(a,o)<=rng?null:'too_far'},
-   done:(w,a,g)=>{const o=find(w.ents,g.target);const wp=bestWeapon(a);const dmg=(wp.dmg||4)/100*(.6+.8*w.rng());o.hp-=dmg;W().noise(w,a.x,a.z,wp.kind==='pistol'?'shot':'fight',a);
-    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;feel(o,'fear',.5*(.5+o.traits.N));feel(o,'anger',.5*(1-.5*o.traits.A));SAY(w,a,'attack_cry',o);SAY(w,o,o.hp<.3?'plead_for_life':'hurt',a);if(o.hp<=0)SAY(w,a,'gloat_kill',o);for(const x of W().near(w,a.x,a.z,18,w.ents))if(x!==a&&x!==o)feel(x,'fear',.2*(.5+x.traits.N));W().metric(w,'fight',a.id);W().ev(w,'attack',a,o)}},
+  attack:{pre:(w,a,g)=>{const o=targetOf(w,g.target);if(!o||!o.alive)return'no_target';return W().dist(a,o)<=bestWeapon(a).range?null:'too_far'},
+   done:(w,a,g)=>{const o=targetOf(w,g.target);if(!o||!o.alive)return'gone';const wp=bestWeapon(a),d=W().dist(a,o);
+    W().noise(w,a.x,a.z,wp.noise,a);if(w.fx)w.fx.push({x1:a.x,z1:a.z,x2:o.x,z2:o.z,t:w.t});
+    if(w.rng()>wp.acc*(1-.5*d/wp.range))return'miss';
+    const dmg=wp.dmg*(.8+.4*w.rng());o.hp-=dmg;o.lastHitBy=a.zed?'zed':'person';
+    if(o.zed){if(o.hp<=0){o.alive=false;W().ev(w,'zed_killed',a,o);w.metrics.zedKills=(w.metrics.zedKills||0)+1}else if(o.state!=='chase'){o.last={x:a.x,z:a.z};o.state='search';o.age=0}return}
+    const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});
+    feel(o,'fear',.5*(.5+o.traits.N));feel(o,'anger',.5*(1-.5*o.traits.A));SAY(w,a,'attack_cry',o);SAY(w,o,o.hp<.3?'plead_for_life':'hurt',a);if(o.hp<=0)SAY(w,a,'gloat_kill',o);
+    for(const x of W().near(w,a.x,a.z,18,w.ents))if(x!==a&&x!==o)feel(x,'fear',.2*(.5+x.traits.N));W().metric(w,'fight',a.id);W().ev(w,'attack',a,o)}},
   flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true};SAY(w,a,'flee_scream',null)},dur:0},
   treat:{pre:(w,a,g)=>{const o=find(w.ents,g.target||a.id);if(!o||!o.alive)return'no_target';if(!has(a,'bandage'))return'no_item';return W().dist(a,o)<=D().reach?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target||a.id);take(a,'bandage');o.hp=Math.min(1,o.hp+D().items.bandage.heal)}},
@@ -73,9 +80,9 @@ BRAIN.ACT=(()=>{
   do(w,a,name,g={}){
    const m=w.metrics,c=api.can(w,a,name,g);
    if(!c.ok){m.fails[name+':'+c.reason]=(m.fails[name+':'+c.reason]||0)+1;if(c.reason==='refused'){const o=find(w.ents,g.target);if(o)SAY(w,o,name==='team_up'?'decline_group':'trade_decline',a)}else if(c.reason==='empty'&&name==='search')SAY(w,a,'empty_building',null);return c}
-   const t=T[name];m.acts[name]=(m.acts[name]||0)+1;{const o=g.target&&find(w.ents,g.target);if(o){if(name==='trade')SAY(w,a,D().items[g.want]&&D().items[g.want].drink?'ask_water':'ask_food',o);else if(name==='attack'&&!(a.rel[o.id]&&a.rel[o.id].asked)){(a.rel[o.id]=a.rel[o.id]||{trust:.3,fear:0,debt:0}).asked=1;SAY(w,a,Object.keys(o.inv).length?'demand_loot':'threaten',o)}}}
+   const t=T[name];m.acts[name]=(m.acts[name]||0)+1;{const o=g.target&&find(w.ents,g.target);if(o){if(name==='trade')SAY(w,a,D().items[g.want]&&D().items[g.want].drink?'ask_water':'ask_food',o);else if(name==='attack'&&a.ctrl!=='player'&&!(a.rel[o.id]&&a.rel[o.id].asked)){(a.rel[o.id]=a.rel[o.id]||{trust:.3,fear:0,debt:0}).asked=1;SAY(w,a,Object.keys(o.inv).length?'demand_loot':'threaten',o)}}}
    if(t.start){t.start(w,a,g);a.act={name,g,left:0,moving:true};return yes({ongoing:true})}
-   a.act={name,g,left:D().durations[name]||2};return yes({ongoing:true})},
+   a.act={name,g,left:name==='attack'?bestWeapon(a).rate:(D().durations[name]||2)};return yes({ongoing:true})},
   // advance the current action; call every tick
   step(w,a,dt){
    const x=a.act;if(!x)return;

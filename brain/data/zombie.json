@@ -1,0 +1,16 @@
+{
+ "_note": "All zombie rules and numbers. Genes roll around 'mean' with 'sd' and are hard-capped to min/max. Mutants are rare and capped alive at once.",
+ "count": 120, "townShare": 0.4,
+ "sight": 30, "nightSight": 0.45, "litBoost": 2.0,
+ "walk": 1.0, "chase": 2.0, "reach": 1.5, "bite": 0.12, "biteRate": 1.2, "hp": 1.0,
+ "lookTime": 2.5, "giveUp": 9, "senseEvery": 0.25, "wanderRadius": 15,
+ "genes": {
+  "speed":    {"mean":1.0,"sd":0.12,"min":0.7,"max":1.6},
+  "size":     {"mean":1.0,"sd":0.10,"min":0.8,"max":1.5},
+  "strength": {"mean":1.0,"sd":0.15,"min":0.7,"max":1.8},
+  "sight":    {"mean":1.0,"sd":0.15,"min":0.6,"max":1.6},
+  "hearing":  {"mean":1.0,"sd":0.15,"min":0.6,"max":1.6},
+  "night":    {"mean":1.0,"sd":0.15,"min":0.6,"max":1.6}
+ },
+ "mutant": {"chance":0.005,"max":4,"types":{"brute":{"size":1.5,"strength":1.8,"speed":0.8},"sprinter":{"speed":1.6,"size":0.9}}}
+}

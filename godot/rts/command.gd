@@ -4,10 +4,23 @@ extends RefCounted
 #   { type: StringName, pos: Vector3, tgt: Node3D (or null), queued: bool }
 const MOVE := &"move"            # walk to pos (formation spot), nothing else
 const STOP := &"stop"            # drop the current order, stand and shoot what is in range
-# Planned (O1-O4 in docs/backlog.md): &"attack", &"attack_move", &"hold", &"clear_building", &"loot", &"barricade".
+const HOLD := &"hold"            # stand where you are and shoot what comes into range
+const ATTACK := &"attack"        # tgt: walk until in range and in sight, then shoot it until it is dead
+const ATTACK_MOVE := &"attack_move"   # walk to pos, stopping to shoot whatever is in sight on the way
+# Planned (O1-O4 in docs/backlog.md): &"clear_building", &"loot", &"barricade".
+const ATTACK_RANGE := 22.0       # an attack order walks until the target is this close and visible
 
 static func move(pos: Vector3, queued: bool = false) -> Dictionary:
 	return {"type": MOVE, "pos": pos, "tgt": null, "queued": queued}
+
+static func hold() -> Dictionary:
+	return {"type": HOLD, "pos": Vector3.ZERO, "tgt": null, "queued": false}
+
+static func attack(target: Node3D, queued: bool = false) -> Dictionary:
+	return {"type": ATTACK, "pos": target.global_position, "tgt": target, "queued": queued}
+
+static func attack_move(pos: Vector3, queued: bool = false) -> Dictionary:
+	return {"type": ATTACK_MOVE, "pos": pos, "tgt": null, "queued": queued}
 
 static func stop() -> Dictionary:
 	return {"type": STOP, "pos": Vector3.ZERO, "tgt": null, "queued": false}
@@ -27,3 +40,12 @@ static func formation(centre: Vector3, n: int, facing: Vector3 = Vector3.FORWARD
 		var in_row := mini(cols, n - rw * cols)           # a short last row stays centred
 		out.append(centre + r * ((c - (in_row - 1) * 0.5) * spacing) - f * ((rw - (rows - 1) * 0.5) * spacing))
 	return out
+
+# The green ring shown under a selected unit (squad member or the player).
+static func make_ring() -> MeshInstance3D:
+	var r := MeshInstance3D.new()
+	var t := TorusMesh.new(); t.inner_radius = 0.55; t.outer_radius = 0.68; t.rings = 24; t.ring_segments = 4
+	r.mesh = t; r.scale = Vector3(1, 0.15, 1); r.position.y = 0.06
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = Color(0.25, 0.9, 0.35)
+	r.material_override = mat; r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; r.visible = false
+	return r

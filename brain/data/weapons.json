@@ -1,0 +1,7 @@
+{
+ "_note": "dmg is a share of full health (1.0). range in metres, rate in seconds between shots, acc = hit chance at point blank (falls with distance), noise = row in sounds.json",
+ "rifle":  {"dmg":0.22,"range":50,"acc":0.85,"rate":0.5,"noise":"shot"},
+ "pistol": {"dmg":0.16,"range":25,"acc":0.7,"rate":0.6,"noise":"shot"},
+ "knife":  {"dmg":0.12,"range":1.8,"acc":0.9,"rate":0.8,"noise":"melee"},
+ "fist":   {"dmg":0.04,"range":1.5,"acc":0.8,"rate":1.0,"noise":"melee"}
+}

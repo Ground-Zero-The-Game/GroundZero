@@ -13,3 +13,6 @@ package-lock.json
 .assetsignore
 .wrangler
 synty
+godot
+anims
+bugbox

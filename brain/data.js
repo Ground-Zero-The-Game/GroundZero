@@ -16,7 +16,7 @@ BRAIN.DATA={
  speed:1.4, runSpeed:3.6, reach:1.6, talkR:6, sightR:28, hearScale:1,
  items:{
   apple:{food:.3,w:.2}, ration:{food:.7,w:.5}, bottle:{drink:.5,w:.5}, bandage:{heal:.3,w:.1},
-  knife:{weapon:12,w:.5}, jacket:{warmth:.3,w:.8}, coat:{warmth:.45,w:1.2}, shirt:{warmth:.1,w:.2}, wood:{fuel:true,w:1}, pistol:{weapon:25,w:1}, scrap:{w:.5}, berries:{food:.2,w:.1}
+  knife:{weapon:12,w:.5}, rifle:{weapon:22,w:3}, jacket:{warmth:.3,w:.8}, coat:{warmth:.45,w:1.2}, shirt:{warmth:.1,w:.2}, wood:{fuel:true,w:1}, pistol:{weapon:25,w:1}, scrap:{w:.5}, berries:{food:.2,w:.1}
  },
  placeKinds:{ well:{offers:['drink']}, water:{offers:['drink']}, fire:{offers:['rest','social']},
   forage:{offers:['forage']}, house:{offers:['shelter','sleep','rest']}, grocery:{offers:['shelter','rest']}, pharmacy:{offers:['shelter','rest']}, gunshop:{offers:['shelter','rest']}, hardware:{offers:['shelter','rest']} },
