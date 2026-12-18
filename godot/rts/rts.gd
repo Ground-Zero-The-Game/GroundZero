@@ -30,6 +30,7 @@ var _drag: bool = false
 var _mouse: Vector2 = Vector2.ZERO
 var _last_click_ms: int = 0
 var _pan: bool = false
+var _amove: bool = false          # A pressed: the next left click is an attack-move
 var _overlay: Overlay
 var _panel: Label
 
@@ -75,7 +76,9 @@ func select(list: Array, add: bool = false) -> void:
 
 # --- orders ------------------------------------------------------------------------
 # One order for the whole selection: each gets a formation spot (nearest unit takes the nearest spot).
-func order_move(pos: Vector3, queued: bool = false) -> void:
+func order_move(pos: Vector3, queued: bool = false) -> void: _spread(pos, queued, false)
+
+func _spread(pos: Vector3, queued: bool, amove: bool) -> void:
 	var sel := selected_units()
 	if sel.is_empty(): return
 	var mid := Vector3.ZERO
@@ -88,7 +91,17 @@ func order_move(pos: Vector3, queued: bool = false) -> void:
 		for u: Node3D in left:
 			var d: float = (u.global_position - s).length_squared()
 			if d < bd: bd = d; best = u
-		left.erase(best); best.call("order", Cmd.move(s, queued))
+		left.erase(best); best.call("order", Cmd.attack_move(s, queued) if amove else Cmd.move(s, queued))
+
+func order_hold() -> void:
+	for u in selected_units(): u.call("order", Cmd.hold())
+
+func order_attack(t: Node3D, queued: bool = false) -> void:
+	for u in selected_units(): u.call("order", Cmd.attack(t, queued))
+
+# Same spread as order_move, but each walks with eyes open (stops to shoot what it sees).
+func order_attack_move(pos: Vector3, queued: bool = false) -> void:
+	_spread(pos, queued, true)
 
 func order_stop() -> void:
 	for u in selected_units(): u.call("order", Cmd.stop())
@@ -111,6 +124,14 @@ func units_in_rect(r: Rect2) -> Array[Node3D]:
 	for u in live_units():
 		if _on_screen(u) and r.has_point(_screen(u)): out.append(u)
 	return out
+
+func zombie_at(p: Vector2) -> Node3D:
+	var best: Node3D = null; var bd := 36.0
+	for z: Node3D in main.get("zombies"):
+		if not is_instance_valid(z) or (z.get("dead") as bool) or _cam().is_position_behind(z.global_position): continue
+		var d := _cam().unproject_position(z.global_position + Vector3(0, 0.9, 0)).distance_to(p)
+		if d < bd: bd = d; best = z
+	return best
 
 func unit_at(p: Vector2) -> Node3D:
 	var best: Node3D = null; var bd := 34.0
@@ -155,12 +176,12 @@ func _process(dt: float) -> void:
 func _panel_text() -> String:
 	var sel := selected_units()
 	var live := live_units().size()
-	if sel.is_empty(): return "Squad %d alive. Click or drag to select.   LMB select  Shift add  dbl-click all  RMB move  X stop  WASD/MMB pan  Q/E rotate  wheel zoom  Tab back" % live
+	if sel.is_empty(): return "Squad %d alive. Click or drag to select.   LMB select  Shift add  dbl-click all  RMB move/attack  F+LMB attack-move  H hold  X stop  WASD/MMB pan  Q/E rotate  wheel zoom  Tab back" % live
 	var lines := PackedStringArray()
 	for u in sel:
 		var w: Variant = u.get("weapon")
 		var ammo := "%d/%d" % [w.ammo, w.stats.mag_size] if w != null else "-"
-		lines.append("%s   HP %d   Ammo %s   %s" % [u.get("unit_name"), int(u.get("hp")), ammo, "moving" if u.call("busy") else "ready"])
+		lines.append("%s   HP %d   Ammo %s   %s" % [u.get("unit_name"), int(u.get("hp")), ammo, String((u.get("cmd") as Dictionary).get("type", "ready"))])
 	return "\n".join(lines)
 
 func draw_overlay(c: Control) -> void:
@@ -191,18 +212,28 @@ func handle_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: if mb.pressed: _h_goal = minf(H_MAX, _h_goal / 0.88)
 			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
-				if mb.pressed: _down = true; _drag = false; _press = mb.position
+				if mb.pressed and _amove:
+					_amove = false
+					var ga: Variant = ground_under(mb.position)
+					if ga != null: order_attack_move(ga as Vector3, mb.shift_pressed)
+				elif mb.pressed: _down = true; _drag = false; _press = mb.position
 				elif _down:
 					_down = false
 					_finish_select(mb.shift_pressed)
 					_drag = false
 			MOUSE_BUTTON_RIGHT:
 				if mb.pressed:
+					_amove = false
+					var z := zombie_at(mb.position)
 					var g: Variant = ground_under(mb.position)
-					if g != null: order_move(g as Vector3, mb.shift_pressed)
+					if z != null: order_attack(z, mb.shift_pressed)
+					elif g != null: order_move(g as Vector3, mb.shift_pressed)
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		match (e as InputEventKey).keycode:
 			KEY_X: order_stop()
+			KEY_H: order_hold()
+			KEY_F: _amove = not selected_units().is_empty()
+			KEY_ESCAPE: _amove = false
 			KEY_F1: select(live_units())
 
 func _finish_select(add: bool) -> void:

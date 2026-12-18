@@ -7,6 +7,7 @@ var weapon: Weapon
 var dest: Vector3 = Vector3.ZERO
 var moving: bool = false
 var tgt: Node3D = null
+var forced_tgt: Node3D = null       # an RTS attack order: shoot this one, not the nearest
 var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
 var _think: float = 0.0
 var _cd: float = 0.0
@@ -43,6 +44,7 @@ func _physics_process(dt: float) -> void:
 	if _think <= 0.0:
 		_think = 0.25
 		tgt = main.call("nearest_zombie", global_position, RANGE) as Node3D
+		if forced_tgt != null and is_instance_valid(forced_tgt) and not (forced_tgt.get("dead") as bool): tgt = forced_tgt
 		if tgt != null:
 			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), tgt.global_position + Vector3(0, 1.2, 0), 1)
 			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): tgt = null
@@ -52,7 +54,7 @@ func _physics_process(dt: float) -> void:
 		if _cd <= 0.0:
 			_cd = RATE * randf_range(0.7, 1.3)
 			var a := weapon.muzzle.global_position
-			var aim := (tgt.global_position + Vector3(0, 1.2, 0) - a).normalized() + Vector3(randf_range(-0.03, 0.03), randf_range(-0.03, 0.03), randf_range(-0.03, 0.03))
+			var aim := (tgt.global_position + Vector3(0, 0.4 if tgt.get("crawling") else 1.2, 0) - a).normalized() + Vector3(randf_range(-0.03, 0.03), randf_range(-0.03, 0.03), randf_range(-0.03, 0.03))
 			weapon.floor_y = global_position.y
 			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
 
