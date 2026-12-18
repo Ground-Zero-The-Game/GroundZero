@@ -96,8 +96,16 @@ const FORT=(()=>{
    for(const sx of[-1,1])for(const sz of[-1,1])box(sx*1.15,2*hh,sz*1.15,.08,1.7,.08,DARK);box(0,2*hh+1.7,0,2.7,.05,2.7,GREEN)}
   else{const H=3.6*k;box(0,0,0,2.3,H,2.3,CONC);if(k<1)return;box(0,3.6,0,3.0,1.5,3.0,0x9e988a);box(0,4.0,0,3.04,.55,3.04,DARK);box(0,5.1,0,3.3,.18,3.3,CONC);
    box(0,4.0,1.53,.08,.55,.04,CONC);box(1.2,5.28,1.2,.05,1.4,.05,DARK);box(0,1.0,1.16,.5,.5,.02,FAC.you.col)}}
+ /* ---- rooftop bridge: landings on both roofs, two beams, plank deck laid out from the first roof, rope railings ---- */
+ function bridge(f){const r=f.br,L=Math.hypot(r.x1-r.x0,r.z1-r.z0);if(L<.1)return;const k=f.built?1:Math.max(.05,f.prog/FT.bridge.work),dy=r.y1-r.y0,sl=Math.atan2(dy,L),Ls=Math.hypot(L,dy);
+  frame(r.x0,r.z0,Math.atan2(-(r.z1-r.z0)/L,(r.x1-r.x0)/L),r.y0);
+  // each end: a landing on the roof, or a doorway cut into the wall
+  for(const[e,x,yy,d]of[[r.e0,0,0,-1],[r.e1,L,dy,1]]){if(e==='wall'){box(x,yy,0,.12,2.1,.12,DARK);box(x+d*.06,yy,0,.04,2.0,1.1,0x1a1612);for(const s of[-.6,.6])box(x,yy,s,.14,2.1,.14,WDD);box(x,yy+2.05,0,.16,.16,1.4,WDD)}else box(x+d*.6,yy,0,1.4,.1,1.6,WDD)}
+  const yAt=x=>dy*x/L;for(const s of[-.5,.5])box(L*k/2,yAt(L*k/2)-.18-.11,s,Ls*k+.4,.22,.14,WDD,0,0,sl);
+  for(let x=.15;x<L*k;x+=.3)box(x,yAt(x)-.04,0,.24,.06,1.3,[WD,WDL,0x8a6a46][Math.floor(bhash(x*7+f.x,2)*3)]);
+  if(k<1)return;for(const s of[-.62,.62]){for(let x=0;x<=L+.01;x+=Math.max(1,L/Math.ceil(L/1.6)))box(x,yAt(x),s,.08,1.0,.08,WDD);box(L/2,yAt(L/2)+.95-.02,s,Ls,.04,.04,0x8a7a5a,0,0,sl);box(L/2,yAt(L/2)+.5-.02,s,Ls,.03,.03,0x8a7a5a,0,0,sl)}}
  function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(s,i,b.wb[i],b.wall[i]/wallMax(b)));
-  K.ground(false);for(const f of b.fac)if(f.wt)wtower(f);K.ground(true);
+  K.ground(false);for(const f of b.fac){if(f.wt)wtower(f);else if(f.br)bridge(f)}K.ground(true);
   K.ground(false);TRENCH.draw(K,b,b.id*977);K.ground(true);
   // pieces still being built rise with their progress (seeded apart from built sections)
   for(const f of b.fac)if(f.seg&&!f.built&&f.t!=='trench'){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.t==='bags'?6:f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}

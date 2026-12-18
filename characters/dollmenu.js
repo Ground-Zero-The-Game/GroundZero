@@ -100,31 +100,56 @@ const DOLL=(()=>{
   #doll .card:hover{border-color:#6b7a82;color:var(--tx);transform:translateY(-2px)}#doll .card svg{width:30px;height:30px}#doll .card b{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
   #doll .card.sel{border-color:var(--a);color:var(--a2);background:#241d10}#doll .card.sel:before{content:'';position:absolute;left:0;right:0;top:0;height:3px;background:var(--a)}
   #doll .sw{width:30px;height:30px;border-radius:50%;border:2px solid #ffffff30;box-shadow:inset 0 -6px 10px #0006}
-  #doll .bot{position:absolute;right:26px;bottom:26px;display:flex;gap:8px;z-index:7}
-  #doll .hint{position:absolute;left:26px;bottom:30px;color:var(--mut);font-size:11px;letter-spacing:.14em;text-transform:uppercase;z-index:6;line-height:1.7}#doll .hint kbd{border:1px solid #46535a;padding:1px 6px;margin-right:6px;color:var(--tx);font:inherit;font-size:10px}
-  #doll .plate{position:absolute;left:50%;top:14px;transform:translateX(-50%);text-align:center;z-index:6;pointer-events:none}#doll .plate b{display:block;font-size:12px;letter-spacing:.35em;color:var(--a);text-transform:uppercase}
+  #doll .bot{position:absolute;right:26px;bottom:26px;display:flex;gap:8px;z-index:7}#doll.set .plate{display:none}
+  #doll .hint{position:absolute;left:26px;bottom:30px;display:none;color:var(--mut);font-size:11px;letter-spacing:.14em;text-transform:uppercase;z-index:6;line-height:1.7}#doll .hint kbd{border:1px solid #46535a;padding:1px 6px;margin-right:6px;color:var(--tx);font:inherit;font-size:10px}
+  #doll .plate{position:absolute;left:50%;top:44px;transform:translateX(-50%);text-align:center;z-index:6;pointer-events:none}#doll .plate b{display:block;font-size:12px;letter-spacing:.35em;color:var(--a);text-transform:uppercase}
+  #doll .seg{display:flex;gap:0}#doll .seg .tab{clip-path:none}
+  #doll select{background:#101518;color:var(--tx);border:1px solid var(--ln);padding:8px 10px;font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;min-width:170px}
+  #doll .vrow{position:absolute;left:340px;right:340px;top:78px;display:none;gap:6px;justify-content:center;z-index:6;flex-wrap:wrap}#doll.set .vrow{display:flex}
+  #doll .vrow .tab{padding:5px 12px}
+  #doll.set .L{bottom:222px}#doll .apply{position:absolute;left:26px;bottom:34px;width:290px;display:none;flex-direction:column;align-items:stretch;gap:10px;background:#0d1114e6;border:1px solid var(--ln);padding:12px 14px}#doll.set .apply{display:flex}#doll .apply label{display:flex;justify-content:space-between;align-items:center}
+  #doll .apply label{font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--mut)}#doll .apply input{width:150px;accent-color:var(--a)}
+  #doll .btn.pri{background:var(--a);color:#14100a;border-color:var(--a)}#doll .btn.pri:hover{background:var(--a2)}#doll .btn[disabled]{opacity:.35;pointer-events:none}
   #doll .plate span{font-size:11px;color:var(--mut);letter-spacing:.2em;text-transform:uppercase}`;
  function mkUI(){const st=document.createElement('style');st.textContent=CSS;document.head.appendChild(st);const d=document.createElement('div');d.id='doll';
-  d.innerHTML='<canvas></canvas><div class="vig"></div><div class="top"><h1><small>Equipment</small>Loadout</h1><div class="tabs"></div></div><div class="plate"></div><div class="col L"></div><div class="col R"></div><div class="pick"></div>'+
-   '<div class="hint"><kbd>Drag</kbd>Rotate<br><kbd>Scroll</kbd>Zoom<br><kbd>O</kbd>Close</div><div class="bot"><button class="btn" data-a="strip">Strip all</button><button class="btn" data-a="close">Close</button></div>';
-  document.body.appendChild(d);ui={d,cv:d.querySelector('canvas'),tabs:d.querySelector('.tabs'),L:d.querySelector('.L'),R:d.querySelector('.R'),pick:d.querySelector('.pick'),plate:d.querySelector('.plate')};
+  d.innerHTML='<canvas></canvas><div class="vig"></div><div class="top"><h1><small>Equipment</small>Loadout</h1><div class="seg"><button class="tab" data-m="person">Person</button><button class="tab" data-m="set">Squad set</button></div><div class="sets"></div><div class="tabs"></div></div><div class="vrow"></div><div class="plate"></div><div class="col L"></div><div class="col R"></div><div class="pick"></div>'+
+   '<div class="hint"><kbd>Drag</kbd>Rotate<br><kbd>Scroll</kbd>Zoom<br><kbd>O</kbd>Close</div><div class="apply"><label>Variation <input type="range" min="0" max="100" value="35" data-r="1"></label><button class="btn pri" data-a="apply">Apply to squad</button></div><div class="bot"><button class="btn" data-a="strip">Strip all</button><button class="btn" data-a="close">Close</button></div>';
+  document.body.appendChild(d);ui={d,cv:d.querySelector('canvas'),tabs:d.querySelector('.tabs'),seg:d.querySelector('.seg'),sets:d.querySelector('.sets'),vrow:d.querySelector('.vrow'),apply:d.querySelector('.apply'),L:d.querySelector('.L'),R:d.querySelector('.R'),pick:d.querySelector('.pick'),plate:d.querySelector('.plate')};
   let drag=false,lx=0;ui.cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ui.cv.setPointerCapture(e.pointerId)});ui.cv.addEventListener('pointermove',e=>{if(drag){rot+=(e.clientX-lx)*.01;lx=e.clientX}});ui.cv.addEventListener('pointerup',()=>drag=false);
+  d.addEventListener('input',e=>{if(e.target.dataset.r){mix=e.target.value/100}});d.addEventListener('change',e=>{if(e.target.dataset.set!==undefined){const n=e.target.value;if(n&&LOADOUT.sets()[n]){work={name:n,variants:JSON.parse(JSON.stringify(LOADOUT.sets()[n].variants))};v=0;ent=proxy();if(mode==='set'){dress()}panel();if(mode==='person'){LOADOUT.applySet([realEnt],work.variants,0);dress();panel()}}}});
   ui.cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(1.6,Math.min(5.5,zoom+e.deltaY*.003))},{passive:false});
   d.addEventListener('click',e=>{const t=e.target.closest('[data-a],[data-p],[data-s],[data-i]');if(!t)return;
+   if(t.dataset.m){setMode(t.dataset.m);return}
+   if(t.dataset.v!==undefined){v=+t.dataset.v;ent=proxy();dress();panel();return}
+   if(t.dataset.a==='addv'){work.variants.push(Object.assign({},JSON.parse(JSON.stringify(work.variants[v]))));v=work.variants.length-1;ent=proxy();dress();panel();return}
+   if(t.dataset.a==='delv'){if(work.variants.length>1){work.variants.splice(v,1);v=Math.max(0,v-1);ent=proxy();dress();panel()}return}
+   if(t.dataset.a==='saveset'){const n=prompt('Name this squad set',work.name||'My set');if(n){work.name=n;LOADOUT.saveSet(n,work.variants);panel()}return}
+   if(t.dataset.a==='delset'){if(work.name&&LOADOUT.sets()[work.name]){LOADOUT.deleteSet(work.name);work.name='';panel()}return}
+   if(t.dataset.a==='capture'){const k=LOADOUT.capture(squad());if(k.length){work={name:'',variants:k};v=0;setMode('set')}else alert('Nobody selected is wearing anything yet.');return}
+   if(t.dataset.a==='apply'){const n=LOADOUT.applySet(squad(),work.variants,mix);panel();if(typeof log==='function')log('Outfits applied to '+n+' people.');return}
    if(t.dataset.a==='close')return close();if(t.dataset.a==='strip'){for(const s of LOADOUT.SLOTS)LOADOUT.set(ent,s,null);ent.role=null;dress();panel();return}
    if(t.dataset.p!==undefined){LOADOUT.apply(ent,t.dataset.p);dress();panel();return}
    if(t.dataset.s){cur=t.dataset.s;panel();return}
    if(t.dataset.i!==undefined){LOADOUT.set(ent,cur,t.dataset.i||null);ent.role=null;dress();panel()}})}
- let cur='head';
+ let cur='head',mode='person',work={name:'',variants:[(()=>{const k={};for(const x of LOADOUT.SLOTS)k[x]=null;return k})()]},v=0,mix=.35,realEnt=null;
+ const proxy=()=>({id:-1,name:work.name||'Squad set',kit:work.variants[v]});
+ const squad=()=>(typeof sel!=='undefined'&&sel.length?sel:[realEnt]);
+ function setMode(m){mode=m;ui.d.classList.toggle('set',m==='set');ent=m==='set'?proxy():realEnt;dress();panel()}
+
  const nm=id=>id?id[0].toUpperCase()+id.slice(1):'Empty';
  function panel(){const kit=LOADOUT.get(ent),filled=LOADOUT.SLOTS.filter(s=>kit[s]).length;
-  ui.tabs.innerHTML=Object.keys(LOADOUT.PRESETS).map(k=>`<button class="tab ${ent.role===k?'on':''}" data-p="${k}">${LOADOUT.PRESETS[k].n}</button>`).join('');
-  ui.plate.innerHTML=`<b>${ent.name||(ent===P?'You':'Survivor')}</b><span>${ent.role?LOADOUT.PRESETS[ent.role].n:'Custom'} · ${filled}/${LOADOUT.SLOTS.length} slots</span>`;
+  ui.seg.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.m===mode));
+  const names=Object.keys(LOADOUT.sets()),cnt=squad().length;
+  ui.sets.innerHTML=`<select data-set><option value="">Saved sets…</option>${names.map(n=>`<option ${n===work.name?'selected':''}>${n}</option>`).join('')}</select> ${mode==='set'?'<button class="btn" data-a="saveset">Save set</button> <button class="btn" data-a="delset">Delete</button>':''} ${cnt>1?'<button class="btn" data-a="capture">Capture squad</button>':''}`;
+  ui.tabs.innerHTML=mode==='set'?'':Object.keys(LOADOUT.PRESETS).map(k=>`<button class="tab ${ent.role===k?'on':''}" data-p="${k}">${LOADOUT.PRESETS[k].n}</button>`).join('');
+  ui.vrow.innerHTML=work.variants.map((x,i)=>`<button class="tab ${i===v?'on':''}" data-v="${i}">Outfit ${i+1}</button>`).join('')+'<button class="tab" data-a="addv">+ Copy outfit</button><button class="tab" data-a="delv">Remove</button>';
+  ui.apply.querySelector('[data-a=apply]').textContent='Apply to '+cnt+(cnt===1?' person':' people');
+  ui.plate.innerHTML=mode==='set'?`<b>${work.name||'New squad set'}</b><span>Outfit ${v+1} of ${work.variants.length} · ${filled}/${LOADOUT.SLOTS.length} slots</span>`:`<b>${ent.name||(ent===P?'You':'Survivor')}</b><span>${ent.role&&LOADOUT.PRESETS[ent.role]?LOADOUT.PRESETS[ent.role].n:ent.role==='set'?'Squad set':'Custom'} · ${filled}/${LOADOUT.SLOTS.length} slots</span>`;
   const slot=s=>`<div class="slot ${kit[s]?'fill':''} ${cur===s?'on':''}" data-s="${s}"><i>${ico(s)}</i><div class="t"><span class="l">${LOADOUT.SLOT_NAMES[s]}</span><span class="n">${nm(kit[s])}</span></div></div>`;
   ui.L.innerHTML=LEFT.map(slot).join('');ui.R.innerHTML=RIGHT.map(slot).join('');
   const isCol=COL[LOADOUT.CATALOG[cur][0]]!==undefined,card=i=>`<div class="card ${kit[cur]===i?'sel':''}" data-i="${i}">${i&&isCol?`<span class="sw" style="background:#${COL[i].toString(16).padStart(6,'0')}"></span>`:i?ico(cur):`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><path d="M6 18L18 6"/></svg>`}<b>${i?nm(i):'None'}</b></div>`;
   ui.pick.innerHTML=`<h3>${LOADOUT.SLOT_NAMES[cur]}<span>${LOADOUT.CATALOG[cur].length} available</span></h3><div class="cards">${card('')}${LOADOUT.CATALOG[cur].map(card).join('')}</div>`}
- function open(e){if(!ui)mkUI();ent=e||(sel&&sel.length===1?sel[0]:P);
+ function open(e){if(!ui)mkUI();realEnt=e||(sel&&sel.length===1?sel[0]:P);ent=realEnt;mode='person';if(!e&&sel&&sel.length>1){mode='set';ent=proxy()}ui.d.classList.toggle('set',mode==='set');
   if(document.pointerLockElement)document.exitPointerLock();
   const go=()=>{ready=true;dress();panel();ui.d.classList.add('on');S.pausedU=true;S.dollPaused=true;last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(loop)};
   if(ready)return go();if(loading)return;loading=true;

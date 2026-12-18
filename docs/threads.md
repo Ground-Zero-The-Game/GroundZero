@@ -130,3 +130,7 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 5. Ask the other threads (through HQ) what objects they need; scan the code for art keys that have no model yet.
 
 **Costs:** pod about $0.90/hour; remind the user to Stop it after every batch.
+
+## How ideas reach threads (Dec 18)
+
+The user gives every new idea to **HQ (Main)**. HQ writes it into `docs/backlog.md` (or the thread's design doc) under the owning thread, with the owner named, and pushes to `main`. Each thread reads its backlog section when it starts its next task. HQ messages a thread directly only when the idea changes work it is doing right now.

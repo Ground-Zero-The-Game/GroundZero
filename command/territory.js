@@ -91,7 +91,7 @@ const TERR={
   U.uNB.value=n},
  update(dt){if(!this.mesh)this.init();
   this.ct-=dt;if(this.ct<=0){this.ct=1;this.contact()}
-  const a=S.mode==='rts'?this.strength():0;this.mesh.visible=a>.01;if(!this.mesh.visible){this.snap=true;return}
+  const a=S.mode==='rts'?this.strength()*(typeof LOG!=='undefined'&&LOG.tab==='log'?.45:1):0;this.mesh.visible=a>.01;if(!this.mesh.visible){this.snap=true;return}
   this.t-=dt;if(this.t<=0){this.t=.2;this.rebuild()}
   this.mat.uniforms.uA.value=a;this.mat.uniforms.uTime.value=performance.now()/1000}
 };
