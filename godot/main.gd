@@ -52,6 +52,9 @@ func _test_level() -> void:   # flat lit ground, for fast tests without the city
 	var m := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); m.mesh = pm; add_child(m)
 	var curb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 0.15, 6)
 	cs.shape = bx; curb.add_child(cs); var cm := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; cm.mesh = bm; curb.add_child(cm)
+	var ramp := StaticBody3D.new(); var rcs := CollisionShape3D.new(); var rbx := BoxShape3D.new(); rbx.size = Vector3(8, 0.4, 14)
+	rcs.shape = rbx; ramp.add_child(rcs); var rm := MeshInstance3D.new(); var rbm := BoxMesh.new(); rbm.size = rbx.size; rm.mesh = rbm; ramp.add_child(rm)
+	add_child(ramp); ramp.position = Vector3(40, 1.9, -9.0); ramp.rotation.x = deg_to_rad(18.0)      # an 18 degree ramp at x=40, for the ramp test
 	add_child(curb); curb.position = Vector3(0, 0.075, -6.0)      # a 15 cm curb 3 m ahead of the start, for the step-up test
 
 func _tune_env(e: Environment) -> void:

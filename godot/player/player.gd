@@ -17,7 +17,9 @@ var pitch: float = 0.0
 var fp: bool = false
 var aiming: bool = false
 var crouch: bool = false
-var pivot: Node3D
+var pivot: Node3D                  # camera pivot (eye)
+var mount: Node3D                  # weapon mount: rides on the upper body so the gun moves with it
+var sprinting: bool = false
 var cam: Camera3D
 var weapon: Weapon
 var _regen: float = 0.0
@@ -31,7 +33,8 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	make_body("chr.player", 4, 1)
 	pivot = Node3D.new(); pivot.position.y = EYE; add_child(pivot)
 	cam = Camera3D.new(); cam.fov = 70.0; cam.near = 0.06; cam.far = 1500.0; pivot.add_child(cam); cam.current = true
-	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w)
+	mount = Node3D.new(); mount.position.y = EYE; add_child(mount)
+	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
@@ -90,6 +93,7 @@ func _physics_process(dt: float) -> void:
 	step_up(dt)
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt
+	sprinting = sprint
 	_animate(v, sp, sprint)
 	_aim_and_camera(dt)
 	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -121,8 +125,16 @@ func _aim_and_camera(dt: float) -> void:
 	arms.spine_pitch = pitch
 	arms.hide_head = fp
 	var ws := weapon.stats
-	if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
-	else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
+	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
+	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
+	mount.rotation.x = lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0), k)
+	arms.spine_yaw = lerpf(arms.spine_yaw, -0.12 if sprinting else -0.5, k)
+	if sprinting:      # sprint carry: gun across the chest, both hands still on it
+		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
+	else:
+		weapon.hold_rot = Vector3.ZERO
+		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
+		else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
 	cam.fov = lerpf(cam.fov, (50.0 if aiming else 70.0) if not fp else (55.0 if aiming else 75.0), k)
 	var want := CAM_FP if fp else (CAM_TPS_AIM if aiming else CAM_TPS)
 	_cam_local = _cam_local.lerp(want, k)
