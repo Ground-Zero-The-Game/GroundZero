@@ -148,3 +148,14 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 
 - **Z9 Zombie pile-ups:** big hordes pile on each other against walls and climb the pile; with enough zombies they reach roofs, even a skyscraper's. Build it as a crowd effect, not full physics: bodies at a wall raise a "pile height" there (a ramp that grows with the count), zombies walk up the ramp, the top ones grab the ledge; shooting the base or explosives collapses it and the bodies tumble. Must hold thousands of zombies (GPU instancing, far ones as maths only, per `docs/colony-design.md` tiers). Owner: Command & AI (horde behaviour) with Characters/Animations (climb, fall, grab poses) and World (which walls and roofs count, building heights).
 - **Z10 Rooftop last stand + helicopter rescue (set piece):** squad of about 10 on a roof shooting down, a helicopter gunship strafing the pile, then a helicopter lands or hovers and lifts everyone off. Needs: helicopters (fly, hover, door gunner, land on roofs, carry people), rooftop access and fighting, call-in from the radio. Owner: a later Vehicles/Air thread; Command & AI for the call-in.
+
+## Special zombies and horde rendering (Dec 18)
+
+- **Z11 Brute (giant mutant):** rare, huge. Rams a house wall and knocks it down, kicks a porch to pieces, slaps a car and shoves it across the street. Uses the destructible world (voxel/chunk damage) for walls, porches and fences; cars get a big physics impulse. Telegraphed wind-up so the player can dodge. Owner: Command & AI (behaviour) + Characters/Animations (body, attacks) + World (what breaks).
+- **Z12 Climbers ("Chads"):** muscular sprinters that climb building faces fast, lead the pile-ups (Z9) and pull themselves onto roofs. Owner: same as Z11.
+- **Z13 Horde level of detail (how thousands stay cheap):**
+  - **Near (about the closest 100-200):** full low-poly zombies with real bodies: they push, stack and climb the pile with simple physics, fall and tumble when shot.
+  - **Mid:** the same model with fewer triangles and simpler animation (baked, GPU-instanced).
+  - **Far / RTS / a skyscraper-high pile:** **impostors**: flat pictures of the low-poly zombie rendered from a few angles (they look like the 3D model but cost almost nothing), packed into a moving mass; the pile itself is a growing ramp shape covered in them. Slightly soft, never an eyesore.
+  - Switch smoothly by distance and camera height (more detail in first person, less in RTS). Same art keys at every level.
+  - Owner: Characters (meshes, impostors) + Command & AI (crowd sim). Target engine: Godot 4.
