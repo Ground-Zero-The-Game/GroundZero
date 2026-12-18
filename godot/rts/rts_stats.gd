@@ -16,3 +16,6 @@ extends Resource
 }
 @export var avoid_radius: float = 1.1         # squad mates closer than this push each other apart
 @export var avoid_speed: float = 2.2          # m/s at full overlap
+@export var sight_radius: float = 32.0        # fog of war: how far a unit sees (metres)
+@export var sight_feather: float = 6.0        # the soft edge of what it sees
+@export var fog_cell: float = 2.0             # metres per texel of the reveal mask

@@ -295,8 +295,12 @@ func _init() -> void:
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
 	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
+	# zombies out of the way first (one crossing the crosshair line made the aim point jump: that was the flaky part)
+	var away := {}
+	for zz in (m.get("zombies") as Array):
+		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
 	p.set("_hot", 2.5); p.set("pitch", 0.3)
-	await _wait(0.8)
+	await _wait(1.2)
 	p.set("_hot", 2.5)
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
@@ -310,6 +314,8 @@ func _init() -> void:
 		aim_off = minf(aim_off, rad_to_deg(gun_fwd.angle_to(to_aim)))
 	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
+	for zz in away.keys():
+		if is_instance_valid(zz): (zz as Node3D).global_position = away[zz]
 	p.set("pitch", 0.0)
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
@@ -370,6 +376,7 @@ func _init() -> void:
 	if not (w.call("is_reloading") as bool): fails.append("empty gun did not start reloading after the click")
 	plays0 = fx.get("plays") as int
 	await _wait((w.get("stats") as Resource).get("reload_time") as float)
+	if ((fx.get("_players") as Array)[0] as AudioStreamPlayer).bus != ("SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"): fails.append("gun sounds are not on the SFX bus")
 	if (fx.get("plays") as int) - plays0 < 3: fails.append("reload played %d sounds (want 3)" % ((fx.get("plays") as int) - plays0))
 	if (w.get("ammo") as int) != ((w.get("stats") as Resource).get("mag_size") as int): fails.append("reload did not fill the magazine")
 	# suppressor: a real attachment with a model, a longer barrel, a small flash and its own sound

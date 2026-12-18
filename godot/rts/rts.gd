@@ -5,6 +5,7 @@ const Unit := preload("res://rts/unit.gd")
 const Pilot := preload("res://rts/pilot.gd")
 const Bar := preload("res://rts/bar.gd")
 const Preview := preload("res://rts/preview.gd")
+const Fog := preload("res://rts/fog.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -36,6 +37,8 @@ var _overlay: Overlay
 var _panel: Label
 var _bar: Bar
 var preview: Preview
+var fog: Fog
+var fog_enabled: bool = true
 var _rmb: bool = false
 var _rmb_queued: bool = false
 var stats: Resource = preload("res://rts/rts.tres")
@@ -53,6 +56,7 @@ func setup(m: Node) -> void:
 	_panel.add_theme_color_override("font_outline_color", Color.BLACK); _panel.add_theme_constant_override("outline_size", 5)
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -146); _panel.visible = false; cl.add_child(_panel)
 	preview = Preview.new(); add_child(preview); preview.setup(self, m)
+	fog = Fog.new(); add_child(fog); fog.setup(self, m)
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
@@ -192,11 +196,14 @@ func enter() -> void:
 	focus = (main.get("player") as Node3D).global_position
 	yaw = 0.0; _h_goal = height
 	_overlay.visible = true; _panel.visible = true; _bar.visible = true
+	fog.attach(_cam())
+	if fog_enabled: fog.enter()
 
 func leave() -> void:
 	active = false; _down = false; _drag = false; _pan = false; _rmb = false; preview.cancel()
 	if pilot != null: pilot.call("release")
 	_overlay.visible = false; _panel.visible = false; _bar.visible = false; _mode = &""
+	fog.leave()
 
 # --- per frame: camera, HUD -----------------------------------------------------------
 func _process(dt: float) -> void:
@@ -226,14 +233,24 @@ func _panel_text() -> String:
 	if _mode == &"patrol": return "PATROL: left-click waypoints (%d set), Enter or right-click to start, Esc cancels" % _patrol_pts.size()
 	return "LMB select  RMB move/attack  drag box  Shift add/queue  WASD pan  Q/E rotate  wheel zoom  Tab back"
 
+# Where every living enemy is, whatever tier it is in. Today each zombie is a node; when the horde manager keeps rows in
+# packed arrays (docs/zombie-horde.md stage 2) read positions from it here, so markers never depend on a body existing.
+func enemy_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var horde: Node = main.get_node_or_null("Horde")
+	if horde != null and horde.has_method("positions"): out.assign(horde.call("positions")); return out
+	for z: Node3D in main.get("zombies"):
+		if is_instance_valid(z) and not (z.get("dead") as bool): out.append(z.global_position)
+	return out
+
 func draw_overlay(c: Control) -> void:
 	preview.draw(c, _cam())
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
-	for z: Node3D in main.get("zombies"):                       # from 55 m a zombie is a few pixels in muted colours: mark each one
-		if not is_instance_valid(z) or (z.get("dead") as bool) or _cam().is_position_behind(z.global_position): continue
-		var zp := _cam().unproject_position(z.global_position + Vector3(0, 0.3, 0))
+	for zp3 in enemy_points():                                  # from 55 m a zombie is a few pixels in muted colours: mark each one
+		if _cam().is_position_behind(zp3) or fog.seen_at(zp3) <= 0.5: continue        # fog: only what the squad can see
+		var zp := _cam().unproject_position(zp3 + Vector3(0, 0.3, 0))
 		c.draw_circle(zp, 6.0, Color(0.9, 0.12, 0.1, 0.75)); c.draw_arc(zp, 6.0, 0.0, TAU, 14, Color(0, 0, 0, 0.8), 1.5)
 	for u in live_units():
 		if not _on_screen(u): continue
