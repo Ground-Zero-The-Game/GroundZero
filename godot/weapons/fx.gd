@@ -6,6 +6,7 @@ const Surfaces := preload("res://weapons/surfaces.gd")
 const MAX_BITS := 320
 const MAX_HOLES := 60
 const FADE_STEPS := 6
+const VOICES := 32               # a shot is 4 layers and tails overlap in full auto
 const TRACER_SPEED := 240.0
 const TRACER_LEN := 5.0
 
@@ -34,6 +35,8 @@ var _fades := {}
 var _solids := {}
 var _shot_n: int = 0
 var _tink: AudioStreamWAV
+var plays: int = 0                # sounds started so far (tests read this)
+var last_flash: float = 0.0        # size of the latest muzzle flash (tests read this)
 var last_impact: String = ""      # surface kind of the latest impact (tests read this)
 
 func _ready() -> void:
@@ -49,10 +52,7 @@ func _ready() -> void:
 	_mat["flash_core"] = _flat(Color(1.0, 0.95, 0.8), true)
 	_mat["hole"] = _flat(Color(0.07, 0.065, 0.06), false)
 	_tink = _make_tink()
-	var idx := AudioServer.bus_count           # suppressed shots: quieter and muffled
-	AudioServer.add_bus(idx); AudioServer.set_bus_name(idx, "Suppressed")
-	var lp := AudioEffectLowPassFilter.new(); lp.cutoff_hz = 1500.0; AudioServer.add_bus_effect(idx, lp)
-	for i in 8:
+	for i in VOICES:
 		var p := AudioStreamPlayer.new(); add_child(p); _players.append(p)
 
 func _flat(c: Color, glow: bool) -> StandardMaterial3D:
@@ -126,22 +126,21 @@ func _rand_dir(spread: float) -> Vector3:
 	return Vector3(randf_range(-spread, spread), randf_range(-spread, spread), randf_range(-spread, spread))
 
 # --- the pieces of one shot ---------------------------------------------------------------
-# `size` scales the flash (1 = a rifle); a suppressor passes a small number.
-func muzzle_flash(muzzle: Node3D, suppressed: bool, size: float = 1.0) -> void:
-	var s := size * (0.35 if suppressed else 1.0)
-	_shot_n += 1
-	var big := not suppressed and _shot_n % 3 == 0          # every third shot blooms wider, so a burst flickers
+# `size` scales the flash (1 = a bare rifle), `smoke` the smoke; attachments pass smaller numbers.
+func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks: bool = true) -> void:
+	_shot_n += 1; last_flash = size
+	var big := size >= 0.8 and _shot_n % 3 == 0             # every third shot blooms wider, so a burst flickers
 	_flash_part(muzzle, "FX_Sphere_Spikes_01" if randf() < 0.5 else "FX_Sphere_Spikes_02", "flash",
-		Vector3(1, 1, 1.3) * 0.05 * s * randf_range(0.8, 1.2) * (1.35 if big else 1.0), 0.05)
-	_flash_part(muzzle, "FX_Sphere_Spikes_02", "flash_core", Vector3(0.45, 0.45, 2.4) * 0.05 * s * randf_range(0.8, 1.3), 0.034)   # long hot tongue
+		Vector3(1, 1, 1.3) * 0.05 * size * randf_range(0.8, 1.2) * (1.35 if big else 1.0), 0.05)
+	_flash_part(muzzle, "FX_Sphere_Spikes_02", "flash_core", Vector3(0.45, 0.45, 2.4) * 0.05 * size * randf_range(0.8, 1.3), 0.034)   # long hot tongue
 	var fwd := -muzzle.global_basis.z
 	var at := muzzle.global_position + fwd * 0.08
-	if not suppressed:
+	if sparks:
 		for k in randi_range(1, 3):                         # a few burning grains thrown forward
 			var sp := _bit("FX_Spark_01", "spark", at, fwd * randf_range(8.0, 16.0) + _rand_dir(2.5), randf_range(0.05, 0.12), 0.05)
 			sp.gravity = 6.0; _aim(sp)
-	for k in (1 if suppressed else 2):
-		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(0.8, 2.2) + Vector3(0, 0.35, 0) + _rand_dir(0.35), randf_range(0.7, 1.1), 0.3 * s + 0.1)
+	for k in (2 if smoke >= 0.8 else 1):
+		var b := _bit("SM_Particle_Smoke_01", "", at, fwd * randf_range(0.8, 2.2) + Vector3(0, 0.35, 0) + _rand_dir(0.35), randf_range(0.7, 1.1), 0.3 * smoke + 0.1)
 		b.grow = 3.0; b.drag = 3.0; b.fade = _smoke_mats(Color(0.82, 0.8, 0.77), 0.4); b.spin = _rand_dir(1.5)
 
 func _flash_part(muzzle: Node3D, mesh_key: String, mat_key: String, scale: Vector3, life: float) -> void:
@@ -175,9 +174,10 @@ func tracer(from: Vector3, to: Vector3) -> void:
 	tw.tween_callback(mi.queue_free)
 
 # A spent casing: thrown out of the port, bounces and rolls on whatever is under it, tinks, then lies there.
-func shell(eject: Transform3D, floor_y: float) -> void:
+func shell(eject: Transform3D, floor_y: float, scale: float = 0.75, color: Color = Color(0.75, 0.6, 0.25)) -> void:
 	var right := eject.basis.x; var up := eject.basis.y
-	var b := _bit("SM_Wep_Ammo_BulletLarge_01", "brass", eject.origin, right * randf_range(2.0, 3.2) + up * randf_range(1.4, 2.4) - eject.basis.z * randf_range(-0.6, 0.3) + _rand_dir(0.3), 7.0, 0.75)
+	var b := _bit("SM_Wep_Ammo_BulletLarge_01", "brass", eject.origin, right * randf_range(2.0, 3.2) + up * randf_range(1.4, 2.4) - eject.basis.z * randf_range(-0.6, 0.3) + _rand_dir(0.3), 7.0, scale)
+	b.node.material_override = _solid(color)
 	b.gravity = 12.0; b.spin = _rand_dir(22.0); b.casing = true
 	var q := PhysicsRayQueryParameters3D.create(eject.origin, eject.origin + Vector3(0, -4.0, 0), 1)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -231,13 +231,34 @@ func _aim(b: Bit) -> void:
 	if b.vel.length() > 0.1 and absf(b.vel.normalized().y) < 0.99: b.node.look_at(b.node.global_position + b.vel, Vector3.UP)
 
 # --- sound -------------------------------------------------------------------------------
+# Plays one layer (sound_layer.gd). `at` = INF plays it in the player's ears; a position plays it in the world.
+func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
+	if l == null or l.get("stream") == null: return
+	if at != Vector3.INF and not (l.get("far") as bool): return
+	var d := l.get("delay") as float
+	if d > 0.0: await get_tree().create_timer(d).timeout
+	var pv := l.get("pitch_var") as float; var vv := l.get("volume_var") as float
+	var vol := (l.get("volume_db") as float) + gain_db + randf_range(-vv, vv)
+	var pitch := (l.get("pitch") as float) * randf_range(1.0 - pv, 1.0 + pv)
+	if at == Vector3.INF: play(l.get("stream"), vol, pitch)
+	else: play_at(l.get("stream"), at, vol + 6.0, pitch)
+
+func play_layers(list: Array, at: Vector3 = Vector3.INF, gain_db: float = 0.0) -> void:
+	for l: Resource in list: play_layer(l, at, gain_db)
+
 func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "Master") -> void:
 	if stream == null: return
-	var p := _players[_next]; _next = (_next + 1) % _players.size()
+	var p: AudioStreamPlayer = null
+	for i in _players.size():                 # a free voice if there is one, else the one that started longest ago
+		var c := _players[(_next + i) % _players.size()]
+		if not c.playing: p = c; _next = (_next + i + 1) % _players.size(); break
+	if p == null: p = _players[_next]; _next = (_next + 1) % _players.size()
 	p.stream = stream; p.volume_db = volume_db; p.pitch_scale = pitch; p.bus = bus; p.play()
+	plays += 1
 
 func play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float = 14.0) -> void:
 	if stream == null: return
 	var p := AudioStreamPlayer3D.new(); p.stream = stream; p.unit_size = unit_size; p.max_distance = 150.0
 	p.volume_db = volume_db; p.pitch_scale = pitch
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
+	plays += 1

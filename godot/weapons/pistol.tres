@@ -1,0 +1,149 @@
+[gd_resource type="Resource" load_steps=23 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
+[ext_resource type="Script" path="res://weapons/sound_layer.gd" id="2"]
+[ext_resource type="Resource" path="res://weapons/suppressor.tres" id="3"]
+[ext_resource type="AudioStream" path="res://weapons/audio/dry_click.wav" id="a_dry_click"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_body.wav" id="a_pistol_body"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_mag_in.wav" id="a_pistol_mag_in"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_mag_out.wav" id="a_pistol_mag_out"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_rack.wav" id="a_pistol_rack"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_suppressed.wav" id="a_pistol_suppressed"]
+[ext_resource type="AudioStream" path="res://weapons/audio/pistol_tail.wav" id="a_pistol_tail"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_mech.wav" id="a_rifle_mech"]
+[ext_resource type="AudioStream" path="res://weapons/audio/rifle_thump.wav" id="a_rifle_thump"]
+
+[sub_resource type="Resource" id="body"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_body")
+volume_db = -7.0
+pitch = 0.9
+pitch_var = 0.05
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="thump"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_thump")
+volume_db = -12.0
+pitch = 1.35
+pitch_var = 0.07
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="mech"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_mech")
+volume_db = -15.0
+pitch = 1.1
+pitch_var = 0.08
+delay = 0.015
+far = false
+
+[sub_resource type="Resource" id="tail"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_tail")
+volume_db = -15.0
+pitch = 1.15
+pitch_var = 0.03
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="sup"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_suppressed")
+volume_db = -9.0
+pitch = 1.0
+pitch_var = 0.05
+delay = 0
+far = true
+
+[sub_resource type="Resource" id="supmech"]
+script = ExtResource("2")
+stream = ExtResource("a_rifle_mech")
+volume_db = -10.0
+pitch = 1.1
+pitch_var = 0.08
+delay = 0.01
+far = false
+
+[sub_resource type="Resource" id="dry"]
+script = ExtResource("2")
+stream = ExtResource("a_dry_click")
+volume_db = -8.0
+pitch = 1.15
+pitch_var = 0.05
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="magout"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_mag_out")
+volume_db = -7.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="magin"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_mag_in")
+volume_db = -7.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
+
+[sub_resource type="Resource" id="rack"]
+script = ExtResource("2")
+stream = ExtResource("a_pistol_rack")
+volume_db = -9.0
+pitch = 1.0
+pitch_var = 0.03
+delay = 0
+far = false
+
+[resource]
+script = ExtResource("1")
+display_name = "Pistol"
+art_key = "gun.pistol"
+hide_parts = PackedStringArray("Silencer", "Stock")
+automatic = false
+damage = 0.7
+fire_interval = 0.14
+max_range = 80.0
+mag_size = 15
+reload_time = 1.8
+spread = 0.25
+casing_scale = 0.5
+flash_size = 0.7
+flash_light = 4.0
+suppressor = ExtResource("3")
+shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("mech"), SubResource("tail")])
+suppressed_layers = Array[ExtResource("2")]([SubResource("sup"), SubResource("supmech")])
+dry_sound = SubResource("dry")
+reload_sounds = Array[ExtResource("2")]([SubResource("magout"), SubResource("magin"), SubResource("rack")])
+reload_sound_times = PackedFloat32Array(0.25, 0.58, 0.8)
+reload_rack_time = 0.86
+recoil_pattern = PackedVector2Array(0.9, 0.0, 0.85, 0.12, 0.8, -0.1, 0.75, 0.15, 0.7, -0.15, 0.7, 0.1)
+recoil_loop = 4
+recoil_jitter = 0.12
+recoil_max_climb = 6.0
+recoil_recover_delay = 0.1
+recoil_recover_speed = 9.0
+recoil_punch = 0.016
+recoil_kick = 0.025
+recoil_tip = 0.09
+recoil_gun_speed = 34.0
+eject = Vector3(0.03, 0.08, -0.04)
+grip = Vector3(0.03, -0.045, 0.095)
+support = Vector3(-0.055, -0.075, 0.07)
+magazine = Vector3(-0.03, -0.2, 0.06)
+muzzle = Vector3(0, 0.055, -0.215)
+sight_height = 0.095
+hold_hip = Vector3(0.14, -0.25, -0.4)
+hold_aim = Vector3(0.07, -0.16, -0.44)
+hold_fp_hip = Vector3(0.1, -0.17, -0.42)
+hold_fp_aim = Vector3(0, -0.095, -0.44)
+hold_sprint = Vector3(0.1, -0.4, -0.25)
+hold_sprint_rot = Vector3(-0.6, 0.2, 0)

@@ -53,13 +53,20 @@ func _spawn_all() -> void:
 		var m := Squad.new(); add_child(m); m.global_position = start + Vector3(2.0 + i * 1.5, 0, 2.0)
 		m.setup(self, "chr.squad.%d" % (i % 4), load("res://weapons/rifle.tres"), 80.0)
 		squad.append(m)
-	var zs: Resource = load("res://enemies/zombie.tres")
-	for s in level.spawn_spots(start, ZOMBIES):
-		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
-		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
-		zombies.append(z)
+	spawn_zombies(ZOMBIES, start, 12.0, 35.0)
 	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
 	print("GZ spawn ok: zombies=", zombies.size())
+
+# Spawns up to `count` zombies on open ground in a ring around `around`. Returns how many appeared.
+# Also used by the pause menu's test button.
+func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int:
+	var zs: Resource = load("res://enemies/zombie.tres")
+	var made := 0
+	for s in level.spawn_spots(around, count, rmin, rmax):
+		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
+		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
+		zombies.append(z); made += 1
+	return made
 
 # --- who is near whom ---------------------------------------------------------
 func nearest_target(from: Vector3) -> Node3D:
@@ -100,8 +107,8 @@ func _process(dt: float) -> void:
 	else:
 		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
 		if player.weapon.suppressed: mode += ", SUPPRESSED"
-		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   v%s\nWASD move  Shift sprint  Alt walk  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
-			int(player.hp), ammo, alive, mode, version]
+		hud.text = "HP %d   %s %s   Zombies %d   [%s]   v%s\nWASD move  Shift sprint  Alt walk  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  1-3 weapons  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
+			int(player.hp), player.weapon.stats.display_name, ammo, alive, mode, version]
 	cross.visible = not rts and not player.dead and not (player.fp and player.aiming)   # iron sights replace the crosshair
 	if _mark_t > 0.0:
 		_mark_t -= dt

@@ -1,6 +1,16 @@
 extends Resource
+const SoundLayer := preload("res://weapons/sound_layer.gd")
+const Attachment := preload("res://weapons/attachment.gd")
 # Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
+@export var display_name: String = "Rifle"
 @export var art_key: String = "gun.rifle"
+@export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
+@export var automatic: bool = true          # false: one shot per trigger pull
+@export var pellets: int = 1                # projectiles per shot (a shotgun fires several)
+@export var spread: float = 0.0             # degrees: how far each projectile can stray from the aim
+@export var reload_per_round: bool = false  # loads one round per reload_time, and firing interrupts it (pump shotgun)
+@export var casing_scale: float = 0.75
+@export var casing_color: Color = Color(0.75, 0.6, 0.25)
 @export var damage: float = 1.0
 @export var fire_interval: float = 0.11
 @export var max_range: float = 150.0
@@ -31,10 +41,18 @@ extends Resource
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
 @export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
 @export var smoke_cool: float = 5.0         # shots of heat lost per second
-@export var suppressed: bool = false
-@export var shot_sound: AudioStream
-@export var suppressed_sound: AudioStream
-@export var reload_sound: AudioStream
+@export var flash_light: float = 6.0        # brightness of the light the flash throws
+@export var flash_range: float = 8.0
+@export var suppressor: Attachment          # the muzzle attachment T fits and removes (none = this gun cannot take one)
+@export var suppressed: bool = false        # starts with it fitted
+# Sound: layers are sound_layer.gd resources. Reload sounds play when the reload reaches each time (0..1).
+@export var shot_layers: Array[SoundLayer] = []
+@export var suppressed_layers: Array[SoundLayer] = []
+@export var dry_sound: SoundLayer                 # trigger pulled on an empty gun
+@export var dry_reload_delay: float = 0.4         # seconds after the dry click before the reload starts by itself
+@export var reload_sounds: Array[SoundLayer] = []
+@export var reload_sound_times: PackedFloat32Array = PackedFloat32Array()
+@export var reload_rack_time: float = 0.84        # when the bolt is racked (the gun jolts)
 @export var eject: Vector3 = Vector3(0.03, 0.06, -0.08)        # where casings leave the gun
 # Hold points in gun space (forward = -Z, up = +Y), metres.
 @export var grip: Vector3 = Vector3(0.035, -0.04, 0.07)        # right wrist

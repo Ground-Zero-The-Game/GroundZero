@@ -29,6 +29,10 @@ func _measure_hands() -> void:
 	_hand_err = worst
 
 
+var _shots: int = 0
+func _count_shot(_a: Vector3, _b: Vector3, _h: Dictionary) -> void:
+	_shots += 1
+
 func _key(code: Key, down: bool) -> void:
 	var e := InputEventKey.new(); e.keycode = code; e.physical_keycode = code; e.pressed = down
 	Input.parse_input_event(e); Input.flush_buffered_events()
@@ -105,6 +109,7 @@ func _init() -> void:
 	var p2 := p.global_position
 	await _wait(1.0)
 	if _flat(p2, p.global_position) > 0.2: fails.append("player keeps moving after releasing W")
+	p.set("hp", 1.0e9)      # the weapon checks below take a while; zombies must not kill the player meanwhile
 	var sk := p.get("skeleton") as Skeleton3D
 	var w := p.get("weapon") as Node3D
 	_sk = sk; _w = w
@@ -135,6 +140,9 @@ func _init() -> void:
 	await _wait(1.5)
 	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
 	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
+	var before := (m.get("zombies") as Array).size()
+	var made := m.call("spawn_zombies", 10, p.global_position, 8.0, 18.0) as int
+	if made != 10 or (m.get("zombies") as Array).size() != before + 10: fails.append("spawn button made %d of 10 zombies" % made)
 	# effects: surfaces are told apart by name, a casing lands and comes to rest, smoke and marks appear
 	var surf: GDScript = load("res://weapons/surfaces.gd")
 	for pair: Array in [["meshcollider sm_veh_car_01 ", "metal"], ["capsulecollider sm_env_tree_02 ", "wood"], ["boxcollider sm_env_sidewalk_straight ", "concrete"], ["meshcollider sm_env_dirt_flat ", "dirt"]]:
@@ -150,6 +158,62 @@ func _init() -> void:
 	if not is_instance_valid(cn): fails.append("casing vanished before it came to rest")
 	elif (casing.get("vel") as Vector3).length() > 0.01 or cn.global_position.y - p.global_position.y > 0.05: fails.append("casing did not come to rest on the ground")
 	elif (casing.get("bounces") as int) < 2: fails.append("casing did not bounce")
+	# sound: a shot plays its layers, an empty gun clicks and then reloads with its sounds
+	var plays0 := fx.get("plays") as int
+	p.call("fire")
+	await _wait(0.1)
+	if (fx.get("plays") as int) - plays0 < 3: fails.append("a shot played %d sound layers (want 3+)" % ((fx.get("plays") as int) - plays0))
+	w.set("ammo", 0); plays0 = fx.get("plays") as int
+	p.call("fire")
+	if (w.get("dry_fires") as int) != 1 or (fx.get("plays") as int) != plays0 + 1: fails.append("no dry-fire click on an empty gun")
+	await _wait(0.6)
+	if not (w.call("is_reloading") as bool): fails.append("empty gun did not start reloading after the click")
+	plays0 = fx.get("plays") as int
+	await _wait((w.get("stats") as Resource).get("reload_time") as float)
+	if (fx.get("plays") as int) - plays0 < 3: fails.append("reload played %d sounds (want 3)" % ((fx.get("plays") as int) - plays0))
+	if (w.get("ammo") as int) != ((w.get("stats") as Resource).get("mag_size") as int): fails.append("reload did not fill the magazine")
+	# suppressor: a real attachment with a model, a longer barrel, a small flash and its own sound
+	var mz := w.get("muzzle") as Node3D
+	var mz0 := mz.position.z
+	var parts0 := w.get_child_count()
+	w.call("set_suppressed", true)
+	if not (w.get("suppressed") as bool) or w.get_child_count() != parts0 + 1: fails.append("suppressor did not attach as a part")
+	if mz0 - mz.position.z < 0.15: fails.append("suppressor did not move the muzzle forward")
+	await _wait(0.3); plays0 = fx.get("plays") as int
+	p.call("fire"); await _wait(0.1)
+	if (fx.get("last_flash") as float) > 0.5: fails.append("suppressed flash is not smaller (%.2f)" % (fx.get("last_flash") as float))
+	if (fx.get("plays") as int) - plays0 != 2: fails.append("suppressed shot played %d layers (want 2)" % ((fx.get("plays") as int) - plays0))
+	w.call("set_suppressed", false); await _wait(0.1)
+	if (w.get("suppressed") as bool) or not is_equal_approx(mz.position.z, mz0) or w.get_child_count() != parts0: fails.append("suppressor did not come off cleanly")
+	# other guns: switching (number keys call switch_to), hands follow, each gun behaves by its own data and keeps its magazine
+	var rifle_ammo := w.get("ammo") as int
+	_shots = 0; w.connect("fired", _count_shot)
+	w.call("switch_to", 1)
+	await _wait(0.8)
+	var st := w.get("stats") as Resource
+	if st.get("display_name") != "Pistol": fails.append("key 2 did not switch to the pistol (%s)" % st.get("display_name"))
+	_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.3); sk.skeleton_updated.disconnect(_measure_hands)
+	if _hand_err > 0.08: fails.append("hands are %.2f m off the pistol" % _hand_err)
+	ammo0 = w.get("ammo") as int
+	p.call("fire"); await physics_frame; p.call("fire"); await physics_frame; p.call("fire")
+	if (w.get("ammo") as int) != ammo0 - 1: fails.append("pistol is not semi-automatic (held trigger used %d rounds)" % (ammo0 - (w.get("ammo") as int)))
+	w.call("switch_to", 2)
+	await _wait(0.8)
+	st = w.get("stats") as Resource
+	if st.get("display_name") != "Shotgun": fails.append("key 3 did not switch to the shotgun")
+	_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.3); sk.skeleton_updated.disconnect(_measure_hands)
+	if _hand_err > 0.08: fails.append("hands are %.2f m off the shotgun" % _hand_err)
+	_shots = 0; p.call("fire")
+	if _shots != (st.get("pellets") as int): fails.append("shotgun fired %d pellets (want %d)" % [_shots, st.get("pellets")])
+	await _wait(1.1); p.call("fire"); await _wait(1.1)
+	w.call("reload"); await _wait((st.get("reload_time") as float) + 0.15)
+	if (w.get("ammo") as int) != (st.get("mag_size") as int) - 1: fails.append("shotgun does not load one shell at a time")
+	p.call("fire"); await _wait(0.1)
+	if w.call("is_reloading") as bool: fails.append("firing did not interrupt the shotgun reload")
+	w.call("switch_to", 0)
+	await _wait(0.8)
+	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
+	w.disconnect("fired", _count_shot)
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:

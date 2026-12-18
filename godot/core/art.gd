@@ -13,6 +13,9 @@ const KEYS := {
 	"chr.zombie.2": P + "Characters/SM_Chr_Zombie_Female_02.tscn",
 	"chr.zombie.3": P + "Characters/SM_Chr_Zombie_Male_02.tscn",
 	"gun.rifle": P + "Weapons/Guns/SM_Wep_AssaultRifle_01.tscn",
+	"gun.pistol": P + "Weapons/Guns/SM_Wep_Pistol_01.tscn",
+	"gun.shotgun": P + "Weapons/Guns/SM_Wep_Shotgun_01.tscn",
+	"att.suppressor": P + "Weapons/Modular/SM_Wep_Mod_Attach_Silencer_01.tscn",
 }
 const ANIMS := "res://animation/polygon_anims.res"
 
