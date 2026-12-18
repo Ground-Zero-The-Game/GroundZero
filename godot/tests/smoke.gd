@@ -306,6 +306,7 @@ func _init() -> void:
 	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
 	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
 	if lv != null and not (p.get("dead") as bool):
+		if not OS.has_environment("GZ_NOCITY") and (lv.get("batch_stats") as Dictionary).get("batched", 0) < 3000: fails.append("city meshes were not batched into multimeshes")
 		if (lv.get("mirrored_fixed") as int) < 1: fails.append("no mirrored colliders were repaired")
 		var city := not OS.has_environment("GZ_NOCITY")
 		p.global_position = Vector3(0.0, 0.1, 51.5) if city else Vector3(-40.0, 0.1, 0.0)
