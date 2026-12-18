@@ -27,13 +27,22 @@ quality_env = Array[Dictionary]([
 {"volumetric_fog": true, "ssao": true, "ssil": true, "fog_mult": 1.0}
 ])
 beds = {
-"wind": {"file": "res://atmosphere/audio/bed_wind.ogg", "db": -16.0},
-"hum": {"file": "res://atmosphere/audio/bed_hum.ogg", "db": -22.0},
+"wind": {"file": "res://atmosphere/audio/sonniss/amb_wind_trees_loop.ogg", "db": -17.0, "gain": "wind"},
 "birds": {"file": "res://atmosphere/audio/bed_birds.ogg", "db": -14.0, "from": 7.0, "to": 17.5, "fade": 1.5},
-"crickets": {"file": "res://atmosphere/audio/bed_crickets.ogg", "db": -15.0, "from": 20.0, "to": 5.0, "fade": 1.5}
+"rain": {"file": "res://atmosphere/audio/sonniss/amb_rain_thunder_texas_loop.ogg", "db": -10.0, "gain": "rain"},
+"storm": {"file": "res://atmosphere/audio/sonniss/amb_storm_night_city_loop.ogg", "db": -11.0, "gain": "storm"},
+"crickets": {"file": "res://atmosphere/audio/sonniss/amb_night_crickets_forest_loop.ogg", "db": -14.0, "from": 20.0, "to": 5.0, "fade": 1.5},
+"drone": {"file": "res://atmosphere/audio/sonniss/amb_dark_industrial_loop.ogg", "db": -27.0, "from": 21.0, "to": 5.0, "fade": 2.0}
 }
 oneshots = {
-"far_gun": {"files": ["res://atmosphere/audio/gun_1.ogg", "res://atmosphere/audio/gun_2.ogg", "res://atmosphere/audio/gun_3.ogg"], "db": -4.0, "pitch": Vector2(0.85, 1.1), "dist": Vector2(110, 260), "every": Vector2(25, 70)},
-"far_groan": {"files": ["res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-16.ogg", "res://enemies/audio/zombie-17.ogg"], "db": -2.0, "pitch": Vector2(0.75, 0.95), "dist": Vector2(50, 110), "every": Vector2(30, 80)},
-"clang": {"files": ["res://atmosphere/audio/clang_1.ogg", "res://atmosphere/audio/clang_2.ogg", "res://atmosphere/audio/clang_3.ogg", "res://atmosphere/audio/clang_4.ogg"], "db": -6.0, "pitch": Vector2(0.7, 1.0), "dist": Vector2(35, 100), "every": Vector2(35, 100)}
+"far_gun": {"files": ["res://atmosphere/audio/sonniss/amb_distant_firefight.ogg"], "slice": Vector2(3, 8), "db": -6.0, "pitch": Vector2(0.9, 1.05), "dist": Vector2(110, 260), "every": Vector2(25, 70)},
+"far_groan": {"files": ["res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-16.ogg", "res://atmosphere/audio/sonniss/sfx_creature_growl.ogg", "res://atmosphere/audio/sonniss/sfx_creature_exhale.ogg"], "db": -2.0, "pitch": Vector2(0.75, 0.95), "dist": Vector2(50, 110), "every": Vector2(30, 80)},
+"clang": {"files": ["res://atmosphere/audio/clang_1.ogg", "res://atmosphere/audio/clang_2.ogg", "res://atmosphere/audio/sonniss/sfx_metal_hit_low.ogg", "res://atmosphere/audio/sonniss/sfx_metal_scrape_low.ogg"], "db": -6.0, "pitch": Vector2(0.7, 1.0), "dist": Vector2(35, 100), "every": Vector2(35, 100)}
 }
+weathers = {
+"clear": {"sun": 1.0, "fog": 1.0, "grey": 0.0, "dark": 1.0, "rain": 0.0, "wind": 1.0, "wet": 0.0, "lightning": 0.0},
+"overcast": {"sun": 0.45, "fog": 1.6, "grey": 0.45, "dark": 0.9, "rain": 0.0, "wind": 1.3, "wet": 0.0, "lightning": 0.0},
+"light_rain": {"sun": 0.35, "fog": 2.2, "grey": 0.55, "dark": 0.85, "rain": 0.4, "wind": 1.6, "wet": 0.6, "lightning": 0.0},
+"storm": {"sun": 0.2, "fog": 3.2, "grey": 0.75, "dark": 0.8, "rain": 1.0, "wind": 3.0, "wet": 1.0, "lightning": 1.0}
+}
+thunder = {"files": ["res://atmosphere/audio/sonniss/sfx_thunder_rumble.ogg", "res://atmosphere/audio/thunder_1.ogg", "res://atmosphere/audio/thunder_2.ogg"], "db": -2.0}

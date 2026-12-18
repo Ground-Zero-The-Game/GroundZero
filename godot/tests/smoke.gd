@@ -478,6 +478,16 @@ func _init() -> void:
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
 		if (atmo.get("lamp_level") as float) > 0.5: fails.append("lamps blazing at golden hour")
+		var wx := atmo.get("weather") as Node
+		if wx == null: fails.append("no weather node")
+		else:
+			var wd := (atmo.get("data").get("weathers") as Dictionary)
+			wx.call("set_weather", "storm"); wx.set("cur", (wd["storm"] as Dictionary).duplicate()); atmo.call("_apply")
+			if sun.light_energy > e0 * 0.5: fails.append("storm does not dim the sun")
+			await _wait(0.3)
+			if not (wx.get("_rain") as GPUParticles3D).emitting: fails.append("storm has no rain")
+			wx.call("set_weather", "clear"); wx.set("cur", (wd["clear"] as Dictionary).duplicate()); wx.set("flash", 0.0); await _wait(0.3); atmo.call("_apply")
+			if absf(sun.light_energy - e0) > 0.05: fails.append("clear weather does not restore the sun (%.2f vs %.2f)" % [sun.light_energy, e0])
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
 	if lv != null:
 		var nv := lv.get("nav") as Node
@@ -638,6 +648,11 @@ func _init() -> void:
 	for q in [0, 1, 2]:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
+	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
+	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
+	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
+	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
+	ust.call("reset"); pm.call("_apply_all")
 	await _voices(m, p)
 	_city_zombies()
 	_genes(m)

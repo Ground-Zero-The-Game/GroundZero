@@ -16,10 +16,13 @@ func _ready() -> void:
 	add_child(label)
 	_vp = get_viewport().get_viewport_rid()
 
+func set_shown(on: bool) -> void:
+	label.visible = on; RenderingServer.viewport_set_measure_render_time(_vp, on)
+func is_shown() -> bool: return label.visible
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_F3:
-		label.visible = not label.visible
-		RenderingServer.viewport_set_measure_render_time(_vp, label.visible)
+		set_shown(not label.visible)
 
 func _process(dt: float) -> void:
 	if not label.visible: return
