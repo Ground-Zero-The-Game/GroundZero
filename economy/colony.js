@@ -41,7 +41,7 @@ function pickHaul(e){let best=null,bs=0;const cap=carryCap(e),rt=e.route;
   const want=rt?Math.min(room,Math.max(need,0)+(need<1?room*.4:0)):need;if(want<min(r))continue;
   const urg=((need>0?need:0)/(to.tgt[r]+1)+.2)*to.pri;
   for(const fr of frs){if(fr===to||(fr.lock[r]&&!rt))continue;const sur=fr.stock[r]-fr.tgt[r]*(rt?.6:1)-fr.reserved[r];if(sur<min(r))continue;
-   const amt=Math.floor(Math.min(want,sur,cap/RI[r].w));if(amt<Math.min(r==='ammo'?20:4,want))continue;const sc=urg*amt*RI[r].w/(dist(e,fr)+dist(fr,to)+30);if(sc>bs){bs=sc;best={k:'haul',st:'to',fr,to,r,amt}}}}
+   const amt=Math.floor(Math.min(want,sur,cap/RI[r].w));if(amt<Math.min(r==='ammo'?20:4,want))continue;const sc=urg*amt*RI[r].w/(dist(e,fr)+dist(fr,to)+30)*(typeof LOG!=='undefined'&&!rt&&LOG.focus===r?2.5:1);if(sc>bs){bs=sc;best={k:'haul',st:'to',fr,to,r,amt}}}}
  if(best){best.fr.reserved[best.r]+=best.amt;best.to.inbound[best.r]+=best.amt}return best}
 function pickSite(e,b){let best=null,bs=0;const pri=b?b.scavPri:'any',o=b||e;
  for(const s of sites){const left=siteLeft(s);if(left<.5)continue;const d=dist(s,o);if(d>170)continue;
