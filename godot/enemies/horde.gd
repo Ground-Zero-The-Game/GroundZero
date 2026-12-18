@@ -130,7 +130,8 @@ func _run() -> void:
 	for z: Node3D in live: if (z.get("genes") as Dictionary).get("mutant", &"") != &"": mc += 1
 	mutants_alive = mc
 	var pp := pl.global_position
-	var cam := get_viewport().get_camera_3d()
+	var cam := get_viewport().get_camera_3d()             # the ACTIVE camera (RTS or player): in_view below is about what it sees
+	var rts := (main.get("rts") as bool)                   # RTS view: everything is small on screen, so every zombie takes the cheap tier (slow animation, no shadow) but is still drawn
 	var keyed: Array = []                                                 # [distance squared, zombie], nearest first after the sort
 	keyed.resize(live.size())
 	for k in live.size(): keyed[k] = [live[k].global_position.distance_squared_to(pp), live[k]]
@@ -140,7 +141,7 @@ func _run() -> void:
 		var z := keyed[rank][1] as Node3D
 		var p := z.global_position
 		var in_view := cam == null or cam.is_position_in_frustum(p + Vector3(0, 1.0, 0))
-		z.call("apply_tier", rank, sqrt(keyed[rank][0] as float), in_view)
+		z.call("apply_tier", rank, 1e4 if rts else sqrt(keyed[rank][0] as float), in_view)
 		var key := Vector2i(int(floorf(p.x / CELL)), int(floorf(p.z / CELL)))
 		if grid.has(key): (grid[key] as Array).append(z)
 		else: grid[key] = [z]

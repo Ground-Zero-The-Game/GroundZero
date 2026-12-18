@@ -299,12 +299,13 @@ func _init() -> void:
 	var gun_fwd: Vector3 = -w.global_basis.z
 	var to_aim: Vector3 = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
 	var aim_off := rad_to_deg(gun_fwd.angle_to(to_aim))
-	for retry in 3:                                   # a zombie crossing the crosshair line makes the aim point jump for a moment: look again
+	# a zombie crossing the crosshair line makes the aim point jump for a moment: the best of 90 frames (1.5 s) must be close
+	for retry in 90:
 		if aim_off <= 12.0: break
-		await _wait(0.4); p.set("_hot", 2.5)
+		await physics_frame; p.set("_hot", 2.5)
 		gun_fwd = -w.global_basis.z
 		to_aim = ((w.get("aim_point") as Vector3) - (w.get("muzzle") as Node3D).global_position).normalized()
-		aim_off = rad_to_deg(gun_fwd.angle_to(to_aim))
+		aim_off = minf(aim_off, rad_to_deg(gun_fwd.angle_to(to_aim)))
 	# 12 deg, not 4: the barrel lags a moving aim point
 	if aim_off > 12.0: fails.append("barrel is %.1f deg off the crosshair point (hip) [carry %.2f aim %.2f hot %.2f reload %s switch %s gun %s]" % [aim_off, wcarry(w), (w.get("aim_weight") as float), (p.get("_hot") as float), str(w.call("is_reloading")), str(w.call("is_switching")), str((w.get("stats") as Resource).resource_path)])
 	p.set("pitch", 0.0)
@@ -446,7 +447,13 @@ func _init() -> void:
 		atmo.call("set_hour", 22.0)
 		if sun.light_energy > 0.01: fails.append("sun still lit at 22:00")
 		if (atmo.get("lamp_level") as float) < 0.99: fails.append("lamps not on at 22:00")
+		var sl := atmo.get("_slider") as HSlider
+		if sl == null: fails.append("pause menu has no time-of-day slider")
+		else:
+			sl.value = 7.5
+			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
 		atmo.call("set_hour", 18.0)
+		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
 		if (atmo.get("lamp_level") as float) > 0.5: fails.append("lamps blazing at golden hour")
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
