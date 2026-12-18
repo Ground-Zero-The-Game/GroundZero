@@ -228,3 +228,8 @@ User: fog of war must be beautiful, moody, and match the game's graphics and vib
 - Sight: per-unit sight radius as data (.tres), night and weather shrink it, towers/rooftops/binoculars extend it; zombie "seen" state feeds the later AI.
 - Also: the first-person/third-person game is NOT fogged; this is RTS-view only. Map markers and the minimap respect the same mask.
 - Later: scouts, flares, radio towers/drones reveal areas; save the explored mask per save.
+
+### R1 addendum (Dec 18): user's reference and tech notes
+- User likes the **Wartorn Tech "Volumetric Fog of War"** look (https://alexstachelek.artstation.com/projects/EzdEG2): fog that exists IN the scene, settles on the terrain, and lights shimmer inside it. Wants that vibe but matched to OUR low-poly art style, moody. Low-poly look: soft stylized mist, not photoreal; glowing lights (fires, windows, lamps) shimmering through the haze.
+- Tech options for the RTS thread to prototype (cheap first): (a) ground-hugging mist layers (a few scrolling translucent noise planes/particles) masked by the reveal texture; (b) Godot 4 volumetric fog + FogVolume with a fog shader whose density is read from the reveal mask (Forward+ only, finite range, costly: use only near the RTS camera focus, or only on high graphics preset); (c) fake the glow: additive light halos/sprites on lamps and fires inside fog; (d) post-process pass sampling the reveal mask. Must degrade to (a) on Low preset and hold 60 FPS on a low-to-mid PC. Black fog alone looks cheap (Riot and others found this): keep colour, haze and light.
+- Godot docs: https://docs.godotengine.org/en/4.6/tutorials/3d/volumetric_fog.html
