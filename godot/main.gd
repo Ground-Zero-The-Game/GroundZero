@@ -5,6 +5,7 @@ const Player := preload("res://scripts/player.gd")
 const Zombie := preload("res://scripts/zombie.gd")
 const Squad := preload("res://scripts/squad.gd")
 const Pause := preload("res://scripts/pause.gd")
+const BugReport := preload("res://scripts/bug_report.gd")
 const START := Vector3(0.0, 0.2, 0.0)
 const ZOMBIES := 6
 const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
@@ -22,6 +23,7 @@ var city: Node
 var _snd: AudioStreamWAV
 var version: String = "dev"
 var pause_menu: Pause
+var bug_report: BugReport
 
 func _ready() -> void:
 	if OS.has_environment("GZ_NOCITY"): _test_level()
@@ -35,6 +37,7 @@ func _ready() -> void:
 	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
+	bug_report = BugReport.new(); add_child(bug_report)
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -141,7 +144,7 @@ func _process(dt: float) -> void:
 	if player.dead: hud.text = "YOU DIED - press R to restart"
 	else:
 		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
-		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view  Esc pause/settings  M mute      build %s" % [
+		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   build %s\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
 			int(player.hp), ammo, alive, mode, version]
 	cross.visible = not rts and not player.dead
 	if rts:

@@ -25,9 +25,10 @@ func _ready() -> void:
 	_sens_label = Label.new(); box.add_child(_sens_label)
 	box.add_child(_slider(0.2, 3.0, mouse_sens, func(v: float) -> void: mouse_sens = v; _apply()))
 	box.add_child(_button("Resume  (Esc)", func() -> void: set_paused(false)))
+	box.add_child(_button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	box.add_child(_button("Quit game", func() -> void: get_tree().quit()))
 	_apply()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 320)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 380)) * 0.5
 
 func _slider(lo: float, hi: float, value: float, on_change: Callable) -> HSlider:
 	var s := HSlider.new(); s.min_value = lo; s.max_value = hi; s.step = 0.01; s.value = value
@@ -58,6 +59,7 @@ func _save() -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not (e as InputEventKey).pressed or (e as InputEventKey).echo: return
 	var k := (e as InputEventKey).keycode
+	if get_parent().get("bug_report") != null and (get_parent().get("bug_report").get("_open") as bool): return
 	if k == KEY_ESCAPE: set_paused(not get_tree().paused)
 	elif k == KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
 
