@@ -334,6 +334,25 @@ func _init() -> void:
 		_key(KEY_W, true); await _wait(1.5); _key(KEY_W, false)
 		if _flat(d0, p.global_position) < 4.0 or absf(p.global_position.y - 0.32) > 0.06:
 			fails.append("did not walk onto the 32 cm doorstep (went %.1f m, y=%.2f)" % [_flat(d0, p.global_position), p.global_position.y])
+	# carry poses: with no aim input the muzzle is never above the horizon (idle, walk, run, sprint; all guns)
+	p.set("hp", 1.0e6)
+	var carry_gun := p.get("weapon") as Node3D
+	for g in 3:
+		carry_gun.call("switch_to", g)
+		await _wait(1.6)
+		for state: Array in [["idle", -1, -1], ["walk", KEY_W, KEY_ALT], ["run", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
+			if state[1] != -1: _key(state[1], true)
+			if state[2] != -1: _key(state[2], true)
+			await _wait(1.0)
+			var carry_worst := -90.0
+			for i in 25:
+				await physics_frame
+				var carry_dir: Vector3 = -(carry_gun.get("muzzle") as Node3D).global_basis.z
+				carry_worst = maxf(carry_worst, rad_to_deg(asin(clampf(carry_dir.y, -1.0, 1.0))))
+			if state[1] != -1: _key(state[1], false)
+			if state[2] != -1: _key(state[2], false)
+			await _wait(0.4)
+			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
 	await _wait(0.5)
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
