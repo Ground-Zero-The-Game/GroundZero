@@ -55,12 +55,26 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	var heard := (z.get("state") as StringName) == &"search"
 	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
 
+# Zombie posture: the head is carried well in front of the hips (hunched), unlike the upright human clips.
+var _zsk: Skeleton3D
+var _fwd: float = -1.0
+func _measure_hunch() -> void:
+	_fwd = _zsk.get_bone_global_pose(_zsk.find_bone("Head")).origin.z - _zsk.get_bone_global_pose(_zsk.find_bone("Hips")).origin.z
+func _posture(z: Node3D) -> void:
+	if z.get("crawling") as bool: return
+	_zsk = z.get("skeleton") as Skeleton3D
+	_zsk.skeleton_updated.connect(_measure_hunch)
+	await _wait(0.2)
+	_zsk.skeleton_updated.disconnect(_measure_hunch)
+	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
-	var sk := a.get("skeleton") as Skeleton3D
-	var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, 0.08, 0)
-	var q := PhysicsRayQueryParameters3D.create(head + a.global_basis.z * 0.4, head, 2)   # from just behind it: zombies bunch up
+	var head := Vector3.ZERO                      # the head zone rides on the posed bone (hunch included)
+	for zb: Node3D in (a.get("zones") as Array):
+		if String(zb.get("zone")) == "head": head = (zb.get_child(0) as Node3D).global_position
+	var q := PhysicsRayQueryParameters3D.create(head + Vector3(0, 0.5, 0), head, 2)   # from just above it: zombies bunch up, and a hunched back is behind the head
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head" or (hit.collider as Object).get("zombie") != a:
 		fails.append("a shot at a zombie's head did not find the head zone"); return
@@ -240,6 +254,7 @@ func _init() -> void:
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
 	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
 	if live.size() >= 3: await _senses(live[2] as Node3D, p, w)
+	if live.size() >= 1: await _posture(live[0] as Node3D)
 	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")
 	if OS.has_environment("GZ_NOCITY") and not (p.get("dead") as bool):      # walking up a ramp must not add speed

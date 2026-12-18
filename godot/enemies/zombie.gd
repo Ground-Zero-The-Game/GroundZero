@@ -4,6 +4,7 @@ extends "res://core/actor.gd"
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const Zone := preload("res://enemies/zombie_zone.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
+const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 const BODY_LAYER := 32      # the walking capsule: not hit by shots (they hit the zones, layer 2)
 var stats: ZombieStats
@@ -12,6 +13,8 @@ var zone_dmg: Dictionary = {}          # zone -> damage taken there so far (limb
 var last_zone: StringName = &""
 var severed: Array[StringName] = []     # zones that have been shot off
 var cutter: LimbCut
+var pose: Pose
+var _gait: float = 0.0                 # per zombie: how uneven its steps are
 var crawling: bool = false             # a leg is gone: lies down and drags itself along
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
 var _neck: int = -1
@@ -35,10 +38,14 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	_think = randf() * 0.3; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck")
+	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
+	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
+	pose.head_roll = randf_range(-s.head_roll, s.head_roll); pose.head_pitch = randf_range(s.head_pitch.x, s.head_pitch.y)
+	_gait = randf_range(0.3, 1.0) * s.gait_uneven
 	cutter = LimbCut.new(); skeleton.add_child(cutter)                    # after the arm IK, so a cut arm stays cut
 	arms.right_target = _reach(0.2); arms.left_target = _reach(-0.2)
 	arms.finger_curl = 0.35; arms.support_curl = 0.35
-	model.rotation.x = -0.14          # hunched forward
+	model.rotation.x = -0.05          # leans in a little; the hunch itself is in zombie_pose
 	rotation.y = randf() * TAU
 	play("Idle_Standing")
 
@@ -141,14 +148,14 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	anim.play("Hit_B_React" if fwd.dot(dir) > 0.3 else "Hit_F_React", 0.08); anim.speed_scale = 1.4
 
 func _drop() -> void:
-	crawling = true; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0
+	crawling = true; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	anim.play("Death_F_01", 0.1); anim.speed_scale = 1.3                  # falls on its face and stays in that pose
 	_stagger = anim.current_animation_length / 1.3 + 0.3
 
 func die() -> void:
 	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false
 	for zb in zones: zb.collision_layer = 0
-	model.rotation.x = 0.0; model.rotation.z = 0.0
+	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
 	if not crawling:                                                      # a crawler is already on the ground
 		var back := randf() < 0.5
@@ -269,16 +276,21 @@ func _physics_process(dt: float) -> void:
 					_struck = true
 					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage)        # stepping back in time dodges it
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
+		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
+		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:
+			var ph := anim.current_animation_position / anim.current_animation_length * TAU
+			step = 1.0 + _gait * sin(ph); pose.lurch = sin(ph) * stats.lurch
+		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 		if pace > 0.0 and dist > 0.05:
-			v = d / dist * pace; face(d, dt, 2.0 if crawling else 4.0)
+			v = d / dist * pace * step; face(d, dt, 2.0 if crawling else 4.0)
 		elif state == &"attack": face(d, dt, 8.0)
 		if not crawling:
 			if v.length() > 0.1:
-				if pace > 2.4: play("Run_F", pace / stats.run_clip_speed)
-				else: play("Walk_F", pace / stats.walk_clip_speed)
+				if pace > 2.4: play("Run_F", pace * step / stats.run_clip_speed)
+				else: play("Walk_F", pace * step / stats.walk_clip_speed)
 			else: play("Idle_Standing")
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
-			model.rotation.x = lerpf(model.rotation.x, -0.14 - (0.2 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # hunched; lunges into the hit
+			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	step_up(dt)
 	move_and_slide()

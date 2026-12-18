@@ -39,3 +39,10 @@ extends "res://core/character_stats.gd"
 @export var runner_speed: float = 4.4
 @export var walk_clip_speed: float = 1.5  # ground speed the Walk_F clip is made for
 @export var run_clip_speed: float = 4.2
+# Posture and gait (radians; (min, max) pairs are rolled once per zombie).
+@export var hunch: Vector2 = Vector2(0.3, 0.65)
+@export var lean: float = 0.22           # up to this far to either side
+@export var head_roll: float = 0.4       # up to this far to either side
+@export var head_pitch: Vector2 = Vector2(-0.25, 0.3)
+@export var lurch: float = 0.16          # trunk rock per step
+@export var gait_uneven: float = 0.4     # 0 = even steps; higher = one quick step, one slow drag
