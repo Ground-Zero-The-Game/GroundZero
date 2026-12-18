@@ -110,6 +110,15 @@ All of this is **population-level and slow** (decision 1): the horde as a whole 
 - Bigger waves need warning: the player sees the horde coming on the RTS map (density mass moving toward them) and hears it (noise grid), so defending is a decision, not a surprise.
 - Scales with the defences too: strong walls and guns push `T` up faster, so turtling does not make you safe. A setting lets players tilt the curve (gentler or harder).
 
+**5. Raid types (Justin, Dec 18).** A wave has a **type**, not just a size, so no two attacks feel the same. The director (or, later, the Chip faction's own brain) picks the type from the threat level and from what the herd has learned:
+- **Mass wave:** the big slow horde above. Long warning (you see it coming), wins by numbers.
+- **Blitz (sprinter strike):** a small pack of fast zombies sent at **one tiny spot** of the fence or wall, to jump it and overwhelm that point before the defenders can shift. Little or no warning: they travel at night, lights out, quiet, and only the last 100 m is fast. Defence answer: cover the weak spot, a reserve squad, lights and alarms, kill zone behind the wall.
+- **Probe:** a few zombies test several spots; the herd learns where the defence is thin and the next blitz hits there (base-level heat map, same idea as the route heat map).
+- **Distraction + strike:** noise on one side, blitz on the other (the grid already makes noise a lure).
+- **Siege/pile:** hordes pile on a wall and climb (Z9/Z17).
+- **Elite raid:** mutants or bosses leading, or the Chip's chipped squads with flank and retreat tactics.
+How it stays cheap: a raid type is just **a few numbers on a herd record** (size, speed, target cell, approach quiet or loud, target spot on the wall). Blitz uses the same grid: the herd waits in the dark a few cells out, then the last leg is a short fast flow-field run to the target spot. Only the final seconds are near-tier bodies. No warning does not mean unfair: the player always has *some* cue (a lookout's call, a dog, a motion sensor, a flicker at the edge of the light), and a bigger watch means earlier warning.
+
 **Build plan additions:** step 6 (Director) gains the threat level, wave sizing and breathers; step 8 gains `night_bias` and the heat map. Cost: S each once the grid (step 4) exists.
 
 ## Decisions for you
