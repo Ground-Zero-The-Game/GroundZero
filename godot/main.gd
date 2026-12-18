@@ -10,6 +10,7 @@ const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
+const Menu := preload("res://ui/menu.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
@@ -19,6 +20,7 @@ var zombies: Array[Node3D] = []
 var rts: bool = false
 var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
+var menu_ui: Menu          # main menu + loading screen (ui/menu.gd), null in headless runs
 var hud_ui: Hud            # HUD, toasts, prompts, damage direction (ui/hud.gd); reach it from any thread as main.hud_ui
 var level: Level           # the world: ask it for ground, spawn spots and (later) paths
 var version: String = "dev"
@@ -32,6 +34,7 @@ func _ready() -> void:
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
+	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
@@ -52,6 +55,7 @@ func _spawn_all() -> void:
 	spawn_zombies(ZOMBIES, start, 12.0, 35.0)
 	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
 	print("GZ spawn ok: zombies=", zombies.size())
+	if menu_ui: menu_ui.loaded()
 
 # Spawns up to `count` zombies on open ground in a ring around `around`. Returns how many appeared.
 # Also used by the pause menu's test button.

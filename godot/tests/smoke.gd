@@ -666,6 +666,12 @@ func _init() -> void:
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)
 	hud.call("prompt", "")
+	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
+	m.add_child(mu); mu.call("loaded")
+	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
+	mu.call("_start"); await _wait(0.1)
+	if m.get_tree().paused or (mu.call("is_open") as bool): fails.append("New game did not start the game")
+	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
 	_genes(m)

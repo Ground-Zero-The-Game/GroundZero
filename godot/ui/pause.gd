@@ -159,12 +159,17 @@ func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not (e as InputEventKey).pressed or (e as InputEventKey).echo: return
 	var k := (e as InputEventKey).keycode
 	if get_parent().get("bug_report") != null and (get_parent().get("bug_report").get("_open") as bool): return
+	var mn: Variant = get_parent().get("menu_ui")
+	if mn != null and (mn as Node).call("is_open") and not panel.visible: return          # main menu is up: Esc does nothing
 	if k == KEY_ESCAPE: set_paused(not get_tree().paused)
 	elif k == KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0)); _sync()
 
 func set_paused(on: bool) -> void:
 	get_tree().paused = on; panel.visible = on
 	if on: _apply_all(); _sync()          # picks up a player spawned since the last apply
-	else: settings.save()
+	else:
+		settings.save()
+		var mn: Variant = get_parent().get("menu_ui")
+		if mn != null and (mn as Node).call("is_open"): (mn as Node).call("reshow"); return      # came here from the main menu
 	var rts := get_parent().get("rts") as bool
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (on or rts) else Input.MOUSE_MODE_CAPTURED
