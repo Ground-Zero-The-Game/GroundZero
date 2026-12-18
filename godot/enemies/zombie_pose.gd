@@ -24,18 +24,30 @@ var _head: int = -1
 func kick(group: StringName, dir: Vector3, angle: float) -> void:
 	var axis := Vector3.UP.cross(dir)
 	if axis.length() < 0.01: axis = Vector3.RIGHT
-	_vel[group] = (_vel[group] as Vector3) + axis.normalized() * angle * 14.0     # a speed that peaks near `angle`
+	if not is_finite(angle) or axis.length() < 0.0001: return
+	_vel[group] = ((_vel[group] as Vector3) + axis.normalized() * minf(angle, MAX_KICK) * 14.0).limit_length(MAX_KICK * 8.0)     # a speed that peaks near `angle`
 func kick_dip(amount: float) -> void: _dip_v -= amount * 8.0
 
+const MAX_KICK := 3.0                  # hard limit on any spring value (radians) and speed: a bad number must never reach a bone
 func _settle(dt: float) -> void:
+	var busy := absf(dip) > 0.0005 or absf(_dip_v) > 0.0005
 	for g: StringName in _spr:
-		var x := _spr[g] as Vector3; var v := _vel[g] as Vector3
-		v += (-x * (STIFF[g] as float) - v * (DAMP[g] as float)) * dt
-		_spr[g] = x + v * dt; _vel[g] = v
-	_dip_v += (-dip * 40.0 - _dip_v * 8.0) * dt; dip += _dip_v * dt
+		if (_spr[g] as Vector3).length_squared() > 1e-8 or (_vel[g] as Vector3).length_squared() > 1e-8: busy = true
+	if not busy: return
+	var n := clampi(ceili(dt / 0.016), 1, 24)                              # small steps: a slow (far) zombie updates with a big dt and the spring must not blow up
+	var h := minf(dt, 0.4) / float(n)
+	for i in n:
+		for g: StringName in _spr:
+			var x := _spr[g] as Vector3; var v := _vel[g] as Vector3
+			v += (-x * (STIFF[g] as float) - v * (DAMP[g] as float)) * h
+			x += v * h
+			_spr[g] = x.limit_length(MAX_KICK); _vel[g] = v.limit_length(MAX_KICK * 8.0)
+		_dip_v += (-dip * 40.0 - _dip_v * 8.0) * h; dip += _dip_v * h
+		dip = clampf(dip, -0.5, 0.5); _dip_v = clampf(_dip_v, -6.0, 6.0)
 
 func _spin(sk: Skeleton3D, bone: int, v: Vector3) -> void:
-	if v.length() > 0.002: _turn(sk, bone, Basis(v.normalized(), v.length()))
+	var l := v.length()
+	if l > 0.002 and l < MAX_KICK * 2.0 and is_finite(l): _turn(sk, bone, Basis(v / l, l))     # never an unnormalised axis: that gives a zero basis and the mesh vanishes
 
 func _turn(sk: Skeleton3D, bone: int, b: Basis) -> void:
 	var g := sk.get_bone_global_pose(bone)
