@@ -49,3 +49,9 @@ extends "res://core/character_stats.gd"
 @export var head_pitch: Vector2 = Vector2(-0.25, 0.3)
 @export var lurch: float = 0.16          # trunk rock per step
 @export var gait_uneven: float = 0.4     # 0 = even steps; higher = one quick step, one slow drag
+# Hit springs (radians per point of damage, capped by hit_kick_max). Head snaps back, torso doubles over, arm flails, leg stumbles.
+@export var kick_head: float = 0.5
+@export var kick_trunk: float = 0.18
+@export var kick_arm: float = 0.9
+@export var kick_dip: float = 0.12       # metres the hips drop on a leg hit
+@export var hit_kick_max: float = 1.2
