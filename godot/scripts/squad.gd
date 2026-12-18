@@ -1,54 +1,60 @@
 extends "res://scripts/actor.gd"
-# Squad member: holds cover, shoots the nearest visible zombie, walks where RTS orders it.
-var cd := 0.0
-var idx := 0
-var dest := Vector3.ZERO
-var moving := false
-var gun: Node3D
-var think := 0.0
+# Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
+# nearest visible zombie, walks where the RTS view orders it.
+const Weapon := preload("res://scripts/weapon.gd")
+const WeaponStats := preload("res://data/weapon_stats.gd")
+var weapon: Weapon
+var dest: Vector3 = Vector3.ZERO
+var moving: bool = false
 var tgt: Node3D = null
+var _think: float = 0.0
+var _cd: float = 0.0
+const RANGE := 45.0
+const RATE := 0.7
 
-func setup(m, chr: String, gun_scene: String, i: int) -> void:
-	main = m; idx = i; hp = main.CFG["squad_hp"]; cd = randf() * 0.5
-	make_body(chr, 8, 1, 0.4, 1.4)
-	model.scale.y = 0.82   # placeholder "crouch in cover" pose
-	init_pose(false)
-	gun = load(gun_scene).instantiate(); gun.rotation.y = FACE; add_child(gun); gun.position = Vector3(0.3, 1.0, -0.3)
+func setup(m: Node, art_key: String, w: WeaponStats, max_hp: float) -> void:
+	main = m; hp = max_hp; _cd = randf() * 0.5
+	make_body(art_key, 8, 1)
+	var pivot := Node3D.new(); pivot.position.y = 1.5; add_child(pivot)
+	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w); weapon.hold = w.hold_hip
+	arms.right_target = weapon.grip; arms.left_target = weapon.support
+	play("Idle_Standing")
 
 func move_to(p: Vector3) -> void:
 	dest = p; moving = true
 
 func _physics_process(dt: float) -> void:
-	if dead: return
+	apply_gravity(dt)
+	if dead:
+		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	var v := Vector3.ZERO
 	if moving:
-		var d := dest - global_position; d.y = 0
+		var d := dest - global_position; d.y = 0.0
 		if d.length() < 0.4: moving = false
-		else: v = d.normalized() * 3.5; face(v, dt)
+		else: v = d.normalized() * 3.8; face(v, dt)
 	velocity.x = v.x; velocity.z = v.z
-	if not is_on_floor(): velocity.y -= 20.0 * dt
-	elif velocity.y < 0: velocity.y = 0
 	move_and_slide()
-	think -= dt
-	if think <= 0:
-		think = 0.25; tgt = main.nearest_zombie(global_position, main.CFG["squad_range"])
+	if v.length() > 0.1: play("Run_F", 0.95)
+	else: play("Idle_Standing")
+	_think -= dt
+	if _think <= 0.0:
+		_think = 0.25
+		tgt = main.call("nearest_zombie", global_position, RANGE) as Node3D
 		if tgt != null:
-			var a := global_position + Vector3(0, 1.4, 0); var b: Vector3 = tgt.global_position + Vector3(0, 1.2, 0)
-			var r: Dictionary = main._space().intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
-			if not r.is_empty(): tgt = null     # cover blocks the line of sight
-	cd -= dt
-	if tgt != null and is_instance_valid(tgt) and not tgt.dead:
+			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), tgt.global_position + Vector3(0, 1.2, 0), 1)
+			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): tgt = null
+	_cd -= dt
+	if tgt != null and is_instance_valid(tgt) and not (tgt.get("dead") as bool):
 		if not moving: face(tgt.global_position - global_position, dt, 14.0)
-		if cd <= 0:
-			cd = main.CFG["squad_rate"] * randf_range(0.7, 1.3)
-			var a := global_position + Vector3(0, 1.3, 0) + (tgt.global_position - global_position).normalized() * 0.6
-			var b: Vector3 = tgt.global_position + Vector3(0, 1.2, 0)
-			main.tracer(a, b); main.sfx(a)
-			if randf() < 0.6: tgt.hit(main.CFG["gun_dmg"], randf() < 0.15)
+		if _cd <= 0.0:
+			_cd = RATE * randf_range(0.7, 1.3)
+			var a := weapon.muzzle.global_position
+			main.call("tracer", a, tgt.global_position + Vector3(0, 1.2, 0)); main.call("sfx", a)
+			if randf() < 0.6: tgt.call("hit", weapon.stats.damage, randf() < 0.15)
 
 func damage(n: float) -> void:
 	if dead: return
 	hp -= n
-	if hp <= 0:
-		dead = true; collision_layer = 0
-		create_tween().tween_property(model, "rotation:x", -PI / 2, 0.5)
+	if hp <= 0.0:
+		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
+		play("Death_B_01", 1.0, 0.1)

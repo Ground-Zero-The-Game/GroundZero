@@ -1,38 +1,46 @@
 extends Node3D
-# Ground Zero Godot POC. World + spawning + cameras. Stats/art keys are data at the top.
-const P := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
-const ART := {
-	"city": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn",
-	"chr.player": P + "Characters/SM_Chr_Soldier_Male_01.tscn",
-	"chr.squad": [P + "Characters/SM_Chr_Soldier_Female_01.tscn", P + "Characters/SM_Chr_Sheriff_Male_01.tscn", P + "Characters/SM_Chr_Hunter_Male_01.tscn", P + "Characters/SM_Chr_Scout_Female_01.tscn"],
-	"chr.zombie": [P + "Characters/SM_Chr_Zombie_Male_01.tscn", P + "Characters/SM_Chr_Zombie_Female_01.tscn", P + "Characters/SM_Chr_Zombie_Female_02.tscn", P + "Characters/SM_Chr_Zombie_Male_02.tscn"],
-	"gun.rifle": P + "Weapons/Guns/SM_Wep_AssaultRifle_01.tscn",
-}
-const CFG := {"zombies": 5, "squad": 0, "zombie_hp": 3.0, "zombie_speed": [1.2, 2.6], "gun_dmg": 1.0, "gun_rate": 0.11,
-	"squad_hp": 80.0, "squad_rate": 0.7, "squad_range": 45.0}
-var player: CharacterBody3D
-var squad: Array = []
-var zombies: Array = []
-var rts := false
+# Ground Zero (Godot): builds the level, spawns the player and zombies, HUD, and the Tab RTS view.
+const Art := preload("res://scripts/art.gd")
+const Player := preload("res://scripts/player.gd")
+const Zombie := preload("res://scripts/zombie.gd")
+const Squad := preload("res://scripts/squad.gd")
+const START := Vector3(0.0, 0.2, 0.0)
+const ZOMBIES := 6
+const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
+
+var player: Player
+var squad: Array[Node3D] = []
+var zombies: Array[Node3D] = []
+var rts: bool = false
 var rts_cam: Camera3D
-var rts_focus := Vector3.ZERO
+var rts_focus: Vector3 = Vector3.ZERO
+var rts_h: float = 55.0
 var hud: Label
+var cross: Label
 var city: Node
-var car_pos := Vector3.ZERO
+var _snd: AudioStreamWAV
 
 func _ready() -> void:
-	city = load(ART["city"]).instantiate()
-	add_child(city)
-	var c := city.get_node_or_null("Main Camera")
-	if c: c.queue_free()
-	_tune_env(city.get_node("WorldEnvironment").environment)
-	var g := StaticBody3D.new(); g.collision_layer = 17
-	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500); cs.shape = bx
-	cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
+	if OS.has_environment("GZ_NOCITY"): _test_level()
+	else:
+		city = Art.scene("city").instantiate(); add_child(city)
+		var c := city.get_node_or_null("Main Camera")
+		if c: c.queue_free()
+		_tune_env((city.get_node("WorldEnvironment") as WorldEnvironment).environment)
+	var g := StaticBody3D.new(); g.collision_layer = 17      # 16 marks the fallback ground
+	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500)
+	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
 	_hud()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_spawn_all()
+
+func _test_level() -> void:   # flat lit ground, for fast tests without the city
+	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.8, 0.6, 0); l.shadow_enabled = true; add_child(l)
+	var we := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR
+	e.background_color = Color(0.55, 0.6, 0.7); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	e.ambient_light_color = Color.WHITE; e.ambient_light_energy = 0.6; we.environment = e; add_child(we)
+	var m := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); m.mesh = pm; add_child(m)
 
 func _tune_env(e: Environment) -> void:
 	e.fog_enabled = true
@@ -49,132 +57,124 @@ func _hud() -> void:
 	hud = Label.new(); hud.position = Vector2(16, 12); hud.add_theme_font_size_override("font_size", 20)
 	hud.add_theme_color_override("font_outline_color", Color.BLACK); hud.add_theme_constant_override("outline_size", 6)
 	cl.add_child(hud)
-	var ch := Label.new(); ch.name = "Cross"; ch.text = "+"; ch.add_theme_font_size_override("font_size", 28)
-	ch.set_anchors_preset(Control.PRESET_CENTER); ch.position -= Vector2(8, 18); cl.add_child(ch)
+	cross = Label.new(); cross.text = "+"; cross.add_theme_font_size_override("font_size", 28)
+	cross.set_anchors_preset(Control.PRESET_CENTER); cross.position -= Vector2(8, 18); cl.add_child(cross)
 
-# --- finding open ground -------------------------------------------------
+# --- open ground ------------------------------------------------------------
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
 
 func ground_at(x: float, z: float) -> Variant:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -5, z), 1)
 	var r := _space().intersect_ray(q)
-	if r.is_empty() or r.normal.y < 0.9 or r.position.y > 1.0 or (r.collider.collision_layer & 16) != 0: return null   # 16 = fallback ground (lake etc.)
+	if r.is_empty() or (r.normal as Vector3).y < 0.9 or (r.position as Vector3).y > 1.0: return null
 	return r.position
 
-func open_spot(x: float, z: float, clear: float = 1.5) -> Variant:
-	var g = ground_at(x, z)
+func open_spot(x: float, z: float, clear: float) -> Variant:
+	var g: Variant = ground_at(x, z)
 	if g == null: return null
 	var sh := SphereShape3D.new(); sh.radius = clear
 	var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1
-	q.transform = Transform3D(Basis(), g + Vector3(0, clear + 0.6, 0))
+	q.transform = Transform3D(Basis(), (g as Vector3) + Vector3(0, clear + 0.6, 0))
 	if not _space().intersect_shape(q, 1).is_empty(): return null
 	return g
 
-func find_open(center: Vector3, rmin: float, rmax: float, clear: float, tries: int = 400) -> Variant:
-	for i in tries:
-		var a := randf() * TAU; var r := randf_range(rmin, rmax)
-		var s = open_spot(center.x + cos(a) * r, center.z + sin(a) * r, clear)
-		if s != null: return s
-	return null
-
 func _spawn_all() -> void:
-	var start := Vector3(0, 0.1, 0)
-	var away := Vector3.BACK
-	var player_script := load("res://scripts/player.gd")
-	player = CharacterBody3D.new(); player.set_script(player_script)
-	add_child(player); player.global_position = start + Vector3(0, 0.3, 0)
-	player.setup(self, ART["chr.player"], ART["gun.rifle"])
-	player.yaw = atan2(away.x, away.z)  # face the car/squad; zombies come from behind the player's far side
-	# zombies: ring around the start, mostly on the far side from the car
-	var zs := load("res://scripts/zombie.gd")
-	var n := 0
-	for k in 600:
-		if n >= CFG["zombies"]: break
-		var s = find_open(start, 10, 40, 1.0, 1)
+	player = Player.new(); add_child(player); player.global_position = START
+	player.setup(self, load("res://data/player.tres"), load("res://data/rifle.tres"))
+	for i in SQUAD:
+		var m := Squad.new(); add_child(m); m.global_position = START + Vector3(2.0 + i * 1.5, 0, 2.0)
+		m.setup(self, "chr.squad.%d" % (i % 4), load("res://data/rifle.tres"), 80.0)
+		squad.append(m)
+	var zs: Resource = load("res://data/zombie.tres")
+	var tries := 0
+	while zombies.size() < ZOMBIES and tries < 800:
+		tries += 1
+		var a := randf() * TAU; var r := randf_range(12.0, 35.0)
+		var s: Variant = open_spot(START.x + cos(a) * r, START.z + sin(a) * r, 1.0)
 		if s == null: continue
-		var z := CharacterBody3D.new(); z.set_script(zs); add_child(z)
-		z.global_position = s + Vector3(0, 0.3, 0)
-		z.setup(self, ART["chr.zombie"][randi() % ART["chr.zombie"].size()])
-		zombies.append(z); n += 1
-	print("GZ spawn ok: start=", start, " zombies=", n)
+		var z := Zombie.new(); add_child(z); z.global_position = (s as Vector3) + Vector3(0, 0.2, 0)
+		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
+		zombies.append(z)
+	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
+	print("GZ spawn ok: zombies=", zombies.size())
 
-# --- targets for zombies -------------------------------------------------
+# --- who is near whom ---------------------------------------------------------
 func nearest_target(from: Vector3) -> Node3D:
 	var best: Node3D = null; var bd := 1e9
-	var all: Array = squad.duplicate(); all.append(player)
+	var all: Array[Node3D] = squad.duplicate(); all.append(player)
 	for t in all:
-		if t == null or not is_instance_valid(t) or t.dead: continue
-		var d: float = (t.global_position - from).length_squared()
+		if t == null or not is_instance_valid(t) or (t.get("dead") as bool): continue
+		var d := t.global_position.distance_squared_to(from)
 		if d < bd: bd = d; best = t
 	return best
 
 func nearest_zombie(from: Vector3, maxd: float) -> Node3D:
 	var best: Node3D = null; var bd := maxd * maxd
 	for z in zombies:
-		if z.dead: continue
-		var d: float = (z.global_position - from).length_squared()
+		if not is_instance_valid(z) or (z.get("dead") as bool): continue
+		var d := z.global_position.distance_squared_to(from)
 		if d < bd: bd = d; best = z
 	return best
 
-# --- views ---------------------------------------------------------------
+# --- views ----------------------------------------------------------------------
 func toggle_rts() -> void:
+	if player == null or player.dead: return
 	rts = not rts
 	if rts:
-		rts_focus = player.global_position
-		rts_cam.current = true
+		rts_focus = player.global_position; rts_cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
 		player.cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-var rts_h := 55.0
 func _process(dt: float) -> void:
 	if player == null: return
 	var alive := 0
-	for z in zombies: if not z.dead: alive += 1
-	var sq := 0
-	for m in squad: if not m.dead: sq += 1
-	var mode := "RTS" if rts else ("FIRST PERSON" if player.fp else "THIRD PERSON")
-	hud.text = "HP %d   Zombies %d   Squad %d/%d   [%s]\nWASD move  Shift run  Ctrl crouch  Mouse aim  LMB fire  V view%s" % [
-		player.hp, alive, sq, squad.size(), mode, "   (click ground = move squad)" if rts else ""]
-	for c in get_children():
-		if c is CanvasLayer:
-			for l in c.get_children():
-				if l.name == "Cross": l.visible = not rts and not player.dead
+	for z in zombies:
+		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
+	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if player.fp else "THIRD PERSON")
+	if player.dead: hud.text = "YOU DIED - press R to restart"
+	else:
+		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
+		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view" % [
+			int(player.hp), ammo, alive, mode]
+	cross.visible = not rts and not player.dead
 	if rts:
 		var v := Vector3.ZERO
-		if Input.is_key_pressed(KEY_W): v.z -= 1
-		if Input.is_key_pressed(KEY_S): v.z += 1
-		if Input.is_key_pressed(KEY_A): v.x -= 1
-		if Input.is_key_pressed(KEY_D): v.x += 1
+		if Input.is_key_pressed(KEY_W): v.z -= 1.0
+		if Input.is_key_pressed(KEY_S): v.z += 1.0
+		if Input.is_key_pressed(KEY_A): v.x -= 1.0
+		if Input.is_key_pressed(KEY_D): v.x += 1.0
 		rts_focus += v * dt * rts_h * 0.9
 		rts_cam.global_position = rts_focus + Vector3(0, rts_h, rts_h * 0.55)
 		rts_cam.look_at(rts_focus, Vector3.UP)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if rts and e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP: rts_h = max(15.0, rts_h - 5)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: rts_h = min(140.0, rts_h + 5)
-		elif e.button_index == MOUSE_BUTTON_LEFT:
-			var o := rts_cam.project_ray_origin(e.position); var d := rts_cam.project_ray_normal(e.position)
-			var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 600, 1))
+	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_TAB:
+		toggle_rts()
+	if rts and e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		var mb := e as InputEventMouseButton
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP: rts_h = maxf(15.0, rts_h - 5.0)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN: rts_h = minf(140.0, rts_h + 5.0)
+		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			var o := rts_cam.project_ray_origin(mb.position); var d := rts_cam.project_ray_normal(mb.position)
+			var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 600.0, 1))
 			if not r.is_empty():
 				var i := 0
 				for m in squad:
-					if m.dead: continue
-					var off := Vector3((i % 2) * 1.8 - 0.9, 0, (i / 2) * 1.8 - 0.9); i += 1
-					m.move_to(r.position + off)
+					if m.get("dead") as bool: continue
+					m.call("move_to", (r.position as Vector3) + Vector3((i % 2) * 1.8 - 0.9, 0, (i / 2) * 1.8 - 0.9)); i += 1
 
-# --- shared fx -------------------------------------------------------------
-var _snd: AudioStreamWAV
+# --- shared fx -------------------------------------------------------------------
 func tracer(a: Vector3, b: Vector3) -> void:
 	var d := b - a; var l := d.length()
 	if l < 0.5: return
-	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.03, 0.03, l); mi.mesh = bm
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.025, 0.025, l); mi.mesh = bm
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(1.0, 0.85, 0.4); mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); mi.global_position = a + d * 0.5; mi.look_at(b, Vector3.UP)
+	add_child(mi); mi.global_position = a + d * 0.5
+	if absf(d.normalized().y) < 0.99: mi.look_at(b, Vector3.UP)
 	get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
 
 func sfx(pos: Vector3) -> void:
@@ -183,5 +183,5 @@ func sfx(pos: Vector3) -> void:
 		var b := PackedByteArray(); b.resize(2400)
 		for i in 2400: b[i] = int(128 + (randf() - 0.5) * 220 * exp(-float(i) / 500.0)) & 255
 		_snd.data = b
-	var p := AudioStreamPlayer3D.new(); p.stream = _snd; p.unit_size = 12; p.max_distance = 120; p.volume_db = -4
+	var p := AudioStreamPlayer3D.new(); p.stream = _snd; p.unit_size = 12.0; p.max_distance = 120.0; p.volume_db = -4.0
 	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)

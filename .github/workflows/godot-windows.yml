@@ -17,8 +17,6 @@ jobs:
           sparse-checkout: |
             godot
             synty/apocalypse-godot
-            synty/city-zombies-fbx
-            synty/military-godot
           sparse-checkout-cone-mode: true
       - name: Install Godot + export templates
         run: |
@@ -31,11 +29,17 @@ jobs:
       - name: Link Synty assets into the project
         run: |
           cd godot && rm -rf Assets && cp -r ../synty/apocalypse-godot/Assets Assets
-          [ -d ../synty/city-zombies-fbx ] && cp -r ../synty/city-zombies-fbx zombies_src || true
-      - name: Import + export
+      - name: Import
+        run: cd godot && (godot --headless --import || true)
+      - name: Smoke test (fails the build if the game is broken)
+        run: |
+          cd godot
+          timeout 600 godot --headless -s res://tests/smoke.gd 2>&1 | tee smoke.log | grep -E "SMOKE|SCRIPT ERROR|Parse Error" || true
+          grep -q "SMOKE OK" smoke.log
+          ! grep -qE "SCRIPT ERROR|Parse Error" smoke.log
+      - name: Export
         run: |
           cd godot && mkdir -p build
-          godot --headless --import || true
           godot --headless --export-release "Windows Desktop" build/GroundZero.exe
           ls -la build
       - name: Zip

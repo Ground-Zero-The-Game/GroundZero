@@ -1,93 +1,141 @@
 extends "res://scripts/actor.gd"
-var yaw := 0.0
-var pitch := 0.0
-var fp := false
-var cam: Camera3D
-var head: Node3D
-var gun: Node3D
-var flash: OmniLight3D
-var cd := 0.0
-var crouch := false
-var regen := 0.0
-var ph := 0.0
+# The player: input, movement, third/first person camera, aiming and the held weapon.
+const Weapon := preload("res://scripts/weapon.gd")
+const CharacterStats := preload("res://data/character_stats.gd")
+const WeaponStats := preload("res://data/weapon_stats.gd")
+const EYE := 1.62
+const EYE_CROUCH := 1.12
+const CAM_TPS := Vector3(0.55, 0.12, 2.7)
+const CAM_TPS_AIM := Vector3(0.5, 0.08, 1.45)
+const CAM_FP := Vector3(0.0, 0.03, -0.1)
+const SHOT_MASK := 3          # world + zombies
 
-func setup(m, chr: String, gun_scene: String) -> void:
-	main = m; hp = 100.0
-	make_body(chr, 4, 1, 0.4, 1.8)
-	head = Node3D.new(); head.position.y = 1.6; add_child(head)
-	cam = Camera3D.new(); cam.fov = 70; cam.near = 0.05; cam.far = 1500; head.add_child(cam); cam.current = true
-	init_pose(false)
-	gun = load(gun_scene).instantiate(); gun.rotation.y = FACE; add_child(gun); gun.position = Vector3(0.3, 1.2, -0.3)
-	flash = OmniLight3D.new(); flash.light_color = Color(1, 0.8, 0.4); flash.omni_range = 8; flash.light_energy = 0; gun.add_child(flash)
-	_view()
+var stats: CharacterStats
+var yaw: float = 0.0
+var pitch: float = 0.0
+var fp: bool = false
+var aiming: bool = false
+var crouch: bool = false
+var pivot: Node3D
+var cam: Camera3D
+var weapon: Weapon
+var _regen: float = 0.0
+var _air: float = 0.0
+var _cam_local: Vector3 = CAM_TPS
+
+func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
+	main = m; stats = s; hp = s.max_hp
+	make_body("chr.player", 4, 1)
+	pivot = Node3D.new(); pivot.position.y = EYE; add_child(pivot)
+	cam = Camera3D.new(); cam.fov = 70.0; cam.near = 0.06; cam.far = 1500.0; pivot.add_child(cam); cam.current = true
+	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w)
+	weapon.fired.connect(_on_fired)
+	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
+	play("Idle_Standing")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _view() -> void:
-	model.visible = not fp
-	cam.position = Vector3(0, 0, 0) if fp else Vector3(0.75, 0.25, 3.4)
-	gun.position = Vector3(0.28, 1.35, -0.55) if fp else Vector3(0.3, 1.2, -0.3)
+func controllable() -> bool:
+	return not dead and not (main.get("rts") as bool)
 
 func _unhandled_input(e: InputEvent) -> void:
-	if main.rts or dead: return
+	if not controllable(): return
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.0025; pitch = clamp(pitch - e.relative.y * 0.0025, -1.3, 1.3)
-	elif e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_V:
-		fp = not fp; _view()
-	elif e is InputEventMouseButton and e.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		var mm := e as InputEventMouseMotion
+		var sens := 0.0016 if aiming else 0.0025
+		yaw -= mm.relative.x * sens; pitch = clampf(pitch - mm.relative.y * sens, -1.2, 1.2)
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		var k := (e as InputEventKey).keycode
+		if k == KEY_V: fp = not fp
+		elif k == KEY_R: weapon.reload()
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _physics_process(dt: float) -> void:
 	if dead:
+		apply_gravity(dt); velocity.x = 0.0; velocity.z = 0.0; move_and_slide()
 		if Input.is_key_pressed(KEY_R): get_tree().reload_current_scene()
 		return
-	rotation.y = yaw; head.rotation.x = pitch
-	crouch = Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C)
-	head.position.y = lerp(head.position.y, 1.05 if crouch else 1.6, dt * 10)
-	model.scale.y = lerp(model.scale.y, 0.7 if crouch else 1.0, dt * 10)
-	if not main.rts:
-		var v := Vector3.ZERO
-		if Input.is_key_pressed(KEY_W): v.z -= 1
-		if Input.is_key_pressed(KEY_S): v.z += 1
-		if Input.is_key_pressed(KEY_A): v.x -= 1
-		if Input.is_key_pressed(KEY_D): v.x += 1
-		var sp := 6.5 if Input.is_key_pressed(KEY_SHIFT) else (1.8 if crouch else 3.6)
-		var w := global_transform.basis * v.normalized() * sp
-		velocity.x = w.x; velocity.z = w.z
-		if v.length() > 0:
-			ph += dt * sp * 2.2; walk_cycle(ph, 0.6)
-			model.position.y = abs(sin(ph)) * 0.03
-	else:
-		velocity.x = 0; velocity.z = 0
-	if not is_on_floor(): velocity.y -= 20.0 * dt
-	elif velocity.y < 0: velocity.y = 0
-	if is_on_floor() and Input.is_key_pressed(KEY_SPACE) and not main.rts: velocity.y = 6.0
+	var ctl := controllable()
+	rotation.y = yaw; pivot.rotation.x = pitch
+	crouch = ctl and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C))
+	aiming = ctl and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var v := Vector3.ZERO
+	if ctl:
+		if Input.is_key_pressed(KEY_W): v.z -= 1.0
+		if Input.is_key_pressed(KEY_S): v.z += 1.0
+		if Input.is_key_pressed(KEY_A): v.x -= 1.0
+		if Input.is_key_pressed(KEY_D): v.x += 1.0
+	v = v.normalized()
+	var sprint := ctl and Input.is_key_pressed(KEY_SHIFT) and v.z < -0.5 and not crouch and not aiming
+	var sp := stats.run_speed
+	if crouch: sp = stats.crouch_speed
+	elif aiming: sp = stats.walk_speed
+	elif sprint: sp = stats.sprint_speed
+	var w := global_transform.basis * v * sp
+	var accel := clampf(dt * (12.0 if is_on_floor() else 3.0), 0.0, 1.0)
+	velocity.x = lerpf(velocity.x, w.x, accel); velocity.z = lerpf(velocity.z, w.z, accel)
+	apply_gravity(dt)
+	if ctl and is_on_floor() and Input.is_key_pressed(KEY_SPACE) and not crouch: velocity.y = stats.jump_speed
 	move_and_slide()
-	if not fp:
-		var want := head.global_transform * Vector3(0.75, 0.25, 3.4)
-		var rr: Dictionary = main._space().intersect_ray(PhysicsRayQueryParameters3D.create(head.global_position, want, 1))
-		cam.global_position = (rr.position + (head.global_position - rr.position).normalized() * 0.25) if not rr.is_empty() else want
-	cd -= dt
-	flash.light_energy = max(0.0, flash.light_energy - dt * 80)
-	if not main.rts and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and cd <= 0:
-		cd = main.CFG["gun_rate"]; fire()
-	regen += dt
-	if regen > 6 and hp < 100: hp = min(100.0, hp + dt * 4)
+	_air = 0.0 if is_on_floor() else _air + dt
+	_animate(v, sp, sprint)
+	_aim_and_camera(dt)
+	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		fire()
+	_regen += dt
+	if _regen > 6.0 and hp < stats.max_hp: hp = minf(stats.max_hp, hp + dt * 4.0)
+
+func _animate(v: Vector3, sp: float, sprint: bool) -> void:
+	if _air > 0.2: play("InAir_FallShort"); return
+	if v.length() < 0.1: play("Idle_Crouching" if crouch else "Idle_Standing"); return
+	if sprint: play("Sprint_F", sp / 6.2); return
+	var gait := "Crouch" if crouch else ("Walk" if sp <= stats.walk_speed * 1.2 else "Run")
+	var ref := 1.4 if crouch else (1.5 if gait == "Walk" else 4.0)
+	var d := "F"
+	if absf(v.z) >= absf(v.x): d = "F" if v.z < 0.0 else "B"
+	else: d = "L" if v.x < 0.0 else "R"
+	var clip := gait + "_"
+	if d == "F": clip += "FwdStrafeF" if crouch else "F"
+	elif d == "B": clip += "BckStrafeB"
+	else: clip += "FwdStrafe" + d
+	play(clip, sp / ref)
+
+func _aim_and_camera(dt: float) -> void:
+	var k := clampf(dt * 12.0, 0.0, 1.0)
+	pivot.position.y = lerpf(pivot.position.y, EYE_CROUCH if crouch else EYE, k)
+	arms.spine_pitch = pitch
+	arms.hide_head = fp
+	var ws := weapon.stats
+	if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
+	else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
+	cam.fov = lerpf(cam.fov, (50.0 if aiming else 70.0) if not fp else (55.0 if aiming else 75.0), k)
+	var want := CAM_FP if fp else (CAM_TPS_AIM if aiming else CAM_TPS)
+	_cam_local = _cam_local.lerp(want, k)
+	var target := _cam_local
+	if not fp:   # keep the third-person camera out of walls
+		var from := pivot.global_position
+		var to := pivot.global_transform * _cam_local
+		var q := PhysicsRayQueryParameters3D.create(from, to, 1)
+		var hit := get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty():
+			var dist := maxf(0.25, from.distance_to(hit.position) - 0.25)
+			target = _cam_local.normalized() * minf(dist, _cam_local.length())
+	cam.position = target
 
 func fire() -> void:
-	var o := cam.global_position; var d := -cam.global_basis.z
-	var r: Dictionary = main._space().intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 150, 3, [get_rid()]))
-	var muzzle := gun.global_position + (-cam.global_basis.z) * 0.6
-	var end: Vector3 = r.position if not r.is_empty() else o + d * 150
-	main.tracer(muzzle if not fp else muzzle - Vector3(0, 0.1, 0), end)
-	main.sfx(muzzle); flash.light_energy = 6.0
-	pitch = min(1.3, pitch + 0.004)
-	if not r.is_empty() and r.collider.has_method("hit"):
-		r.collider.hit(main.CFG["gun_dmg"], r.position.y - r.collider.global_position.y > 1.5)
+	var dir := -cam.global_basis.z
+	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
+		pitch = minf(1.2, pitch + weapon.stats.recoil_pitch)
+
+func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
+	main.call("tracer", from, to); main.call("sfx", from)
+	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
+		var c := hit.collider as Node3D
+		c.call("hit", weapon.stats.damage, (hit.position as Vector3).y - c.global_position.y > 1.45)
 
 func damage(n: float) -> void:
 	if dead: return
-	hp -= n; regen = 0
-	if hp <= 0:
-		dead = true; main.hud.text = "YOU DIED - press R"
-		var tw := create_tween(); tw.tween_property(model, "rotation:x", -PI / 2, 0.5)
-		model.visible = true; cam.position = Vector3(0, 1.5, 3)
+	hp -= n; _regen = 0.0
+	if hp <= 0.0:
+		dead = true; fp = false; arms.active = false; weapon.visible = false
+		play("Death_B_01", 1.0, 0.1)
