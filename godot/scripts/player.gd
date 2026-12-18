@@ -87,6 +87,7 @@ func _physics_process(dt: float) -> void:
 	velocity.x = lerpf(velocity.x, w.x, accel); velocity.z = lerpf(velocity.z, w.z, accel)
 	apply_gravity(dt)
 	if ctl and is_on_floor() and Input.is_key_pressed(KEY_SPACE) and not crouch: velocity.y = stats.jump_speed
+	step_up(dt)
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt
 	_animate(v, sp, sprint)

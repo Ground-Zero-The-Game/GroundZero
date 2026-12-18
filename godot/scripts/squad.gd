@@ -34,6 +34,7 @@ func _physics_process(dt: float) -> void:
 		if d.length() < 0.4: moving = false
 		else: v = d.normalized() * 3.8; face(v, dt)
 	velocity.x = v.x; velocity.z = v.z
+	step_up(dt)
 	move_and_slide()
 	if v.length() > 0.1: play("Run_F", 0.95)
 	else: play("Idle_Standing")

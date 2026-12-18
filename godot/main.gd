@@ -50,6 +50,9 @@ func _test_level() -> void:   # flat lit ground, for fast tests without the city
 	e.background_color = Color(0.55, 0.6, 0.7); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color.WHITE; e.ambient_light_energy = 0.6; we.environment = e; add_child(we)
 	var m := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); m.mesh = pm; add_child(m)
+	var curb := StaticBody3D.new(); var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(40, 0.15, 6)
+	cs.shape = bx; curb.add_child(cs); var cm := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; cm.mesh = bm; curb.add_child(cm)
+	add_child(curb); curb.position = Vector3(0, 0.075, -6.0)      # a 15 cm curb 3 m ahead of the start, for the step-up test
 
 func _tune_env(e: Environment) -> void:
 	e.fog_enabled = true

@@ -76,6 +76,7 @@ func _init() -> void:
 	var dist := _flat(p0, p.global_position)
 	if dist < 2.0 or dist > 9.0: fails.append("W for 1.5 s moved %.2f m (want 2-9)" % dist)
 	elif moved.normalized().dot(fwd) < 0.8: fails.append("W did not move forward")
+	if OS.has_environment("GZ_NOCITY") and absf(p.global_position.y - 0.15) > 0.05: fails.append("did not step up the 15 cm curb (y=%.2f)" % p.global_position.y)
 	if p.velocity.length() > 12.0: fails.append("speed too high: %.1f" % p.velocity.length())
 	await _wait(1.0)
 	var p2 := p.global_position

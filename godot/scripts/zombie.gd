@@ -65,4 +65,5 @@ func _physics_process(dt: float) -> void:
 		if v.length() > 0.1: play("Walk_F", speed / 1.5)
 		else: play("Idle_Standing")
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
+	step_up(dt)
 	move_and_slide()

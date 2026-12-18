@@ -4,6 +4,7 @@ const Art := preload("res://scripts/art.gd")
 const ArmIK := preload("res://scripts/arm_ik.gd")
 const FACE := PI        # Synty models face +Z; Godot forward is -Z
 const GRAVITY := 20.0
+const STEP_HEIGHT := 0.4     # curbs and steps up to this height are walked over, not jumped
 
 var main: Node
 var model: Node3D
@@ -33,6 +34,22 @@ func play(clip: String, speed: float = 1.0, blend: float = 0.2) -> void:
 func apply_gravity(dt: float) -> void:
 	if not is_on_floor(): velocity.y -= GRAVITY * dt
 	elif velocity.y < 0.0: velocity.y = 0.0
+
+# Call before move_and_slide(): if a low ledge blocks the way, lift onto it.
+func step_up(dt: float) -> void:
+	if not is_on_floor(): return
+	var h := Vector3(velocity.x, 0.0, velocity.z)
+	if h.length() < 0.2: return
+	var probe := h.normalized() * maxf(h.length() * dt, 0.1)
+	if not test_move(global_transform, probe): return            # nothing in the way
+	var up := Vector3(0.0, STEP_HEIGHT, 0.0)
+	if test_move(global_transform, up): return                   # no headroom
+	var raised := global_transform.translated(up)
+	if test_move(raised, probe): return                          # still blocked up there: a wall
+	var over := raised.translated(probe)
+	var col := KinematicCollision3D.new()
+	if test_move(over, -up, col) and col.get_normal().y > 0.7:   # there is ground to stand on
+		global_position = over.origin + col.get_travel()
 
 func face(dir: Vector3, dt: float, rate: float = 10.0) -> void:
 	if dir.length() < 0.01: return
