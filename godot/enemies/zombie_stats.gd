@@ -23,3 +23,19 @@ extends "res://core/character_stats.gd"
 @export var pool_hit: float = 0.14      # per point of damage, under a zombie that was hit hard
 @export var pool_sever: float = 0.3
 @export var pool_death: float = 0.65
+# Behaviour. Distances in metres, times in seconds.
+@export var sight_range: float = 28.0
+@export var sight_fov: float = 130.0     # degrees, the cone in front it can see in
+@export var feel_range: float = 3.5      # this close it notices you whichever way it faces
+@export var hear_shot: float = 70.0      # how far an unsuppressed gunshot carries
+@export var hear_suppressed: float = 9.0
+@export var alert_radius: float = 9.0    # a zombie that spots prey stirs up the others this close
+@export var lose_time: float = 9.0       # searches this long without seeing anyone, then gives up
+@export var wander_radius: float = 6.0
+@export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
+@export var wander_pace: float = 0.55    # share of its speed when just strolling
+@export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
+@export var runner_chance: float = 0.08
+@export var runner_speed: float = 4.4
+@export var walk_clip_speed: float = 1.5  # ground speed the Walk_F clip is made for
+@export var run_clip_speed: float = 4.2

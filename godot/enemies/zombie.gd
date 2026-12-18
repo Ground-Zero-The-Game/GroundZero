@@ -1,5 +1,6 @@
 extends "res://core/actor.gd"
-# Zombie: shambles toward the nearest living person, bites in reach, staggers when shot, dies.
+# Zombie: stands or strolls until it sees someone or hears a shot, goes to look, chases, winds up and hits,
+# gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const Zone := preload("res://enemies/zombie_zone.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
@@ -16,16 +17,23 @@ var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
 var _neck: int = -1
 var speed: float = 1.0
 var tgt: Node3D = null
+var state: StringName = &"idle"        # idle, wander, search (going to look), chase, attack
+var runner: bool = false               # rare: sprints when it chases
+var goal: Vector3 = Vector3.ZERO        # where it is walking to (wander spot, a noise, where prey was last seen)
 var _think: float = 0.0
-var _atk: float = 0.0
+var _timer: float = 0.0                # idle: time left standing; wander: time left to get there
+var _lost: float = 0.0                 # search: seconds without seeing anyone
+var _wind: float = 0.0                 # attack: time until the hit lands
+var _struck: bool = false
+var _ear: Object = null                # the weapon whose shots it listens for
 var _stagger: float = 0.0
 var _sway: float = 0.0
 
 func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
-	speed = randf_range(s.walk_speed, s.run_speed)
-	_think = randf() * 0.3; _sway = randf() * 10.0
-	make_body(art_key, BODY_LAYER, 1)
+	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
+	_think = randf() * 0.3; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
+	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck")
 	cutter = LimbCut.new(); skeleton.add_child(cutter)                    # after the arm IK, so a cut arm stays cut
 	arms.right_target = _reach(0.2); arms.left_target = _reach(-0.2)
@@ -119,6 +127,8 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	elif String(zone).ends_with("_r"): rotation.y += twist
 	else: rotation.y -= side * twist
 	_stagger = stats.stagger.get(kind, 0.4) as float
+	if state == &"attack": state = &"chase"                                # a hit breaks its swing
+	elif state != &"chase": hear(global_position - dir * 12.0, 1e9)       # shot from somewhere that way: go and look
 	var total := zone_dmg[zone] as float
 	if kind == "arm" and total >= stats.arm_break:
 		if zone == &"arm_r": arms.right_target = null
@@ -147,45 +157,128 @@ func die() -> void:
 	if stats.gore > 0.0: Gore.of(main).call("pool", global_position + fall, stats.pool_death * stats.gore)
 	get_tree().create_timer(30.0).timeout.connect(queue_free)
 
+# --- senses -------------------------------------------------------------------
+func _can_see(t: Node3D) -> bool:
+	var d := t.global_position - global_position
+	var dist := d.length()
+	if dist > stats.sight_range: return false
+	d.y = 0.0
+	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false
+	var eye := global_position + Vector3(0, 0.4 if crawling else 1.6, 0)
+	var q := PhysicsRayQueryParameters3D.create(eye, t.global_position + Vector3(0, 1.3, 0), 1)     # walls block sight
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+# A noise at `at` that carries `radius` metres: go and look, unless already busy with prey.
+func hear(at: Vector3, radius: float) -> void:
+	if dead or state == &"chase" or state == &"attack": return
+	var dist := global_position.distance_to(at)
+	if dist > radius: return
+	goal = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * minf(dist * 0.12, 5.0)    # far noises are placed roughly
+	state = &"search"; _lost = 0.0
+
+func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
+	if _ear != null and is_instance_valid(_ear):
+		hear(from, stats.hear_suppressed if (_ear.get("suppressed") as bool) else stats.hear_shot)
+
+func _look_around() -> void:
+	var cand := main.call("nearest_target", global_position) as Node3D
+	if cand == null: tgt = null; return
+	var w: Variant = cand.get("weapon")                                   # listen for this person's gun
+	if w is Object and (w as Object).has_signal("fired") and w != _ear:
+		_ear = w as Object; (w as Object).connect("fired", _on_shot)
+	if _can_see(cand):
+		tgt = cand; goal = cand.global_position; _lost = 0.0
+		if state != &"chase" and state != &"attack":
+			state = &"chase"
+			for z: Node in (main.get("zombies") as Array):                  # its moan stirs up the ones nearby
+				if z != self and is_instance_valid(z): z.call("hear", goal, stats.alert_radius + global_position.distance_to(goal))
+	elif state == &"chase":
+		state = &"search"; _lost = 0.0                                     # lost sight: go to where it last saw them
+
+func _wander() -> void:
+	var a := randf() * TAU
+	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
+	state = &"wander"; _timer = 8.0
+
+func _rest() -> void:
+	state = &"idle"; tgt = null; _timer = randf_range(stats.wander_pause.x, stats.wander_pause.y)
+
+# --- every physics frame ----------------------------------------------------------
 func _physics_process(dt: float) -> void:
 	apply_gravity(dt)
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	_sway += dt
 	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
+	var hunting := state == &"chase" or state == &"attack"
+	var swing := 0.0                                                      # attack: -1 arms drawn back .. +1 thrown forward
+	if state == &"attack": swing = -1.0 if _wind > 0.0 else 1.0
 	if crawling:
 		var chest := global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_neck).origin)
 		if arms.right_target != null: (arms.right_target as Node3D).position = Vector3(chest.x + 0.22, 0.08, chest.z - 0.45 - 0.2 * pull)
 		if arms.left_target != null: (arms.left_target as Node3D).position = Vector3(chest.x - 0.22, 0.08, chest.z - 0.45 + 0.2 * pull)
 	else:
-		if arms.right_target != null: (arms.right_target as Node3D).position.y = 1.28 + sin(_sway * 2.1) * 0.06
-		if arms.left_target != null: (arms.left_target as Node3D).position.y = 1.22 + sin(_sway * 1.7 + 1.0) * 0.06
+		var k := clampf(dt * 14.0, 0.0, 1.0)
+		if arms.right_target != null:
+			var r := arms.right_target as Node3D
+			r.position = r.position.lerp(Vector3(0.2, 1.28 + sin(_sway * 2.1) * 0.06 - swing * 0.2, -0.5 - swing * 0.28), k)
+		if arms.left_target != null:
+			var l := arms.left_target as Node3D
+			l.position = l.position.lerp(Vector3(-0.2, 1.22 + sin(_sway * 1.7 + 1.0) * 0.06 - swing * 0.2, -0.5 - swing * 0.28), k)
+	# arms hang while it stands around, come up when it has prey (always used when crawling)
+	arms.active = _stagger <= 0.0
+	arms.influence = move_toward(arms.influence, 1.0 if (hunting or crawling) else 0.0, dt * 3.0)
 	var v := Vector3.ZERO
+	var pace := 0.0
 	if _stagger > 0.0:
 		_stagger -= dt
-		if _stagger <= 0.0: arms.active = true
 	else:
 		_think -= dt
 		if _think <= 0.0:
 			_think = 0.3 + randf() * 0.2
-			tgt = main.call("nearest_target", global_position) as Node3D
-		var pace := speed * (1.0 - _limp * stats.limp_slow)
+			_look_around()
+		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
+			_rest()
+		hunting = tgt != null and (state == &"chase" or state == &"attack")
+		if not hunting and (state == &"chase" or state == &"attack"): _rest()
+		var top := stats.runner_speed if runner and hunting else speed
+		top *= 1.0 - _limp * stats.limp_slow
 		var reach := stats.attack_range
 		if crawling:
-			pace = stats.crawl_speed * (0.3 + 0.7 * absf(pull)); reach += stats.crawl_reach     # moves in pulls
-		if tgt != null and is_instance_valid(tgt) and not (tgt.get("dead") as bool):
-			var d := tgt.global_position - global_position; d.y = 0.0
-			var dist := d.length()
-			if dist > reach and dist < 80.0:
-				v = d.normalized() * pace; face(d, dt, 2.0 if crawling else 4.0)
-			elif dist <= reach:
-				face(d, dt, 8.0); _atk -= dt
-				if _atk <= 0.0:
-					_atk = stats.attack_interval; tgt.call("damage", stats.attack_damage)
+			top = stats.crawl_speed * (0.3 + 0.7 * absf(pull)); reach += stats.crawl_reach     # moves in pulls
+		if hunting: goal = tgt.global_position
+		var d := goal - global_position; d.y = 0.0
+		var dist := d.length()
+		match state:
+			&"idle":
+				_timer -= dt
+				if _timer <= 0.0: _wander()
+			&"wander":
+				_timer -= dt; pace = top * stats.wander_pace
+				if dist < 0.5 or _timer <= 0.0 or (is_on_wall() and _timer < 7.0): _rest()
+			&"search":
+				_lost += dt; pace = top * 0.85 if dist > 0.8 else 0.0
+				if _lost > stats.lose_time: _rest()
+			&"chase":
+				pace = top
+				if dist <= reach:
+					state = &"attack"; _wind = stats.attack_windup; _struck = false
+			&"attack":
+				_wind -= dt
+				if _wind <= 0.0 and not _struck:
+					_struck = true
+					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage)        # stepping back in time dodges it
+				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
+		if pace > 0.0 and dist > 0.05:
+			v = d / dist * pace; face(d, dt, 2.0 if crawling else 4.0)
+		elif state == &"attack": face(d, dt, 8.0)
 		if not crawling:
-			if v.length() > 0.1: play("Walk_F", pace / 1.5)
+			if v.length() > 0.1:
+				if pace > 2.4: play("Run_F", pace / stats.run_clip_speed)
+				else: play("Walk_F", pace / stats.walk_clip_speed)
 			else: play("Idle_Standing")
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
+			model.rotation.x = lerpf(model.rotation.x, -0.14 - (0.2 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # hunched; lunges into the hit
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	step_up(dt)
 	move_and_slide()

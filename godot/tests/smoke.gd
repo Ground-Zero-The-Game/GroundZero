@@ -43,6 +43,18 @@ func _wait(s: float) -> void:
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
+# Zombie senses: far away and unprovoked it does not hunt; an unsuppressed shot brings it to look.
+func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
+	z.global_position = p.global_position + Vector3(50.0, 0.5, 0.0)
+	z.set("state", &"idle"); z.set("tgt", null)
+	await _wait(1.2)
+	if z.get("dead") as bool: return
+	var st := z.get("state") as StringName
+	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
+	w.emit_signal("fired", p.global_position, p.global_position, {})
+	var heard := (z.get("state") as StringName) == &"search"
+	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
+
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
@@ -227,6 +239,7 @@ func _init() -> void:
 		z.call("hit", 100.0, false)
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
 	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
+	if live.size() >= 3: await _senses(live[2] as Node3D, p, w)
 	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")
 	if OS.has_environment("GZ_NOCITY") and not (p.get("dead") as bool):      # walking up a ramp must not add speed
