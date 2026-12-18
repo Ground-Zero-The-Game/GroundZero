@@ -493,6 +493,7 @@ func _init() -> void:
 			if sun.light_energy > e0 * 0.5: fails.append("storm does not dim the sun")
 			await _wait(0.3)
 			if not (wx.get("_rain") as GPUParticles3D).emitting: fails.append("storm has no rain")
+			wx.set("auto", true); await _wait(0.2); wx.set("auto", false)
 			wx.call("set_weather", "clear"); wx.set("cur", (wd["clear"] as Dictionary).duplicate()); wx.set("flash", 0.0); await _wait(0.3); atmo.call("_apply")
 			if absf(sun.light_energy - e0) > 0.05: fails.append("clear weather does not restore the sun (%.2f vs %.2f)" % [sun.light_energy, e0])
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).

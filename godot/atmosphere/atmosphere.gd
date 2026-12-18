@@ -38,6 +38,7 @@ var _syncing: bool = false
 var _dome: StandardMaterial3D        # Synty's painted sky dome (additive): tinted and turned with the time of day
 var _fog_mult: float = 1.0
 var _last_em: float = 1.0
+var _auto_wx: bool = false
 var _dome_x0: float = 0.24
 var ambient: Node
 var weather: Node
@@ -71,6 +72,7 @@ func _ready() -> void:
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
+	weather.set("auto", _auto_wx)
 	if OS.has_environment("GZ_WEATHER"):             # for screenshots: start in this weather, no blend
 		weather.call("set_weather", OS.get_environment("GZ_WEATHER")); weather.set("cur", ((data.get("weathers") as Dictionary)[weather.get("target")] as Dictionary).duplicate())
 	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
@@ -162,7 +164,7 @@ func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	s["sun_energy"] = (s["sun_energy"] as float) * (wx["sun"] as float)
 	s["dome"] = (s["dome"] as Color) * (1.0 - 0.55 * g)
 	if s.has("fill_energy"): s["fill_energy"] = (s["fill_energy"] as float) * lerpf(1.0, wx["sun"] as float, 0.4) + fl * 5.0
-	s["fog_density"] = (s["fog_density"] as float) * (wx["fog"] as float)
+	s["fog_density"] = (s["fog_density"] as float) * (wx["fog"] as float) * (1.0 + 0.9 * (weather.get("bank") as float))
 	s["vfog_density"] = (s["vfog_density"] as float) * sqrt(wx["fog"] as float)
 	s["exposure"] = (s["exposure"] as float) * (wx["dark"] as float)
 	s["ambient_energy"] = (s["ambient_energy"] as float) + fl * 2.5
@@ -307,6 +309,8 @@ func build_menu(box: VBoxContainer) -> void:
 	sp.value_changed.connect(func(v: float) -> void: cycle_minutes = v; _sync_menu(); _save_settings())
 	_wx_button = Button.new(); _wx_button.custom_minimum_size = Vector2(0, 40); box.add_child(_wx_button)
 	_wx_button.pressed.connect(_cycle_weather)
+	var ab := CheckButton.new(); ab.text = "Auto weather (random changes)"; ab.button_pressed = weather.get("auto") as bool; box.add_child(ab)
+	ab.toggled.connect(func(on: bool) -> void: weather.set("auto", on); _save_settings())
 	var b := Button.new(); b.text = "Reset to golden hour"; b.custom_minimum_size = Vector2(0, 40); box.add_child(b)
 	b.pressed.connect(func() -> void: auto_cycle = false; set_hour(data.get("default_time") as float); _save_settings())
 	_sync_menu()
@@ -326,11 +330,12 @@ func _load_settings() -> void:
 	hour = cf.get_value("atmosphere", "hour", hour) as float
 	auto_cycle = cf.get_value("atmosphere", "auto", auto_cycle) as bool
 	cycle_minutes = cf.get_value("atmosphere", "minutes", cycle_minutes) as float
+	_auto_wx = cf.get_value("atmosphere", "auto_weather", false) as bool
 	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
-	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
 	cf.save(CFG)
 
 # Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
