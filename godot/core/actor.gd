@@ -35,13 +35,19 @@ func apply_gravity(dt: float) -> void:
 	if not is_on_floor(): velocity.y -= GRAVITY * dt
 	elif velocity.y < 0.0: velocity.y = 0.0
 
-# Call before move_and_slide(): if a low ledge blocks the way, lift onto it.
+# Call before move_and_slide(): if a low ledge blocks the way, lift onto it. Only lifts (never pushes
+# forward), and leaves walkable slopes to move_and_slide, so it cannot add speed.
 func step_up(dt: float) -> void:
 	if not is_on_floor(): return
 	var h := Vector3(velocity.x, 0.0, velocity.z)
 	if h.length() < 0.2: return
 	var probe := h.normalized() * maxf(h.length() * dt, 0.1)
 	if not test_move(global_transform, probe): return            # nothing in the way
+	# What is in front of the feet? A ray gives the true surface (the capsule's round bottom does not).
+	var feet := global_position + Vector3(0.0, 0.04, 0.0)
+	var q := PhysicsRayQueryParameters3D.create(feet, feet + h.normalized() * 0.9, collision_mask, [get_rid()])
+	var front := get_world_3d().direct_space_state.intersect_ray(q)
+	if front.is_empty() or (front.normal as Vector3).y > 0.5: return   # a slope we can walk up, or nothing: not a ledge
 	var up := Vector3(0.0, STEP_HEIGHT, 0.0)
 	if test_move(global_transform, up): return                   # no headroom
 	var raised := global_transform.translated(up)
@@ -49,7 +55,7 @@ func step_up(dt: float) -> void:
 	var over := raised.translated(probe)
 	var col := KinematicCollision3D.new()
 	if test_move(over, -up, col) and col.get_normal().y > 0.7:   # there is ground to stand on
-		global_position = over.origin + col.get_travel()
+		global_position.y = (over.origin + col.get_travel()).y + 0.01
 
 func face(dir: Vector3, dt: float, rate: float = 10.0) -> void:
 	if dir.length() < 0.01: return

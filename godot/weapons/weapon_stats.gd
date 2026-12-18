@@ -45,5 +45,7 @@ extends Resource
 # Gun position relative to the eye for each stance.
 @export var hold_hip: Vector3 = Vector3(0.16, -0.29, -0.24)
 @export var hold_aim: Vector3 = Vector3(0.09, -0.2, -0.24)
+@export var hold_sprint: Vector3 = Vector3(0.02, -0.42, -0.2)          # sprint carry: gun across the chest
+@export var hold_sprint_rot: Vector3 = Vector3(0.55, 0.95, -0.25)    # muzzle up and to the left
 @export var hold_fp_hip: Vector3 = Vector3(0.12, -0.2, -0.24)
 @export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)
