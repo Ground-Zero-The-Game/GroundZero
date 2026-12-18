@@ -17,6 +17,9 @@ var hp: float : get = _get_hp, set = _set_hp
 var dead: bool : get = _get_dead
 var weapon: Node : get = _get_weapon
 var _walk := Walker.new()
+var stance: StringName = &"defensive"
+var crouched: bool = false          # kept for the squad bar; the player's own crouch is a key
+var _ambushing: bool = false
 var _ring: MeshInstance3D
 var _forced: Node3D
 var _tgt: Node3D
@@ -42,11 +45,23 @@ func order(c: Dictionary) -> void:
 	if c.get("queued", false) and not cmd.is_empty(): queue.append(c); return
 	queue.clear(); _begin(c)
 
+func set_stance(st: StringName) -> void:
+	stance = st
+	if not _ambushing: hold_fire = st == &"hold_fire"
+
+func set_crouch(on: bool) -> void: crouched = on
+
+func end_ambush() -> void:
+	_ambushing = false; hold_fire = stance == &"hold_fire"; cmd = Cmd.hold()
+
 func _begin(c: Dictionary) -> void:
 	cmd = c; _forced = null; _atk_t = 0.0
+	if _ambushing and c.type != Cmd.AMBUSH: end_ambush(); cmd = c
 	match c.type:
 		Cmd.MOVE, Cmd.ATTACK_MOVE: _walk.plan(main.get("level").get("nav"), player.global_position, c.pos)
 		Cmd.HOLD: _walk.stop(); player.set("rts_dir", Vector3.ZERO)
+		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), player.global_position, (c.pts as Array)[1])
+		Cmd.AMBUSH: _walk.stop(); player.set("rts_dir", Vector3.ZERO); _ambushing = true; hold_fire = true
 		Cmd.ATTACK: _forced = c.tgt as Node3D
 		_: cmd = {}; _walk.stop(); player.set("rts_dir", Vector3.ZERO)
 
@@ -94,11 +109,20 @@ func _physics_process(dt: float) -> void:
 			Cmd.ATTACK:
 				var t := cmd.tgt as Node3D
 				if not _alive(t): _next()
-				elif _tgt == t and player.global_position.distance_to(t.global_position) <= Cmd.ATTACK_RANGE: pass
+				elif _tgt == t and player.global_position.distance_to(t.global_position) <= (load("res://rts/rts.tres").get("attack_range") as float): pass
 				else:
 					_atk_t -= dt
 					if _atk_t <= 0.0: _atk_t = 1.0; _walk.plan(main.get("level").get("nav"), player.global_position, t.global_position)
 					walking = _walk_on(dt)
+			Cmd.PATROL:
+				if not _alive(_tgt):
+					walking = _walk_on(dt)
+					if not walking:
+						var pts := cmd.pts as Array
+						cmd.i = ((cmd.i as int) + 1) % pts.size()
+						_walk.plan(main.get("level").get("nav"), player.global_position, pts[cmd.i])
+			Cmd.AMBUSH:
+				if _alive(_tgt) and player.global_position.distance_to(_tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
 			Cmd.HOLD: pass
 	if not walking: player.set("rts_dir", Vector3.ZERO)
 	if not hold_fire and _alive(_tgt):                    # auto-fire; the player turns to face a target while standing
