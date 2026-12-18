@@ -205,3 +205,9 @@ User: the game must run well on low-end PCs. Be clever about what is drawn and s
 - Shadows: short shadow distance, off for far and small objects.
 - Graphics presets Low / Medium / High (shadow distance, view distance, zombie anim rate, post effects); Low must hold 60 FPS on a weak PC.
 - F3 perf overlay; smoke test fails the build on a big frame-time regression.
+
+## Cyborg super boss and chipped zombies (Dec 18, future; asset not added yet)
+
+- **Z18 Cyborg boss faction ("the Chip"):** an endgame super boss, a zombie cyborg (a failed experiment turned boss; Justin will add the model later) with **its own base**. Its **minions are zombies with an AI chip**: they are controlled by the boss, act as a coordinated army (flank, hold, retreat, focus a target), and are fast, smart and lethal, far above normal zombies. The player must track down the boss base and kill the boss; killing it **breaks the control** (chipped zombies go back to normal, or go wild), so the hunt is the goal.
+- **How it fits (no new engine):** chipped zombies are a separate faction/herd type in the far tier (`docs/zombie-brain.md`): same grid and herd records, but the herd takes its goal from the boss's own director-like brain instead of noise/light, and near-tier chipped zombies use a richer behaviour set (squad tactics) than the 5-state zombie. Boss base is a normal base with its own threat output feeding the wave director. Gives the director a real "enemy brain" for endgame waves.
+- **Needs first:** zombie brain steps 1-6 (`docs/zombie-brain.md`), herd records, the faction system (`docs/colony-design.md`), and the boss model. Owner: Zombies thread + Colony/Command & AI; Asset Pipeline or Justin supplies the model.
