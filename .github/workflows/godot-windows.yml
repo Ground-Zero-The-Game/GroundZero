@@ -1,0 +1,47 @@
+name: Godot Windows build
+# Exports the Godot POC as a Windows .exe zip. Private repo -> private artifact
+# (Actions run page -> Artifacts). Contains licensed Synty assets: NEVER publish it.
+on:
+  push:
+    branches: [godot, main]
+    paths: ['godot/**', 'synty/**', '.github/workflows/godot-windows.yml']
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.6.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            godot
+            synty/apocalypse-godot
+            synty/city-zombies-fbx
+            synty/military-godot
+          sparse-checkout-cone-mode: true
+      - name: Install Godot + export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -sL -o godot.zip $base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          curl -sL -o tpl.tpz $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q tpl.tpz -d tpl && mv tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+      - name: Link Synty assets into the project
+        run: |
+          cd godot && rm -rf Assets && cp -r ../synty/apocalypse-godot/Assets Assets
+          [ -d ../synty/city-zombies-fbx ] && cp -r ../synty/city-zombies-fbx zombies_src || true
+      - name: Import + export
+        run: |
+          cd godot && mkdir -p build
+          godot --headless --import || true
+          godot --headless --export-release "Windows Desktop" build/GroundZero.exe
+          ls -la build
+      - name: Zip
+        run: cd godot/build && zip -r ../../GroundZero-windows.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroundZero-windows
+          path: GroundZero-windows.zip
+          retention-days: 14
