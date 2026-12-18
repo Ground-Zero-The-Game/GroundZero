@@ -1,7 +1,13 @@
-[gd_resource type="Resource" load_steps=2 format=3]
+[gd_resource type="Resource" load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://data/weapon_stats.gd" id="1"]
+[ext_resource type="AudioStream" path="res://audio/gun/ak_shot_full.wav" id="2"]
+[ext_resource type="AudioStream" path="res://audio/gun/ak_shot_dry.wav" id="3"]
+[ext_resource type="AudioStream" path="res://audio/gun/ak_reload.wav" id="4"]
 
 [resource]
 script = ExtResource("1")
 art_key = "gun.rifle"
+shot_sound = ExtResource("2")
+suppressed_sound = ExtResource("3")
+reload_sound = ExtResource("4")

@@ -49,7 +49,7 @@ func _process(dt: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= dt
 		if _toast_t <= 0.0: _toast.text = ""
-	if _open or get_tree().paused: return
+	if _open or get_tree().paused or DisplayServer.get_name() == "headless": return
 	_t += dt
 	if _t < FRAME_EVERY: return
 	_t = 0.0

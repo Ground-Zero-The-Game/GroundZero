@@ -6,6 +6,7 @@ const Zombie := preload("res://scripts/zombie.gd")
 const Squad := preload("res://scripts/squad.gd")
 const Pause := preload("res://scripts/pause.gd")
 const BugReport := preload("res://scripts/bug_report.gd")
+const Fx := preload("res://scripts/fx.gd")
 const START := Vector3(0.0, 0.2, 0.0)
 const ZOMBIES := 6
 const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
@@ -20,7 +21,6 @@ var rts_h: float = 55.0
 var hud: Label
 var cross: Label
 var city: Node
-var _snd: AudioStreamWAV
 var version: String = "dev"
 var pause_menu: Pause
 var bug_report: BugReport
@@ -35,6 +35,7 @@ func _ready() -> void:
 	var g := StaticBody3D.new(); g.collision_layer = 17      # 16 marks the fallback ground
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500)
 	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
+	add_child(Fx.new())
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
@@ -144,9 +145,14 @@ func _process(dt: float) -> void:
 	if player.dead: hud.text = "YOU DIED - press R to restart"
 	else:
 		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
-		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   build %s\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
+		if player.weapon.suppressed: mode += ", SUPPRESSED"
+		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   build %s\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
 			int(player.hp), ammo, alive, mode, version]
 	cross.visible = not rts and not player.dead
+	if _mark_t > 0.0:
+		_mark_t -= dt
+		if _mark_t <= 0.0:
+			cross.text = "+"; cross.add_theme_color_override("font_color", Color.WHITE)
 	if rts:
 		var v := Vector3.ZERO
 		if Input.is_key_pressed(KEY_W): v.z -= 1.0
@@ -173,23 +179,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					if m.get("dead") as bool: continue
 					m.call("move_to", (r.position as Vector3) + Vector3((i % 2) * 1.8 - 0.9, 0, (i / 2) * 1.8 - 0.9)); i += 1
 
-# --- shared fx -------------------------------------------------------------------
-func tracer(a: Vector3, b: Vector3) -> void:
-	var d := b - a; var l := d.length()
-	if l < 0.5: return
-	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.025, 0.025, l); mi.mesh = bm
-	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(1.0, 0.85, 0.4); mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); mi.global_position = a + d * 0.5
-	if absf(d.normalized().y) < 0.99: mi.look_at(b, Vector3.UP)
-	get_tree().create_timer(0.05).timeout.connect(mi.queue_free)
-
-func sfx(pos: Vector3) -> void:
-	if _snd == null:
-		_snd = AudioStreamWAV.new(); _snd.format = AudioStreamWAV.FORMAT_8_BITS; _snd.mix_rate = 22050
-		var b := PackedByteArray(); b.resize(2400)
-		for i in 2400: b[i] = int(128 + (randf() - 0.5) * 160 * exp(-float(i) / 350.0)) & 255
-		_snd.data = b
-	var p := AudioStreamPlayer3D.new(); p.stream = _snd; p.unit_size = 12.0; p.max_distance = 120.0; p.volume_db = -20.0
-	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
+# --- hit marker ----------------------------------------------------------------------
+var _mark_t: float = 0.0
+func hit_marker(kill: bool) -> void:
+	cross.text = "X" if kill else "x"; _mark_t = 0.18 if kill else 0.09
+	cross.add_theme_color_override("font_color", Color(1, 0.25, 0.2) if kill else Color.WHITE)

@@ -9,6 +9,7 @@ signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 var stats: WeaponStats
 var ammo: int = 0
 var hold: Vector3 = Vector3.ZERO        # where the owner wants the gun (relative to the aim pivot)
+var floor_y: float = 0.0                # ground height under the holder, for falling casings
 var grip: Marker3D
 var support: Marker3D
 var muzzle: Marker3D
@@ -16,9 +17,14 @@ var flash: OmniLight3D
 var _cool: float = 0.0
 var _kick: float = 0.0
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
+var suppressed: bool = false
+var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
+var _roll: float = 0.0
+var _can: MeshInstance3D                # placeholder suppressor
+var _fx: Node
 
 func setup(s: WeaponStats) -> void:
-	stats = s; ammo = s.mag_size
+	stats = s; ammo = s.mag_size; suppressed = s.suppressed
 	var vis := Art.visual(s.art_key); vis.rotation.y = PI; add_child(vis)
 	grip = _marker(s.grip, Basis(Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)))   # palm left, fingers forward
 	var fingers := Vector3(0.85, 0.0, -0.5).normalized()
@@ -27,6 +33,17 @@ func setup(s: WeaponStats) -> void:
 	muzzle = _marker(s.muzzle, Basis())
 	flash = OmniLight3D.new(); flash.light_color = Color(1.0, 0.8, 0.4); flash.omni_range = 8.0; flash.light_energy = 0.0
 	muzzle.add_child(flash)
+	_can = MeshInstance3D.new(); var cyl := CylinderMesh.new(); cyl.top_radius = 0.022; cyl.bottom_radius = 0.022; cyl.height = 0.2
+	_can.mesh = cyl; _can.rotation.x = PI / 2; _can.position = s.muzzle + Vector3(0, 0, -0.08)
+	var cm := StandardMaterial3D.new(); cm.albedo_color = Color(0.08, 0.08, 0.09); _can.material_override = cm
+	_can.visible = suppressed; add_child(_can)
+
+func set_suppressed(on: bool) -> void:
+	suppressed = on; _can.visible = on
+
+func _effects() -> Node:
+	if _fx == null: _fx = get_tree().get_first_node_in_group("fx")
+	return _fx
 
 func _marker(p: Vector3, b: Basis) -> Marker3D:
 	var m := Marker3D.new(); m.transform = Transform3D(b, p); add_child(m)
@@ -35,7 +52,12 @@ func _marker(p: Vector3, b: Basis) -> Marker3D:
 func is_reloading() -> bool: return _reload > 0.0
 
 func reload() -> void:
-	if _reload <= 0.0 and ammo < stats.mag_size: _reload = stats.reload_time
+	if _reload <= 0.0 and ammo < stats.mag_size:
+		_reload = stats.reload_time
+		var fx := _effects()
+		if fx != null:
+			if positional_sound: fx.call("play_at", stats.reload_sound, global_position, -6.0, 1.2)
+			else: fx.call("play", stats.reload_sound, -8.0, 1.2)
 
 func can_fire() -> bool: return _cool <= 0.0 and _reload <= 0.0 and ammo > 0
 
@@ -44,10 +66,23 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 	if not can_fire():
 		if ammo <= 0: reload()
 		return false
-	_cool = stats.fire_interval; ammo -= 1; _kick = stats.recoil_kick; flash.light_energy = 6.0
+	_cool = stats.fire_interval; ammo -= 1; _kick = stats.recoil_kick; flash.light_energy = 1.5 if suppressed else 6.0
+	_roll = randf_range(-0.05, 0.05)
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * stats.max_range, mask, exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var end: Vector3 = hit.position if not hit.is_empty() else origin + dir * stats.max_range
+	var fx := _effects()
+	if fx != null:
+		var mpos := muzzle.global_position + (-global_basis.z * (0.2 if suppressed else 0.0))
+		fx.call("muzzle_flash", muzzle, suppressed)
+		fx.call("tracer", mpos, end)
+		fx.call("shell", global_transform * Transform3D(Basis(), stats.eject), floor_y)
+		if not hit.is_empty():
+			fx.call("impact", hit.position, hit.normal, (hit.collider as Object).has_method("hit"))
+		var snd: AudioStream = stats.suppressed_sound if suppressed else stats.shot_sound
+		var pitch := randf_range(0.96, 1.05) * (1.25 if suppressed else 1.0)
+		if positional_sound: fx.call("play_at", snd, mpos, -10.0 if suppressed else 0.0, pitch)
+		else: fx.call("play", snd, -16.0 if suppressed else -7.0, pitch, "Suppressed" if suppressed else "Master")
 	fired.emit(muzzle.global_position, end, hit)
 	return true
 
@@ -56,7 +91,7 @@ func _process(dt: float) -> void:
 	_kick = lerpf(_kick, 0.0, clampf(dt * 18.0, 0.0, 1.0))
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * 80.0)
 	var p := hold + Vector3(0, 0, _kick)
-	var rot := Vector3(_kick * 1.2, 0, 0)
+	var rot := Vector3(_kick * 2.2, 0, _roll * (_kick / maxf(stats.recoil_kick, 0.001)))
 	support.position = stats.support
 	if _reload > 0.0:
 		_reload -= dt

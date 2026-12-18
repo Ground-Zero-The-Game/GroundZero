@@ -23,6 +23,7 @@ var weapon: Weapon
 var _regen: float = 0.0
 var _air: float = 0.0
 var _cam_local: Vector3 = CAM_TPS
+var _punch: Vector2 = Vector2.ZERO     # camera recoil offset (pitch, yaw) that settles back
 var _head: Vector3 = Vector3.ZERO      # head position after animation + IK, in the body's space
 var _head_bone: int = -1
 
@@ -56,6 +57,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		var k := (e as InputEventKey).keycode
 		if k == KEY_V: fp = not fp
 		elif k == KEY_R: weapon.reload()
+		elif k == KEY_T: weapon.set_suppressed(not weapon.suppressed)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -133,17 +135,25 @@ func _aim_and_camera(dt: float) -> void:
 			var dist := maxf(0.25, from.distance_to(hit.position) - 0.25)
 			target = _cam_local.normalized() * minf(dist, _cam_local.length())
 	cam.position = target
+	_punch = _punch.lerp(Vector2.ZERO, clampf(dt * 9.0, 0.0, 1.0))
+	cam.rotation = Vector3(_punch.x, _punch.y, 0.0)
+	weapon.floor_y = global_position.y
 
 func fire() -> void:
 	var dir := -cam.global_basis.z
 	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
-		pitch = minf(1.2, pitch + weapon.stats.recoil_pitch)
+		var ws := weapon.stats
+		var ease := 0.6 if aiming else 1.0
+		pitch = minf(1.2, pitch + ws.recoil_pitch * ease)
+		_punch += Vector2(ws.recoil_punch, randf_range(-ws.recoil_side, ws.recoil_side)) * ease
+		cam.fov += 1.2
 
 func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
-	main.call("tracer", from, to); main.call("sfx", from)
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
 		var c := hit.collider as Node3D
-		c.call("hit", weapon.stats.damage, (hit.position as Vector3).y - c.global_position.y > 1.45)
+		var head := (hit.position as Vector3).y - c.global_position.y > 1.45
+		c.call("hit", weapon.stats.damage, head)
+		main.call("hit_marker", c.get("dead") as bool)
 
 func damage(n: float) -> void:
 	if dead: return

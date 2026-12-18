@@ -16,8 +16,9 @@ func setup(m: Node, art_key: String, w: WeaponStats, max_hp: float) -> void:
 	main = m; hp = max_hp; _cd = randf() * 0.5
 	make_body(art_key, 8, 1)
 	var pivot := Node3D.new(); pivot.position.y = 1.5; add_child(pivot)
-	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w); weapon.hold = w.hold_hip
+	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w); weapon.hold = w.hold_hip; weapon.positional_sound = true
 	arms.right_target = weapon.grip; arms.left_target = weapon.support
+	weapon.fired.connect(_on_fired)
 	play("Idle_Standing")
 
 func move_to(p: Vector3) -> void:
@@ -49,8 +50,9 @@ func _physics_process(dt: float) -> void:
 		if _cd <= 0.0:
 			_cd = RATE * randf_range(0.7, 1.3)
 			var a := weapon.muzzle.global_position
-			main.call("tracer", a, tgt.global_position + Vector3(0, 1.2, 0)); main.call("sfx", a)
-			if randf() < 0.6: tgt.call("hit", weapon.stats.damage, randf() < 0.15)
+			var aim := (tgt.global_position + Vector3(0, 1.2, 0) - a).normalized() + Vector3(randf_range(-0.03, 0.03), randf_range(-0.03, 0.03), randf_range(-0.03, 0.03))
+			weapon.floor_y = global_position.y
+			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
 
 func damage(n: float) -> void:
 	if dead: return
@@ -58,3 +60,7 @@ func damage(n: float) -> void:
 	if hp <= 0.0:
 		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
 		play("Death_B_01", 1.0, 0.1)
+
+func _on_fired(_from: Vector3, _to: Vector3, hit: Dictionary) -> void:
+	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
+		(hit.collider as Node).call("hit", weapon.stats.damage, randf() < 0.15)
