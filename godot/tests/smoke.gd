@@ -70,6 +70,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if not cut.has(&"arm_r") or not cut.has(&"leg_l"): fails.append("limbs were not shot off: %s" % [cut])
 	var gore := b.get_tree().get_first_node_in_group("gore")
 	if gore == null or (gore.get("bits") as Array).is_empty(): fails.append("no gore from a severed limb")
+	elif (gore.get("pools") as Array).is_empty(): fails.append("no blood pool from kills and severed limbs")
 
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()

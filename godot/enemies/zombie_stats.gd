@@ -18,3 +18,8 @@ extends "res://core/character_stats.gd"
 @export var sever: Dictionary = {"arm": 1.5, "leg": 1.8}
 @export var sever_bone: Dictionary = {"arm": "Elbow", "leg": "LowerLeg", "head": "Head"}
 @export var head_pop: float = 0.6       # chance a killing headshot takes the head off
+# Gore. gore: 0 = none, 1 = normal amount of blood per point of damage. Pool sizes are radii in metres.
+@export var gore: float = 1.0
+@export var pool_hit: float = 0.14      # per point of damage, under a zombie that was hit hard
+@export var pool_sever: float = 0.3
+@export var pool_death: float = 0.65
