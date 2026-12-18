@@ -7,6 +7,7 @@ extends CanvasLayer
 const Gfx := preload("res://ui/gfx.gd")
 const Settings := preload("res://ui/settings.gd")
 const Keys := preload("res://ui/keys.gd")
+const Inventory := preload("res://ui/inventory.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const TABS := ["Graphics", "Audio", "Controls", "Gameplay", "Debug"]
@@ -144,6 +145,7 @@ func _build_debug(b: VBoxContainer) -> void:
 	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
 	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	b.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
+	b.add_child(Widgets.button("Open a test crate (inventory UI)", _test_crate))
 
 func _perf() -> Node:
 	for c: Node in get_parent().get_children():
@@ -158,6 +160,11 @@ func _perf_shown() -> bool:
 
 func _sync() -> void:
 	for s: Callable in _syncers: s.call()
+
+func _test_crate() -> void:
+	var inv := Inventory.new(); inv.max_slots = 20; inv.max_weight = 0.0
+	for it: Array in [["water", 3], ["scrap", 12], ["rifle", 1], ["vest", 1], ["backpack", 1], ["painkillers", 2], ["radio", 1], ["ammo_762", 5]]: inv.add(it[0] as String, it[1] as int)
+	set_paused(false); get_parent().get("inv_ui").call("open_container", "Kitchen cabinet", inv)
 
 func _spawn_test_zombies() -> void:
 	var main := get_parent()
@@ -199,6 +206,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if get_parent().get("bug_report") != null and (get_parent().get("bug_report").get("_open") as bool): return
 	var mn: Variant = get_parent().get("menu_ui")
 	if mn != null and (mn as Node).call("is_open") and not panel.visible: return          # main menu is up: Esc does nothing
+	if k == KEY_ESCAPE and (get_parent().get("inv_ui") as Node).call("is_open"): return          # the inventory panel closes itself on Esc
 	if k == KEY_ESCAPE: set_paused(not get_tree().paused)
 	elif k == KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0)); _sync()
 

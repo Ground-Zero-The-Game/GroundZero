@@ -667,6 +667,14 @@ func _init() -> void:
 	K.call("bind", "reload", ["k:G"])
 	if (K.call("codes_of", "reload") as Array) != ["k:G"]: fails.append("rebinding reload to G failed")
 	K.call("reset_all")
+	var Inv := load("res://ui/inventory.gd")                  # inventory model: stacks, slot + weight limits, equip, take
+	var iv: RefCounted = Inv.new(); iv.set("max_slots", 2); iv.set("max_weight", 3.0)
+	var iv_left: int = iv.call("add", "water", 10)             # 0.5 kg each, 3 kg cap: 6 fit
+	if iv_left != 4 or (iv.call("count", "water") as int) != 6: fails.append("inventory weight cap wrong: left %d count %d" % [iv_left, iv.call("count", "water")])
+	var crate: RefCounted = Inv.new(); crate.call("add", "helmet", 1); crate.call("move_to", 0, m.get("player_inv"))
+	if not (m.get("player_inv").call("equip", (m.get("player_inv").get("slots") as Array).size() - 1) as bool) or (m.get("player_inv").get("equipment") as Dictionary).get("head", "") != "helmet": fails.append("equip helmet failed")
+	m.get("player_inv").call("unequip", "head")
+	var ui := m.get("inv_ui") as Node; ui.call("open_container", "Test crate", crate); await _wait(0.2); ui.call("close")
 	var hud := m.get("hud_ui") as Node                         # HUD api: toast, prompt, damage arc must not error
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)

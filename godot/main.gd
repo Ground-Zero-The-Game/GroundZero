@@ -12,6 +12,8 @@ const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
 const Keys := preload("res://ui/keys.gd")
+const InvUI := preload("res://ui/inv_ui.gd")
+const Inventory := preload("res://ui/inventory.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
@@ -22,6 +24,8 @@ var rts: bool = false
 var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
 var menu_ui: Menu          # main menu + loading screen (ui/menu.gd), null in headless runs
+var inv_ui: InvUI          # inventory + container search panel (ui/inv_ui.gd)
+var player_inv: Inventory  # the player's items (ui/inventory.gd; item defs in ui/items.gd)
 var hud_ui: Hud            # HUD, toasts, prompts, damage direction (ui/hud.gd); reach it from any thread as main.hud_ui
 var level: Level           # the world: ask it for ground, spawn spots and (later) paths
 var version: String = "dev"
@@ -36,6 +40,9 @@ func _ready() -> void:
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
+	player_inv = Inventory.new()
+	for it: Array in [["water", 2], ["beans", 3], ["bandage", 4], ["ammo_762", 2], ["rifle", 1], ["helmet", 1]]: player_inv.add(it[0] as String, it[1] as int)     # stub starting kit
+	inv_ui = InvUI.new(); add_child(inv_ui); inv_ui.setup(player_inv)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
