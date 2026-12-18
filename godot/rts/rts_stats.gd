@@ -14,3 +14,5 @@ extends Resource
 	&"hold_fire": {"fire": false, "speed": 1.0, "noise": 1.0, "visibility": 1.0},
 	&"stealth": {"fire": false, "speed": 0.5, "noise": 0.3, "visibility": 0.4},
 }
+@export var avoid_radius: float = 1.1         # squad mates closer than this push each other apart
+@export var avoid_speed: float = 2.2          # m/s at full overlap

@@ -104,6 +104,7 @@ func _physics_process(dt: float) -> void:
 				if _alive(tgt) and global_position.distance_to(tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
 			Cmd.HOLD: moving = false
 	elif not dead and not (cmd.size() > 0): _idle(dt)
+	_separate()
 	super(dt)
 
 # No order: an aggressive unit goes after what it sees; a unit drifted off its post walks back to it.
@@ -124,6 +125,19 @@ func _idle(dt: float) -> void:
 	if not _returning: _returning = true; _walk.plan(nav, global_position, post)
 	if _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
 	else: _returning = false; moving = false
+
+# Separation: step away from squad mates (and the player) that stand too close. Cheap: at most 4 neighbours.
+func _separate() -> void:
+	var r: float = stats.get("avoid_radius") as float
+	var push := Vector3.ZERO
+	for o: Node3D in main.get("rts_ctl").get("units"):
+		if o == self or not is_instance_valid(o) or (o.get("dead") as bool): continue
+		var d := global_position - o.global_position; d.y = 0.0
+		var l := d.length()
+		if l < r:
+			push += (d / l if l > 0.05 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()) * (1.0 - l / r)
+	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO
+	if avoid.length() > 2.5: avoid = avoid.normalized() * 2.5
 
 func damage(n: float) -> void:
 	super(n)
