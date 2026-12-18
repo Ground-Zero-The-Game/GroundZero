@@ -7,7 +7,8 @@ const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
 const CAM_TPS_AIM := Vector3(0.5, 0.08, 1.45)
-const CAM_FP := Vector3(0.0, 0.03, -0.1)
+const CAM_FP := Vector3(0.0, 0.0, -0.17)     # ahead of the face; the pivot follows the head bone in first person
+const HEAD_UP := 0.07
 const SHOT_MASK := 3          # world + zombies
 
 var stats: CharacterStats
@@ -22,6 +23,8 @@ var weapon: Weapon
 var _regen: float = 0.0
 var _air: float = 0.0
 var _cam_local: Vector3 = CAM_TPS
+var _head: Vector3 = Vector3.ZERO      # head position after animation + IK, in the body's space
+var _head_bone: int = -1
 
 func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	main = m; stats = s; hp = s.max_hp
@@ -31,8 +34,14 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
+	_head_bone = skeleton.find_bone("Head"); _head = Vector3(0, EYE - HEAD_UP, 0)
+	skeleton.skeleton_updated.connect(_on_skeleton_updated)
 	play("Idle_Standing")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _on_skeleton_updated() -> void:
+	# kept in the body's own space, so fast movement cannot leave the eye behind the head
+	_head = global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_head_bone).origin)
 
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
@@ -102,9 +111,12 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 
 func _aim_and_camera(dt: float) -> void:
 	var k := clampf(dt * 12.0, 0.0, 1.0)
-	pivot.position.y = lerpf(pivot.position.y, EYE_CROUCH if crouch else EYE, k)
+	if fp:    # the eye rides on the animated head, so the camera never ends up inside the face or hood
+		pivot.position = pivot.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
+	else:
+		pivot.position = pivot.position.lerp(Vector3(0, EYE_CROUCH if crouch else EYE, 0), k)
+	cam.near = 0.2 if fp else 0.06
 	arms.spine_pitch = pitch
-	arms.hide_head = fp
 	var ws := weapon.stats
 	if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
 	else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
