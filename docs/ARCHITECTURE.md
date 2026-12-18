@@ -34,6 +34,7 @@ Shared files (`core/`, `main.gd`, `tests/`, the workflow): keep changes small an
 - `main` is the playable game. Every push to `main` runs the smoke test, exports Windows and uploads to itch.io (channel `windows`), which is what the user plays.
 - Each thread works on its own branch `gz-<thread>` (for example `gz-weapons`) and only in its own folder.
 - To ship a step: `git fetch origin main && git merge origin/main`, run `godot/tests/run.sh fast` and then `godot/tests/run.sh` (both must print `SMOKE OK`), then `git push origin HEAD:main`. If the push is rejected, merge `origin/main` again and repeat. Small steps, often.
+- Commit the `.gd.uid` file Godot creates next to every new script (`git status` must be clean before you push).
 - Never push to `main` with a failing or skipped smoke test. If you add a feature, add a check for it to `tests/smoke.gd`.
 - CI also runs the smoke test on every `gz-*` branch push (no itch upload there).
 

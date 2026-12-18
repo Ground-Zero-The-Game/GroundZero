@@ -8,6 +8,9 @@ extends "res://core/character_stats.gd"
 # Reactions. stagger: zone kind -> seconds the zombie stops after a hit there. knockback: shove in m/s per point of damage.
 @export var stagger: Dictionary = {"head": 0.6, "torso": 0.45, "arm": 0.25, "leg": 0.5}
 @export var knockback: float = 2.5
+@export var knockdown: float = 2.2      # damage within a moment (a shotgun blast) that throws it on its back
+@export var knock_time: float = 1.6     # seconds it lies there before getting up
+@export var heavy_hit: float = 1.0      # damage in one hit that staggers (longer clip, longer stop) instead of a flinch
 @export var arm_break: float = 1.0      # damage to one arm before it hangs and stops reaching
 @export var leg_break: float = 1.2      # damage to one leg before the zombie drops and crawls
 @export var limp_slow: float = 0.5      # share of speed lost as a leg nears leg_break
@@ -18,3 +21,31 @@ extends "res://core/character_stats.gd"
 @export var sever: Dictionary = {"arm": 1.5, "leg": 1.8}
 @export var sever_bone: Dictionary = {"arm": "Elbow", "leg": "LowerLeg", "head": "Head"}
 @export var head_pop: float = 0.6       # chance a killing headshot takes the head off
+# Gore. gore: 0 = none, 1 = normal amount of blood per point of damage. Pool sizes are radii in metres.
+@export var gore: float = 1.0
+@export var pool_hit: float = 0.14      # per point of damage, under a zombie that was hit hard
+@export var pool_sever: float = 0.3
+@export var pool_death: float = 0.65
+# Behaviour. Distances in metres, times in seconds.
+@export var sight_range: float = 28.0
+@export var sight_fov: float = 130.0     # degrees, the cone in front it can see in
+@export var feel_range: float = 3.5      # this close it notices you whichever way it faces
+@export var hear_shot: float = 70.0      # how far an unsuppressed gunshot carries
+@export var hear_suppressed: float = 9.0
+@export var alert_radius: float = 9.0    # a zombie that spots prey stirs up the others this close
+@export var lose_time: float = 9.0       # searches this long without seeing anyone, then gives up
+@export var wander_radius: float = 6.0
+@export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
+@export var wander_pace: float = 0.55    # share of its speed when just strolling
+@export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
+@export var runner_chance: float = 0.08
+@export var runner_speed: float = 4.4
+@export var walk_clip_speed: float = 1.5  # ground speed the Walk_F clip is made for
+@export var run_clip_speed: float = 4.2
+# Posture and gait (radians; (min, max) pairs are rolled once per zombie).
+@export var hunch: Vector2 = Vector2(0.3, 0.65)
+@export var lean: float = 0.22           # up to this far to either side
+@export var head_roll: float = 0.4       # up to this far to either side
+@export var head_pitch: Vector2 = Vector2(-0.25, 0.3)
+@export var lurch: float = 0.16          # trunk rock per step
+@export var gait_uneven: float = 0.4     # 0 = even steps; higher = one quick step, one slow drag
