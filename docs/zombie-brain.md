@@ -1,0 +1,82 @@
+# Zombie Brain: research (Dec 18)
+
+Owner: Zombies thread (`GZ · Godot · Zombies`), companion to the colony brain (`docs/colony-design.md`). Research only, no code yet.
+Confidence note: links marked ✔ were opened in search this session. Others are from memory of public talks and interviews, so check them before we quote them.
+
+## The one-paragraph answer
+
+The smartest zombie we can afford is not one clever brain. It is **three cheap layers**: (1) a **director** that decides *when and where* pressure happens, (2) a **world of signals** (noise, smell, light, fear) that zombies react to, and (3) **very simple bodies** that follow those signals. Most "smart" behaviour in the best games is the director plus signals, not deep AI per zombie. That scales to thousands, fits our near/mid/far split, and lets zombie evolution be a handful of numbers.
+
+## 1. What the best games do
+
+| Game | What it does | What we take |
+|---|---|---|
+| **Left 4 Dead** | The **AI Director** reads each player's stress (damage, kills, time since last fight) and schedules waves, specials and quiet time, so every run feels paced. It spawns hordes out of sight, near a route the team will take. Sources: [Booth, "The AI Systems of Left 4 Dead", GDC 2009 ✔](https://cdn.fastly.steamstatic.com/apps/valve/2009/ai_systems_of_l4d_mike_booth.pdf); [companion talk ✔](https://cdn.fastly.steamstatic.com/apps/valve/2009/GDC2009_ReplayableCooperativeGameDesign_Left4Dead.pdf) | A pacing director with a stress meter. Also its trick: spawn **just out of sight**, never pop in. |
+| **World War Z** (Saber) | Custom "Swarm Engine", around 500 zombies on screen. Hordes pile on walls and climb each other to reach high ground; piles are a gameplay threat that you topple by shooting. An AI director paces waves. Saber has not published the internals ✔ ([Epic write-up](https://store.epicgames.com/en-US/news/the-delicious-brains-behind-back-4-blood-and-world-war-z-s-zombies), [GameSkinny](https://www.gameskinny.com/news/world-war-zs-zombie-horde-detailed/)) | Matches our Z9/Z17: the pile is a **height at each wall**, fed by arrivals, shrunk by shooting. |
+| **State of Decay** | Noise draws zombies in (cars, gunfire, running). Special infected (Screamers) call more. "Plague hearts" are targets that clear a zone. Zombies in the open world are mostly cheap. | Noise as a currency; special zombies as hordes' "voice". |
+| **Project Zomboid** | Zombies have separate sight, hearing and (sandbox setting) smell, plus a **memory** setting. Sounds you make carry and attract them; they remember where you were. Herds of wandering zombies migrate toward noise (e.g. helicopter event). The player's own noise is the main pressure. | The best model for readable, fair "why did they come?". Our target level of depth. |
+| **Days Gone** | Hordes of hundreds as one group: a shared goal, members follow a flow around obstacles, panic when hurt (fire), and sleep in nests until woken. | Hordes as a **group with one goal** and a sleeping state. |
+| **Dying Light** | Day: slow, sees poorly. Night: fast, dangerous "volatiles" hunt by sight and noise; light and noise raise a visible **alert level** the player manages. | Night hunting and **light as a lure**: ties straight to our genes (night hunting). |
+| **They Are Billions** | Thousands of zombies marching on a base in huge waves; the whole mass paths to the base as one. Flow-field style movement is the standard way (not confirmed for this game) ✔ ([flow fields explained](https://redblobgames.com/blog/2024-04-27-flow-field-pathfinding)) | The far mass is **a field, not individuals**. |
+| **Dead Rising** (Capcom) | Hundreds of nearly mindless zombies; the trick is cheap steering plus a few special ones. | Mindless is fine if there are enough of them and a few are special. |
+| **Ebbtide** | Could not find a reliable source on this one. Please tell us what you meant (a title, a mod, a talk?). | Skipped for now. |
+
+Common lesson: **crowds look smart because of a director, shared signals and good pacing, not individual intelligence.**
+
+## 2. Techniques worth using
+
+**Senses, layered, each one a number on the zombie (so each can evolve):**
+- **Sight:** range, cone and a line-of-sight check. We have this now. Light multiplies it at night (a lit window is seen from far).
+- **Hearing:** every noise has a loudness and a radius (shot 70 m, suppressed 9 m, run, door, engine, glass). We have shots only; add the rest as a small table.
+- **Smell / noise memory:** a decaying "scent" the player leaves along their path, plus a memory of the last noise spot. A zombie that loses sight follows the trail and then the last known spot, instead of just giving up in 9 s.
+- **Light:** base lights, flashlights and fires are lures at night.
+
+**Decision method for the near tier.** Behaviour trees are rigid, GOAP (F.E.A.R., Orkin 2006) is overkill for something with one desire. **Use a tiny utility score** (the same family as the colony brain, so one style across the game; see Dave Mark's *Behavioral Mathematics for Game AI*). Five states only: idle, wander, investigate, chase, attack, plus feed and flee-from-fire. The current code is already this as a hand-written state machine; scoring replaces the `if` chain.
+
+**Crowd movement.** Boids (Reynolds 1987: separation, alignment, cohesion) for looks; **flow fields** for the mass: one map of "which way is downhill toward the target", computed once for thousands of zombies ([Red Blob Games ✔](https://redblobgames.com/blog/2024-04-27-flow-field-pathfinding)). Cost depends on map size, not zombie count.
+
+**Stigmergy ("ant" signals).** Zombies don't talk to each other; they read marks left in the world: noise, scent, light. Marks fade over time. This gives horde behaviour (pulling toward a base) with no zombie-to-zombie code.
+
+**Hive alert.** A zombie that sees prey raises an alert that spreads outward (we have a basic one: 9 m). Improve it: alert spreads in hops with fading strength and a delay, so the horde "ripples" toward you.
+
+**Learning from the player (cheap).** Keep a few counters per region, not per zombie: where shots came from, where kills happened, which side the player defends. The next wave's flow field is biased toward the **weakest approach** and toward the **last firing spot**. Readable and fair: "they flank because I always shoot from the north window".
+
+**Evolution by selection** (from `colony-design.md`). Each zombie has a few genes: speed, size, strength, sensing, night-hunting, banding. Record "meals" per group. When a group dies or merges, new zombies spawn from parents weighted by meals, with small mutation and hard caps. Run it per population per day, not per frame. It stays visible: size and speed are things the player can see; add a codex note ("sprinters seen near the farm").
+
+## 3. Tiered design (fits near / mid / far)
+
+| Tier | Who | What it thinks | Cost |
+|---|---|---|---|
+| **Near** (about 100-200, in view, within about 60 m) | Full zombie, real body | The 5-state utility brain above, full senses, hit reactions, climbing the pile. Thinks 3 times a second, staggered. | Highest, capped. |
+| **Mid** (hundreds, 60-250 m) | Cheap body, no hit zones | No senses of its own: **follows the flow field** of its group toward the group's goal, reacts only to the loudest signals near it. Thinks once a second. Promoted to Near when the player gets close or shoots it. | Low. |
+| **Far** (thousands, beyond about 250 m or off-screen) | **No bodies**: a *herd record* `{pos, count, genes, goal, hunger, mood}` | Pure maths. Moves along roads toward its goal; feeds on what it meets (people, settlements by formula); splits and merges; evolves its genes. | Almost nothing. |
+
+**How hordes form:** a trigger adds zombies to a herd: a loud noise, a Screamer, a night, a dead settlement. Herds absorb nearby stray zombies as they pass (merge), and split when a goal splits (two noises).
+**How they migrate:** each herd picks a goal from the signal map (strongest noise, scent, base light, food), moves along the flow field, rests when it loses interest (the "give up" timer, but for the herd), then drifts to the next goal. Wandering is slow biased random walk along roads.
+**Drawn to bases:** lights and noise at night count as signals, so a lit, noisy base pulls herds from far away. The player can **hide** (lights off, quiet) or **bait** (a noise far from the base).
+**Hydration:** herd record becomes Mid zombies when the player is within range, with genes spread around the average; Mid becomes Near on demand; reverse to save the numbers back. Same idea as `colony-design.md` tiers.
+**Director on top:** a small pacing loop (stress meter, a calm period after a fight, an escalation curve over days) decides when herds are *allowed* to head for the player, so we never get constant pressure or a dead map. It spawns out of sight only.
+**Pile-ups (Z9, Z17):** the flow field already pushes zombies into walls; a counter per wall segment gives the pile height; zombies above a certain count start the climb state.
+
+## 4. Build plan, smallest first
+
+| # | Step | Cost | Why this order |
+|---|---|---|---|
+| 1 | **Sound table + noise memory**: every sound has loudness and radius; zombies investigate, then follow the last noise spot (not only shots); `hear()` already exists. Add scent trail and a short "memory" before giving up. | S (about 1 session) | Smallest, and makes zombies feel instantly smarter and more readable. |
+| 2 | **Genes record** on each zombie (speed, size, sight, hearing, night factor) read by the existing stats; spawn varies around a mean. No selection yet. | S | Needed for everything else; visible variety now. |
+| 3 | **Light and night**: lit places are seen from further, night raises hunting. | S | Directly uses step 2; matches Dying Light's lesson. |
+| 4 | **Mid tier**: cheap zombies steered by a flow field to a goal; promote/demote by distance. | M (2-3 sessions) | The core scale step; needed by Z9, Z13. |
+| 5 | **Herd records (Far tier)** with merge, split, migrate to signals; hydrate to Mid. | M-L | Brings thousands, and the "world feels alive" part. |
+| 6 | **Director** (stress meter, pacing, spawn out of sight). | M | Turns a sandbox into a game. |
+| 7 | **Pile height per wall** and climb state. | M | Z9/Z17, needs steps 4-5. |
+| 8 | **Selection and player-learning counters** (flank the weak side). | M | Needs the headless lab from `colony-design.md` to tune safely. |
+
+Rough size: S about a session each, M two to three. Steps 1-3 can start now; nothing in them blocks on the colony brain.
+
+## Decisions for you
+
+1. **Fairness of learning:** should zombies adapt to *your* habits (flank your usual firing spot), or only evolve slowly as a population? Adapting is more impressive but feels harsher. *Recommended:* slow population evolution always, short-term flanking only on higher difficulty.
+2. **Director on or off by default:** a pacing director guarantees good drama but is a hand on the dial, against "emergence over scripting". *Recommended:* on, but it only decides *when* herds may come, never invents zombies where the world has none.
+3. **Where to start:** step 1-3 first (smarter, readable zombies now) or step 4-5 first (thousands and hordes, bigger risk)? *Recommended:* 1-3, then 4.
+
+(Also: what did you mean by "Ebbtide"?)

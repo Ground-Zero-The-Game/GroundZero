@@ -13,6 +13,7 @@ signal switched(slot: int)
 var stats: WeaponStats
 var ammo: int = 0
 var hold: Vector3 = Vector3.ZERO        # where the owner wants the gun (relative to the aim pivot)
+var fp_hands: bool = false              # set by the holder in first person: uses the *_fp_shift hand offsets
 var hold_rot: Vector3 = Vector3.ZERO    # carry rotation the owner wants (for example the sprint carry)
 var floor_y: float = 0.0                # ground height under the holder, for falling casings
 var grip: Marker3D
@@ -182,7 +183,8 @@ func _process(dt: float) -> void:
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * stats.flash_light * 13.0)
 	var p := hold
 	var rot := hold_rot
-	support.position = stats.support
+	support.position = stats.support + (stats.support_fp_shift if fp_hands else Vector3.ZERO)
+	grip.position = stats.grip + (stats.grip_fp_shift if fp_hands else Vector3.ZERO)
 	if _dry_wait > 0.0:
 		_dry_wait -= dt
 		if _dry_wait <= 0.0 and ammo <= 0: reload()

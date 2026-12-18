@@ -27,6 +27,10 @@ var _air: float = 0.0
 var _cam_local: Vector3 = CAM_TPS
 var _head: Vector3 = Vector3.ZERO      # head position after animation + IK, in the body's space
 var _head_bone: int = -1
+var _chest_bone: int = -1
+var _chest_rest: Basis = Basis()       # chest bone rest basis, skeleton space
+var _sway: Vector3 = Vector3.ZERO      # animation's chest bob/twist, applied to the gun mount
+var _fp_phase: float = 0.0
 
 func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	main = m; stats = s; hp = s.max_hp
@@ -38,6 +42,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon.fired.connect(_on_fired)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
+	_chest_bone = skeleton.find_bone("Spine_03"); _chest_rest = skeleton.get_bone_global_rest(_chest_bone).basis.orthonormalized()
 	skeleton.skeleton_updated.connect(_on_skeleton_updated)
 	play("Idle_Standing")
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -45,6 +50,11 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 func _on_skeleton_updated() -> void:
 	# kept in the body's own space, so fast movement cannot leave the eye behind the head
 	_head = global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_head_bone).origin)
+	# How far the chest has swayed from its rest pose, in the body's space. The part caused by our own
+	# aim lean (arm_ik spine_pitch) is removed, so only the animation's bob, twist and breathing are left.
+	var chest := skeleton.get_bone_global_pose(_chest_bone).basis.orthonormalized() * _chest_rest.inverse()
+	var e := chest.get_euler(EULER_ORDER_YXZ)
+	_sway = Vector3((e.x - arms.spine_pitch * 0.7) * 1.6, 0.0, e.z * 1.6)
 
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
@@ -126,9 +136,20 @@ func _aim_and_camera(dt: float) -> void:
 	arms.spine_pitch = pitch
 	arms.hide_head = fp
 	var ws := weapon.stats
+	weapon.fp_hands = fp and aiming
+	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
-	mount.rotation.x = lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0), k)
+	var follow := 0.0 if arms == null else 1.0
+	mount.rotation = Vector3(lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0) + _sway.x * follow, k), 0.0, lerpf(mount.rotation.z, _sway.z * follow, k))
+	if fp:      # first person has no visible body: fake the rhythm of the steps, scaled by speed, plus breathing
+		var spd := Vector2(velocity.x, velocity.z).length()
+		var clip_len := maxf(anim.current_animation_length, 0.1)
+		if spd > 0.3: _fp_phase = anim.current_animation_position / clip_len * TAU
+		var amt := clampf(spd / 4.0, 0.0, 1.4) * (0.5 if aiming else 1.0)
+		var t := Time.get_ticks_msec() * 0.001
+		mount.position += Vector3(sin(_fp_phase) * 0.010 * amt, sin(_fp_phase * 2.0) * 0.014 * amt + sin(t * 1.7) * 0.0015, 0.0)
+		mount.rotation.z += sin(_fp_phase) * 0.012 * amt
 	arms.spine_yaw = lerpf(arms.spine_yaw, -0.12 if sprinting else -0.5, k)
 	if sprinting:      # sprint carry: gun across the chest, both hands still on it
 		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
