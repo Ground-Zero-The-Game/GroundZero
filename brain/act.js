@@ -51,6 +51,11 @@ BRAIN.ACT=(()=>{
   take_off:{pre:(w,a,g)=>a.worn.includes(g.kind)?null:'not_worn',done:(w,a,g)=>{a.worn.splice(a.worn.indexOf(g.kind),1);give(a,g.kind)}},
   light_fire:{pre:(w,a,g)=>{if(!has(a,'wood'))return'no_fuel';if(w.rain&&!W().sheltered(w,a))return'too_wet';return W().fireNear(w,a)?'fire_here':null},
    done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id)}},
+  // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
+  give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);
+    const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.25);r.debt=clamp(r.debt+.3);
+    const s=a.rel[o.id]||(a.rel[o.id]={trust:.3,fear:0,debt:0});s.trust=clamp(s.trust+.05);W().metric(w,'share',a.id);P().remember(o,w,'helped',{who:a.id,t:w.t,id:'help'+a.id})}},
   // registered but not built yet (honest failures show in metrics)
   open_door:{pre:()=>'not_built'},build:{pre:()=>'not_built'},repair:{pre:()=>'not_built'},claim_base:{pre:()=>'not_built'},join_group:{pre:()=>'not_built'}
  };

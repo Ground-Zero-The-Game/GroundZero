@@ -37,6 +37,9 @@ BRAIN.MIND={
   const uB=BRAIN.MIND.urgency(e,'belonging')*(.6+.8*tr.E)*(.6+.8*tr.A);
   if(pp)add(uB,'talk',{target:pp.id},'lonely');
   else{const seen=P.recall(e,'person');}
+  // share: a kind person with spare food or water gives it to someone who visibly needs it (not if they'd go short themselves)
+  if(pp){const pcp=ppl.find(p=>p.ref===pp);for(const k in e.inv){const d=D.items[k],spare=e.inv[k]>1||(d.food?e.needs.hunger<.3:e.needs.thirst<.3);
+    if(spare&&pcp&&((d.food&&pcp.hungry)||(d.drink&&pcp.thirsty)))add((.2+.6*tr.A)*(.5+.5*tr.C)*(pcp.hp<.5?1.2:1),'give',{target:pp.id,kind:k},'share with the needy')}}
   // trade: hungry and know someone with food? ask (needs trust)
   if(pp&&uH>.25){for(const k in pp.inv)if(D.items[k].food){const give=Object.keys(e.inv).find(g=>!D.items[g].food&&!D.items[g].drink);if(give)add(uH*.9,'trade',{target:pp.id,give,want:k},'swap for food')}}
   // team up with trusted person
