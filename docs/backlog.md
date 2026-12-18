@@ -272,3 +272,6 @@ Owner: RTS thread (orders, stance), Zombies thread (noise/hearing hooks), Animat
 - **I2 Lootable containers:** drawers, cabinets, fridge, shelves, lockers as smart objects (stand spot, open animation, loot table by room type and building tier; ties to E1/E2 and O3 animated looting). Player searches with a key; squad does it via O1–O4.
 - Order: I1 first (furniture exists), then I2 on top.
 - **C3 goal (user, Dec 18):** shooting a horde must feel SATISFYING, a dopamine hit per bullet: new tracer, impact sparks, blood spray, hit-marker tick + sound (stronger on headshot/kill), small kick, optional tiny hit-stop on headshot kills.
+
+## Vault and climb over barriers (Dec 18, user request)
+- **M1 Vault/climb:** player and squad climb over barricades, low walls, fences, cars and crates. Smart-object style: obstacle tagged with height class (low = vault, mid = climb, high = no); contact point + approach side in data; player presses interact near it, squad does it as part of pathing/orders (O1-O4). Needs clips: **no vault/climb clip yet.** Have only Synty jump clips (A_Jump_*, base locomotion pack). Mixamo to download (user, FBX Binary, Without Skin, 30 fps): "Climbing Up Wall", "Over Obstacle"/"Jump Over", "Standing Climb Up", "Running Jump", "Rifle Jump". Owner: Animation (clips + IK on hands) + World (tag obstacles) + RTS (squad pathing).
