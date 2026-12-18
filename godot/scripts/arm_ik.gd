@@ -44,9 +44,10 @@ func _process_modification_with_delta(_delta: float) -> void:
 		sk.set_bone_global_pose(n, ng)
 	if right_target != null: _solve(sk, "R", right_target)
 	if left_target != null: _solve(sk, "L", left_target)
-	if hide_head:
+	if hide_head:      # first person: shrink the head to a point tucked inside the chest, so nothing of it shows
 		var hd := sk.find_bone("Head")
-		sk.set_bone_pose_scale(hd, Vector3.ONE * 0.001)
+		var chest := sk.get_bone_global_pose(sk.find_bone("Spine_02")).origin
+		sk.set_bone_global_pose(hd, Transform3D(Basis().scaled(Vector3.ONE * 0.001), chest))
 
 func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var s := sk.find_bone("Shoulder_" + side); var e := sk.find_bone("Elbow_" + side); var h := sk.find_bone("Hand_" + side)

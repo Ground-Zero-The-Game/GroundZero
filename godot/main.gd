@@ -146,9 +146,9 @@ func _process(dt: float) -> void:
 	else:
 		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
 		if player.weapon.suppressed: mode += ", SUPPRESSED"
-		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   build %s\nWASD move  Shift sprint  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
+		hud.text = "HP %d   Ammo %s   Zombies %d   [%s]   build %s\nWASD move  Shift sprint  Alt walk  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
 			int(player.hp), ammo, alive, mode, version]
-	cross.visible = not rts and not player.dead
+	cross.visible = not rts and not player.dead and not (player.fp and player.aiming)   # iron sights replace the crosshair
 	if _mark_t > 0.0:
 		_mark_t -= dt
 		if _mark_t <= 0.0:

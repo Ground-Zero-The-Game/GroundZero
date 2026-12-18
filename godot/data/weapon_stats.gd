@@ -25,4 +25,4 @@ extends Resource
 @export var hold_hip: Vector3 = Vector3(0.16, -0.29, -0.24)
 @export var hold_aim: Vector3 = Vector3(0.09, -0.2, -0.24)
 @export var hold_fp_hip: Vector3 = Vector3(0.12, -0.2, -0.24)
-@export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.22)
+@export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)
