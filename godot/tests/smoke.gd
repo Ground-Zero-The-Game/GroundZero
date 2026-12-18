@@ -135,6 +135,21 @@ func _init() -> void:
 	await _wait(1.5)
 	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
 	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
+	# effects: surfaces are told apart by name, a casing lands and comes to rest, smoke and marks appear
+	var surf: GDScript = load("res://weapons/surfaces.gd")
+	for pair: Array in [["meshcollider sm_veh_car_01 ", "metal"], ["capsulecollider sm_env_tree_02 ", "wood"], ["boxcollider sm_env_sidewalk_straight ", "concrete"], ["meshcollider sm_env_dirt_flat ", "dirt"]]:
+		if surf.call("from_name", pair[0]) != pair[1]: fails.append("surface of '%s' is not %s" % [pair[0], pair[1]])
+	var fx := m.get_tree().get_first_node_in_group("fx")
+	var kids0 := fx.get_child_count()
+	fx.call("impact", p.global_position + Vector3(0, 0.5, -3), Vector3.UP, null)
+	if fx.get_child_count() < kids0 + 5: fails.append("a concrete impact made no debris")
+	fx.call("shell", Transform3D(Basis(), p.global_position + Vector3(2, 1.2, 0)), p.global_position.y)
+	var casing: Object = (fx.get("_bits") as Array).back()
+	await _wait(2.5)
+	var cn := casing.get("node") as Node3D
+	if not is_instance_valid(cn): fails.append("casing vanished before it came to rest")
+	elif (casing.get("vel") as Vector3).length() > 0.01 or cn.global_position.y - p.global_position.y > 0.05: fails.append("casing did not come to rest on the ground")
+	elif (casing.get("bounces") as int) < 2: fails.append("casing did not bounce")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
