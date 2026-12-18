@@ -26,6 +26,11 @@ extends Resource
 @export var recoil_roll: float = 0.03       # random roll per shot
 @export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
 @export var recoil_gun_damp: float = 0.6
+# Effects
+@export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
+@export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
+@export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
+@export var smoke_cool: float = 5.0         # shots of heat lost per second
 @export var suppressed: bool = false
 @export var shot_sound: AudioStream
 @export var suppressed_sound: AudioStream
