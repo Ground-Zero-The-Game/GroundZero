@@ -154,7 +154,7 @@ func _aim_and_camera(dt: float) -> void:
 	if sprinting:      # sprint carry: gun across the chest, both hands still on it
 		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
 	else:
-		weapon.hold_rot = Vector3.ZERO
+		weapon.hold_rot = ws.hold_fp_hip_rot if (fp and not aiming) else Vector3.ZERO
 		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
 		else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
 	cam.fov = lerpf(cam.fov, (50.0 if aiming else 70.0) if not fp else (55.0 if aiming else 75.0), k)
