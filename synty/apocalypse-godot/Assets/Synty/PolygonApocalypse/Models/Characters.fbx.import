@@ -1,0 +1,361 @@
+[remap]
+
+importer="scene"
+importer_version=1
+type="PackedScene"
+uid="uid://do873dyd2r0or"
+path="res://.godot/imported/Characters.fbx-ff43f203c114f2bc28cd768222b67627.scn"
+
+[deps]
+
+source_file="res://Assets/Synty/PolygonApocalypse/Models/Characters.fbx"
+dest_files=["res://.godot/imported/Characters.fbx-ff43f203c114f2bc28cd768222b67627.scn"]
+
+[params]
+
+nodes/root_type=""
+nodes/root_name=""
+nodes/apply_root_scale=true
+nodes/root_scale=1.0
+nodes/import_as_skeleton_bones=false
+nodes/use_name_suffixes=true
+nodes/use_node_type_suffixes=true
+meshes/ensure_tangents=1
+meshes/generate_lods=true
+meshes/create_shadow_meshes=false
+meshes/light_baking=1
+meshes/lightmap_texel_size=0.2
+meshes/force_disable_compression=false
+skins/use_named_skins=true
+animation/import=false
+animation/fps=24.0
+animation/trimming=true
+animation/remove_immutable_tracks=false
+animation/import_rest_as_RESET=true
+import_script/path=""
+materials/extract=0
+materials/extract_format=0
+materials/extract_path=""
+_subresources={
+"animations": {
+&"Take 001": {
+"save_to_file/enabled": true,
+"save_to_file/keep_custom_tracks": true,
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/animation.tres"
+}
+},
+"materials": {},
+"meshes": {
+"Root Scene_SM_Chr_Biker_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Biker_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Business_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Business_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Cool_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Cool_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Cool_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Cool_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Criminal_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Criminal_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Eastern_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Eastern_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Emo_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Emo_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Hazmat_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Hazmat_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Homeless_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Homeless_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Hunter_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Hunter_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Islander_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Islander_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Mechanic_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Mechanic_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Nerd_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Nerd_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Nun_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Nun_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Patient_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Patient_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Press_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Press_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Punk_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Punk_Female_01.mesh"
+},
+"Root Scene_SM_Chr_RiotCop_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_RiotCop_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Scout_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Scout_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Sheriff_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Sheriff_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Soldier_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Soldier_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Soldier_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Soldier_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Teen_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Teen_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Teen_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Teen_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Waitress_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Waitress_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Wanderer_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Wanderer_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Zombie_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Female_01.mesh"
+},
+"Root Scene_SM_Chr_Zombie_Female_02": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Female_02.mesh"
+},
+"Root Scene_SM_Chr_Zombie_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Male_01.mesh"
+},
+"Root Scene_SM_Chr_Zombie_Male_02": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Male_02.mesh"
+},
+"SM_Chr_Biker_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Biker_Male_01.mesh"
+},
+"SM_Chr_Business_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Business_Male_01.mesh"
+},
+"SM_Chr_Cool_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Cool_Female_01.mesh"
+},
+"SM_Chr_Cool_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Cool_Male_01.mesh"
+},
+"SM_Chr_Criminal_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Criminal_Male_01.mesh"
+},
+"SM_Chr_Eastern_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Eastern_Female_01.mesh"
+},
+"SM_Chr_Emo_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Emo_Female_01.mesh"
+},
+"SM_Chr_Hazmat_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Hazmat_Male_01.mesh"
+},
+"SM_Chr_Homeless_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Homeless_Male_01.mesh"
+},
+"SM_Chr_Hunter_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Hunter_Male_01.mesh"
+},
+"SM_Chr_Islander_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Islander_Male_01.mesh"
+},
+"SM_Chr_Mechanic_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Mechanic_Female_01.mesh"
+},
+"SM_Chr_Nerd_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Nerd_Female_01.mesh"
+},
+"SM_Chr_Nun_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Nun_Female_01.mesh"
+},
+"SM_Chr_Patient_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Patient_Female_01.mesh"
+},
+"SM_Chr_Press_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Press_Male_01.mesh"
+},
+"SM_Chr_Punk_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Punk_Female_01.mesh"
+},
+"SM_Chr_RiotCop_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_RiotCop_Male_01.mesh"
+},
+"SM_Chr_Scout_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Scout_Female_01.mesh"
+},
+"SM_Chr_Sheriff_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Sheriff_Male_01.mesh"
+},
+"SM_Chr_Soldier_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Soldier_Female_01.mesh"
+},
+"SM_Chr_Soldier_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Soldier_Male_01.mesh"
+},
+"SM_Chr_Teen_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Teen_Female_01.mesh"
+},
+"SM_Chr_Teen_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Teen_Male_01.mesh"
+},
+"SM_Chr_Waitress_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Waitress_Female_01.mesh"
+},
+"SM_Chr_Wanderer_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Wanderer_Male_01.mesh"
+},
+"SM_Chr_Zombie_Female_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Female_01.mesh"
+},
+"SM_Chr_Zombie_Female_02": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Female_02.mesh"
+},
+"SM_Chr_Zombie_Male_01": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Male_01.mesh"
+},
+"SM_Chr_Zombie_Male_02": {
+"save_to_file/enabled": true,
+"save_to_file/make_streamable": "",
+"save_to_file/path": "res://Assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Zombie_Male_02.mesh"
+}
+},
+"nodes": {
+"PATH:AnimationPlayer": {
+"optimizer/enabled": true,
+"optimizer/max_angular_error": 0.00277777777777777,
+"optimizer/max_linear_error": 0.5
+}
+}
+}
+fbx/importer=0
+fbx/allow_geometry_helper_nodes=false
+fbx/embedded_image_handling=1
+fbx/naming_version=2

@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://duof2qvaac635"]
+
+[ext_resource type="ArrayMesh" uid="uid://cs3soskn85akb" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Wep_Mod_Attach_Silencer_01.res" id="1_kbbki"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_8x8yj"]
+
+[node name="SM_Wep_Mod_Attach_Silencer_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_kbbki")
+surface_material_override/0 = ExtResource("2_8x8yj")

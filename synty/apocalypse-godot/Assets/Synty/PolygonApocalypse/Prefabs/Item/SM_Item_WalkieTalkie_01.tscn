@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3 uid="uid://c76jfbmrbmkts"]
+
+[ext_resource type="ArrayMesh" uid="uid://blxkvphy760y1" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Item_WalkieTalkie_01.res" id="1_t6fnb"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_3cx4r"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_llc0b"]
+points = PackedVector3Array(-0.071497306, 0.06515726, -0.01611914, -0.047840983, -0.047027275, -0.033846036, -0.047840983, -0.041199505, 0.03703994, -0.061860904, 0.07568366, 0.01121673, -0.03604955, 0.3250757, 0.013406482, -0.03604955, 0.3250757, -0.010212574, -0.042220764, 0.14619966, -0.034537535, 0.046649635, -0.047027275, 0.03703994, 0.042192645, 0.05488582, -0.036540005, 0.047837347, -0.032457855, -0.025821753, 0.04586599, 0.14645462, 0.032703657, -0.047192022, 0.14616323, 0.031716835, -0.012417711, 0.3250757, 0.013406482, 0.044396654, 0.14616323, -0.034458302, 0.05359225, 0.05412092, -0.025944205, 0.051167846, 0.14649104, 0.027488593)
+
+[node name="SM_Item_WalkieTalkie_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_t6fnb")
+surface_material_override/0 = ExtResource("2_3cx4r")
+
+[node name="MeshCollider" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshCollider"]
+shape = SubResource("ConvexPolygonShape3D_llc0b")

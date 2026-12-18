@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3 uid="uid://wj801tvhv4i7"]
+
+[ext_resource type="ArrayMesh" uid="uid://donnj172ujfq" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Item_SmartPhone_01.res" id="1_ifrx3"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_dhh25"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_hcuiq"]
+points = PackedVector3Array(0.04841753, 0.018458582, 0.082335345, -0.039619595, 0.018458582, 0.09085525, 0.03989263, 0.0014210024, 0.09085525, 0.04841753, 0.0014210024, 0.082335345, 0.04841753, 0.018458582, -0.082353115, -0.04592349, 0.015290792, 0.081232555, -0.04813505, 0.0014210024, 0.082335345, -0.039619595, 0.0014210024, 0.09085525, -0.04813505, 0.018458582, -0.082353115, -0.00837421, -0.0014198916, -0.04258172, 0.011482578, -0.0014198916, -0.05392973, 0.04841753, 0.0014210024, -0.082353115, 0.03989263, 0.0014210024, -0.09085523, -0.039619595, 0.018458582, -0.09085523, -0.04813505, 0.0014210024, -0.082353115, -0.039619595, 0.0014210024, -0.09085523)
+
+[node name="SM_Item_SmartPhone_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_ifrx3")
+surface_material_override/0 = ExtResource("2_dhh25")
+
+[node name="MeshCollider" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshCollider"]
+shape = SubResource("ConvexPolygonShape3D_hcuiq")
