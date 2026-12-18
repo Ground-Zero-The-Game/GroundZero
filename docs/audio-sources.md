@@ -22,3 +22,18 @@ Also considered and not used: "Zombie moans" by Darsycho (CC0, one 16 s file, ht
 ## Weapons (godot/weapons/audio/)
 
 Owned by the Weapons thread; add their sources here.
+
+## Ambient sound (godot/atmosphere/audio/)
+
+Owned by the Atmosphere thread. Mono OGG conversions (32 kHz). Sound keys and levels: `godot/atmosphere/atmosphere.tres` (`beds`, `oneshots`). The far groans reuse the Zombies thread's files in `godot/enemies/audio/` (moan1-3, zombie-16, zombie-17), played quiet, pitched down and low-passed by distance.
+
+| Used for | Original (OpenGameArt) | Uploader | Licence | File |
+|---|---|---|---|---|
+| wind bed | https://opengameart.org/content/windy-ambient-noise | Some Weirdo | CC0 | `bed_wind.ogg` (first 90 s of `windy_ambiance.ogg`) |
+| crickets bed (night) | https://opengameart.org/content/crickets-ambient-noise-loopable | 2dpixx (page lists kimdagamer too) | CC0 | `bed_crickets.ogg` (`crickets_1.mp3`) |
+| birds bed (day) | https://opengameart.org/content/park-ambiences | thimras | CC0 | `bed_birds.ogg` (first 60 s of `park_ambience_birds.wav`) |
+| metal clangs (far one-shot) | https://opengameart.org/content/metal-clang-sounds | bart / haeldb (as shown on the page) | CC0 | `clang_1-4.ogg` (`clangs.zip`: Marker #1, #3, #5, #8) |
+| distant gunfire | generated with ffmpeg (low-passed noise burst + echo) | none: placeholder | no licence issue | `gun_1-3.ogg` |
+| city hum | generated with ffmpeg (low-passed brown noise) | none: placeholder | no licence issue | `bed_hum.ogg` |
+
+Considered and not used: "Dog barking mono" (OpenGameArt, CC-BY 3.0: needs attribution). Replace the generated gunfire and hum with real recordings when the Sonniss pack arrives.

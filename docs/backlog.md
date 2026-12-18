@@ -272,3 +272,16 @@ Owner: RTS thread (orders, stance), Zombies thread (noise/hearing hooks), Animat
 - **I2 Lootable containers:** drawers, cabinets, fridge, shelves, lockers as smart objects (stand spot, open animation, loot table by room type and building tier; ties to E1/E2 and O3 animated looting). Player searches with a key; squad does it via O1–O4.
 - Order: I1 first (furniture exists), then I2 on top.
 - **C3 goal (user, Dec 18):** shooting a horde must feel SATISFYING, a dopamine hit per bullet: new tracer, impact sparks, blood spray, hit-marker tick + sound (stronger on headshot/kill), small kick, optional tiny hit-stop on headshot kills.
+
+## Vault and climb over barriers (Dec 18, user request)
+- **M1 Vault/climb:** player and squad climb over barricades, low walls, fences, cars and crates. Smart-object style: obstacle tagged with height class (low = vault, mid = climb, high = no); contact point + approach side in data; player presses interact near it, squad does it as part of pathing/orders (O1-O4). Needs clips: **no vault/climb clip yet.** Have only Synty jump clips (A_Jump_*, base locomotion pack). Mixamo to download (user, FBX Binary, Without Skin, 30 fps): "Climbing Up Wall", "Over Obstacle"/"Jump Over", "Standing Climb Up", "Running Jump", "Rifle Jump". Owner: Animation (clips + IK on hands) + World (tag obstacles) + RTS (squad pathing).
+
+## Added Dec 18 evening (user asks, all to backlog)
+- **C3 (updated):** bullets must be satisfying: new tracer (thin hot core, ~1 in 4 rounds), muzzle smoke gone in a fraction of a second (no lingering barrel smoke), spark + blood hit juice, hit-marker tick, headshot feedback. Weapons thread, in progress.
+- **R5 RTS zombie markers:** red markers for ALL living zombies (from the horde manager list, every tier), smoke check marker count = living count. RTS thread, in progress.
+- **A8 First-person viewmodel (plan B):** own Polygon arms on a separate near-field camera with its own FOV, same grip IK. Only if the user's screenshot of FP pass 2 still looks wrong. Do NOT import the CC0 "Low Poly FPS Rifle and Hands" pack (Animation thread's call: rigged to its own rifle).
+- **M1 Vault/climb over barriers:** see section above; needs Mixamo clips (Climbing Up Wall, Over Obstacle, Standing Climb Up, Running Jump, Rifle Jump).
+- **I1/I2 Furnished interiors and lootable containers:** see section above; World thread started I1.
+- **Z-fix packed build check:** CI check on the PACKED Windows build (spawn zombies, assert visible mesh); Zombies thread, in progress.
+- **S2 Simulator slice 2:** NPC training loop + feedback hooks + O1-O4 orders; on hold until usage allows. Perf fix done (cached map layer, capped canvas, x16 time cap).
+- **L2 Public site address:** user to send the workers.dev address so it is recorded in docs.
