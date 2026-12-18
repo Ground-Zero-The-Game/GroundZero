@@ -9,6 +9,7 @@ const BugReport := preload("res://ui/bug_report.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
+const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
 var player: Player
@@ -27,6 +28,7 @@ var bug_report: BugReport
 func _ready() -> void:
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())
+	add_child(Atmosphere.new())                # time of day + street lamps (atmosphere/)
 	_hud()
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)

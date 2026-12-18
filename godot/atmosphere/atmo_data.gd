@@ -1,0 +1,23 @@
+extends Resource
+# Atmosphere data (one .tres: atmosphere.tres). All numbers for time of day and lamps live there, not in code.
+# keys: time-of-day keyframes. Each is a Dictionary {"t": hour 0..24, field: value, ...}. A field a key leaves out
+# keeps the level's own value (captured at start), so the default golden hour is exactly the look the user likes.
+# Fields: sun_color sun_energy (the warm shadow-casting light), fill_color fill_energy (the cool second light),
+# elev (sun height, degrees), az (turn around the vertical, degrees, added to the level's), fog_color fog_density,
+# vfog_albedo vfog_density, ambient_color ambient_energy, exposure, sky (background colour), lamp (0..1 lamps on).
+@export var default_time: float = 18.0        # hour of day at start (18 = golden hour, the level's own look)
+@export var day_seconds: float = 0.0          # real seconds for 24 game hours; 0 = the clock stands still (debug keys scrub it)
+@export var keys: Array[Dictionary] = []
+# Street lamps: mesh file name -> where the lamp head hangs, in the mesh's own space (metres).
+@export var lamp_heads: Dictionary = {}
+@export var lamp_range: float = 14.0          # reach of a real light
+@export var lamp_energy: float = 2.2
+@export var lights_by_quality: PackedInt32Array = PackedInt32Array([2, 4, 8])   # real OmniLights per graphics preset (Low, Medium, High)
+@export var light_pick_radius: float = 70.0   # only lamps this close to the camera can get a real light
+@export var halo_size: float = 3.2            # metres across the glow billboard
+@export var halo_max_dist: float = 260.0      # glow billboards fade out beyond this
+@export var sodium: Color = Color(1.0, 0.62, 0.25)
+@export var cold: Color = Color(0.78, 0.9, 1.0)
+@export var cold_share: float = 0.3           # share of lamps that are cold white
+@export var dead_share: float = 0.14          # share of lamps that never light
+@export var flicker_share: float = 0.16       # share of lamps that flicker

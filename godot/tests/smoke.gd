@@ -433,6 +433,22 @@ func _init() -> void:
 		var flat := _flat(r0, p.global_position)
 		if rise < 0.5: fails.append("did not walk up the ramp (rise %.2f m)" % rise)
 		if flat > 4.0 * 1.5 * 1.1: fails.append("gains speed on a ramp: %.1f m in 1.5 s" % flat)
+	# Atmosphere: street lamps found in the city, the clock scrubs to night (lamps on, sun off) and back to the default look.
+	var atmo: Node = null
+	for c in m.get_children():
+		if c.has_method("set_hour"): atmo = c
+	if atmo == null: fails.append("no atmosphere node")
+	else:
+		var nl := (atmo.get("_lamps") as Array).size()
+		if not OS.has_environment("GZ_NOCITY") and nl < 20: fails.append("atmosphere found only %d street lamps" % nl)
+		var sun := atmo.get("_key") as DirectionalLight3D
+		var e0 := sun.light_energy
+		atmo.call("set_hour", 22.0)
+		if sun.light_energy > 0.01: fails.append("sun still lit at 22:00")
+		if (atmo.get("lamp_level") as float) < 0.99: fails.append("lamps not on at 22:00")
+		atmo.call("set_hour", 18.0)
+		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
+		if (atmo.get("lamp_level") as float) > 0.5: fails.append("lamps blazing at golden hour")
 	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
 	if lv != null:
 		var nv := lv.get("nav") as Node
