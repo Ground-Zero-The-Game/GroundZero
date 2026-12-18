@@ -22,6 +22,9 @@ var aimed: bool = false                 # set by the holder: steadier, so less r
 var braced: bool = false
 var _base: Vector3 = Vector3.ZERO       # smoothed hold position, before recoil
 var _rbase: Vector3 = Vector3.ZERO      # smoothed rotation from the reload motion
+var _heat: float = 0.0                  # barrel heat in shots; drives the lingering smoke
+var _since_shot: float = 99.0
+var _wisp: float = 0.0
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
 var suppressed: bool = false
 var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
@@ -72,6 +75,7 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 		if ammo <= 0: reload()
 		return false
 	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = 1.5 if suppressed else 6.0
+	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0
 	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0))
 	var q := PhysicsRayQueryParameters3D.create(origin, origin + dir * stats.max_range, mask, exclude)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
@@ -79,11 +83,11 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 	var fx := _effects()
 	if fx != null:
 		var mpos := muzzle.global_position + (-global_basis.z * (0.2 if suppressed else 0.0))
-		fx.call("muzzle_flash", muzzle, suppressed)
+		fx.call("muzzle_flash", muzzle, suppressed, stats.flash_size)
 		fx.call("tracer", mpos, end)
 		fx.call("shell", global_transform * Transform3D(Basis(), stats.eject), floor_y)
 		if not hit.is_empty():
-			fx.call("impact", hit.position, hit.normal, (hit.collider as Object).has_method("hit"))
+			fx.call("impact", hit.position, hit.normal, hit.collider)
 		var snd: AudioStream = stats.suppressed_sound if suppressed else stats.shot_sound
 		var pitch := randf_range(0.96, 1.05) * (1.25 if suppressed else 1.0)
 		if positional_sound: fx.call("play_at", snd, mpos, -10.0 if suppressed else 0.0, pitch)
@@ -94,6 +98,14 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 func _process(dt: float) -> void:
 	_cool -= dt
 	recoil.update(dt)
+	# a hot barrel keeps smoking for a moment after a long burst
+	_since_shot += dt; _heat = maxf(0.0, _heat - dt * stats.smoke_cool)
+	if _heat > stats.smoke_heat_min and _since_shot > 0.2:
+		_wisp -= dt
+		if _wisp <= 0.0:
+			_wisp = 0.07
+			var fx := _effects()
+			if fx != null: fx.call("barrel_smoke", muzzle)
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * 80.0)
 	var p := hold
 	var rot := hold_rot
