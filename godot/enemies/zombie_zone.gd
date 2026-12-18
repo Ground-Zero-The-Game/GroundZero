@@ -3,6 +3,7 @@ extends StaticBody3D
 # Shots land here, not on the walking capsule; the hit is passed on to the zombie with the zone name.
 var zombie: Node
 var zone: StringName
+var bone: int = -1
 var dead: bool:
 	get: return zombie.get("dead") as bool
 

@@ -13,3 +13,8 @@ extends "res://core/character_stats.gd"
 @export var limp_slow: float = 0.5      # share of speed lost as a leg nears leg_break
 @export var crawl_speed: float = 0.45
 @export var crawl_reach: float = 1.2    # a crawler lies ahead of its feet: added to attack_range
+# Dismemberment. sever: zone kind -> damage to that limb before it comes off. sever_bone: where it is cut
+# (the bone and everything below it goes; "_L"/"_R" is added for arms and legs).
+@export var sever: Dictionary = {"arm": 1.5, "leg": 1.8}
+@export var sever_bone: Dictionary = {"arm": "Elbow", "leg": "LowerLeg", "head": "Head"}
+@export var head_pop: float = 0.6       # chance a killing headshot takes the head off
