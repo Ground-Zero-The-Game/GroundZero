@@ -467,6 +467,7 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		if atmo.get("skyfx") == null: fails.append("no sky extras node")
 		var amb := atmo.get("ambient") as Node
 		if amb == null or AudioServer.get_bus_index("Ambient") < 0: fails.append("no ambient sound node / bus")
 		else:

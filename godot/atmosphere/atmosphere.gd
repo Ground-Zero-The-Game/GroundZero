@@ -8,6 +8,8 @@ const Data := preload("res://atmosphere/atmo_data.gd")
 const Ambient := preload("res://atmosphere/ambient.gd")
 const Weather := preload("res://atmosphere/weather.gd")
 const Godrays := preload("res://atmosphere/godrays.gd")
+const Skyfx := preload("res://atmosphere/skyfx.gd")
+const Windows := preload("res://atmosphere/windows.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -43,6 +45,8 @@ var _dome_x0: float = 0.24
 var ambient: Node
 var weather: Node
 var godrays: Node
+var skyfx: Node
+var _vignette: ColorRect
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
@@ -70,11 +74,16 @@ func _ready() -> void:
 	_build_halos()
 	_build_lights()
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
+	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
+	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
 	weather.set("auto", _auto_wx)
 	if OS.has_environment("GZ_WEATHER"):             # for screenshots: start in this weather, no blend
 		weather.call("set_weather", OS.get_environment("GZ_WEATHER")); weather.set("cur", ((data.get("weathers") as Dictionary)[weather.get("target")] as Dictionary).duplicate())
+	_vignette = ColorRect.new(); _vignette.set_anchors_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var vm := ShaderMaterial.new(); vm.shader = preload("res://atmosphere/vignette.gdshader"); vm.set_shader_parameter("strength", data.get("vignette") as float); _vignette.material = vm
+	var vcl := CanvasLayer.new(); vcl.layer = 1; add_child(vcl); vcl.add_child(_vignette)
 	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
 	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
 	if _dome != null: _dome_x0 = _dome.uv1_offset.x
@@ -98,7 +107,7 @@ func _capture_base() -> void:
 		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
 		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
 		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
-		_base["dome"] = Color(1, 1, 1, 1); _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
+		_base["dome"] = Color(1, 1, 1, 1); _base["sky_fog"] = _env.fog_sky_affect; _base["sat"] = _env.adjustment_saturation; _base["contrast"] = _env.adjustment_contrast; _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
 		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
 
 func _build_keys() -> void:
@@ -137,7 +146,7 @@ func _apply() -> void:
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	if not wx.is_empty(): _weather_mod(s, wx)
 	if _dome != null and s.has("dome"):
-		_dome.albedo_color = s["dome"] as Color
+		_dome.albedo_color = (s["dome"] as Color) * (skyfx.get("dome_weight") as float if skyfx != null else 1.0)
 		_dome.uv1_offset.x = _dome_x0 + (s.get("az", 0.0) as float) / 360.0 * (data.get("dome_turn") as float)
 	if _key != null:
 		_key.light_color = s["sun_color"] as Color; _key.light_energy = s["sun_energy"] as float
@@ -150,6 +159,7 @@ func _apply() -> void:
 		_env.fog_light_color = s["fog_color"] as Color; _env.fog_density = (s["fog_density"] as float) * _fog_mult
 		_env.volumetric_fog_albedo = s["vfog_albedo"] as Color; _env.volumetric_fog_density = s["vfog_density"] as float
 		_env.ambient_light_color = s["ambient_color"] as Color; _env.ambient_light_energy = s["ambient_energy"] as float
+		_env.fog_sky_affect = s["sky_fog"] as float; _env.adjustment_saturation = s["sat"] as float; _env.adjustment_contrast = s["contrast"] as float
 		_env.tonemap_exposure = s["exposure"] as float; _env.glow_intensity = s["glow"] as float
 		if absf(hour - (data.get("default_time") as float)) < 0.01:
 			_env.background_mode = _bg_mode             # back at the default hour: the level's own sky
@@ -255,7 +265,7 @@ func _pick_lights() -> void:
 func _process(dt: float) -> void:
 	var pm: Variant = get_parent().get("pause_menu")
 	if pm != null and (pm.get("quality") as int) != _quality:
-		_quality = pm.get("quality") as int; _build_lights(); _pick_timer = 0.0; _apply_quality_env()
+		_quality = pm.get("quality") as int; _vignette.visible = _quality > 0; _build_lights(); _pick_timer = 0.0; _apply_quality_env()
 	if auto_cycle:
 		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	if weather != null: weather.call("set_quality", _quality)
