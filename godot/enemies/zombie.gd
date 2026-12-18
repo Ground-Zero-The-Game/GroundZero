@@ -110,11 +110,20 @@ func _process(dt: float) -> void:
 	if dead and not anim.is_playing(): _frozen = true; set_physics_process(false)             # lying still: stop updating
 
 var _hitbody: StaticBody3D
+var _stand_cs: CollisionShape3D
+var _prone_cs: CollisionShape3D
 func _make_hitbody() -> void:
 	_hitbody = HitBody.new(); (_hitbody as Object).set("zombie", self)
 	_hitbody.collision_layer = 2; _hitbody.collision_mask = 0
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 2.0
 	cs.shape = cap; cs.position.y = 0.9; _hitbody.add_child(cs); add_child(_hitbody)
+	_stand_cs = cs                                                        # a second, lying-down shape is switched on while it crawls or is knocked down
+	_prone_cs = CollisionShape3D.new(); var lay := CapsuleShape3D.new(); lay.radius = 0.45; lay.height = 2.0
+	_prone_cs.shape = lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.3, -0.3)); _prone_cs.disabled = true
+	_hitbody.add_child(_prone_cs)
+
+func _set_prone(on: bool) -> void:
+	_stand_cs.set_deferred("disabled", on); _prone_cs.set_deferred("disabled", not on)
 
 # Hit areas: one row per capsule in stats.zone_parts, each on its own bone, so they follow the animation.
 # They are plain data (no physics bodies, which cost a lot when 50 zombies move 15 each every frame):
@@ -236,7 +245,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	arms.active = false
 	_burst += d
 	if _burst >= stats.knockdown:                                         # thrown on its back; gets up again
-		_kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
+		_set_prone(true); _kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
 		anim.play("KnockDown_Begin", 0.08); anim.speed_scale = 1.0; return
 	var heavy := d >= stats.heavy_hit                                     # a big hit staggers, a small one flinches
 	if heavy: _stagger *= 1.5
@@ -262,7 +271,7 @@ func _kick_parts(zone: StringName, kind: String, d: float, dir: Vector3) -> void
 		"leg": pose.kick_dip(minf(d * stats.kick_dip, 0.35)); pose.kick(&"trunk", sd, minf(d * stats.kick_trunk, 0.5))
 
 func _drop() -> void:
-	crawling = true; _kd = 0; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
+	crawling = true; _kd = 0; _set_prone(true); arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	anim.play("Death_F_01", 0.1); anim.speed_scale = 1.3                  # falls on its face and stays in that pose
 	_stagger = anim.current_animation_length / 1.3 + 0.3
 
@@ -368,7 +377,7 @@ func _physics_process(dt: float) -> void:
 			_kd += 1
 			if _kd == 2: anim.play("KnockDown_Loop", 0.1); _kd_t = stats.knock_time
 			elif _kd == 3: anim.play("KnockDown_End", 0.1); anim.speed_scale = 1.3; _kd_t = 2.03 / 1.3
-			else: _kd = 0; pose.influence = 1.0
+			else: _kd = 0; pose.influence = 1.0; _set_prone(false)
 	var v := Vector3.ZERO
 	var pace := 0.0
 	if _stagger > 0.0:
