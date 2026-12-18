@@ -7,7 +7,7 @@ const REF := "res://animation/src_ref/PolygonSyntyCharacter.fbx"
 const CHAR := "res://Assets/Synty/PolygonApocalypse/Prefabs/Characters/SM_Chr_Soldier_Male_01.tscn"
 const OUT := "res://animation/polygon_anims.res"
 const SKIP: Array[String] = ["Thumb", "IndexFinger", "Finger", "Prop", "Eyes", "Eyebrows", "Jaw"]
-const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir", "KnockDown_Loop"]
+const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir", "KnockDown_Loop", "Sway"]
 const FPS := 30.0
 # Rokoko gun takes (Mixamo skeleton): long mocap takes, cut into named clips below.
 const MX_SRC := "res://animation/src_rokoko/"
@@ -48,7 +48,7 @@ func _init() -> void:
 		var sk := _skel(scene)
 		var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var src: Animation = ap.get_animation(ap.get_animation_list()[0])
-		var nm := f.get_basename().trim_prefix("A_").trim_suffix("_Masc").trim_suffix("_Sword")
+		var nm := f.get_basename().trim_prefix("A_").trim_prefix("POLY_BOW_").trim_prefix("POLY_IDL_").trim_suffix("_Masc").trim_suffix("_Sword")
 		var out := Animation.new(); out.length = src.length
 		for l in LOOPS:
 			if nm.begins_with(l): out.loop_mode = Animation.LOOP_LINEAR
