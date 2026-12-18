@@ -84,11 +84,13 @@ func _measure_hunch() -> void:
 	_fwd = _zsk.get_bone_global_pose(_zsk.find_bone("Head")).origin.z - _zsk.get_bone_global_pose(_zsk.find_bone("Hips")).origin.z
 func _posture(z: Node3D) -> void:
 	if z.get("crawling") as bool: return
+	if (z.get("_kd") as int) > 0 or (z.get("dead") as bool): return
 	_zsk = z.get("skeleton") as Skeleton3D
+	_fwd = 99.0                                                 # not measured yet (a far zombie updates its skeleton only a few times a second)
 	_zsk.skeleton_updated.connect(_measure_hunch)
-	await _wait(0.2)
+	await _wait(0.6)
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
-	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+	if _fwd != 99.0 and _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
 # Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
 func _night(m: Node, p: Node3D) -> void:

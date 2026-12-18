@@ -33,15 +33,27 @@ static func rig_name(n: String) -> String:
 			return {"thumb": "Thumb", "indexfinger": "IndexFinger", "finger": "Finger"}[f] + core.substr(f.length()) + side
 	return ""
 
+# Every outfit in the pack (file stems after SK_Zombie_). A fixed list, not a directory listing: in an exported build the
+# folder holds .remap files, not .fbx files, so listing it finds nothing (that made every City zombie invisible once).
+const ALL := ["Bellboy_Male_01", "Biker_Male_01", "BioHazardSuit_Male_01", "Bride_Female_01", "BusinessShirt_Male_01", "Business_Female_01",
+	"Businessman_Male_01", "Cheerleader_Female_01", "Clown_Male_01", "Coat_Female_01", "Daughter_Female_01", "Diver_Male_01",
+	"FastfoodWorker_Male_01", "Father_Male_01", "Father_Male_02", "Firefighter_Male_01", "Footballer_Male_01", "GamerGirl_Female_01",
+	"Gangster_Male_01", "Grandma_Female_01", "Grandpa_Male_01", "Hipster_Female_01", "Hipster_Male_01", "Hobo_Male_01", "Hoodie_Male_01",
+	"HotDogSuit_Male_01", "Jacket_Female_01", "Jacket_Male_01", "Jock_Male_01", "Military_Male_01", "Mother_Female_01", "Mother_Female_02",
+	"Paramedic_Female_01", "Patient_Female_01", "Police_Female_01", "Police_Male_01", "Prisoner_Male_01", "Punk_Female_01", "Punk_Male_01",
+	"RiotCop_Male_01", "Roadworker_Male_01", "SchoolBoy_Male_01", "SchoolGirl_Female_01", "ShopKeeper_Female_01", "ShopKeeper_Male_01",
+	"Son_Male_01", "SummerGirl_Female_01", "Tourist_Male_01", "Underwear_Female_01", "Underwear_Male_01"]
+
 static func stems() -> PackedStringArray:
 	var out := PackedStringArray()
-	for f in DirAccess.get_files_at(DIR):
-		if f.begins_with("SK_Zombie_") and f.ends_with(".fbx"): out.append(f.get_basename().trim_prefix("SK_Zombie_").to_lower())
+	for n: String in ALL: out.append(n.to_lower())
 	return out
 
 static func _file(stem: String) -> String:
-	for f in DirAccess.get_files_at(DIR):
-		if f.to_lower() == "sk_zombie_" + stem + ".fbx": return DIR + f
+	for n: String in ALL:
+		if n.to_lower() == stem:
+			var path := DIR + "SK_Zombie_" + n + ".fbx"
+			return path if ResourceLoader.exists(path) else ""             # exists() follows the export remap
 	return ""
 
 # The Apocalypse zombie without any mesh: just the rig (skeleton, nothing to draw).
@@ -91,7 +103,10 @@ static func build(art: GDScript, stem: String) -> Node3D:
 	var root := _rig_scene(art).instantiate() as Node3D
 	var sk := root.find_child("Skeleton3D", true, false) as Skeleton3D
 	var o := _outfit(stem, sk)
-	if o.is_empty(): return root
+	if o.is_empty():                                                          # the outfit did not load: never spawn a zombie with no body
+		push_error("City zombie %s did not load; using a plain zombie" % stem)
+		root.free()
+		return art.call("visual", RIG_KEY) as Node3D
 	var mi := MeshInstance3D.new(); mi.name = "City_" + stem
 	mi.mesh = o["mesh"] as Mesh; mi.skin = o["skin"] as Skin
 	mi.material_override = _material(TEXTURES[0])
