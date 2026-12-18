@@ -201,6 +201,29 @@ Justin's idea: NPCs far from the camera still exist and live, as numbers. They a
 - Design cautions: keep it **readable** (player can tell why zombies changed), **bounded** (caps on speed and size so it stays fair and fun), and cheap (genes are a few numbers; evolve per group or per generation, not per frame). Tie "feeding" into the same needs system.
 - Fits the Math tier: unseen zombie populations evolve by formula.
 
+## Brain thread and the simulation lab (Justin, Dec 18)
+
+**Proposal: a new thread called `Brain`** that owns the minds behind every NPC and zombie (needs, traits, memory, decisions, the shared action API, zombie genes) and the tooling to test them. Colony stays the design and faction/colony side; Brain is the engine room.
+
+**Honest wording for the game (agreed):** don't claim "sentient". Say the NPCs are **autonomous and unscripted**: each has its own needs, memories and goals and decides for itself. (Justin liked this.)
+
+**Cost plan for talking (voice assistant's advice, to confirm):**
+- Thinking (needs, trust, decisions, zombie genes) runs on simple maths: effectively free, no language model.
+- Only dialogue needs a language model. Cheapest: a small local model plus a light local voice on the player's PC, so no per-conversation cost to us. Run it only for the few NPCs near the player; distant "conversations" are just trust going up or down.
+- Optional later: a setting like "NPC voices: local or enhanced (cloud)". Cloud costs per use, so keep it opt-in.
+- Needs a real check (GPU requirements, model quality, voice latency) before we promise anything.
+
+**The simulation lab (headless experiments):** run the world with no graphics, many times, and learn from the results.
+- **Headless, seeded sim.** The simulation must run without rendering: pure data, one `tick(dt)`, seeded random numbers per run, so any run can be replayed exactly. The existing JS `core/sim.js` may already be close; in Godot, use headless mode. Rule for all threads: **sim code must never depend on drawing.**
+- **Fast-forward.** Use the Math tier (above) and large timesteps so a game-week runs in seconds. Thousands of *runs* is realistic (parallel across cores, overnight, in the cloud). Thousands of *full-detail* games per second is not; low-detail maths-only runs can be very fast.
+- **Metrics log.** Each run records: faction count and timing, deaths and causes, trades, thefts, raids, hunger collapses, average trust, zombie gene averages, time to first faction, survivors at day N.
+- **Analysis loop.** Run N seeds, aggregate (consensus and outliers), then an AI (Claude) reads the report, spots problems ("everyone starves by day 3", "no faction ever forms", "zombies hit max speed by day 10"), proposes parameter or rule changes, and re-runs to check. Balancing is data-table tuning: need decay rates, trait mixes, scarcity, zombie gene caps.
+- **Automatic tuning:** sweeps and evolutionary search over parameters toward targets (e.g. "first faction by day 2-4, 30-60% survive week one").
+- **Replays:** save seed plus log so interesting or buggy runs can be watched later, optionally in a tiny low-graphics view.
+- **Neural networks, honestly:** we don't need them to get the behaviour. Utility AI plus tuned parameters gives readable, debuggable minds. Small neural nets or evolved parameter sets are a good fit for **zombie genes** and could later learn tactics (e.g. night attacks) via the lab. Start simple; add learning where the lab shows we need it.
+
+**Rough effort (guess, not a quote):** a minimal headless harness with a metrics log and a seed runner is about one to two focused sessions once the sim is separable from rendering. A first complete mind (C0-C2) that surprises us is several sessions. Budget stays tight, so one task per session as per CLAUDE.md.
+
 ## Resolved and still open
 
 Resolved: all four earlier questions (see Decisions).
