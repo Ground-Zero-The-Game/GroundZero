@@ -2,11 +2,15 @@ extends "res://core/actor.gd"
 # Zombie: shambles toward the nearest living person, bites in reach, staggers when shot, dies.
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const Zone := preload("res://enemies/zombie_zone.gd")
+const LimbCut := preload("res://enemies/limb_cut.gd")
+const Gore := preload("res://enemies/gore.gd")
 const BODY_LAYER := 32      # the walking capsule: not hit by shots (they hit the zones, layer 2)
 var stats: ZombieStats
 var zones: Array[StaticBody3D] = []
 var zone_dmg: Dictionary = {}          # zone -> damage taken there so far (limb reactions build on this)
 var last_zone: StringName = &""
+var severed: Array[StringName] = []     # zones that have been shot off
+var cutter: LimbCut
 var crawling: bool = false             # a leg is gone: lies down and drags itself along
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
 var _neck: int = -1
@@ -23,6 +27,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	_think = randf() * 0.3; _sway = randf() * 10.0
 	make_body(art_key, BODY_LAYER, 1)
 	_make_zones(); _neck = skeleton.find_bone("Neck")
+	cutter = LimbCut.new(); skeleton.add_child(cutter)                    # after the arm IK, so a cut arm stays cut
 	arms.right_target = _reach(0.2); arms.left_target = _reach(-0.2)
 	arms.finger_curl = 0.35; arms.support_curl = 0.35
 	model.rotation.x = -0.14          # hunched forward
@@ -44,7 +49,7 @@ func _make_zones() -> void:
 		var b: Vector3 = skeleton.get_bone_global_rest(tip).origin if tip >= 0 else a + (row[4] as Vector3)
 		var r := row[3] as float
 		var at := BoneAttachment3D.new(); skeleton.add_child(at); at.bone_idx = bone
-		var body := Zone.new(); body.zombie = self; body.zone = StringName(row[0] as String)
+		var body := Zone.new(); body.zombie = self; body.zone = StringName(row[0] as String); body.bone = bone
 		body.collision_layer = 2; body.collision_mask = 0
 		var cap := CapsuleShape3D.new(); cap.radius = r; cap.height = a.distance_to(b) + r * 2.0
 		var cs := CollisionShape3D.new(); cs.shape = cap
@@ -64,8 +69,36 @@ func hit_zone(zone: StringName, dmg: float, _pos: Vector3 = Vector3.INF, dir: Ve
 	var d := dmg * (stats.zone_mult.get(kind, 1.0) as float)
 	last_zone = zone; zone_dmg[zone] = (zone_dmg.get(zone, 0.0) as float) + d
 	hp -= d
-	if hp <= 0.0: die(); return
+	if hp <= 0.0:
+		if kind == "head" and randf() < stats.head_pop: _sever(zone, kind, dir)
+		die(); return
+	if stats.sever.has(kind) and (zone_dmg[zone] as float) >= (stats.sever[kind] as float): _sever(zone, kind, dir)
 	_react(zone, kind, d, dir)
+
+# Takes a limb off: hides it from its cut bone down, switches off its hit areas, throws a piece and gore.
+func _sever(zone: StringName, kind: String, dir: Vector3) -> void:
+	if severed.has(zone): return
+	var suffix := "_" + String(zone).get_slice("_", 1).to_upper() if String(zone).contains("_") else ""
+	var bone := skeleton.find_bone((stats.sever_bone[kind] as String) + suffix)
+	if bone < 0: return
+	severed.append(zone); cutter.cut.append(bone)
+	var length := 0.0; var radius := 0.06
+	for zb in zones:
+		var b := (zb as Zone).bone
+		while b >= 0 and b != bone: b = skeleton.get_bone_parent(b)
+		if b == bone:                                                     # this hit area is on the lost part
+			zb.collision_layer = 0
+			var cap := (zb.get_child(0) as CollisionShape3D).shape as CapsuleShape3D
+			length += cap.height - cap.radius; radius = maxf(radius, cap.radius)
+	var at := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+	dir.y = 0.0; dir = dir.normalized()
+	var gore := Gore.of(main)
+	gore.call("chunks", at, dir, 6, 3.0, 0.5, global_position.y)
+	if kind == "head": gore.call("chunks", at + Vector3(0, 0.1, 0), Vector3.UP, 8, 3.5, 0.6, global_position.y)
+	else: gore.call("limb", at, dir * 2.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)), length, radius, global_position.y)
+	if kind == "arm":
+		if zone == &"arm_r": arms.right_target = null
+		else: arms.left_target = null
 
 # What a hit does besides damage: shove and turn away from the shot, lose an arm's reach, limp, drop to a crawl.
 func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:

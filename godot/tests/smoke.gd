@@ -48,9 +48,9 @@ func _flat(a: Vector3, b: Vector3) -> float:
 func _zones(a: Node3D, b: Node3D) -> void:
 	var sk := a.get("skeleton") as Skeleton3D
 	var head := sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Head")).origin + Vector3(0, 0.08, 0)
-	var q := PhysicsRayQueryParameters3D.create(head + a.global_basis.z * 3.0, head, 2)
+	var q := PhysicsRayQueryParameters3D.create(head + a.global_basis.z * 0.4, head, 2)   # from just behind it: zombies bunch up
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
-	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head":
+	if hit.is_empty() or String((hit.collider as Object).get("zone")) != "head" or (hit.collider as Object).get("zombie") != a:
 		fails.append("a shot at a zombie's head did not find the head zone"); return
 	var dmg := (a.get("hp") as float) * 0.9
 	(hit.collider as Object).call("hit", dmg, false)
@@ -65,6 +65,11 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if arms_b.get("left_target") == null: fails.append("the unhurt arm stopped reaching")
 	for i in 6: b.call("hit_zone", &"leg_l", 1.0)
 	if not (b.get("crawling") as bool) or (b.get("dead") as bool): fails.append("a shot-up leg did not drop the zombie to a crawl")
+	# Dismemberment: enough damage takes the limb off and throws a piece.
+	var cut := b.get("severed") as Array
+	if not cut.has(&"arm_r") or not cut.has(&"leg_l"): fails.append("limbs were not shot off: %s" % [cut])
+	var gore := b.get_tree().get_first_node_in_group("gore")
+	if gore == null or (gore.get("bits") as Array).is_empty(): fails.append("no gore from a severed limb")
 
 func _init() -> void:
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
