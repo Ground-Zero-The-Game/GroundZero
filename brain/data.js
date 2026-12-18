@@ -1,0 +1,27 @@
+'use strict';
+// All tunable numbers live here (data, not code), so the lab can sweep them.
+globalThis.BRAIN=globalThis.BRAIN||{};
+BRAIN.DATA={
+ // needs rise 0..1 per game second; tier = Maslow level (lower tiers override higher when urgent)
+ needs:{
+  hunger:{rate:1/43200,tier:0},   // ~12h game time from fed to starving
+  thirst:{rate:1/21600,tier:0},
+  sleep:{rate:1/57600,tier:0},
+  safety:{rate:0,tier:1},          // set by perception of threats, not time
+  belonging:{rate:1/28800,tier:2},
+  purpose:{rate:1/43200,tier:3}
+ },
+ starveDmg:0.002,                   // hp/sec when hunger or thirst >= 1
+ regen:0.0005,
+ speed:1.4, runSpeed:3.6, reach:1.6, talkR:6, sightR:28, hearScale:1,
+ items:{
+  apple:{food:.25,w:.2}, ration:{food:.6,w:.5}, bottle:{drink:.5,w:.5}, bandage:{heal:.3,w:.1},
+  knife:{weapon:12,w:.5}, pistol:{weapon:25,w:1}, scrap:{w:.5}
+ },
+ placeKinds:{ well:{offers:['drink']}, bed:{offers:['sleep']}, fire:{offers:['rest','social']}, house:{offers:['shelter']} },
+ durations:{eat:3,drink:2,pick_up:1,drop:1,loot:4,rest:8,sleep:30,talk:5,trade:6,treat:6,attack:1},
+ noise:{shot:60,door:12,fight:25,voice:8,footstep:3},
+ thinkEvery:3, commit:12, memCap:40, thinksPerTick:8,
+ // starting mix from disaster research: mostly helpers, a few opportunists, very few predators
+ mix:{helper:.8,opportunist:.17,predator:.03}
+};

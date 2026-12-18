@@ -1,0 +1,72 @@
+'use strict';
+// The shared action API. Player and NPC call the same ACT.do(w, actor, name, args).
+// Returns {ok, reason, ongoing?}. No tool makes resources or teleports. Long actions finish in ACT.step.
+globalThis.BRAIN=globalThis.BRAIN||{};
+BRAIN.ACT=(()=>{
+ const D=()=>BRAIN.DATA,W=()=>BRAIN.WORLD,P=()=>BRAIN.PERC;
+ const no=r=>({ok:false,reason:r}),yes=(o)=>Object.assign({ok:true},o);
+ const has=(e,k)=>(e.inv[k]||0)>0;
+ const give=(e,k,n=1)=>{e.inv[k]=(e.inv[k]||0)+n};
+ const take=(e,k,n=1)=>{e.inv[k]-=n;if(e.inv[k]<=0)delete e.inv[k]};
+ const reach=(a,o)=>W().dist(a,o)<=D().reach;
+ const clamp=(v)=>Math.max(0,Math.min(1,v));
+ const find=(list,id)=>list.find(x=>x.id===id);
+ const bestWeapon=e=>{let b=null,d=0;for(const k in e.inv){const w=D().items[k]&&D().items[k].weapon;if(w>d){d=w;b=k}}return{kind:b,dmg:d}};
+ // tool table: pre(w,a,args)->null|reason ; done(w,a,args)->effects applied when the action finishes
+ const T={
+  go_to:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:!!g.run}},dur:0},
+  pick_up:{pre:(w,a,g)=>{const it=find(w.items,g.item);if(!it)return'no_item';if(!reach(a,it))return'too_far';return null},
+   done:(w,a,g)=>{const it=find(w.items,g.item);if(!it)return'gone';if(it.owner&&it.owner!==a.id){W().metric(w,'theft',a.id);P().remember(a,w,'crime',{who:a.id,t:w.t})}
+    give(a,it.kind,it.n);w.items.splice(w.items.indexOf(it),1)}},
+  drop:{pre:(w,a,g)=>has(a,g.kind)?null:'no_item',done:(w,a,g)=>{take(a,g.kind);W().item(w,g.kind,a.x,a.z,1,null)}},
+  eat:{pre:(w,a,g)=>{const d=D().items[g.kind];return d&&d.food&&has(a,g.kind)?null:'no_food'},done:(w,a,g)=>{take(a,g.kind);a.needs.hunger=clamp(a.needs.hunger-D().items[g.kind].food)}},
+  drink:{pre:(w,a,g)=>{if(g.place){const p=find(w.places,g.place);if(!p||!p.offers.includes('drink'))return'no_water';return reach(a,p)?null:'too_far'}
+    const d=D().items[g.kind];return d&&d.drink&&has(a,g.kind)?null:'no_water'},
+   done:(w,a,g)=>{if(g.place)a.needs.thirst=clamp(a.needs.thirst-.6);else{take(a,g.kind);a.needs.thirst=clamp(a.needs.thirst-D().items[g.kind].drink)}}},
+  rest:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p)return'no_place';if(!reach(a,p))return'too_far';if(a.needs.safety>.6)return'unsafe';return p.offers.includes(g.sleep?'sleep':'rest')||p.offers.includes('sleep')?null:'not_offered'},
+   done:(w,a,g)=>{a.needs.sleep=clamp(a.needs.sleep-(g.sleep?.5:.1));a.hp=Math.min(1,a.hp+.05)}},
+  loot:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o)return'no_target';if(o.alive)return'not_dead';return reach(a,o)?null:'too_far'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);for(const k in o.inv){give(a,k,o.inv[k])}o.inv={}}},
+  talk:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';return W().dist(a,o)<=D().talkR?null:'too_far'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);W().noise(w,a.x,a.z,'voice',a);W().metric(w,'talk',a.id);
+    // share what I know (hearsay, tagged with source); both feel less alone; trust moves by first impression + reciprocity
+    for(const m of a.mem.slice(-6))if(m.type==='item'||m.type==='place')P().remember(o,w,m.type,Object.assign({},m,{src:a.id,id:m.id}));
+    for(const m of o.mem.slice(-6))if(m.type==='item'||m.type==='place')P().remember(a,w,m.type,Object.assign({},m,{src:o.id,id:m.id}));
+    const rel=(x,y)=>x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});
+    const A=a.traits.A,s=1+(A-.5);rel(a,o).trust=clamp(rel(a,o).trust+.05*s);rel(o,a).trust=clamp(rel(o,a).trust+.05*(1+(o.traits.A-.5)));
+    for(const x of[a,o])x.needs.belonging=clamp(x.needs.belonging-.25)}},
+  trade:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';if(!has(a,g.give)||!has(o,g.want))return'no_item';
+    const r=a.rel[o.id]||{trust:.3};const orel=o.rel[a.id]||{trust:.3};const need=o.needs.hunger>.7&&D().items[g.want].food?.9:.35;return orel.trust>=need?null:'refused'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.give)||!has(o,g.want))return'gone';take(a,g.give);give(o,g.give);take(o,g.want);give(a,g.want);
+    for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id)}},
+  team_up:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';const r=o.rel[a.id];return r&&r.trust>=.6?null:'refused'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id)}},
+  attack:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';const wp=bestWeapon(a);const rng=wp.kind==='pistol'?20:1.8;return W().dist(a,o)<=rng?null:'too_far'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);const wp=bestWeapon(a);const dmg=(wp.dmg||4)/100*(.6+.8*w.rng());o.hp-=dmg;W().noise(w,a.x,a.z,wp.kind==='pistol'?'shot':'fight',a);
+    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;W().metric(w,'fight',a.id)}},
+  flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true}},dur:0},
+  treat:{pre:(w,a,g)=>{const o=find(w.ents,g.target||a.id);if(!o||!o.alive)return'no_target';if(!has(a,'bandage'))return'no_item';return W().dist(a,o)<=D().reach?null:'too_far'},
+   done:(w,a,g)=>{const o=find(w.ents,g.target||a.id);take(a,'bandage');o.hp=Math.min(1,o.hp+D().items.bandage.heal)}},
+  // registered but not built yet (honest failures show in metrics)
+  open_door:{pre:()=>'not_built'},build:{pre:()=>'not_built'},repair:{pre:()=>'not_built'},claim_base:{pre:()=>'not_built'},join_group:{pre:()=>'not_built'}
+ };
+ const api={
+  tools:Object.keys(T),
+  can(w,a,name,g={}){const t=T[name];if(!t)return no('unknown_tool');if(!a.alive)return no('dead');const r=t.pre(w,a,g);return r?no(r):yes()},
+  do(w,a,name,g={}){
+   const m=w.metrics,c=api.can(w,a,name,g);
+   if(!c.ok){m.fails[name+':'+c.reason]=(m.fails[name+':'+c.reason]||0)+1;return c}
+   const t=T[name];m.acts[name]=(m.acts[name]||0)+1;
+   if(t.start){t.start(w,a,g);a.act={name,g,left:0,moving:true};return yes({ongoing:true})}
+   a.act={name,g,left:D().durations[name]||2};return yes({ongoing:true})},
+  // advance the current action; call every tick
+  step(w,a,dt){
+   const x=a.act;if(!x)return;
+   if(x.moving){ if(!a.move)a.act=null; return }
+   x.left-=dt;if(x.left>0)return;
+   a.act=null;const t=T[x.name];const r=t.pre(w,a,x.g);   // re-check: the world may have changed
+   if(r){const k=x.name+':'+r;w.metrics.fails[k]=(w.metrics.fails[k]||0)+1;return}
+   t.done(w,a,x.g)},
+  weapon:bestWeapon
+ };
+ return api})();
