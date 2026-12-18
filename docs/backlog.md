@@ -246,3 +246,11 @@ User reference: **Men of War: Assault Squad 2**. When you give a move order, the
 - **Behaviour:** units in cover crouch/lean, take less hit chance, peek to shoot; they leave cover when the player gives a new move; auto-pick another spot when the cover is destroyed or flanked.
 - Data-driven: cover nodes baked from level props (cars, jersey barriers, low walls) into a cover table; tune accuracy/defence bonuses in .tres.
 - After RTS attack/hold/attack-move. Also fits the simulator S1 later.
+
+## R3 RTS fundamentals: commands, stances, formations, squad bar (user, Dec 18)
+Owner: RTS thread (godot/rts/). Priority: right after "player selectable" and attack/hold/attack-move; before cover (R2) and fog (R1).
+- **Commands (hotkeys + buttons):** move, attack, attack-move, hold, stop, **patrol** (set 2+ waypoints, shift-click to add, loops, engages on contact then resumes), **ambush** (squad holds fire and stays hidden in a spot, opens fire together when an enemy enters a chosen kill zone/range; or when the first unit fires), guard/follow a unit later. Orders are data (Command resources), queueable with Shift.
+- **Stances (per unit/squad, shown on the bar):** aggressive (chases, fires at will), defensive (fires at will, returns to post), hold fire (never fires unless ordered; also the ambush pre-state), plus movement stance stand/crouch (prone later).
+- **Formations:** line, column, wedge, circle/box (F cycles or buttons); spacing data in .tres.
+- **Bottom UI bar** (appears when units are selected, art direction: moody/rough polyart style): left = **squad profile cards**, one per member: face portrait (render of the character's head via SubViewport, placeholder icon if not ready), name, **weapon-type icon** (melee, pistol, rifle, shotgun, sniper, later SMG/LMG/launcher; stable icon keys by weapon class from weapon stats data), **health bar**, ammo count, stance dot; click a card = select only that unit, shift-click = add/remove, double-click = centre camera on them, dead/downed cards grey out. Centre = command buttons (the commands above with hotkeys). Right = formation and stance toggles.
+- Weapon class must come from weapon data (add a `class` field to weapon stats if missing): melee, pistol, rifle, shotgun, sniper.
