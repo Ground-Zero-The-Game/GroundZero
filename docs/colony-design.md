@@ -140,6 +140,7 @@ Systems are objects, one per concern (`MIND`, `NEEDS`, `ACTIONS`, `SOCIAL`, `GRO
 
 Each phase is small, testable, and ships on its own.
 
+0. **C0 Shared action API.** Define the tool functions (pick up, eat, go to, trade, talk, team up, attack...) once, for player and NPC alike; move existing player actions onto them.
 1. **C1 Needs and idle life.** Needs tick; colonists pick from a small action list (eat, drink, sleep, haul, idle-with-life). Nobody stands still. Replaces today's fixed jobs in `economy/colony.js`.
 2. **C2 Traits and utility AI.** Big Five at spawn; scoring with personality; commit times; staggered thinking.
 3. **C3 Memory and relationships.** Trust/fear/affection, gossip, reputation toward the player.
