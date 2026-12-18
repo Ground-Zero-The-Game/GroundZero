@@ -128,6 +128,9 @@ func _init() -> void:
 	await _wait(1.5)
 	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
 	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
+	var before := (m.get("zombies") as Array).size()
+	var made := m.call("spawn_zombies", 10, p.global_position, 8.0, 18.0) as int
+	if made != 10 or (m.get("zombies") as Array).size() != before + 10: fails.append("spawn button made %d of 10 zombies" % made)
 	# effects: surfaces are told apart by name, a casing lands and comes to rest, smoke and marks appear
 	var surf: GDScript = load("res://weapons/surfaces.gd")
 	for pair: Array in [["meshcollider sm_veh_car_01 ", "metal"], ["capsulecollider sm_env_tree_02 ", "wood"], ["boxcollider sm_env_sidewalk_straight ", "concrete"], ["meshcollider sm_env_dirt_flat ", "dirt"]]:

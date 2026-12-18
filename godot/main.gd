@@ -100,18 +100,24 @@ func _spawn_all() -> void:
 		var m := Squad.new(); add_child(m); m.global_position = START + Vector3(2.0 + i * 1.5, 0, 2.0)
 		m.setup(self, "chr.squad.%d" % (i % 4), load("res://weapons/rifle.tres"), 80.0)
 		squad.append(m)
+	spawn_zombies(ZOMBIES, START, 12.0, 35.0)
+	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
+	print("GZ spawn ok: zombies=", zombies.size())
+
+# Spawns up to `count` zombies on open ground in a ring around `around`. Returns how many appeared.
+# Also used by the pause menu's test button.
+func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int:
 	var zs: Resource = load("res://enemies/zombie.tres")
-	var tries := 0
-	while zombies.size() < ZOMBIES and tries < 800:
+	var made := 0; var tries := 0
+	while made < count and tries < 800:
 		tries += 1
-		var a := randf() * TAU; var r := randf_range(12.0, 35.0)
-		var s: Variant = open_spot(START.x + cos(a) * r, START.z + sin(a) * r, 1.0)
+		var a := randf() * TAU; var r := randf_range(rmin, rmax)
+		var s: Variant = open_spot(around.x + cos(a) * r, around.z + sin(a) * r, 1.0)
 		if s == null: continue
 		var z := Zombie.new(); add_child(z); z.global_position = (s as Vector3) + Vector3(0, 0.2, 0)
 		z.setup(self, zs, "chr.zombie.%d" % (randi() % 4))
-		zombies.append(z)
-	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
-	print("GZ spawn ok: zombies=", zombies.size())
+		zombies.append(z); made += 1
+	return made
 
 # --- who is near whom ---------------------------------------------------------
 func nearest_target(from: Vector3) -> Node3D:
