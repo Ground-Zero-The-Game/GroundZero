@@ -1,12 +1,12 @@
 extends Node3D
 # Ground Zero (Godot): builds the level, spawns the player and zombies, HUD, and the Tab RTS view.
-const Art := preload("res://scripts/art.gd")
-const Player := preload("res://scripts/player.gd")
-const Zombie := preload("res://scripts/zombie.gd")
-const Squad := preload("res://scripts/squad.gd")
-const Pause := preload("res://scripts/pause.gd")
-const BugReport := preload("res://scripts/bug_report.gd")
-const Fx := preload("res://scripts/fx.gd")
+const Art := preload("res://core/art.gd")
+const Player := preload("res://player/player.gd")
+const Zombie := preload("res://enemies/zombie.gd")
+const Squad := preload("res://squad/squad.gd")
+const Pause := preload("res://ui/pause.gd")
+const BugReport := preload("res://ui/bug_report.gd")
+const Fx := preload("res://weapons/fx.gd")
 const START := Vector3(0.0, 0.2, 0.0)
 const ZOMBIES := 6
 const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
@@ -92,12 +92,12 @@ func open_spot(x: float, z: float, clear: float) -> Variant:
 
 func _spawn_all() -> void:
 	player = Player.new(); add_child(player); player.global_position = START
-	player.setup(self, load("res://data/player.tres"), load("res://data/rifle.tres"))
+	player.setup(self, load("res://player/player.tres"), load("res://weapons/rifle.tres"))
 	for i in SQUAD:
 		var m := Squad.new(); add_child(m); m.global_position = START + Vector3(2.0 + i * 1.5, 0, 2.0)
-		m.setup(self, "chr.squad.%d" % (i % 4), load("res://data/rifle.tres"), 80.0)
+		m.setup(self, "chr.squad.%d" % (i % 4), load("res://weapons/rifle.tres"), 80.0)
 		squad.append(m)
-	var zs: Resource = load("res://data/zombie.tres")
+	var zs: Resource = load("res://enemies/zombie.tres")
 	var tries := 0
 	while zombies.size() < ZOMBIES and tries < 800:
 		tries += 1
