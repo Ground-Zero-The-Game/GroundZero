@@ -68,6 +68,14 @@ func _posture(z: Node3D) -> void:
 	_zsk.skeleton_updated.disconnect(_measure_hunch)
 	if _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
 
+# Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
+func _nav(z: Node3D, p: Node3D, m: Node) -> void:
+	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
+	z.set("state", &"chase"); z.set("tgt", p)
+	await _wait(1.0)
+	if z.get("dead") as bool: return
+	if (z.get("_way") as Vector3) == Vector3.ZERO: fails.append("a chasing zombie never asked the level for a path")
+
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
 func _zones(a: Node3D, b: Node3D) -> void:
@@ -266,6 +274,7 @@ func _init() -> void:
 		if not (z.get("dead") as bool): fails.append("zombie did not die")
 	var live: Array = zs.filter(func(n: Node) -> bool: return not (n.get("dead") as bool))   # the test shot may have killed one
 	if live.size() >= 3: await _senses(live[2] as Node3D, p, w)
+	if live.size() >= 4: await _nav(live[3] as Node3D, p, m)
 	if live.size() >= 1: await _posture(live[0] as Node3D)
 	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")

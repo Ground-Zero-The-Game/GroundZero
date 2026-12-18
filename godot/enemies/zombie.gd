@@ -22,6 +22,8 @@ var _shot_dir: Vector3 = Vector3.ZERO   # way the last shot was travelling (pick
 var _burst: float = 0.0                # damage taken in the last moment (several pellets add up)
 var _kd: int = 0                       # knockdown: 0 up, 1 falling, 2 lying, 3 getting up
 var _kd_t: float = 0.0
+var _way: Vector3 = Vector3.ZERO       # next spot on the navmesh path to the goal
+var _way_t: float = 0.0                # re-path timer (staggered per zombie, a path costs ~2 ms)
 var _gait: float = 0.0                 # per zombie: how uneven its steps are
 var crawling: bool = false             # a leg is gone: lies down and drags itself along
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
@@ -43,7 +45,7 @@ var _sway: float = 0.0
 func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
 	speed = randf_range(s.walk_speed, s.run_speed); runner = randf() < s.runner_chance
-	_think = randf() * 0.3; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
+	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck")
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
@@ -334,7 +336,16 @@ func _physics_process(dt: float) -> void:
 			step = 1.0 + _gait * sin(ph); pose.lurch = sin(ph) * stats.lurch
 		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 		if pace > 0.0 and dist > 0.05:
-			v = d / dist * pace * step; face(d, dt, 2.0 if crawling else 4.0)
+			var heading := d                                                # walk the navmesh path round walls; straight in when close
+			_way_t -= dt
+			if dist > reach * 2.0:
+				if _way_t <= 0.0:
+					_way_t = 0.35 + randf() * 0.15
+					_way = main.level.next_point(global_position, goal)
+				var w := _way - global_position; w.y = 0.0
+				if w.length() > 0.2 and _way != Vector3.ZERO: heading = w
+			else: _way = Vector3.ZERO
+			v = heading.normalized() * pace * step; face(heading, dt, 2.0 if crawling else 4.0)
 		elif state == &"attack": face(d, dt, 8.0)
 		if not crawling:
 			if v.length() > 0.1:
