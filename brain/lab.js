@@ -22,11 +22,12 @@ BRAIN.LAB={
     let eq=T.comfy+(amb-T.comfy)*(1-ins)-e.wet*T.wetChill+(fire?T.fireWarm:0);
     e.temp+=(eq-e.temp)*T.lag*dt*4;e.needs.temp=Math.min(1,Math.abs(e.temp-T.comfy)*2);
     if(e.temp<.1||e.temp>.9){e.hp-=T.dmg*dt;e.cause=e.temp<.5?'cold':'heat'}}
-   if(e.hp<=0){e.alive=false;e.act=null;e.move=null;m.deaths.push({id:e.id,t:Math.round(w.t),cause:e.cause||'violence',arch:e.arch});if(!e.cause)m.kills++;W.ev(w,'death',e,null,{cause:e.cause||'violence'});continue}
+   if(e.hp<=0){e.alive=false;e.act=null;e.move=null;m.deaths.push({id:e.id,t:Math.round(w.t),cause:e.cause||'violence',arch:e.arch});if(!e.cause)m.kills++;W.ev(w,'death',e,null,{cause:e.cause||'violence'});for(const x of W.near(w,e.x,e.z,20,w.ents)){x.emo.fear=Math.min(1,x.emo.fear+.25*(.5+x.traits.N));const t=(x.rel[e.id]||{trust:0}).trust;if(t>.5||x.grp&&x.grp===e.grp){x.emo.anger=Math.min(1,x.emo.anger+.3);BRAIN.TALK&&BRAIN.TALK.say(w,x,'grief_death',e)}}continue}
+   {const em=e.emo,k=1-dt/900;em.fear*=k;em.anger*=k;em.joy*=k;let top=0;for(const n of['hunger','thirst','sleep','temp'])top=Math.max(top,e.needs[n]||0);e.stress=Math.min(1,top*.7+em.fear*.5+(e.hp<.5?.2:0)-em.joy*.3)}
    // move
    if(e.move){const dx=e.move.x-e.x,dz=e.move.z-e.z,d=Math.hypot(dx,dz),sp=(e.move.run?D.runSpeed:D.speed)*dt;if(d<=sp){e.x=e.move.x;e.z=e.move.z;e.move=null}else{e.x+=dx/d*sp;e.z+=dz/d*sp}}
    BRAIN.ACT.step(w,e,dt);
-   if(!e.act&&!e.move)m.idle+=dt;
+   if(!e.act&&!e.move){if(e.busy)e.thinkAt=w.t;e.busy=false;m.idle+=dt}else e.busy=true;
    if(w.t>=e.thinkAt&&thinks<cap&&(!e.act||w.t>=(e.goal?e.goal.until:0))){e.thinkAt=w.t+D.thinkEvery*(.8+.4*e.rng());thinks++;BRAIN.MIND.think(w,e)}
   }
  },
@@ -41,11 +42,11 @@ BRAIN.LAB={
   return{seed:w.seed,days:+(w.t/86400).toFixed(2),people:n,alive:alive.length,deaths:m.deaths.length,
    causes:m.deaths.reduce((o,d)=>(o[d.cause]=(o[d.cause]||0)+1,o),{}),acts:m.acts,fails:m.fails,first:m.first,
    groups:Object.keys(w.groups).length,avgTrust:+(c?trust/c:0).toFixed(3),idlePct:+(100*m.idle/Math.max(1,m.ticks*n)).toFixed(2),
-   temp:+(alive.reduce((s,e)=>s+e.temp,0)/Math.max(1,alive.length)).toFixed(2),kills:m.kills,searches:m.searches,shares:m.shares,trades:m.trades,hunger:+avg('hunger').toFixed(2),thirst:+avg('thirst').toFixed(2),sleep:+avg('sleep').toFixed(2),thinks:m.thinks}}
+   temp:+(alive.reduce((s,e)=>s+e.temp,0)/Math.max(1,alive.length)).toFixed(2),kills:m.kills,searches:m.searches,shares:m.shares,trades:m.trades,lines:Object.keys(m.lines||{}).length,said:m.said||{},moods:m.moods||{},hunger:+avg('hunger').toFixed(2),thirst:+avg('thirst').toFixed(2),sleep:+avg('sleep').toFixed(2),thinks:m.thinks}}
 };
 if(typeof require!=='undefined'&&require.main===module){
  const fs=require('fs'),path=require('path');
- for(const f of['rng','data','world','perc','act','mind'])require('./'+f);
+ for(const f of['rng','data','world','talk','perc','act','mind'])require('./'+f);
  const a=process.argv.slice(2),g=k=>{const i=a.indexOf(k);return i<0?null:a[i+1]};
  const[s0,s1]=(g('--seeds')||'1..3').split('..').map(Number),days=+(g('--days')||1),people=+(g('--people')||40),replay=g('--replay');
  const reps=[];for(let s=s0;s<=(s1||s0);s++){const r=BRAIN.LAB.run(s,{days,people,record:replay?120:0,keep:!!replay});if(replay){const w=r.world;delete r.world;fs.mkdirSync(path.dirname(replay),{recursive:true});fs.writeFileSync(replay,JSON.stringify({seed:s,frames:w.frames,events:w.events}))}reps.push(r);console.log(JSON.stringify(r))}

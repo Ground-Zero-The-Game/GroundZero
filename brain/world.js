@@ -34,10 +34,14 @@ BRAIN.WORLD={
  item(w,kind,x,z,n=1,owner=null){const it={id:w.nextId++,kind,x,z,n,owner};w.items.push(it);return it},
  person(w,x,z){
   const r=w.rng.fork(w.nextId),D=BRAIN.DATA,u=r(),arch=u<D.mix.helper?'helper':u<D.mix.helper+D.mix.opportunist?'opportunist':'predator';
-  const tr=arch==='helper'?{O:r(),C:r.range(.4,1),E:r(),A:r.range(.5,1),N:r.range(0,.7)}:arch==='opportunist'?{O:r(),C:r.range(0,.6),E:r(),A:r.range(.2,.6),N:r()}:{O:r(),C:r(),E:r(),A:r.range(0,.25),N:r()};
+  // Big Five (O C E A N) plus nine more that make each person different: R risk, L loyalty, G grudge, Cu curiosity,
+  // Gr greed, H honesty, Pa patience, Ld leadership, J jealousy. The archetype only shifts the starting averages.
+  const tr=arch==='helper'?{O:r(),C:r.range(.4,1),E:r(),A:r.range(.5,1),N:r.range(0,.7),R:r.range(.1,.7),L:r.range(.5,1),G:r.range(0,.6),Cu:r(),Gr:r.range(0,.5),H:r.range(.5,1),Pa:r.range(.4,1),Ld:r(),J:r.range(0,.5)}
+   :arch==='opportunist'?{O:r(),C:r.range(0,.6),E:r(),A:r.range(.2,.6),N:r(),R:r.range(.2,.8),L:r.range(.2,.7),G:r.range(.2,.8),Cu:r(),Gr:r.range(.4,1),H:r.range(.1,.6),Pa:r.range(.1,.7),Ld:r(),J:r.range(.4,1)}
+   :{O:r(),C:r(),E:r(),A:r.range(0,.25),N:r(),R:r.range(.6,1),L:r.range(0,.4),G:r.range(.5,1),Cu:r(),Gr:r.range(.6,1),H:r.range(0,.3),Pa:r.range(0,.4),Ld:r.range(.3,1),J:r.range(.3,1)};
   const e={id:w.nextId++,x,z,hp:1,alive:true,arch,traits:tr,rng:r,
    needs:{hunger:r.range(0,.4),thirst:r.range(0,.4),sleep:r.range(0,.4),safety:0,belonging:r.range(0,.4),purpose:r.range(0,.3)},
-   inv:{},worn:[],temp:.5,wet:0,mem:[],rel:{},grp:null,goal:null,act:null,move:null,thinkAt:r.range(0,D.thinkEvery),mood:0,stress:0,speed:D.speed};
+   emo:{fear:0,anger:0,joy:0},voice:r.int(0,11),inv:{},worn:[],temp:.5,wet:0,mem:[],rel:{},grp:null,goal:null,act:null,move:null,thinkAt:r.range(0,D.thinkEvery),mood:0,stress:0,speed:D.speed};
   // each person starts with a little of their own
   const add=(k,n)=>{e.inv[k]=(e.inv[k]||0)+n};if(r()<.8)add(r.pick(['apple','ration']),r.int(1,3));if(r()<.6)add('bottle',1);if(r()<.4)add(r.pick(['jacket','shirt','coat']),1);
   w.ents.push(e);return e},

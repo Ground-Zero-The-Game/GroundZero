@@ -2,6 +2,7 @@
 // Placeholder utility mind (C0): scores a few options from needs, traits and memory, calls ACT tools.
 // Real scoring (C1/C2) replaces `options`; the contract (think -> ACT.do) stays.
 globalThis.BRAIN=globalThis.BRAIN||{};
+const SAY=(w,e,sit,t,h)=>BRAIN.TALK&&BRAIN.TALK.say(w,e,sit,t,h);
 BRAIN.MIND={
  urgency(e,k){const n=e.needs[k];return n*n}, // squared: ignorable when low, overriding when high
  options(w,e,pc){
@@ -39,42 +40,46 @@ BRAIN.MIND={
   else{const seen=P.recall(e,'person');}
   // share: a kind person with spare food or water gives it to someone who visibly needs it (not if they'd go short themselves)
   if(pp){const pcp=ppl.find(p=>p.ref===pp);for(const k in e.inv){const d=D.items[k],spare=e.inv[k]>1||(d.food?e.needs.hunger<.3:e.needs.thirst<.3);
-    if(spare&&pcp&&((d.food&&pcp.hungry)||(d.drink&&pcp.thirsty)))add((.2+.6*tr.A)*(.5+.5*tr.C)*(pcp.hp<.5?1.2:1),'give',{target:pp.id,kind:k},'share with the needy')}}
+    if(spare&&pcp&&((d.food&&pcp.hungry)||(d.drink&&pcp.thirsty)))add((.2+.6*tr.A)*(.5+.5*tr.C)*(pcp.hp<.5?1.2:1)*(1-.6*tr.Gr)*(e.grp&&pp.grp===e.grp?1+.5*tr.L:1),'give',{target:pp.id,kind:k},'share with the needy')}}
   // trade: hungry and know someone with food? ask (needs trust)
   if(pp&&uH>.25){for(const k in pp.inv)if(D.items[k].food){const give=Object.keys(e.inv).find(g=>!D.items[g].food&&!D.items[g].drink);if(give)add(uH*.9,'trade',{target:pp.id,give,want:k},'swap for food')}}
   // team up with trusted person
-  if(pp&&!e.grp&&(e.rel[pp.id]||{trust:0}).trust>=.6)add(.15*tr.A+.1*tr.E,'team_up',{target:pp.id},'band together');
+  if(pp&&!e.grp&&(e.rel[pp.id]||{trust:0}).trust>=.6)add(.1*tr.A+.1*tr.E+.12*tr.L+.05*tr.Ld,'team_up',{target:pp.id},'band together');
   // predators / low-A opportunists: steal or attack an armed-less neighbour when desperate
-  if(pp&&tr.A<.3&&(uH>.4||uT>.4)&&!P.armed(pp))if(e.arch==='predator'||uH>.7)add(uH*(1.3-tr.A)*(1-tr.C*.5),'attack',{target:pp.id},'desperate/predatory');
+  if(pp&&tr.A<.3&&(uH>.4||uT>.4)&&!P.armed(pp))if(e.arch==='predator'||uH>.7)add((uH*(1.3-tr.A)*(1-tr.C*.5)*(1.25-.6*tr.H)*(.6+.8*tr.R)*(1-.4*tr.Pa))+tr.J*.15*(Object.keys(pp.inv).some(k=>D.items[k].food)?1:0),'attack',{target:pp.id},'desperate/predatory');
   // threat response: safe up -> flee from the person who hurt me
-  const hurt=P.recall(e,'attacker',m=>w.t-m.t<120)[0];
-  if(hurt){const a=w.ents.find(x=>x.id===hurt.who);if(a&&a.alive&&W.dist(a,e)<30){const dx=e.x-a.x,dz=e.z-a.z,l=Math.hypot(dx,dz)||1;add(N.safety*(.5+tr.N),'flee',{x:e.x+dx/l*30,z:e.z+dz/l*30},'run')}}
+  const hurt=P.recall(e,'attacker',m=>w.t-m.t<120+3000*tr.G)[0];
+  if(hurt){const a=w.ents.find(x=>x.id===hurt.who);if(a&&a.alive&&W.dist(a,e)<30){const dx=e.x-a.x,dz=e.z-a.z,l=Math.hypot(dx,dz)||1;add((N.safety*(.5+tr.N)+e.emo.fear*.6)*(1.3-tr.R),'flee',{x:e.x+dx/l*30,z:e.z+dz/l*30},'run')}}
+  // revenge: someone who hurt me is near and I am angry (grudge decides how long it lasts)
+  if(pp){const g=P.recall(e,'attacker',m=>m.who===pp.id&&w.t-m.t<300+6000*tr.G)[0];if(g&&e.emo.anger>.15){add(e.emo.anger*(.4+tr.G)*(.5+tr.R),'attack',{target:pp.id},'revenge');SAY(w,e,'hold_grudge',pp)}}
   // loot the dead nearby
   for(const o of W.near(w,e.x,e.z,D.reach*2,w.ents))if(!o.alive&&Object.keys(o.inv).length)add(.2+uH*.5,'loot',{target:o.id},'loot body');
   // search buildings I have seen and not emptied. Kind hints what is inside (grocery: food, pharmacy: bandages...). Need makes it urgent; otherwise curiosity.
   {const hint={grocery:Math.max(uH,uT),pharmacy:e.hp<.7?1-e.hp:.1,hardware:Math.max(0,(.5-e.temp)*2),gunshop:tr.A<.4?.3:.1,house:.5*Math.max(uH,uT)+.1};
    for(const m of P.recall(e,'place',m=>m.bld&&!m.searched&&m.left!==0)){const p=w.places.find(q=>q.id===m.id);if(!p||!p.stock||!p.stock.length)continue;const d=W.dist(e,p.door),near=Math.hypot(e.x-p.door.x,e.z-p.door.z)<D.reach+.5;
-    const sc=((hint[p.kind]||.1)+.05+.1*tr.O)*(1-Math.min(.6,d/400));add(sc,near?'search':'go_to',near?{place:p.id}:{x:p.door.x,z:p.door.z},'search building')}}
+    const sc=((hint[p.kind]||.1)+.05+.1*tr.Cu)*(1-Math.min(.6,d/400))*(.7+.6*tr.R);add(sc,near?'search':'go_to',near?{place:p.id}:{x:p.door.x,z:p.door.z},'search building')}}
   // idle-with-life: never stand still. Explore (finds things) or sit by a fire.
   const fire=nearest(wellMem('place','fire').map(m=>w.places.find(p=>p.id===m.id)).filter(Boolean));
   if(fire&&W.dist(e,fire)<D.reach)add(.05+.05*(1-tr.O),'rest',{place:fire.id},'sit by fire');
   else if(fire)add(.04*(1-tr.O),'go_to',{x:fire.x,z:fire.z},'to fire');
-  add(.03+.06*tr.O,'go_to',{x:e.x+(w.rng()-.5)*60,z:e.z+(w.rng()-.5)*60},'explore');
+  add(.02+.09*tr.Cu*(1-e.emo.fear),'go_to',{x:e.x+(w.rng()-.5)*60,z:e.z+(w.rng()-.5)*60},'explore');
   return out},
  think(w,e){
   const D=BRAIN.DATA,pc=BRAIN.PERC.sense(w,e);w.metrics.thinks++;
   if(pc.heard.some(h=>h.kind==='shot'||h.kind==='fight'))e.needs.safety=Math.max(e.needs.safety,.5*(.5+e.traits.N));
   e.needs.safety=Math.max(0,e.needs.safety-.02);
+  if(e.rng()<.008){const N=e.needs,sit=N.hunger>.55?'hungry_mutter':N.thirst>.55?'thirsty_mutter':e.temp<.32?'cold_mutter':e.temp>.68?'hot_mutter':N.sleep>.6?'tired_mutter':w.rain&&!BRAIN.WORLD.sheltered(w,e)?'rain_complain':N.belonging>.7?'lonely':null;if(sit)SAY(w,e,sit,null)}
+  if(pc.heard.some(h=>h.kind==='shot')&&e.rng()<.3)SAY(w,e,'hear_gunshot',null);
   const opts=BRAIN.MIND.options(w,e,pc);
   // commit: keep current goal for a minimum time unless something is much more urgent
   const cur=e.goal;
-  for(const o of opts)o.score*=(.85+.3*e.rng())*(cur&&cur.name===o.name&&cur.why===o.why?1.15:1);
+  const tr=e.traits,imp=.15+.4*e.stress*(1-tr.Pa);for(const o of opts)o.score*=(1-imp/2+imp*e.rng())*(cur&&cur.name===o.name&&cur.why===o.why?1.15:1);
   opts.sort((a,b)=>b.score-a.score);
   const committed=cur&&w.t<cur.until&&(e.act||e.move);
   for(const o of opts){
    if(committed&&o.score<cur.score*2.5)return;   // keep doing the current thing unless something is much more urgent
    const r=BRAIN.ACT.can(w,e,o.name,o.args);if(!r.ok){BRAIN.MIND.fail(w,e,o,r.reason);continue}
-   BRAIN.ACT.do(w,e,o.name,o.args);e.goal={name:o.name,why:o.why,score:o.score,until:w.t+D.commit};return}
+   BRAIN.ACT.do(w,e,o.name,o.args);e.goal={name:o.name,why:o.why,score:o.score,until:w.t+D.commit*(.5+tr.Pa)};return}
  },
  fail(w,e,o,reason){ if(reason==='refused')BRAIN.PERC.remember(e,w,'refused',{who:o.args.target,t:w.t,id:'ref'+o.args.target}) }
 };

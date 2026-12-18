@@ -1,0 +1,252 @@
+# Dialogue bank. Format: "## situation" then one "mood: line | line | ..." row per mood (warm, wary, desperate, hostile), 5 lines each.
+# IDs are situation.mood.index (0-4), e.g. ask_food.desperate.2. Keep lines short: they become voice clips later.
+## greet
+warm: Hey there, friend. | Good to see a living face. | Morning. You doing alright? | Hello! Glad you're okay. | Hey, come over, it's safe here.
+wary: Hey. Keep your distance. | Who's there? | Stay where I can see you. | You alone? | Easy now. Hands where I can see them.
+desperate: Please, are you okay? Please. | Oh thank God, another person. | Hey! Hey, wait! | Is it safe here? Is it? | Don't leave me out here alone.
+hostile: What do you want. | Keep walking. | Wrong place to be. | I don't like your face. | You lost?
+## greet_stranger_armed
+warm: Whoa, easy, I'm friendly. | That's some gun. I mean no harm. | We're on the same side, right? | I'm not looking for trouble. | Put it down, friend, we're good.
+wary: Why are you carrying that? | Keep that pointed away from me. | Armed, huh. Who are you? | I see the weapon. Don't use it. | Nobody needs to get shot today.
+desperate: Please don't shoot me! | I've got nothing, I swear! | Don't, please, I'll do anything! | Oh God, please lower it. | I'm just trying to live!
+hostile: Point that at me and you're dead. | Big gun. Doesn't scare me. | You want to use it? Try. | I've got one too. | Drop it, or I drop you.
+## small_talk
+warm: Strange times, huh. | Never thought it'd come to this. | Nice to just talk to someone. | Weather's been awful, hasn't it. | You been out here long?
+wary: Heard anything useful lately? | Where did you come from? | Seen many of them around? | What's your story? | You look like you've been through it.
+desperate: I haven't slept in days. | I keep hearing things at night. | Do you think anyone's coming to help? | I can't stop shaking. | Tell me it gets better.
+hostile: Not in the mood to chat. | Say what you came to say. | Talk is cheap. | Make it quick. | You talk too much.
+## farewell
+warm: Take care out there. | Stay safe, friend. | Hope we meet again. | Watch your back. | Good luck to you.
+wary: Don't follow me. | We never met. | I'm going this way. You go that way. | Keep your distance. | See you around, maybe.
+desperate: Please be careful. | Don't go, it's dangerous! | Will I see you again? | Come back if you can. | Don't leave me.
+hostile: Get lost. | Good riddance. | Don't come back. | Walk away. Now. | We're done here.
+## ask_food
+warm: Could you spare something to eat? | I'd be grateful for a bite. | Got any food to share? | I'll owe you one for a meal. | Anything to eat? I'll help you later.
+wary: You have food? I can trade. | What would you take for a ration? | I need food. What do you want? | Let's make a deal. Food for something. | I'm not asking for free. Just food.
+desperate: Please, I haven't eaten in days. | Anything, a crumb, please! | I'm starving. Please help me. | Just one apple, I'm begging you. | I'll do anything for food.
+hostile: Give me your food. | Hand over the food. | You've got food. I want it. | Food. Now. | Don't make me ask twice.
+## ask_water
+warm: Any water you can spare? | Could I have a sip? | Got a bottle to share? | I'm parched, could you help? | Water would mean the world.
+wary: You got water? I'll trade. | Where's the nearest clean water? | Water for something useful? | Just a bottle, name your price. | I need a drink. What's it cost?
+desperate: Water, please, please! | My mouth is so dry. | I can't go on without water. | One sip, that's all I need. | I'm dying of thirst.
+hostile: Give me the water. | Hand over the bottle. | Water. Now. | I know you've got some. | Share it or I'll take it.
+## offer_food
+warm: Here, take this. You look hungry. | I've got extra. Please, eat. | Take it, no strings. | We all need to eat. Here. | Share with me, there's enough.
+wary: Take it. Don't make me regret it. | One time. Don't expect more. | Here. We're even after this. | Fine, eat. Then move on. | I'm trusting you with this.
+desperate: Take half, I can't watch you starve. | It's all I have, but take it. | Here, hurry before they smell it. | Eat quickly. We have to keep moving. | Please, just take it.
+hostile: Take it and shut up. | Don't say I never gave you anything. | Eat and get out of my sight. | Fine. Now we're square. | Here. Don't push your luck.
+## offer_water
+warm: Have some water, friend. | Drink up. I've got more. | Here, you need this more than I do. | Take a bottle. Go easy. | Sip slowly, there's plenty.
+wary: A bottle. That's all you get. | Water. Then we part ways. | Don't spill it. | Drink. Then explain yourself. | Fair is fair. Here.
+desperate: Drink, please, you'll collapse. | Take it, we'll find more. | Here. Don't waste a drop. | Half each. That's the best I can do. | Quick, take it.
+hostile: Drink and leave. | Water. Don't ask for more. | Here, now back off. | Take it. I owe you nothing else. | Have it. Choke on it for all I care.
+## thank
+warm: Thank you, truly. | You saved me. I won't forget. | Bless you. I owe you. | That means more than you know. | Thanks, friend. I mean it.
+wary: Thanks. I'll remember this. | Appreciate it. I'll pay it back. | Alright. That's fair of you. | I didn't expect that. Thanks. | Okay. We're even. For now.
+desperate: Thank you, thank you! | Oh God, thank you. | I can't believe it. Thank you. | You're a lifesaver. | I'll never forget this.
+hostile: Hm. Thanks, I guess. | Don't think I'm soft now. | Fine. Thanks. | You did what you had to. | Don't expect a hug.
+## refuse_request
+warm: I'm sorry, I can't spare any. | I wish I could, truly. | Not this time, friend. | I've barely got enough myself. | Ask me again tomorrow.
+wary: No. Find someone else. | I don't know you well enough. | Not a chance. | Why should I? | I'm keeping what's mine.
+desperate: I can't, I need it to live! | Please don't ask, I have nothing. | I'd die without it. | I'm sorry, I'm so sorry. | Don't make me choose.
+hostile: Get lost. | No. And don't ask again. | Over my dead body. | Dream on. | Find your own.
+## trade_offer
+warm: How about a swap? We'd both gain. | I've got this, you've got that. Fair? | Want to trade? I'll be fair. | Let's help each other out. | I think we can make a deal.
+wary: I'll trade. No tricks. | Show me yours first. | One for one. Take it or leave it. | Slow hands. Let's trade. | Deal, but I'm watching you.
+desperate: Please, trade with me, I need this. | I'll give you anything for it. | Take my things, just give me that. | A swap, please, I'm desperate. | Whatever you want for it.
+hostile: Trade. Or I take it. | Fair price, or no price. | Swap, now. | Make me an offer. A good one. | Don't waste my time. Deal or walk.
+## trade_accept
+warm: Deal. Pleasure doing business. | Done. That works for me. | Good trade, friend. | Glad we could help each other. | Agreed. Here you go.
+wary: Fine. Deal. | Alright, but this is it. | Hand it over slowly. | Agreed. Don't try anything. | Done. We're finished.
+desperate: Yes! Yes, deal! | Take it, take it. | Thank you, deal. | Quick, before someone sees. | Done, done, please hurry.
+hostile: Deal. Don't cheat me. | Fine. Move. | Take it and go. | We're done. Leave. | Done. Don't come back.
+## trade_decline
+warm: I'm sorry, that doesn't work for me. | Maybe later, friend. | Not today, but thanks. | I wish I could say yes. | Let me think on it.
+wary: No deal. | Not enough. | I don't trust that swap. | Try again with something better. | Nope.
+desperate: I can't, I can't give that up! | Please, I need that. | No, I'm sorry, no. | I can't afford to lose it. | Don't ask me, please.
+hostile: No deal. | Insulting. Walk away. | Forget it. | Not for that junk. | Try again and lose a tooth.
+## threaten
+warm: Please don't make me hurt you. | I really don't want to do this. | Step back, friend. Please. | Don't push me. | I'm warning you, kindly.
+wary: Back off. Last warning. | One more step and I swing. | I mean it. | Don't test me. | Walk away, now.
+desperate: Stay back, stay back! | I'll do it, I swear I will! | Don't make me, I'm terrified! | Leave me alone! | Get away from me!
+hostile: Move and you're dead. | Last chance. Walk. | I'll put you down. | You picked the wrong person. | Say goodbye.
+## demand_loot
+warm: I'm sorry. I need your things. | Hand them over, please. I'm sorry. | This isn't personal. | Just give it, nobody gets hurt. | I hate doing this. Please.
+wary: Drop your bag. Slowly. | Empty your pockets. | Give me what you've got. | Hand it over, no sudden moves. | Your supplies. Now.
+desperate: Give me everything, I need it to live! | Please, hand it over, I'm begging. | I have to take it, I'm sorry! | Don't make me hurt you! | I can't survive without it.
+hostile: Everything you have. Now. | Drop it all. | Empty your pockets or bleed. | Hand it over or die. | Give it, or I take it off your body.
+## surrender
+warm: Okay, okay, take it. | I give up. Please be kind. | Peace. I yield. | Alright, you win. | Don't hurt me, it's yours.
+wary: Fine. Hands up. | You win. Don't shoot. | Take it. Just walk away after. | I'm not fighting you. | Okay. Easy.
+desperate: Please don't kill me! | I surrender, I surrender! | Take everything, just let me live! | Please, no more! | I give up, please stop!
+hostile: Alright. You win this time. | Take it. I'll remember your face. | Enjoy it while it lasts. | Fine. This isn't over. | You got lucky.
+## attack_cry
+warm: Forgive me! | I'm sorry for this! | I didn't want it this way! | Stay down, please! | I have no choice!
+wary: Get back! | Here we go! | You asked for it! | Don't move! | Hold still!
+desperate: I'll kill you before you kill me! | Get away, get away! | I won't die here! | Leave me alone! | No, no, no!
+hostile: Die! | Come get it! | You're done! | Eat this! | Not so tough now!
+## hurt
+warm: Ow, that hurt! | Please, stop, that hurts! | Ah! Why? | I thought we were okay! | That was uncalled for.
+wary: Ugh! You'll regret that. | That's it, we're done. | Bad move. | I won't forget that. | Argh, watch it!
+desperate: Aaah! Help me! | I'm bleeding, oh God! | It hurts, it hurts! | Somebody help! | I'm hit, I'm hit!
+hostile: Is that all you've got? | You'll pay for that. | I'll finish you for that. | Big mistake. | Got me. Now it's my turn.
+## flee_scream
+warm: Run! Everybody run! | Oh no, get out of here! | We have to go, now! | Please, run! | Go, go, go!
+wary: Fall back! | Not worth it. Move! | Get out of here. | Bad idea, retreat. | We're leaving, now.
+desperate: No no no no no! | Run! Please run! | They're coming! | I can't, I can't! | Help me!
+hostile: This isn't over! | Coward's way out, fine. | I'll be back for you. | Watch your back. | Next time, you're dead.
+## warn_danger
+warm: Careful, something's out there. | Heads up, friend. Trouble ahead. | Stay close, it isn't safe. | I heard something. Be careful. | Stay low and quiet.
+wary: Be quiet. Something's wrong. | Hold on. Did you hear that? | Not safe. Don't move. | Trouble. Get down. | Keep your guard up.
+desperate: Did you hear that? Please say you heard that! | Something is coming! | We have to hide, now! | They're close, I know it! | Stay quiet, please stay quiet!
+hostile: Armed people near. Get ready. | Someone's looking for a fight. | Enemies close. Weapons up. | Don't get comfortable. | Trouble's here. Let it come.
+## hear_gunshot
+warm: Was that a gunshot? | Someone could be in trouble. | That didn't sound good. | Shots fired. Be careful. | We should check on them, carefully.
+wary: Gunfire. Stay away. | Someone's armed and nervous. | Not our problem. Let's go. | That was close. Move. | Don't go toward it.
+desperate: Gunshots! Oh no, oh no! | We have to hide! | They'll find us! | Make it stop! | I can't take this.
+hostile: Someone's picking a fight. | Let them. We watch. | Good. Fewer of them. | Gunfire means loot later. | Sounds like a party.
+## find_loot
+warm: Oh, look what I found! | Lucky day! | This will help us all. | Nice find. Let's share. | Finally, something good.
+wary: Hm. Keep this quiet. | Useful. Don't tell anyone. | Mine now. | Not bad. Stash it. | Don't let anyone see this.
+desperate: Food, thank God! | Finally, finally! | I can eat tonight! | Yes, yes, yes! | Oh thank you, thank you.
+hostile: Mine. All mine. | Finders keepers. | Anyone touches it, they bleed. | Jackpot. | Don't even think of asking.
+## empty_building
+warm: Nothing here. Someone beat us to it. | Empty. Oh well. | Picked clean. Moving on. | Nothing left, sadly. | Next place, then.
+wary: Already looted. Who was here? | Empty. Be careful, they might be near. | Nothing. Someone's been through. | Picked clean. Suspicious. | Hm. Fresh tracks. Someone's close.
+desperate: Nothing? Nothing at all? | Please, there has to be something. | Empty again. I can't take this. | How is it all gone? | I'm running out of places.
+hostile: Someone stole my loot. | Empty. Whoever did this is dead. | Looters, everywhere. | Nothing left. Typical. | I'll find who cleaned this out.
+## hungry_mutter
+warm: I could really use a meal. | My stomach is growling. | Should find something to eat. | Haven't eaten since yesterday. | Thinking about food too much.
+wary: Need to eat. Keep your eyes open. | Hungry. Where's the next place? | Starving soon, if I don't find food. | Food. Nothing else matters. | Stomach's empty. Keep moving.
+desperate: I'm so hungry I could cry. | I can't think straight. | Food, food, please, anything. | My hands are shaking. | I won't last without food.
+hostile: Starving. Someone will pay for that. | Food. I'll take it if I must. | Can't wait much longer. | My patience is gone. | Who's got food? Someone does.
+## thirsty_mutter
+warm: Could use some water. | Throat's dry. | Should find a drink soon. | Water, water, where? | A drink would be lovely.
+wary: Water first. Then think. | Dry as dust. Be alert. | Need a drink. Fast. | Where's clean water? | Lake or well. Pick one.
+desperate: I need water, please. | My head is pounding. | So thirsty. So thirsty. | I can't swallow anymore. | Water, I'm begging the sky.
+hostile: Thirsty. Somebody's holding out. | Give me the water or I take it. | Dry throat, short temper. | I'm done waiting for a drink. | Find water, or I find trouble.
+## cold_mutter
+warm: Brr. Chilly out here. | Wish I had a warm coat. | Hands are freezing. | Should find a fire. | It's getting colder.
+wary: Cold. Need a fire. | Freezing. Stay alert. | Layers. I need layers. | Cold bites. Keep moving. | Can't stay out in this.
+desperate: I'm so cold, I can't feel my hands. | Please, a fire, anything. | I'm freezing to death. | I can't stop shivering. | Somebody warm me up.
+hostile: Cold. Someone's wearing my coat. | Give me that jacket. | This weather's a death sentence. | Freezing. Cranky. Don't talk to me. | I'd fight for a fire.
+## hot_mutter
+warm: Whew, it's warm. | Time to shed a layer. | Could use some shade. | Hot one today. | I'm sweating buckets.
+wary: Too hot. Find shade. | Overheating. Slow down. | Drop the jacket. Stay alert. | Heat's a risk. Rest soon. | Burning up. Stay sharp.
+desperate: I'm burning up, I can't breathe. | Please, shade, anything. | I'm going to pass out. | Too hot, too hot. | Help me cool down.
+hostile: Sun's brutal. Everyone's grumpy. | Hot. Don't touch me. | Heat's making me mean. | Shade is mine. Move. | Cool down or get hurt.
+## tired_mutter
+warm: Feeling worn out. | Could use a nap. | Long day. Need rest. | Eyes are heavy. | Maybe a quiet bed somewhere.
+wary: Tired. Need somewhere safe. | Can't sleep out in the open. | Rest, but with one eye open. | Safe bed. That's all I need. | Sleep when it's safe. Not before.
+desperate: I can't keep my eyes open. | I haven't slept in forever. | Please, just let me rest. | I'm falling apart. | I need to lie down, now.
+hostile: Tired. Leave me be. | Out of my way, I need sleep. | Wake me and I'll hurt you. | I'm exhausted and cranky. | This bed is mine.
+## lonely
+warm: I miss having people around. | Is anyone out there? | It's so quiet now. | I'd love some company. | Maybe I should find others.
+wary: Alone is safer. Mostly. | Don't need anyone. Mostly. | Company costs trust. Hm. | Others bring trouble. | I could use a friend. A careful one.
+desperate: I can't be alone anymore. | Is anyone there? Anyone? | Please, I need someone. | The silence is killing me. | Don't leave me by myself.
+hostile: Don't need anyone. | Alone is fine. | People are the problem. | Leave me alone, all of you. | I trust nobody, and that's fine.
+## invite_group
+warm: Want to team up? We'd be stronger. | Come with us. There's room. | Join us, friend. | Together we stand a chance. | We could use someone like you.
+wary: Walk with us. Prove yourself. | Join, but you follow our rules. | Fall in. Don't make me regret it. | We take our own. You in? | Stay close. We'll see.
+desperate: Please, join us, I can't do this alone! | Come with me, please! | We need each other. | Stay with me, please. | Together or we die, I swear.
+hostile: Join us or stay out of our way. | You're with us or against us. | Fall in line. | Our group, our rules. | Choose. Now.
+## accept_group
+warm: I'd love to. Thank you. | Count me in. | Gladly. Thanks for asking. | Yes. Together. | Happy to join.
+wary: Fine. For now. | Alright. I'll watch your back. You watch mine. | Okay. We'll see how it goes. | I'm in, but I'm cautious. | Deal. Don't betray me.
+desperate: Yes, yes, please! | Oh thank God. Yes. | Don't leave me, I'll do anything. | Yes, I'll follow you. | Anything, just don't leave me.
+hostile: Fine. Don't tell me what to do. | I'll join. I follow no one. | Alright. But I'm in charge of myself. | Okay. Cross me and I'm out. | Whatever. I'm in.
+## decline_group
+warm: Thank you, but I'd rather go alone. | I'm flattered. Maybe another time. | Not for me, sorry. | I wish you well. | Maybe later.
+wary: No. I don't know you. | I travel alone. | No deal. | Not yet. Maybe never. | Keep your offer.
+desperate: I can't, I'm sorry. I can't. | Please don't ask me. | I'm too afraid. | No, I need to leave. | I'm sorry, I can't trust anyone.
+hostile: Not interested. | No. Beat it. | Never. | I'd sooner die. | Join your gang? Dream on.
+## welcome_member
+warm: Welcome. You're one of us now. | Glad to have you. | Come in, make yourself at home. | Good to have another pair of hands. | Welcome to the family.
+wary: You're in. Don't make me regret it. | Welcome. Rules are simple. | Prove yourself. | Watch and learn. | Stay on your toes. You're new.
+desperate: Thank God you're here. | We need every hand we can get. | Please help us hold on. | Stay with us. Please. | We're all we've got.
+hostile: You're in. Pull your weight. | Don't slack. Not in my crew. | You answer to us now. | Step out of line, you're out. | Welcome. Don't disappoint.
+## grief_death
+warm: Oh no. Rest in peace. | They didn't deserve this. | I'll remember them. | Such a loss. | May they find peace.
+wary: Another one gone. | We have to be more careful. | Don't dwell. We keep moving. | That could've been us. | Dead is dead. Stay sharp.
+desperate: No, no, no, not them! | Why? Why them? | I can't lose another one. | This can't be happening. | I can't breathe.
+hostile: Someone is going to pay. | They'll answer for this. | Blood for blood. | I'll hunt whoever did this. | Nobody walks away from this.
+## comfort
+warm: It's okay. I'm here. | You're not alone. | Breathe. We'll get through this. | I've got you. | Take your time. I'm here.
+wary: Easy. Calm down. | Pull yourself together. | Keep it down. We can't be found. | You're okay. For now. | Don't panic. Think.
+desperate: We'll be okay. We have to be. | Please don't give up. | Stay with me. | We're still alive. That's something. | Hold on, hold on.
+hostile: Stop crying. It helps nobody. | Get up. Suck it up. | Weakness gets us killed. | Quit whining. Move. | Pain is temporary. Get up.
+## gossip_help
+warm: I heard there's food at the store. | Someone's got a fire up the road. | A man by the lake shares water. | There's a pharmacy that's barely touched. | Try the houses north, I found some things.
+wary: I heard something. Don't spread it. | Rumor says there's loot east. Could be a trap. | Someone saw a gunshop. Maybe. | Watch the road. People are armed. | Word is the hardware store is full.
+desperate: Please, I heard of food, we should go! | They say there's a safe place! | There's water by the lake, hurry! | Someone said there's medicine. Please. | I heard it, I swear!
+hostile: I know where loot is. For a price. | Info costs. What have you got? | I'll tell you, if you tell me. | Don't ask for free. | I know a place. Not for the weak.
+## share_location
+warm: The grocery has plenty. | There's clean water at the lake. | Try that big house, it's unspoiled. | A pharmacy is just down the road. | I'll show you the way.
+wary: It's in the east. Be careful. | I'll point. You go alone. | There's a place. Keep it quiet. | That store is risky, but full. | Don't tell others I told you.
+desperate: There, over there, quickly! | The lake is that way, go! | A store, I saw a store! | Please hurry before it's gone! | That house has food, I swear!
+hostile: Figure it out yourself. | It's over there. Don't follow me. | I'll tell you. Then we're square. | Fine. East. Now scram. | Not telling. Find your own.
+## hold_grudge
+warm: I remember what you did. | I forgave you, but I haven't forgotten. | You hurt me once. | I'm trying to be fair, but it's hard. | Don't expect me to forget.
+wary: You. I know you. | Stay away from me. | I haven't forgotten. | You're not welcome here. | Don't try anything.
+desperate: Please keep away from me! | You're the one who hurt me! | Don't come near me! | I'm scared of you! | Why are you here?
+hostile: You again. You'll pay. | I owe you a bruise. | Time to settle up. | I've waited for this. | You're dead.
+## forgive
+warm: It's in the past. | Let's start over. | I forgive you. | No hard feelings. | We all make mistakes.
+wary: Fine. Once. | Prove you've changed. | I'll let it go. Don't repeat it. | We're even. Just. | I'll give you one more chance.
+desperate: Please, let's just be okay. | I can't carry this anger. | Just don't hurt me again. | Peace, please. | I forgive you. Please be kind.
+hostile: Don't push your luck. | Forgiven. Not forgotten. | Next time, no mercy. | Fine. We're done. | I'm tired of fighting you.
+## caught_stealing
+warm: I can explain, I'm sorry! | I was just hungry, please! | I'll put it back, I swear. | I didn't want to do it. | Please forgive me.
+wary: It's not what it looks like. | Prove I took anything. | You can't prove it. | I found it, that's all. | Don't accuse me.
+desperate: Please, I had no choice! | I'll starve without it! | Don't hurt me! | I'll give it all back! | I'm sorry, I'm sorry!
+hostile: So what if I took it? | Try and stop me. | It's mine now. | Finders keepers. | You can't touch me.
+## accuse_thief
+warm: Was it you? I'd like to understand. | Someone took my things. Did you see? | Please tell me you didn't. | I hope it wasn't you. | Let's talk about this.
+wary: You took it. I know you did. | Give it back. | Don't lie to me. | I saw you near it. | Where are my things?
+desperate: Please give it back, I need it! | Why would you do this? | That was my last food! | I trusted you. | Please, I'll starve!
+hostile: Thief! | Hand it over or lose a hand. | I'll gut you. | You'll pay for stealing from me. | Give it back, now.
+## plead_for_life
+warm: Please, I have people who need me. | I never hurt you. | Spare me, please. | Mercy, I beg you. | I'll leave. You'll never see me.
+wary: Don't do this. Think. | You don't have to kill me. | Let me go and we're done. | I'll walk away, I promise. | Killing me gains you nothing.
+desperate: Please don't kill me! | I'm begging you! | I'll do anything! | No, no, no, don't! | I don't want to die!
+hostile: Go on then. Do it. | You don't have the nerve. | I'll haunt you. | You'll regret this. | I'm not begging.
+## gloat_kill
+warm: I'm sorry it came to this. | I didn't want to. | Rest now. | It was them or me. | I hope they find peace.
+wary: One less problem. | Don't come back. | That's that. | Lesson learned. | Let this be a warning.
+desperate: Oh God, what did I do? | I didn't mean to, I didn't. | I can't stop shaking. | Is it over? Is it over? | I'm going to be sick.
+hostile: Ha! Anyone else? | Stay down. | That's what you get. | One down. | Next.
+## leader_order
+warm: Alright everyone, let's work together. | Please, we need to move. | Let's split up the tasks. | I'd appreciate it if you took watch. | Gather round. Here's the plan.
+wary: Listen up. Here's what we do. | You, take watch. | Stick to the plan. | No one leaves the group. | Follow me, and keep quiet.
+desperate: Please, we have to move now! | Everyone, stay together! | Don't split up, I'm begging you. | We're all we have, listen! | Do as I say, it's our only chance.
+hostile: Move. Now. | Don't question me. | Do as I say or get out. | I give the orders here. | Step out of line and you're done.
+## obey
+warm: Sure thing. | Happy to help. | Right away. | On it. | You got it.
+wary: Fine. Doing it. | Alright, I'll do it. | If you say so. | Okay. This once. | Understood.
+desperate: Yes, yes, anything you say. | I'll do it, please don't leave me. | Right away, I promise. | Okay, okay, I'm going. | Whatever you need.
+hostile: Fine. | If I must. | Don't push it. | Doing it. Don't thank me. | Whatever.
+## disobey
+warm: I'm sorry, I can't do that. | I think we should try something else. | I respectfully disagree. | I'd rather not. | Please understand.
+wary: No. I'll do it my way. | I don't take orders. | I don't trust that plan. | Find someone else. | Not this time.
+desperate: I can't, I'm too scared! | Please don't make me! | It's too dangerous! | I'll die out there! | I can't do it!
+hostile: Make me. | You're not my boss. | I'll do what I want. | Not a chance. | Try and stop me.
+## plan_shelter
+warm: We should find a roof for the night. | A house would be nice. | Let's get inside before dark. | Somewhere dry and safe. | I think that building looks good.
+wary: Check it first. Then we go in. | Don't enter until it's clear. | Inside is safer. Maybe. | Sweep it for threats. | Doors and windows. Check them.
+desperate: We need shelter, now! | Any roof, anything! | I can't be out here tonight. | Please, let's get inside! | We'll freeze out here.
+hostile: This place is mine now. | I'm taking that house. | Anyone inside, out. | Shelter belongs to who holds it. | Move or get moved.
+## rain_complain
+warm: Ugh, the rain again. | Soaked to the bone. | Could use a dry spot. | Rain, rain, rain. | I'm getting drenched.
+wary: Rain hides sounds. Stay alert. | Wet and cold. Bad mix. | Find cover. Now. | Rain brings trouble. | I hate this weather.
+desperate: I'm soaked, I'm so cold! | Please, a roof, any roof! | The rain won't stop! | I can't stay wet like this. | I'm shaking, help me.
+hostile: Cursed rain. | Wet again. Fantastic. | Rain makes everyone miserable. | I'll break something if this doesn't stop. | Get out of my cover.
+## light_fire
+warm: There, a little warmth. | Come sit by the fire. | Let's share the fire. | That's better. | Nothing like a fire.
+wary: Keep it small. Smoke gives us away. | Fire's lit. Keep watch. | Sit. But stay alert. | One fire. One rule. Quiet. | Good. But who sees the glow?
+desperate: Finally, warmth. | Please, stay close. | It's working, it's working. | I can feel my fingers again. | Don't let it die.
+hostile: My fire. My rules. | Warm yourself. Then leave. | Keep your hands off my wood. | Fire's lit. Don't touch it. | Stay back from my fire.
+## relief_safe
+warm: Finally, a safe place. | We made it. | We can rest now. | Oh, that's a relief. | I feel like I can breathe.
+wary: Looks safe. For now. | Don't relax too much. | Something's off. But okay. | Keep one eye open. | Safe is a strong word.
+desperate: Is it safe? Is it really safe? | Thank God. Thank God. | I think we made it. | Please let this last. | I can finally cry.
+hostile: Mine now. | Good. Nobody gets in. | Safe because I make it so. | Let them come. | This place is defended. Remember that.

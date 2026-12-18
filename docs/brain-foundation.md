@@ -25,3 +25,14 @@ The thread is now **Simulator** (folder `brain/`). We build the whole game as a 
 - **Same seed = identical run**, so any replay can be recreated.
 
 Known from the first batches: loot runs out around day 2 and nothing renews, so most people starve. Next: a renewable food source (farming, foraging, hunting), then bases and groups claiming buildings, zombies, trade between groups.
+
+## Personality and emotions (Dec 18)
+Every person now has 14 traits (0..1): the Big Five (openness, conscientiousness, extraversion, agreeableness, neuroticism) plus **risk, loyalty, grudge, curiosity, greed, honesty, patience, leadership, jealousy**. Archetype (helper / opportunist / predator, 80/17/3) only shifts the starting averages, so everyone differs.
+- **Emotions** fear, anger, joy: set by events (being attacked, seeing a death, getting a gift), fade over about 15 game minutes. **Stress** comes from unmet needs plus fear; stressed, impatient people act more impulsively.
+- How traits steer choices (`brain/mind.js`): greed holds back sharing, loyalty boosts sharing and team-ups with group mates, honesty and patience hold back violence, risk and jealousy push it, grudge sets how long revenge lasts, curiosity drives exploring and searching, fear makes people run, the group leader is the member with the most leadership.
+
+## Dialogue (Dec 18)
+- `brain/data/lines.txt`: **1,000 lines** = 50 situations x 4 moods (warm, wary, desperate, hostile) x 5 variations. Each has a stable id like `ask_food.desperate.2`.
+- `brain/talk.js`: the speaker's mood comes from their own state (anger, fear, stress, trust in the listener, nature), then a line is picked (not repeating recent ones). Speech is logged as an event with the line id, text, mood and voice slot (0..11), so a replay shows who said what.
+- Wired now: greetings, small talk, gossip, asking for and offering food/water, thanks, trade offers/accept/decline, threats, robbery demands, attack cries, hurt, begging for life, gloating, fleeing, grief, finding loot, empty buildings, group invites/accept/decline, lighting fires, hunger/thirst/cold/heat/tired/rain/lonely mutters, gunshots, grudges. Not wired yet (lines exist): surrender, comfort, forgive, theft accusations, leader orders, obey/disobey, shelter planning, relief.
+- **Voices later:** `node brain/tools/export-lines.js` writes `brain/out/lines.csv` (id, situation, mood, text) for a bulk ElevenLabs run; the game plays audio by id, picking the speaker's voice slot.

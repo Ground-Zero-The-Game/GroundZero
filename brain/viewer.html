@@ -24,6 +24,6 @@ function draw(){fit();cx.fillStyle='#1b2a1b';cx.fillRect(0,0,cv.width,cv.height)
  for(const p of f.p){const[id,x,z,hp,a,g]=p;if(hp<0){cx.strokeStyle='#888';cx.beginPath();cx.moveTo(X(x)-3,Z(z)-3);cx.lineTo(X(x)+3,Z(z)+3);cx.moveTo(X(x)+3,Z(z)-3);cx.lineTo(X(x)-3,Z(z)+3);cx.stroke();continue}
   cx.fillStyle=col[a]||'#fff';cx.globalAlpha=.4+.6*hp/100;cx.beginPath();cx.arc(X(x),Z(z),3,0,7);cx.fill();cx.globalAlpha=1;if(g){cx.strokeStyle='#fff';cx.beginPath();cx.arc(X(x),Z(z),5,0,7);cx.stroke()}}
  const alive=f.p.filter(p=>p[3]>=0).length;document.getElementById('info').textContent=`day ${(f.t/86400).toFixed(2)}  alive ${alive}/${f.p.length}  seed ${rep.seed}`;
- const ev=rep.events.filter(e=>e.t<=f.t&&e.t>f.t-3600&&e.type!=='search').slice(-14).reverse();document.getElementById('ev').innerHTML=ev.map(e=>`<div>${(e.t/3600).toFixed(1)}h ${e.type} #${e.a||''}${e.b?' → #'+e.b:''} ${e.cause||e.kind||e.place||''}</div>`).join('')}
+ const ev=rep.events.filter(e=>e.t<=f.t&&e.t>f.t-1800&&e.type!=='search').slice(-18).reverse();document.getElementById('ev').innerHTML=ev.map(e=>e.type==='say'?`<div style="color:#9cf">#${e.a} (${e.mood}): “${e.text}”</div>`:`<div>${(e.t/3600).toFixed(1)}h ${e.type} #${e.a||''}${e.b?' → #'+e.b:''} ${e.cause||e.kind||e.place||''}</div>`).join('')}
 let last=0;function loop(ts){if(play&&rep&&ts-last>1000/ +document.getElementById('sp').value){last=ts;if(fi<rep.frames.length-1){fi++;sc.value=fi}draw()}requestAnimationFrame(loop)}requestAnimationFrame(loop);onresize=draw;
 </script>
