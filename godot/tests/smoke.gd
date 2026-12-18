@@ -384,13 +384,22 @@ func _init() -> void:
 			if state[2] != -1: _key(state[2], true)
 			await _wait(1.0)
 			var carry_worst := -90.0
+			var carry_grip_a := [0.0]
+			var carry_sk := p.get("skeleton") as Skeleton3D
+			var carry_rec := func() -> void:
+				var hand: Vector3 = carry_sk.global_transform * carry_sk.get_bone_global_pose(carry_sk.find_bone("Hand_R")).origin
+				carry_grip_a[0] = maxf(carry_grip_a[0], hand.distance_to((carry_gun.get("grip") as Node3D).global_position))
+			carry_sk.skeleton_updated.connect(carry_rec)
 			for i in 25:
 				await physics_frame
 				var carry_dir: Vector3 = -(carry_gun.get("muzzle") as Node3D).global_basis.z
 				carry_worst = maxf(carry_worst, rad_to_deg(asin(clampf(carry_dir.y, -1.0, 1.0))))
+			carry_sk.skeleton_updated.disconnect(carry_rec)
 			if state[1] != -1: _key(state[1], false)
 			if state[2] != -1: _key(state[2], false)
 			await _wait(0.4)
+			var carry_grip: float = carry_grip_a[0]
+			if carry_grip > 0.03: fails.append("right hand %.1f cm off the gun grip in %s with gun %d" % [carry_grip * 100.0, state[0], g])
 			if carry_worst > 1.0: fails.append("muzzle above the horizon (%.1f deg) in %s with gun %d" % [carry_worst, state[0], g])
 	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
 	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
