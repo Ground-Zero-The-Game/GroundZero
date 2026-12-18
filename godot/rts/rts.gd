@@ -4,6 +4,7 @@ extends Node
 const Unit := preload("res://rts/unit.gd")
 const Pilot := preload("res://rts/pilot.gd")
 const Bar := preload("res://rts/bar.gd")
+const Preview := preload("res://rts/preview.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -34,6 +35,9 @@ var _pan: bool = false
 var _overlay: Overlay
 var _panel: Label
 var _bar: Bar
+var preview: Preview
+var _rmb: bool = false
+var _rmb_queued: bool = false
 var stats: Resource = preload("res://rts/rts.tres")
 var formation_kind: StringName = &"line"
 var _mode: StringName = &""             # a pending order that needs map clicks: amove, patrol
@@ -48,6 +52,7 @@ func setup(m: Node) -> void:
 	_panel = Label.new(); _panel.position = Vector2(16, 0); _panel.add_theme_font_size_override("font_size", 16)
 	_panel.add_theme_color_override("font_outline_color", Color.BLACK); _panel.add_theme_constant_override("outline_size", 5)
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -146); _panel.visible = false; cl.add_child(_panel)
+	preview = Preview.new(); add_child(preview); preview.setup(self, m)
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
@@ -83,32 +88,18 @@ func select(list: Array, add: bool = false) -> void:
 
 # --- orders ------------------------------------------------------------------------
 # One order for the whole selection: each gets a formation spot (nearest unit takes the nearest spot).
-func order_move(pos: Vector3, queued: bool = false) -> void: _spread(pos, queued, false)
+func order_move(pos: Vector3, queued: bool = false) -> void:
+	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.move(e.pos, queued))
 
-func _spread(pos: Vector3, queued: bool, amove: bool) -> void:
-	var sel := selected_units()
-	if sel.is_empty(): return
-	var mid := Vector3.ZERO
-	for u in sel: mid += u.global_position
-	mid /= sel.size()
-	var spots := Cmd.formation(pos, sel.size(), pos - mid, stats.get("spacing") as float, formation_kind)
-	var left: Array = sel.duplicate()
-	for s in spots:
-		var best: Node3D = null; var bd := 1e18
-		for u: Node3D in left:
-			var d: float = (u.global_position - s).length_squared()
-			if d < bd: bd = d; best = u
-		left.erase(best); best.call("order", Cmd.attack_move(s, queued) if amove else Cmd.move(s, queued))
+# Attack-move: same spread, each walks with eyes open (stops to shoot what it sees).
+func order_attack_move(pos: Vector3, queued: bool = false) -> void:
+	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.attack_move(e.pos, queued))
 
 func order_hold() -> void:
 	for u in selected_units(): u.call("order", Cmd.hold())
 
 func order_attack(t: Node3D, queued: bool = false) -> void:
 	for u in selected_units(): u.call("order", Cmd.attack(t, queued))
-
-# Same spread as order_move, but each walks with eyes open (stops to shoot what it sees).
-func order_attack_move(pos: Vector3, queued: bool = false) -> void:
-	_spread(pos, queued, true)
 
 func order_patrol(points: Array[Vector3], queued: bool = false) -> void:
 	var sel := selected_units()
@@ -203,7 +194,7 @@ func enter() -> void:
 	_overlay.visible = true; _panel.visible = true; _bar.visible = true
 
 func leave() -> void:
-	active = false; _down = false; _drag = false; _pan = false
+	active = false; _down = false; _drag = false; _pan = false; _rmb = false; preview.cancel()
 	if pilot != null: pilot.call("release")
 	_overlay.visible = false; _panel.visible = false; _bar.visible = false; _mode = &""
 
@@ -224,6 +215,9 @@ func _process(dt: float) -> void:
 	var c := _cam()
 	c.global_position = focus + Vector3(0, height, height * 0.55).rotated(Vector3.UP, yaw)
 	c.look_at(focus, Vector3.UP)
+	if _rmb:
+		var gp: Variant = ground_under(get_viewport().get_mouse_position())
+		if gp != null: preview.update(dt, gp as Vector3)
 	_overlay.queue_redraw()
 	_panel.text = _panel_text(); _bar.refresh()
 
@@ -233,6 +227,7 @@ func _panel_text() -> String:
 	return "LMB select  RMB move/attack  drag box  Shift add/queue  WASD pan  Q/E rotate  wheel zoom  Tab back"
 
 func draw_overlay(c: Control) -> void:
+	preview.draw(c, _cam())
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
@@ -264,6 +259,7 @@ func handle_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: if mb.pressed: _h_goal = minf(H_MAX, _h_goal / 0.88)
 			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
+				if mb.pressed and _rmb: _rmb = false; preview.cancel(); return         # left-click while right is held: cancel the order
 				if mb.pressed and _mode != &"":
 					var ga: Variant = ground_under(mb.position)
 					if ga != null and _mode == &"amove": order_attack_move(ga as Vector3, mb.shift_pressed); _mode = &""
@@ -281,7 +277,12 @@ func handle_input(e: InputEvent) -> void:
 					var z := zombie_at(mb.position)
 					var g: Variant = ground_under(mb.position)
 					if z != null: order_attack(z, mb.shift_pressed)
-					elif g != null: order_move(g as Vector3, mb.shift_pressed)
+					elif g != null and not selected_units().is_empty(): _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3)
+				elif _rmb:                                  # released: the order is given now
+					_rmb = false
+					var gr: Variant = ground_under(mb.position)
+					if gr != null: preview.update(1.0, gr as Vector3)           # final position, not the last 0.12 s tick
+					preview.commit(_rmb_queued)
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		match (e as InputEventKey).keycode:
 			KEY_X: order_stop()
@@ -294,7 +295,7 @@ func handle_input(e: InputEvent) -> void:
 			KEY_ENTER:
 				if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
 				_mode = &""
-			KEY_ESCAPE: _mode = &""
+			KEY_ESCAPE: _mode = &""; _rmb = false; preview.cancel()
 			KEY_F1: select(live_units())
 
 func _finish_select(add: bool) -> void:

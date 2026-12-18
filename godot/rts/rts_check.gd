@@ -73,6 +73,23 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for i in units.size():
 		for j in range(i + 1, units.size()):
 			if _flat((units[i] as Node3D).global_position, (units[j] as Node3D).global_position) < 0.45: fails.append("rts: %s and %s stand on top of each other" % [units[i].get("unit_name"), units[j].get("unit_name")])
+	# order preview: a held right-click shows one ghost per selected unit; commit gives each a move order (facing and cover data on it)
+	var prev: Node = ctl.get("preview")
+	prev.call("begin", goal)
+	await tree.process_frame
+	var plan_n := (prev.get("plan") as Array).size()
+	if plan_n != 5: fails.append("rts: order preview plans %d spots for 5 units" % plan_n)
+	var vis := 0
+	for gh in prev.get("_ghosts"): if (gh as Node3D).visible: vis += 1
+	if vis != 5: fails.append("rts: %d ghost outlines shown, want 5" % vis)
+	prev.call("cancel")
+	for gh in prev.get("_ghosts"): if (gh as Node3D).visible: fails.append("rts: ghost outlines stay after cancel")
+	if not OS.has_environment("GZ_NOCITY"):         # the city has cars, walls and corners: cover must turn up somewhere near the street
+		var found := 0
+		var cv: Script = load("res://rts/cover.gd")
+		for sp: Vector3 in m.get("level").call("spawn_spots", goal, 12, 5.0, 40.0, 1.0, 3.0):
+			found += (cv.call("find", m.get_world_3d(), m.get("level").get("nav"), sp, Vector3(1, 0, 0), 6.0) as Array).size()
+		if found == 0: fails.append("rts: no cover spots found near 12 street spots")
 	# shooting: a zombie 8 m from a unit, in the open, is fired at
 	var shots := [0]
 	for u: Node3D in units: (u.get("weapon") as Node).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shots[0] += 1)

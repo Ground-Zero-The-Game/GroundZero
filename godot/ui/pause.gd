@@ -1,36 +1,123 @@
 extends CanvasLayer
-# Pause + settings menu. Esc opens/closes it; M mutes. Runs while the tree is paused.
-# Settings are saved to user://settings.cfg and applied at start.
+# Pause + settings menu (tabs: Graphics, Audio, Controls, Gameplay, Debug). Esc opens/closes it; M mutes. Runs while the tree is paused.
+# Values live in `settings` (ui/settings.gd, saved to user://settings.cfg, applied at start). Old names (volume, mouse_sens,
+# quality) and new ones (fov, invert_y, aim_toggle, view_distance) are readable straight from this node.
+# Hook for other threads: `add_section("Debug", callable(box: VBoxContainer))` adds controls to a tab; nodes that are siblings
+# of this one and have `build_menu(box)` get the Debug tab automatically (atmosphere/ time of day).
 const Gfx := preload("res://ui/gfx.gd")
+const Settings := preload("res://ui/settings.gd")
+const Bindings := preload("res://ui/bindings.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
-const PATH := "user://settings.cfg"
+const TABS := ["Graphics", "Audio", "Controls", "Gameplay", "Debug"]
+const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ambient": "Ambient"}
+var settings: Settings = Settings.new()
 var panel: PanelContainer
-var volume: float = 0.5          # 0..1 master volume
-var mouse_sens: float = 1.0      # multiplier on look speed
-var quality: int = 1             # 0 Low, 1 Medium (default: the target PC is low-to-mid), 2 High (ui/gfx.gd)
-var _gfx_button: Button
+var tabs: TabContainer
+var _boxes: Dictionary = {}            # tab name -> VBoxContainer
+var _syncers: Array[Callable] = []     # refresh widgets from state when the menu opens
+var volume: float:
+	get: return settings.v["master"] as float
+var mouse_sens: float:
+	get: return settings.v["mouse_sens"] as float
+var quality: int:
+	get: return settings.v["quality"] as int
+	set(q): settings.v["quality"] = q
+var fov: float:
+	get: return settings.v["fov"] as float
+var invert_y: bool:
+	get: return settings.v["invert_y"] as bool
+var aim_toggle: bool:
+	get: return settings.v["aim_toggle"] as bool
+var view_distance: float:
+	get: return settings.v["view_distance"] as float
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
-	_load()
+	_ensure_buses()
 	panel = PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(460, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
+	panel.custom_minimum_size = Vector2(520, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
 	var box := Widgets.vbox(); panel.add_child(box)
 	var title := Widgets.label("PAUSED", UITheme.FS_TITLE, UITheme.C_ACCENT); title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	box.add_child(Widgets.slider("Volume", 0.0, 1.0, volume, func(v: float) -> void: volume = v; _apply()))
-	box.add_child(Widgets.slider("Mouse sensitivity", 0.2, 3.0, mouse_sens, func(v: float) -> void: mouse_sens = v; _apply()))
-	_gfx_button = Widgets.button("", func() -> void: quality = (quality + 1) % 3; _apply_gfx()); box.add_child(_gfx_button)
+	tabs = TabContainer.new(); tabs.custom_minimum_size = Vector2(0, 400); box.add_child(tabs)
+	for t: String in TABS:
+		var sc := ScrollContainer.new(); sc.name = t; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; tabs.add_child(sc)
+		var b := Widgets.vbox(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(b); _boxes[t] = b
+	_build_graphics(_boxes["Graphics"] as VBoxContainer); _build_audio(_boxes["Audio"] as VBoxContainer)
+	_build_controls(_boxes["Controls"] as VBoxContainer); _build_gameplay(_boxes["Gameplay"] as VBoxContainer)
+	_build_debug(_boxes["Debug"] as VBoxContainer)
+	var row := HBoxContainer.new(); box.add_child(row)
+	var resume := Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)); resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(resume)
+	var quit := Widgets.button("Quit game", func() -> void: get_tree().quit()); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
+	_apply_all()
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 540)) * 0.5
+
+func _apply_gfx() -> void: _apply_all()      # kept for tests/smoke.gd
+
+# --- public hook ----------------------------------------------------------------
+func add_section(tab: String, build: Callable) -> void:
+	if _boxes.has(tab): build.call(_boxes[tab])
+
+# --- tabs -----------------------------------------------------------------------
+# Adds a Widgets.slider box and keeps it in step with settings (after a reset).
+func _slider(b: VBoxContainer, text: String, key: String, lo: float, hi: float, fmt: String = "%d%%", sc: float = 100.0) -> void:
+	var w := Widgets.slider(text, lo, hi, settings.v[key] as float, func(x: float) -> void: _put(key, x), fmt, sc); b.add_child(w)
+	_syncers.append(func() -> void: (w.get_child(1) as HSlider).value = settings.v[key] as float)
+
+func _check(b: VBoxContainer, text: String, key: String) -> void:
+	var t := Widgets.toggle(text, settings.v[key] as bool, func(on: bool) -> void: _put(key, on)); b.add_child(t)
+	_syncers.append(func() -> void: t.set_pressed_no_signal(settings.v[key] as bool))
+
+func _put(key: String, val: Variant) -> void:
+	settings.v[key] = val; _apply_all()
+
+func _build_graphics(b: VBoxContainer) -> void:
+	var q := Widgets.option(Gfx.NAMES, quality, func(i: int) -> void: _put("quality", i))
+	b.add_child(Widgets.label("Quality preset")); b.add_child(q); _syncers.append(func() -> void: q.selected = quality)
+	_slider(b, "View distance", "view_distance", 150.0, 1500.0, "%d m", 1.0); _check(b, "Shadows", "shadows")
+
+func _build_audio(b: VBoxContainer) -> void:
+	for k: String in BUSES:
+		_slider(b, "Master volume" if k == "master" else String(BUSES[k]), k, 0.0, 1.0)
+	var mute := Widgets.toggle("Mute all  (M)", AudioServer.is_bus_mute(0), func(on: bool) -> void: AudioServer.set_bus_mute(0, on))
+	b.add_child(mute); _syncers.append(func() -> void: mute.set_pressed_no_signal(AudioServer.is_bus_mute(0)))
+
+func _build_controls(b: VBoxContainer) -> void:
+	var g := GridContainer.new(); g.columns = 2; b.add_child(g)
+	for r: Array in Bindings.LIST:
+		var l := Widgets.label(r[0] as String); l.custom_minimum_size = Vector2(250, 0); g.add_child(l)
+		g.add_child(Widgets.label(r[1] as String, UITheme.FS, UITheme.C_ACCENT))
+	b.add_child(Widgets.label("Rebinding comes with the input rework.", UITheme.FS_SMALL, UITheme.C_MUTED))
+
+func _build_gameplay(b: VBoxContainer) -> void:
+	_slider(b, "Mouse sensitivity", "mouse_sens", 0.2, 3.0); _slider(b, "Field of view", "fov", 50.0, 100.0, "%d°", 1.0)
+	_check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
+	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
+
+func _build_debug(b: VBoxContainer) -> void:
+	var perf := Widgets.toggle("Performance overlay  (F3)", false, func(on: bool) -> void: _perf_show(on)); b.add_child(perf)
+	_syncers.append(func() -> void: perf.set_pressed_no_signal(_perf_shown()))
 	for c: Node in get_parent().get_children():       # atmosphere/ adds its time-of-day controls here
-		if c.has_method("build_menu"): c.call("build_menu", box)
-	box.add_child(Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)))
-	box.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
-	box.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
-	box.add_child(Widgets.button("Quit game", func() -> void: get_tree().quit()))
-	_apply(); _apply_gfx()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 760)) * 0.5
+		if c.has_method("build_menu"): c.call("build_menu", b)
+	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
+	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
+	b.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
+
+func _perf() -> Node:
+	for c: Node in get_parent().get_children():
+		if c.has_method("set_shown"): return c
+	return null
+func _perf_show(on: bool) -> void:
+	var p := _perf()
+	if p: p.call("set_shown", on)
+func _perf_shown() -> bool:
+	var p := _perf()
+	return p != null and (p.call("is_shown") as bool)
+
+func _sync() -> void:
+	for s: Callable in _syncers: s.call()
 
 func _spawn_test_zombies() -> void:
 	var main := get_parent()
@@ -39,36 +126,43 @@ func _spawn_test_zombies() -> void:
 	main.call("spawn_zombies", 10, p.global_position, 8.0, 18.0)
 	set_paused(false)
 
-func _apply_gfx() -> void:
+# --- applying -------------------------------------------------------------------
+func _ensure_buses() -> void:
+	for n: String in ["Music", "SFX", "Ambient"]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
+			AudioServer.set_bus_name(i, n); AudioServer.set_bus_send(i, "Master")
+
+func _apply_all() -> void:
+	for k: String in BUSES:
+		var i := AudioServer.get_bus_index(BUSES[k] as String)
+		if i < 0: continue
+		var x := settings.v[k] as float
+		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001)))
+		if k == "master": AudioServer.set_bus_mute(i, x <= 0.001)
 	Gfx.apply(self, quality)
-	_gfx_button.text = "Graphics: %s   (Low / Medium / High)" % Gfx.NAMES[quality]
-	_save()
-
-func _apply() -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
-	AudioServer.set_bus_mute(0, volume <= 0.001)
-
-func _load() -> void:
-	var cf := ConfigFile.new()
-	if cf.load(PATH) == OK:
-		volume = cf.get_value("audio", "volume", volume) as float
-		mouse_sens = cf.get_value("input", "mouse_sens", mouse_sens) as float
-		quality = cf.get_value("graphics", "quality2", quality) as int
-
-func _save() -> void:
-	var cf := ConfigFile.new(); cf.load(PATH)      # keep other sections (atmosphere/)
-	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens); cf.set_value("graphics", "quality2", quality)
-	cf.save(PATH)
+	var on := settings.v["shadows"] as bool
+	for l: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
+		var dl := l as DirectionalLight3D
+		if not dl.has_meta("ui_shadow"): dl.set_meta("ui_shadow", dl.shadow_enabled)     # the level's own choice
+		dl.shadow_enabled = on and (dl.get_meta("ui_shadow") as bool)
+	var main := get_parent()
+	for cam_name: String in ["rts_cam"]:
+		var c := main.get(cam_name) as Camera3D
+		if c: c.far = view_distance
+	var pl := main.get("player") as Node
+	if pl and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = view_distance
 
 func _unhandled_input(e: InputEvent) -> void:
 	if not (e is InputEventKey) or not (e as InputEventKey).pressed or (e as InputEventKey).echo: return
 	var k := (e as InputEventKey).keycode
 	if get_parent().get("bug_report") != null and (get_parent().get("bug_report").get("_open") as bool): return
 	if k == KEY_ESCAPE: set_paused(not get_tree().paused)
-	elif k == KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0))
+	elif k == KEY_M: AudioServer.set_bus_mute(0, not AudioServer.is_bus_mute(0)); _sync()
 
 func set_paused(on: bool) -> void:
 	get_tree().paused = on; panel.visible = on
-	if not on: _save()
+	if on: _apply_all(); _sync()          # picks up a player spawned since the last apply
+	else: settings.save()
 	var rts := get_parent().get("rts") as bool
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (on or rts) else Input.MOUSE_MODE_CAPTURED
