@@ -3,22 +3,20 @@ extends Node3D
 const Player := preload("res://player/player.gd")
 const Zombie := preload("res://enemies/zombie.gd")
 const Art := preload("res://core/art.gd")
-const Squad := preload("res://squad/squad.gd")
+const Rts := preload("res://rts/rts.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
 const ZOMBIES := 6
-const SQUAD := 0            # squad code is kept for the RTS view; not part of Milestone 1
 
 var player: Player
 var squad: Array[Node3D] = []
 var zombies: Array[Node3D] = []
 var rts: bool = false
 var rts_cam: Camera3D
-var rts_focus: Vector3 = Vector3.ZERO
-var rts_h: float = 55.0
+var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
 var hud: Label
 var cross: Label
 var level: Level           # the world: ask it for ground, spawn spots and (later) paths
@@ -52,10 +50,8 @@ func _spawn_all() -> void:
 	var start := level.player_start()
 	player = Player.new(); add_child(player); player.global_position = start
 	player.setup(self, load("res://player/player.tres"), load("res://weapons/rifle.tres"))
-	for i in SQUAD:
-		var m := Squad.new(); add_child(m); m.global_position = start + Vector3(2.0 + i * 1.5, 0, 2.0)
-		m.setup(self, "chr.squad.%d" % (i % 4), load("res://weapons/rifle.tres"), 80.0)
-		squad.append(m)
+	rts_ctl = Rts.new(); add_child(rts_ctl); rts_ctl.setup(self)
+	rts_ctl.spawn_squad(start, load("res://weapons/rifle.tres"))
 	spawn_zombies(ZOMBIES, start, 12.0, 35.0)
 	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
 	print("GZ spawn ok: zombies=", zombies.size())
@@ -95,9 +91,10 @@ func toggle_rts() -> void:
 	if player == null or player.dead: return
 	rts = not rts
 	if rts:
-		rts_focus = player.global_position; rts_cam.current = true
+		rts_ctl.enter(); rts_cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	else:
+		rts_ctl.leave()
 		player.cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -118,31 +115,11 @@ func _process(dt: float) -> void:
 		_mark_t -= dt
 		if _mark_t <= 0.0:
 			cross.text = "+"; cross.add_theme_color_override("font_color", Color.WHITE)
-	if rts:
-		var v := Vector3.ZERO
-		if Input.is_key_pressed(KEY_W): v.z -= 1.0
-		if Input.is_key_pressed(KEY_S): v.z += 1.0
-		if Input.is_key_pressed(KEY_A): v.x -= 1.0
-		if Input.is_key_pressed(KEY_D): v.x += 1.0
-		rts_focus += v * dt * rts_h * 0.9
-		rts_cam.global_position = rts_focus + Vector3(0, rts_h, rts_h * 0.55)
-		rts_cam.look_at(rts_focus, Vector3.UP)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_TAB:
 		toggle_rts()
-	if rts and e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
-		var mb := e as InputEventMouseButton
-		if mb.button_index == MOUSE_BUTTON_WHEEL_UP: rts_h = maxf(15.0, rts_h - 5.0)
-		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN: rts_h = minf(140.0, rts_h + 5.0)
-		elif mb.button_index == MOUSE_BUTTON_LEFT:
-			var o := rts_cam.project_ray_origin(mb.position); var d := rts_cam.project_ray_normal(mb.position)
-			var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 600.0, 1))
-			if not r.is_empty():
-				var i := 0
-				for m in squad:
-					if m.get("dead") as bool: continue
-					m.call("move_to", (r.position as Vector3) + Vector3((i % 2) * 1.8 - 0.9, 0, (i / 2) * 1.8 - 0.9)); i += 1
+	if rts: rts_ctl.handle_input(e)
 
 # --- hit marker ----------------------------------------------------------------------
 var _mark_t: float = 0.0

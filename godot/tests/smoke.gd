@@ -240,6 +240,7 @@ func _init() -> void:
 	var p := m.get("player") as CharacterBody3D
 	if p == null:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
+	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)
@@ -570,6 +571,7 @@ func _init() -> void:
 	_genes(m)
 	await _night(m, p)
 	await _perf(m)
+	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
 	quit(0 if fails.is_empty() else 1)

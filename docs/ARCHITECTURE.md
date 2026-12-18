@@ -12,7 +12,8 @@ The Godot 4.6 project is `godot/`. Licensed Synty files stay in `synty/` (privat
 | `godot/enemies/` | Zombies | `zombie.gd`, `zombie.tres`. Zombies only: no friendly or civilian NPCs yet. |
 | `godot/world/` | World | `level.gd`: loads the city (or the flat test level), environment, fallback ground; `player_start()`, `ground_at(x,z)`, `open_spot(x,z,clear)`, `spawn_spots(around,n,...)`. `path(from,to)` / `next_point(from,to)`: street navigation (`nav.gd`, baked at load, ~1.5 s; straight line before that). Reach it as `main.level`. `batch.gd` merges identical city meshes into MultiMeshes at load (draw calls 9960 -> 3970 with distance hiding of small props; `GZ_NOBATCH=1` turns it off). `walk_test.gd` is the walkability survey. |
 | `godot/ui/` | (shared for now) | `pause.gd` (pause + settings), `bug_report.gd` (F8 reports). |
-| `godot/squad/` | (parked) | `squad.gd`, kept for the Tab RTS view; not spawned. |
+| `godot/squad/` | RTS | `squad.gd`: the squad member body (auto-fire at the nearest zombie, `hold_fire` switch). Extended by `rts/unit.gd`. |
+| `godot/rts/` | RTS | Tab RTS mode. `rts.gd` camera, selection (click, box, shift, double-click), orders, HUD; `command.gd` orders as data + formations; `unit.gd` squad member with path following and selection ring; `rts_check.gd` smoke check. |
 | `godot/core/` | shared | `actor.gd` (base for anything that walks: capsule, model, animation player, IK, gravity, step-up), `art.gd` (art keys -> scenes), `character_stats.gd`. |
 | `godot/main.tscn`, `main.gd` | shared | Wires the level, player and zombies together; HUD, Tab RTS view. |
 | `godot/tests/` | shared | `smoke.gd` + `run.sh`. |

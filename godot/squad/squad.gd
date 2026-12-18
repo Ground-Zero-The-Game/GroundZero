@@ -7,6 +7,7 @@ var weapon: Weapon
 var dest: Vector3 = Vector3.ZERO
 var moving: bool = false
 var tgt: Node3D = null
+var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
 var _think: float = 0.0
 var _cd: float = 0.0
 const RANGE := 45.0
@@ -46,7 +47,7 @@ func _physics_process(dt: float) -> void:
 			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), tgt.global_position + Vector3(0, 1.2, 0), 1)
 			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): tgt = null
 	_cd -= dt
-	if tgt != null and is_instance_valid(tgt) and not (tgt.get("dead") as bool):
+	if tgt != null and not hold_fire and is_instance_valid(tgt) and not (tgt.get("dead") as bool):
 		if not moving: face(tgt.global_position - global_position, dt, 14.0)
 		if _cd <= 0.0:
 			_cd = RATE * randf_range(0.7, 1.3)
