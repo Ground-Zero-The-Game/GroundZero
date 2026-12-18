@@ -4,10 +4,10 @@ extends PanelContainer
 # It only reads the controller (rts.gd) and calls its order_* / set_* methods; no game logic here.
 const CLASS_ICON := {"melee": "MEL", "pistol": "PST", "rifle": "RIF", "shotgun": "SHG", "sniper": "SNP"}
 const COMMANDS := [["Atk-move", "F", &"amove"], ["Hold", "H", &"hold"], ["Stop", "X", &"stop"], ["Patrol", "P", &"patrol"], ["Ambush", "U", &"ambush"]]
-const STANCES := [["Aggressive", &"aggressive"], ["Defensive", &"defensive"], ["Hold fire", &"hold_fire"]]
+const STANCES := [["Aggressive", &"aggressive"], ["Defensive", &"defensive"], ["Hold fire", &"hold_fire"], ["Stealth", &"stealth"]]
 const FORM_NAMES := {&"line": "Line", &"column": "Column", &"wedge": "Wedge", &"circle": "Circle"}
 const COL_ON := Color(0.35, 0.8, 0.4)
-const STANCE_DOT := {&"aggressive": Color(0.9, 0.3, 0.25), &"defensive": Color(0.9, 0.8, 0.3), &"hold_fire": Color(0.5, 0.6, 0.9)}
+const STANCE_DOT := {&"aggressive": Color(0.9, 0.3, 0.25), &"defensive": Color(0.9, 0.8, 0.3), &"hold_fire": Color(0.5, 0.6, 0.9), &"stealth": Color(0.6, 0.4, 0.8)}
 
 var ctl: Node
 var _cards: Dictionary = {}      # unit -> {panel, hp, ammo, dot, name}

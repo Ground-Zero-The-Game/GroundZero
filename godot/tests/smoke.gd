@@ -414,6 +414,12 @@ func _init() -> void:
 	await _wait(0.8)
 	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
 	w.disconnect("fired", _count_shot)
+	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
+	var free0 := (fx.get("_free_streaks") as Array).size()
+	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
+	if (fx.get("_free_streaks") as Array).size() != free0 - 1: fails.append("a tracer did not take a streak from the pool")
+	await _wait(0.5)
+	if (fx.get("_free_streaks") as Array).size() != free0: fails.append("a tracer streak did not return to the pool")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:

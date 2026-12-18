@@ -45,14 +45,17 @@ func order(c: Dictionary) -> void:
 	if c.get("queued", false) and not cmd.is_empty(): queue.append(c); return
 	queue.clear(); _begin(c)
 
+func _stance_fires(st: StringName) -> bool:
+	return ((load("res://rts/rts.tres").get("stances") as Dictionary).get(st, {}) as Dictionary).get("fire", true) as bool
+
 func set_stance(st: StringName) -> void:
 	stance = st
-	if not _ambushing: hold_fire = st == &"hold_fire"
+	if not _ambushing: hold_fire = not _stance_fires(st)
 
 func set_crouch(on: bool) -> void: crouched = on
 
 func end_ambush() -> void:
-	_ambushing = false; hold_fire = stance == &"hold_fire"; cmd = Cmd.hold()
+	_ambushing = false; hold_fire = not _stance_fires(stance); cmd = Cmd.hold()
 
 func _begin(c: Dictionary) -> void:
 	cmd = c; _forced = null; _atk_t = 0.0
