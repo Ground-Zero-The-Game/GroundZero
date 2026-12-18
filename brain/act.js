@@ -16,17 +16,17 @@ BRAIN.ACT=(()=>{
  const T={
   go_to:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:!!g.run}},dur:0},
   pick_up:{pre:(w,a,g)=>{const it=find(w.items,g.item);if(!it)return'no_item';if(!reach(a,it))return'too_far';return null},
-   done:(w,a,g)=>{const it=find(w.items,g.item);if(!it)return'gone';if(it.owner&&it.owner!==a.id){W().metric(w,'theft',a.id);P().remember(a,w,'crime',{who:a.id,t:w.t})}
+   done:(w,a,g)=>{const it=find(w.items,g.item);if(!it)return'gone';if(it.owner&&it.owner!==a.id){W().ev(w,'steal',a);W().metric(w,'theft',a.id);P().remember(a,w,'crime',{who:a.id,t:w.t})}
     give(a,it.kind,it.n);w.items.splice(w.items.indexOf(it),1)}},
   drop:{pre:(w,a,g)=>has(a,g.kind)?null:'no_item',done:(w,a,g)=>{take(a,g.kind);W().item(w,g.kind,a.x,a.z,1,null)}},
   eat:{pre:(w,a,g)=>{const d=D().items[g.kind];return d&&d.food&&has(a,g.kind)?null:'no_food'},done:(w,a,g)=>{take(a,g.kind);a.needs.hunger=clamp(a.needs.hunger-D().items[g.kind].food)}},
   drink:{pre:(w,a,g)=>{if(g.place){const p=find(w.places,g.place);if(!p||!p.offers.includes('drink'))return'no_water';return reach(a,p)?null:'too_far'}
     const d=D().items[g.kind];return d&&d.drink&&has(a,g.kind)?null:'no_water'},
    done:(w,a,g)=>{if(g.place)a.needs.thirst=clamp(a.needs.thirst-.6);else{take(a,g.kind);a.needs.thirst=clamp(a.needs.thirst-D().items[g.kind].drink)}}},
-  rest:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p)return'no_place';if(!reach(a,p))return'too_far';if(a.needs.safety>.6)return'unsafe';return p.offers.includes(g.sleep?'sleep':'rest')||p.offers.includes('sleep')?null:'not_offered'},
+  rest:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p)return'no_place';if(!(p.rect?W().sheltered(w,a)===p:reach(a,p)))return'too_far';if(a.needs.safety>.6)return'unsafe';return p.offers.includes(g.sleep?'sleep':'rest')||p.offers.includes('sleep')?null:'not_offered'},
    done:(w,a,g)=>{a.needs.sleep=clamp(a.needs.sleep-(g.sleep?.5:.1));a.hp=Math.min(1,a.hp+.05)}},
   loot:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o)return'no_target';if(o.alive)return'not_dead';return reach(a,o)?null:'too_far'},
-   done:(w,a,g)=>{const o=find(w.ents,g.target);for(const k in o.inv){give(a,k,o.inv[k])}o.inv={}}},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);for(const k in o.inv){give(a,k,o.inv[k])}o.inv={};W().ev(w,'loot_body',a,o)}},
   talk:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);W().noise(w,a.x,a.z,'voice',a);W().metric(w,'talk',a.id);
     // share what I know (hearsay, tagged with source); both feel less alone; trust moves by first impression + reciprocity
@@ -38,24 +38,28 @@ BRAIN.ACT=(()=>{
   trade:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';if(!has(a,g.give)||!has(o,g.want))return'no_item';
     const r=a.rel[o.id]||{trust:.3};const orel=o.rel[a.id]||{trust:.3};const need=o.needs.hunger>.7&&D().items[g.want].food?.9:.35;return orel.trust>=need?null:'refused'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.give)||!has(o,g.want))return'gone';take(a,g.give);give(o,g.give);take(o,g.want);give(a,g.want);
-    for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id)}},
+    for(const[x,y]of[[a,o],[o,a]]){const r=x.rel[y.id]||(x.rel[y.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.1)}W().metric(w,'trade',a.id);w.metrics.trades++;W().ev(w,'trade',a,o,{give:g.give,want:g.want})}},
   team_up:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(W().dist(a,o)>D().talkR)return'too_far';const r=o.rel[a.id];return r&&r.trust>=.6?null:'refused'},
-   done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id)}},
+   done:(w,a,g)=>{const o=find(w.ents,g.target);const id=a.grp||o.grp||('g'+a.id);a.grp=o.grp=id;(w.groups[id]=w.groups[id]||{id,members:[]});for(const x of[a,o])if(!w.groups[id].members.includes(x.id))w.groups[id].members.push(x.id);W().metric(w,'group',a.id);W().ev(w,'group',a,o,{grp:id})}},
   attack:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';const wp=bestWeapon(a);const rng=wp.kind==='pistol'?20:1.8;return W().dist(a,o)<=rng?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);const wp=bestWeapon(a);const dmg=(wp.dmg||4)/100*(.6+.8*w.rng());o.hp-=dmg;W().noise(w,a.x,a.z,wp.kind==='pistol'?'shot':'fight',a);
-    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;W().metric(w,'fight',a.id)}},
+    P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;W().metric(w,'fight',a.id);W().ev(w,'attack',a,o)}},
   flee:{pre:(w,a,g)=>g.x===undefined?'no_target':null,start:(w,a,g)=>{a.move={x:g.x,z:g.z,run:true}},dur:0},
   treat:{pre:(w,a,g)=>{const o=find(w.ents,g.target||a.id);if(!o||!o.alive)return'no_target';if(!has(a,'bandage'))return'no_item';return W().dist(a,o)<=D().reach?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target||a.id);take(a,'bandage');o.hp=Math.min(1,o.hp+D().items.bandage.heal)}},
   wear:{pre:(w,a,g)=>{const d=D().items[g.kind];if(!d||!d.warmth)return'not_clothing';if(!has(a,g.kind))return'no_item';return a.worn.includes(g.kind)?'already_worn':null},done:(w,a,g)=>{take(a,g.kind);a.worn.push(g.kind)}},
   take_off:{pre:(w,a,g)=>a.worn.includes(g.kind)?null:'not_worn',done:(w,a,g)=>{a.worn.splice(a.worn.indexOf(g.kind),1);give(a,g.kind)}},
   light_fire:{pre:(w,a,g)=>{if(!has(a,'wood'))return'no_fuel';if(w.rain&&!W().sheltered(w,a))return'too_wet';return W().fireNear(w,a)?'fire_here':null},
-   done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id)}},
+   done:(w,a,g)=>{take(a,'wood');const p=W().place(w,'fire',a.x,a.z);p.fuel=D().temp.fireBurn;W().metric(w,'fire',a.id);W().ev(w,'fire',a)}},
+  // search a building: stand at its door, takes time and makes noise; yields what is left in its stock. Once per building (it stays empty).
+  search:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';if(Math.hypot(a.x-p.door.x,a.z-p.door.z)>D().reach+1)return'too_far';return p.stock&&p.stock.length?null:'empty'},
+   done:(w,a,g)=>{const p=find(w.places,g.place);const take1=p.stock.splice(0,3);for(const s of take1)give(a,s.kind,s.n);p.searched=true;W().noise(w,a.x,a.z,'search',a);w.metrics.searches++;W().metric(w,'search',a.id);W().ev(w,'search',a,null,{place:p.kind,got:take1.length});
+    P().remember(a,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:true,left:p.stock.length})}},
   // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
   give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);
     const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=clamp(r.trust+.25);r.debt=clamp(r.debt+.3);
-    const s=a.rel[o.id]||(a.rel[o.id]={trust:.3,fear:0,debt:0});s.trust=clamp(s.trust+.05);W().metric(w,'share',a.id);P().remember(o,w,'helped',{who:a.id,t:w.t,id:'help'+a.id})}},
+    const s=a.rel[o.id]||(a.rel[o.id]={trust:.3,fear:0,debt:0});s.trust=clamp(s.trust+.05);W().metric(w,'share',a.id);w.metrics.shares++;W().ev(w,'give',a,o,{kind:g.kind});P().remember(o,w,'helped',{who:a.id,t:w.t,id:'help'+a.id})}},
   // registered but not built yet (honest failures show in metrics)
   open_door:{pre:()=>'not_built'},build:{pre:()=>'not_built'},repair:{pre:()=>'not_built'},claim_base:{pre:()=>'not_built'},join_group:{pre:()=>'not_built'}
  };

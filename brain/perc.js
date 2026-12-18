@@ -11,7 +11,7 @@ BRAIN.PERC={
   const places=W.near(w,e.x,e.z,R,w.places);
   const heard=w.noise.filter(n=>n.src!==e.id&&Math.hypot(n.x-e.x,n.z-e.z)<=n.r*BRAIN.DATA.hearScale).map(n=>({kind:n.kind,x:n.x,z:n.z}));
   for(const it of items)BRAIN.PERC.remember(e,w,'item',{kind:it.kind,x:it.x,z:it.z,id:it.id});
-  for(const p of places)BRAIN.PERC.remember(e,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id});
+  for(const p of places)BRAIN.PERC.remember(e,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:!!p.rect});
   for(const h of heard)BRAIN.PERC.remember(e,w,'noise',h);
   return{people,items,places,heard}},
  armed(o){for(const k in o.inv)if(o.inv[k]>0&&BRAIN.DATA.items[k]&&BRAIN.DATA.items[k].weapon)return true;return false},

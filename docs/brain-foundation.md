@@ -12,3 +12,16 @@ Kept simple on purpose. We update this list as we go.
 
 Later (not built): heater (power or fuel), wet clothes drying faster by a fire, sickness, air/smoke, more clothing slots, water quality, nutrition (deliberately not now).
 Everything is numbers in `brain/data.js`; run `node brain/lab.js --seeds 1..6 --days 3` to see deaths by cause.
+
+## The simulator (Justin, Dec 18: "this is the whole game now")
+The thread is now **Simulator** (folder `brain/`). We build the whole game as a headless 2D simulation first, adding one system at a time (loot, bases, factions, zombies, trade...), and put 3D on top later. It is **not** wired into the game.
+
+- **Map:** `brain/data/map.json` is the game's own town plan (roads, lake, 29 buildings) exported once with `node brain/tools/export-map.js`. Re-export when World changes the map.
+- **Buildings and loot:** each building has stock by kind (grocery: food and water, pharmacy: bandages, gunshop: guns and knives, hardware: wood and scrap, houses: a bit of everything). NPCs find buildings by sight, walk to the door and search them (takes time, makes noise). Lake shores and wells give water.
+- **People:** start outdoors with their own food and maybe water or a layer; act only on what they saw, heard, remember or were told.
+- **Run one:** `node brain/lab.js --seeds 1..5 --days 3 [--replay brain/out/r.json]`
+- **Watch:** `node tools/serve.js`, open `http://localhost:8080/brain/viewer.html`, choose a replay file.
+- **Overnight:** `node brain/batch.js --runs 1000 --days 3 --people 40` (uses all CPU cores; about 12 s per 3-day run per core). Writes `brain/out/report.md` (survival, causes of death, when things first happen, auto-spotted problems), `runs.jsonl`, and replays of the best, worst and most violent runs.
+- **Same seed = identical run**, so any replay can be recreated.
+
+Known from the first batches: loot runs out around day 2 and nothing renews, so most people starve. Next: a renewable food source (farming, foraging, hunting), then bases and groups claiming buildings, zombies, trade between groups.
