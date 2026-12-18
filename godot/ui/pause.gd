@@ -1,10 +1,13 @@
 extends CanvasLayer
 # Pause + settings menu. Esc opens/closes it; M mutes. Runs while the tree is paused.
 # Settings are saved to user://settings.cfg and applied at start.
+const Gfx := preload("res://ui/gfx.gd")
 const PATH := "user://settings.cfg"
 var panel: PanelContainer
 var volume: float = 0.5          # 0..1 master volume
 var mouse_sens: float = 1.0      # multiplier on look speed
+var quality: int = 2             # 0 Low, 1 Medium, 2 High (ui/gfx.gd)
+var _gfx_button: Button
 var _vol_label: Label
 var _sens_label: Label
 
@@ -24,12 +27,13 @@ func _ready() -> void:
 	box.add_child(_slider(0.0, 1.0, volume, func(v: float) -> void: volume = v; _apply()))
 	_sens_label = Label.new(); box.add_child(_sens_label)
 	box.add_child(_slider(0.2, 3.0, mouse_sens, func(v: float) -> void: mouse_sens = v; _apply()))
+	_gfx_button = _button("", func() -> void: quality = (quality + 1) % 3; _apply_gfx()); box.add_child(_gfx_button)
 	box.add_child(_button("Resume  (Esc)", func() -> void: set_paused(false)))
 	box.add_child(_button("Spawn 10 zombies near me", _spawn_test_zombies))
 	box.add_child(_button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	box.add_child(_button("Quit game", func() -> void: get_tree().quit()))
-	_apply()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 440)) * 0.5
+	_apply(); _apply_gfx()
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(460, 500)) * 0.5
 
 func _spawn_test_zombies() -> void:
 	var main := get_parent()
@@ -47,6 +51,11 @@ func _button(text: String, on_press: Callable) -> Button:
 	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(0, 44); b.pressed.connect(on_press)
 	return b
 
+func _apply_gfx() -> void:
+	Gfx.apply(self, quality)
+	_gfx_button.text = "Graphics: %s   (Low / Medium / High)" % Gfx.NAMES[quality]
+	_save()
+
 func _apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
 	AudioServer.set_bus_mute(0, volume <= 0.001)
@@ -58,10 +67,11 @@ func _load() -> void:
 	if cf.load(PATH) == OK:
 		volume = cf.get_value("audio", "volume", volume) as float
 		mouse_sens = cf.get_value("input", "mouse_sens", mouse_sens) as float
+		quality = cf.get_value("graphics", "quality", quality) as int
 
 func _save() -> void:
 	var cf := ConfigFile.new()
-	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens)
+	cf.set_value("audio", "volume", volume); cf.set_value("input", "mouse_sens", mouse_sens); cf.set_value("graphics", "quality", quality)
 	cf.save(PATH)
 
 func _unhandled_input(e: InputEvent) -> void:
