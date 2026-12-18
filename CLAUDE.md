@@ -57,6 +57,11 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
+## Spending limit (the user's rule, Dec 18)
+
+- **Sonnet only.** Never switch a thread to Fable or Opus.
+- **$10 checkpoints:** at the start of every task, and about every 30 minutes while working, call `get_session` (no id) and read `external_metadata.usage.cost_usd`. Each time it crosses the next $10 line ($10, $20, $30...), **stop, finish nothing new, push what is safe, and ask the user: "I've used $X so far. Continue?"** Wait for their yes.
+
 ## Engine: moving to Godot 4 (decided Dec 18)
 
 - **The browser version (JavaScript/Three.js) is now the prototyping sandbox:** cheap place to try ideas (AI brains, colony, factions) before they go into Godot. Nothing is copied from it into Godot; only the lessons and designs move over.
