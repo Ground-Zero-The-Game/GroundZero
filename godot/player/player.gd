@@ -20,6 +20,7 @@ var crouch: bool = false
 var pivot: Node3D                  # camera pivot (eye)
 var mount: Node3D                  # weapon mount: rides on the upper body so the gun moves with it
 var sprinting: bool = false
+var v_moving: bool = false             # moving forward on foot (the Mixamo walk/run clips play)
 var _hot: float = 0.0                # seconds the gun stays raised (hip pose) after a shot or aim
 var cam: Camera3D
 var weapon: Weapon
@@ -108,6 +109,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt
 	sprinting = sprint
+	v_moving = v.length() > 0.1 and v.z < -0.3 and not crouch
 	_animate(v, sp, sprint)
 	_aim_and_camera(dt)
 	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
@@ -155,6 +157,7 @@ func _aim_and_camera(dt: float) -> void:
 	# carry poses follow where the camera looks (down more, up to level), but never rise above the horizon
 	var base_pitch := ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
 	weapon.carry_pitch_deg = clampf(base_pitch + rad_to_deg(pitch) * 0.6, -60.0, 0.0)
+	arms.follow_hand = lerpf(arms.follow_hand, 0.6 if (low_ready and v_moving) else 0.0, clampf(dt * 8.0, 0.0, 1.0))      # Mixamo walk/run arms carry the gun (not fully: the left hand must still reach the handguard)
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
