@@ -8,3 +8,7 @@ Download rule: Godot version if offered, else FBX SourceFiles, else Unity (Sidek
 |---|---|---|---|
 | apocalypse-godot | POLYGON Apocalypse | Godot 4.6.2 project (`.tscn` prefabs, `.res` meshes) | Has `Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn`: the ruined downtown from the store screenshots. Lightmap unwrap caches left out. |
 | alpine-mountain-fbx | POLYGON Nature Biomes: Alpine Mountain | FBX + textures | For later regions. |
+| town-godot | POLYGON Town | Godot 4.5.1 project | Houses, suburb: the starting area. |
+| city-zombies-fbx | POLYGON City Zombies | FBX + textures | Zombies and survivors (blood colour via texture alts). |
+| boss-zombies-fbx | POLYGON Boss Zombies | FBX + textures | Giant mutants: the Brute (backlog Z11). |
+| woodland-map-fbx | POLYGON Woodland Apocalypse Map | FBX + textures | A ready map; needs Apocalypse + Alpine Mountain (both here). |
