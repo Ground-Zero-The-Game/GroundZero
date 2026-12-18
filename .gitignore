@@ -5,3 +5,4 @@ node_modules/
 tools/stylelab/out/
 !assets/**/*.png
 !synty/**/*.png
+synty/**/*.import
