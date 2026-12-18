@@ -4,6 +4,7 @@ extends SkeletonModifier3D
 # Skeleton space for the Synty rig: forward +Z, up +Y, the character's left +X.
 var right_target: Node3D
 var left_target: Node3D
+var follow_hand: float = 0.0           # 0..1: carry the gun with the clip's own right hand (walk/run clips are authored holding a rifle)
 var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animation alone, before this modifier leans the spine; skeleton space
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
@@ -12,6 +13,7 @@ var finger_curl: float = 0.9          # right hand (pistol grip)
 var support_curl: float = 0.5
 var support_curl_boost: float = 0.0   # extra support-hand curl (first person, aiming: fingers wrap tight under the handguard)         # left hand (wraps a thick handguard, so it stays more open)
 var _last_twist := {}
+var _perp_last := {}
 var _rel_rest := {}       # side -> Basis: hand relative to forearm in the T-pose
 var _ref_hand := {}       # side -> Basis: maps a "fingers -Z, palm -Y" frame onto the hand bone
 
@@ -34,6 +36,11 @@ func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null: return
 	anim_chest = sk.get_bone_global_pose(sk.find_bone("Spine_03")).basis.orthonormalized()
+	if follow_hand > 0.001 and right_target != null and right_target.get_parent() is Node3D:
+		# slide the gun so its grip sits on the animated right hand (rotation untouched: aim and carry pitch stay as set);
+		# the IK then has almost nothing to do, so the elbows keep the clip's own motion instead of swinging
+		var anim_hand: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Hand_R")).origin
+		(right_target.get_parent() as Node3D).global_position += (anim_hand - right_target.global_position) * clampf(follow_hand, 0.0, 1.0)
 	if absf(spine_pitch) > 0.001:
 		for b: String in ["Spine_02", "Spine_03"]:
 			var i := sk.find_bone(b)
@@ -68,8 +75,17 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var d: float = clampf(to.length(), 0.05, a + b - 0.004)
 	var dir := to.normalized()
 	var outward := Vector3.RIGHT if side == "L" else Vector3.LEFT
-	var pole := outward * 0.55 + Vector3.DOWN + Vector3.BACK * -0.25   # elbows down, a little out and back
+	# Elbow hint: where the animation put the elbow (the clips are authored holding a rifle). The old fixed hint
+	# ("down") became parallel to the arm when the gun was held low, and the elbow flipped 20 cm in one frame.
+	var pole := outward * 0.55 + Vector3.DOWN + Vector3.BACK * -0.25         # fallback: elbows down, a little out and back
+	var anim_off := (ep - sp) - dir * (ep - sp).dot(dir)
+	if anim_off.length() > 0.03: pole = anim_off.normalized() * 1.0 + pole.normalized() * 0.25
 	var perp := (pole - dir * pole.dot(dir)).normalized()
+	if _perp_last.has(side):          # never swing more than a fraction of the way to a new hint in one frame
+		var last: Vector3 = _perp_last[side]
+		last = (last - dir * last.dot(dir)).normalized()
+		perp = last.slerp(perp, 0.35).normalized()
+	_perp_last[side] = perp
 	var cos_a: float = clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
 	var new_e := sp + dir * (a * cos_a) + perp * (a * sqrt(1.0 - cos_a * cos_a))
 	var new_h := sp + dir * d
