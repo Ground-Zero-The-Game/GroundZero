@@ -274,6 +274,9 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 		else:
 			c.call("hit", weapon.stats.damage, (hit.position as Vector3).y - c.global_position.y > 1.45)
 		main.call("hit_marker", c.get("dead") as bool)
+		var fxn := get_tree().get_first_node_in_group("fx")     # weapons/fx.gd: hit tick sound, headshot hit-stop
+		if fxn != null: fxn.call("hit_feedback", c.get("dead") as bool, str(c.get("last_zone")) == "head")
+		cam.fov += 0.8; weapon.recoil.jolt(0.15)             # a tiny kick on every hit
 
 func damage(n: float) -> void:
 	if dead: return
