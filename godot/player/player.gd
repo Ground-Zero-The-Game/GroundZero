@@ -16,6 +16,7 @@ var yaw: float = 0.0
 var pitch: float = 0.0
 var fp: bool = false
 var aiming: bool = false
+var aim_override: bool = false      # tests only: act as if the right mouse button were held
 var crouch: bool = false
 var pivot: Node3D                  # camera pivot (eye)
 var mount: Node3D                  # weapon mount: rides on the upper body so the gun moves with it
@@ -87,7 +88,7 @@ func _physics_process(dt: float) -> void:
 	var ctl := controllable()
 	rotation.y = yaw; pivot.rotation.x = pitch
 	crouch = ctl and (Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_C))
-	aiming = ctl and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	aiming = ctl and (aim_override or (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
 	var v := Vector3.ZERO
 	if ctl:
 		if Input.is_key_pressed(KEY_W): v.z -= 1.0
@@ -164,12 +165,13 @@ func _aim_and_camera(dt: float) -> void:
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	var follow := 0.0 if arms == null else 1.0
+	if fp and aiming: follow = 0.06      # sights stay locked to the crosshair; only a hint of body sway
 	mount.rotation = Vector3(lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0) + _sway.x * follow, k), 0.0, lerpf(mount.rotation.z, _sway.z * follow, k))
 	if fp:      # first person has no visible body: fake the rhythm of the steps, scaled by speed, plus breathing
 		var spd := Vector2(velocity.x, velocity.z).length()
 		var clip_len := maxf(anim.current_animation_length, 0.1)
 		if spd > 0.3: _fp_phase = anim.current_animation_position / clip_len * TAU
-		var amt := clampf(spd / 4.0, 0.0, 1.4) * (0.5 if aiming else 1.0)
+		var amt := clampf(spd / 4.0, 0.0, 1.4) * (0.06 if aiming else 1.0)
 		var t := Time.get_ticks_msec() * 0.001
 		mount.position += Vector3(sin(_fp_phase) * 0.010 * amt, sin(_fp_phase * 2.0) * 0.014 * amt + sin(t * 1.7) * 0.0015, 0.0)
 		mount.rotation.z += sin(_fp_phase) * 0.012 * amt
