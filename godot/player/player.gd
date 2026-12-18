@@ -152,8 +152,10 @@ func fire() -> void:
 func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
 		var c := hit.collider as Node3D
-		var head := (hit.position as Vector3).y - c.global_position.y > 1.45
-		c.call("hit", weapon.stats.damage, head)
+		if c.get_method_argument_count("hit") >= 4:      # zombie hit zones: the zone decides head/limb; it wants where and from which way
+			c.call("hit", weapon.stats.damage, false, hit.position, (to - from).normalized())
+		else:
+			c.call("hit", weapon.stats.damage, (hit.position as Vector3).y - c.global_position.y > 1.45)
 		main.call("hit_marker", c.get("dead") as bool)
 
 func damage(n: float) -> void:
