@@ -9,6 +9,7 @@ var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoul
 var hide_head: bool = false
 var finger_curl: float = 0.9          # right hand (pistol grip)
 var support_curl: float = 0.5         # left hand (wraps a thick handguard, so it stays more open)
+var _last_twist := {}
 var _rel_rest := {}       # side -> Basis: hand relative to forearm in the T-pose
 var _ref_hand := {}       # side -> Basis: maps a "fingers -Z, palm -Y" frame onto the hand bone
 
@@ -82,6 +83,11 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var al := (fb.inverse() * axis).normalized()
 	var twist := 2.0 * atan2(Vector3(delta.x, delta.y, delta.z).dot(al), delta.w)
 	twist = wrapf(twist, -PI, PI)
+	# a half-turn can be read as +180 or -180 degrees; stay on the side used last frame so the arm never flips
+	var last: float = _last_twist.get(side, twist)
+	if twist - last > PI: twist -= TAU
+	elif last - twist > PI: twist += TAU
+	_last_twist[side] = twist
 	fg.basis = Basis(axis, twist * 0.65) * fg.basis
 	sk.set_bone_global_pose(e, fg)
 	var hg := sk.get_bone_global_pose(h)

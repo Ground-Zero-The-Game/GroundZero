@@ -6,6 +6,19 @@ var fails: Array[String] = []
 var _sk: Skeleton3D
 var _w: Node3D
 var _hand_err: float = -1.0
+var _leg_bone: int = -1
+var _leg_sk: Skeleton3D
+var _leg_min: float = 1e9
+var _leg_max: float = -1e9
+
+func sk_leg(p: Node) -> int:
+	_leg_sk = p.get("skeleton") as Skeleton3D
+	return _leg_sk.find_bone("Ankle_L")
+
+func _measure_leg() -> void:
+	var y := _leg_sk.get_bone_global_pose(_leg_bone).origin.y
+	_leg_min = minf(_leg_min, y); _leg_max = maxf(_leg_max, y)
+
 
 # Modifier results only exist while the skeleton updates, so the hands are measured in its signal.
 func _measure_hands() -> void:
@@ -48,7 +61,17 @@ func _init() -> void:
 	await _wait(0.25)
 	if not clip.begins_with("Run"): fails.append("walking plays '%s', not a Run clip" % clip)
 	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
-	await _wait(0.25); _key(KEY_W, false)
+	# the clip must actually move the legs (a bake bug once produced clips that were one frozen pose)
+	var run: Animation = ap.get_animation("Run_F")
+	var knee := run.find_track(NodePath("Skeleton3D:LowerLeg_L"), Animation.TYPE_ROTATION_3D)
+	var swing := 0.0
+	for k in 10: swing = maxf(swing, run.rotation_track_interpolate(knee, 0.0).angle_to(run.rotation_track_interpolate(knee, run.length * k / 10.0)))
+	if rad_to_deg(swing) < 20.0: fails.append("Run_F barely moves the knee (%.0f deg): the clip is frozen" % rad_to_deg(swing))
+	_leg_bone = sk_leg(p); (p.get("skeleton") as Skeleton3D).skeleton_updated.connect(_measure_leg)
+	await _wait(0.25)
+	(p.get("skeleton") as Skeleton3D).skeleton_updated.disconnect(_measure_leg)
+	if _leg_max - _leg_min < 0.05: fails.append("legs do not move on screen while running (%.3f m)" % (_leg_max - _leg_min))
+	_key(KEY_W, false)
 	var moved := p.global_position - p0
 	var dist := _flat(p0, p.global_position)
 	if dist < 2.0 or dist > 9.0: fails.append("W for 1.5 s moved %.2f m (want 2-9)" % dist)

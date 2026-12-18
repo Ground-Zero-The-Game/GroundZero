@@ -67,7 +67,7 @@ func _init() -> void:
 				elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, t))
 			var gc := {}
 			for b in bones:
-				var ga := sk.get_bone_global_pose(sk.find_bone(b)).basis.orthonormalized()
+				var ga := _fk(sk, sk.find_bone(b)).basis.orthonormalized()
 				gc[b] = ga * (ga_ref[b] as Basis).inverse() * (gc_ref[b] as Basis)
 				var pi := cs.get_bone_parent(cs.find_bone(b))
 				var pb := Basis()
@@ -75,7 +75,7 @@ func _init() -> void:
 					var pn := cs.get_bone_name(pi)
 					pb = gc[pn] if gc.has(pn) else cs.get_bone_global_rest(pi).basis.orthonormalized()
 				out.rotation_track_insert_key(tr[b], t, (pb.inverse() * (gc[b] as Basis)).get_rotation_quaternion())
-			var hpos := sk.get_bone_global_pose(sk.find_bone("Hips")).origin * hips_scale
+			var hpos := _fk(sk, sk.find_bone("Hips")).origin * hips_scale
 			out.position_track_insert_key(hp, t, hpos)
 		lib.add_animation(nm, out)
 		print("baked ", nm, " len=", snappedf(src.length, 0.01), " loop=", out.loop_mode)
@@ -85,7 +85,8 @@ func _init() -> void:
 	print("saved ", OUT, " err=", err, " clips=", lib.get_animation_list().size())
 	quit()
 
-# Global pose by walking up the parents (get_bone_global_pose stays stale on the Mixamo import).
+# Global pose by walking up the parents. Skeleton3D.get_bone_global_pose() returns a stale pose for
+# a skeleton that is not in the scene tree, which bakes every key as the same frozen pose.
 func _fk(sk: Skeleton3D, bone: int) -> Transform3D:
 	var t := sk.get_bone_pose(bone)
 	var p := sk.get_bone_parent(bone)
