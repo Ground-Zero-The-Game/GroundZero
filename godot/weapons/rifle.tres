@@ -11,3 +11,5 @@ art_key = "gun.rifle"
 shot_sound = ExtResource("2")
 suppressed_sound = ExtResource("3")
 reload_sound = ExtResource("4")
+recoil_pattern = PackedVector2Array(0.5, 0.0, 0.46, 0.05, 0.42, 0.1, 0.36, 0.14, 0.3, 0.1, 0.26, -0.06, 0.22, -0.16, 0.2, -0.2, 0.18, -0.12, 0.18, 0.06, 0.18, 0.18, 0.18, 0.22, 0.18, 0.1, 0.18, -0.1, 0.18, -0.2, 0.18, -0.16)
+recoil_loop = 8

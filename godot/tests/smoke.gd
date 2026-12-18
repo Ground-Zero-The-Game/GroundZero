@@ -116,6 +116,18 @@ func _init() -> void:
 	var ammo0 := w.get("ammo") as int
 	p.call("fire")
 	if (w.get("ammo") as int) != ammo0 - 1: fails.append("firing did not use ammo")
+	# recoil: a burst climbs (but stays controllable), then the aim and the gun settle back
+	var rc: RefCounted = w.get("recoil")
+	await _wait(0.6)
+	for i in 8:
+		p.call("fire"); await _wait(0.12)
+	var climb := rad_to_deg((rc.get("climb") as Vector2).x)
+	if climb < 0.8 or climb > 6.0: fails.append("8-shot burst climbed %.2f deg (want 0.8-6)" % climb)
+	var left: Vector2 = rc.call("absorb", Vector2(-0.005, 0.0))
+	if absf(left.x) > 0.0001 or rad_to_deg((rc.get("climb") as Vector2).x) > climb - 0.2: fails.append("pulling down does not cancel recoil climb")
+	await _wait(1.5)
+	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
+	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
