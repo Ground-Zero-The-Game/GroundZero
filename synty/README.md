@@ -28,6 +28,6 @@ Same licence rules: private, never published. Extract only the clips a build nee
 | ANIMATION_Emotes_And_Taunts_SourceFiles_v1 | 70 emotes per gender | NPC life |
 | SIMPLE_Forest_Animals_SourceFiles_v2 | Bear, boar, deer, fox, rabbit | Wildlife |
 | SIMPLE_Farm_Animals_SourceFiles | 6 farm animals | Farms |
+| POLYGON_Particle_FX_SourceFiles_v2 | 56 low-poly effect meshes (FBX/OBJ) and 27 textures: bullet trail, shell, spark, smoke, fire, debris etc. No ready-made particle systems | Build Godot effects from these meshes and textures |
 
 No gun (rifle/pistol) or zombie animation pack here yet.
-| POLYGON_Particle_FX_SourceFiles_v2 | 56 low-poly effect meshes (FBX/OBJ) and 27 textures: bullet trail, shell, spark, smoke, fire, debris etc. No ready-made particle systems | Build Godot effects from these meshes and textures |

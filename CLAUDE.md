@@ -59,8 +59,8 @@ When a feature needs another thread's folder, add a small hook in your own code 
 
 ## Engine: moving to Godot 4 (decided Dec 18)
 
-- **The browser version (JavaScript/Three.js) is frozen.** No new features there; fix only what blocks testing. It stays as the reference for how things should behave.
-- The game is being rebuilt in **Godot 4.6** in `godot/`, with the Synty packs in `synty/` (private, licensed: read `synty/README.md`). Step 1 is the proof-of-concept scene (thread **GZ · Engine · Godot POC**). If it works, each thread rebuilds its own part in Godot, in order: core and cameras, combat, world, characters and zombies, then the simulation.
+- **The browser version (JavaScript/Three.js) is now the prototyping sandbox:** cheap place to try ideas (AI brains, colony, factions) before they go into Godot. Nothing is copied from it into Godot; only the lessons and designs move over.
+- The game is being rebuilt in **Godot 4.6** in `godot/`, with the Synty packs in `synty/` (private, licensed: read `synty/README.md`). **Milestone 1** (thread **GZ · Engine · Godot POC**) is only: the map, one player in third and first person, a gun held properly with good animations and camera, and a couple of zombies. Built clean (see `docs/ARCHITECTURE.md`). If it works, each thread rebuilds its own part in Godot, in order: core and cameras, combat, world, characters and zombies, then the simulation.
 - Until your thread's Godot turn comes, **plan only**: write how your part maps to Godot (nodes, scenes, data) in your section of `docs/threads.md`. Keep logic data-driven so it ports.
 
 ## Rule 1: placeholders only (decided Dec 17)
