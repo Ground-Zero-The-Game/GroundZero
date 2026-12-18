@@ -57,10 +57,14 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
-## Spending limit (the user's rule, Dec 18)
+## Usage limit (the user's rule, Dec 18; replaces the $10 checkpoint)
+
+The user is on a flat plan, so what matters is not hitting the plan's 5-hour usage limit, not total dollars.
 
 - **Sonnet only.** Never switch a thread to Fable or Opus.
-- **$10 checkpoints:** at the start of every task, and about every 30 minutes while working, call `get_session` (no id) and read `external_metadata.usage.cost_usd`. Each time it crosses the next $10 line ($10, $20, $30...), **stop, finish nothing new, push what is safe, and ask the user: "I've used $X so far. Continue?"** Wait for their yes.
+- **Per-task budget:** at the start of each task, call `get_session` (no id) and note `external_metadata.usage.cost_usd`. If a single task has used about **$5 more** than that (estimate of roughly 10-15% of a 5-hour window), **stop, push what is safe, and ask the user "This task has used about $X. Continue?"** Check about every 30 minutes.
+- **Warning status:** if `external_metadata.rate_limit_info.status` is anything other than `allowed` (e.g. `allowed_warning`), stop at a safe point and tell the user the plan limit is close.
+- Running totals from earlier tasks don't count; only the current task does.
 
 ## Engine: moving to Godot 4 (decided Dec 18)
 
