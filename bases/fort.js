@@ -78,7 +78,26 @@ const FORT=(()=>{
     box(w*(j+.5),0,0,w-.05,.5,.9,c);box(w*(j+.5),0,0,w-.05,h,.3,c);if(hp>.5)box(w*(j+.5),2.3,.16,w-.05,.28,.01,fac);if(hs(k0,j+9)<.3)box(w*(j+.5),.5,.16,w*.5,.9,.01,0x6e685c)}
    if(hp>.6)razor(.25,L-.25,3.7,0)}}
 
+ /* ---- wall towers, one look per wall tier; they rise with build progress ---- */
+ function wtower(f){const t=f.tier||1,k=f.built?1:Math.max(.08,f.prog/FT.wtower.work),y=GY0(f.x,f.z);frame(f.x,f.z,f.ry||0,y);
+  if(t===1){const H=5.2*k;for(const sx of[-1,1])for(const sz of[-1,1])box(sx*1.05,0,sz*1.05,.24,H,.24,WDD,0,0,sx*-.04);if(k<1)return;
+   for(const yy of[1.3,2.6])for(const s of[-1,1]){box(0,yy,s*1.05,2.2,.1,.1,WD,0,0,s*.3);box(s*1.05,yy,0,.1,.1,2.2,WD)}
+   box(0,3.6,0,2.7,.14,2.7,WDL);for(const s of[-1,1]){box(0,3.74,s*1.3,2.7,.95,.08,WD);box(s*1.3,3.74,0,.08,.95,2.7,WD)}
+   box(-.65,4.75,0,1.6,.08,3.0,WDD,0,0,.55);box(.65,4.75,0,1.6,.08,3.0,WDD,0,0,-.55);for(let yy=.3;yy<3.6;yy+=.35)box(0,yy,-1.2,.5,.05,.06,WD)}
+  else if(t===2){const H=4.9*k;for(const sx of[-1,1])for(const sz of[-1,1])box(sx*1.05,0,sz*1.05,.14,H,.14,STEEL);if(k<1)return;
+   box(0,3.3,0,2.6,.12,2.6,RUST);for(let i=0;i<4;i++){const a=i*Math.PI/2;frame(f.x+Math.sin(a+(f.ry||0))*1.3,f.z+Math.cos(a+(f.ry||0))*1.3,a+(f.ry||0),y);
+    for(let j=0;j<3;j++)box(-.85+j*.85,3.42,0,.9,1.1+hs(f.x+i,j)*.2,.04,SHEETS[(i*3+j)%6],0,0,(hs(i,j)-.5)*.06)}
+   frame(f.x,f.z,f.ry||0,y);box(0,4.7,0,3.0,.06,3.0,TIN,.12)}
+  else if(t===3){const H=4.6*k;box(0,0,0,2.6,H,2.6,BLOCK);if(k<1)return;box(0,1.6,0,2.66,.1,2.66,0x86827a);box(0,4.6,0,2.8,.2,2.8,0x86827a);
+   for(const s of[-1,1]){box(0,2.6,s*1.31,.18,.7,.04,DARK);box(s*1.31,2.6,0,.04,.7,.18,DARK)}
+   for(let i=0;i<8;i++){const a=i*Math.PI/4,r=i%2?1.25:1.7;box(Math.sin(a)*(i%2?1.2:1.15),4.8,Math.cos(a)*(i%2?1.2:1.15),.6,.55,.6,BLOCK)}}
+  else if(t===4){const hh=1.35;for(const sx of[-.6,.6])for(const sz of[-.6,.6])for(let l=0;l<2;l++)if(k>l*.5)box(sx,l*hh,sz,1.15,hh*Math.min(1,k*2-l),1.15,HESCO[(l+(sx>0?1:0)+(sz>0?2:0))%3]);if(k<1)return;
+   box(0,2*hh,0,2.6,.12,2.6,WDD);for(const s of[-1,1]){bags(0,s*1.15,2.4,4,2*hh+.12,f.x*7+s);frame(f.x,f.z,(f.ry||0)+Math.PI/2,y);bags(0,s*1.15,2.4,4,2*hh+.12,f.z*7+s);frame(f.x,f.z,f.ry||0,y)}
+   for(const sx of[-1,1])for(const sz of[-1,1])box(sx*1.15,2*hh,sz*1.15,.08,1.7,.08,DARK);box(0,2*hh+1.7,0,2.7,.05,2.7,GREEN)}
+  else{const H=3.6*k;box(0,0,0,2.3,H,2.3,CONC);if(k<1)return;box(0,3.6,0,3.0,1.5,3.0,0x9e988a);box(0,4.0,0,3.04,.55,3.04,DARK);box(0,5.1,0,3.3,.18,3.3,CONC);
+   box(0,4.0,1.53,.08,.55,.04,CONC);box(1.2,5.28,1.2,.05,1.4,.05,DARK);box(0,1.0,1.16,.5,.5,.02,FAC.you.col)}}
  function draw(){K.begin();for(const b of bases){if(!b.secs)continue;K.ground(false);hq(b);K.ground(true);b.secs.forEach((s,i)=>section(s,i,b.wb[i],b.wall[i]/wallMax(b)));
+  K.ground(false);for(const f of b.fac)if(f.wt)wtower(f);K.ground(true);
   K.ground(false);TRENCH.draw(K,b,b.id*977);K.ground(true);
   // pieces still being built rise with their progress (seeded apart from built sections)
   for(const f of b.fac)if(f.seg&&!f.built&&f.t!=='trench'){const s={...f.seg,gate:f.t==='gate'};section(s,1000+b.fac.indexOf(f),f.t==='bags'?6:f.tier||1,Math.max(.05,f.prog/FT[f.t].work)*.999)}}K.end()}
