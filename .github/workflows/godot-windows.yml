@@ -40,7 +40,7 @@ jobs:
       - name: Export
         run: |
           cd godot && mkdir -p build
-          echo "${GITHUB_SHA::7}" > version.txt
+          echo "$(cat VERSION).${GITHUB_RUN_NUMBER}" > version.txt
           godot --headless --export-release "Windows Desktop" build/GroundZero.exe
           ls -la build
       - name: Zip
@@ -59,4 +59,4 @@ jobs:
           if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then echo "No BUTLER_API_KEY / ITCH_TARGET: skipping itch push"; exit 0; fi
           curl -sL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
           unzip -q butler.zip -d butler && chmod +x butler/butler
-          ./butler/butler push godot/build "$ITCH_TARGET:windows" --userversion "${GITHUB_SHA::7}"
+          ./butler/butler push godot/build "$ITCH_TARGET:windows" --userversion "$(cat godot/VERSION).${GITHUB_RUN_NUMBER}"
