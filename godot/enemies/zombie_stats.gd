@@ -8,6 +8,8 @@ extends "res://core/character_stats.gd"
 # Reactions. stagger: zone kind -> seconds the zombie stops after a hit there. knockback: shove in m/s per point of damage.
 @export var stagger: Dictionary = {"head": 0.6, "torso": 0.45, "arm": 0.25, "leg": 0.5}
 @export var knockback: float = 2.5
+@export var knockdown: float = 2.2      # damage within a moment (a shotgun blast) that throws it on its back
+@export var knock_time: float = 1.6     # seconds it lies there before getting up
 @export var heavy_hit: float = 1.0      # damage in one hit that staggers (longer clip, longer stop) instead of a flinch
 @export var arm_break: float = 1.0      # damage to one arm before it hangs and stops reaching
 @export var leg_break: float = 1.2      # damage to one leg before the zombie drops and crawls

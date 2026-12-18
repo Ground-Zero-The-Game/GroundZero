@@ -81,7 +81,10 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	var dmg := (a.get("hp") as float) * 0.9
 	(hit.collider as Object).call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
-	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_L_01": fails.append("a kill from the left did not play the left death")
+	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_Head_L": fails.append("a kill from the left did not play the left death")
+	b.set("hp", 1000.0)
+	b.call("hit_zone", &"torso", 5.0, Vector3.INF, -b.global_basis.z)     # a blast knocks it down; it is not dead
+	if (b.get("_kd") as int) != 1 or (b.get("dead") as bool): fails.append("a heavy blast did not knock the zombie down")
 	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
 	if b.get("dead") as bool: fails.append("a leg shot killed like a headshot"); return
 	# Reactions: a broken arm stops reaching, a broken leg drops the zombie to a crawl (it stays alive).
@@ -92,7 +95,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if arms_b.get("left_target") == null: fails.append("the unhurt arm stopped reaching")
 	for i in 6: b.call("hit_zone", &"leg_l", 1.0)
 	if not (b.get("crawling") as bool) or (b.get("dead") as bool): fails.append("a shot-up leg did not drop the zombie to a crawl")
-	# Dismemberment: enough damage takes the limb off and throws a piece.
+	# (b crawls from here on.) Dismemberment: enough damage takes the limb off and throws a piece.
 	var cut := b.get("severed") as Array
 	if not cut.has(&"arm_r") or not cut.has(&"leg_l"): fails.append("limbs were not shot off: %s" % [cut])
 	var gore := b.get_tree().get_first_node_in_group("gore")

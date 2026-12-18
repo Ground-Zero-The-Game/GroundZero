@@ -6,6 +6,10 @@ const Zone := preload("res://enemies/zombie_zone.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
+# Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
+const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
+	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # the walking capsule: not hit by shots (they hit the zones, layer 2)
 var stats: ZombieStats
 var zones: Array[StaticBody3D] = []
@@ -15,6 +19,9 @@ var severed: Array[StringName] = []     # zones that have been shot off
 var cutter: LimbCut
 var pose: Pose
 var _shot_dir: Vector3 = Vector3.ZERO   # way the last shot was travelling (picks the flinch and the fall)
+var _burst: float = 0.0                # damage taken in the last moment (several pellets add up)
+var _kd: int = 0                       # knockdown: 0 up, 1 falling, 2 lying, 3 getting up
+var _kd_t: float = 0.0
 var _gait: float = 0.0                 # per zombie: how uneven its steps are
 var crawling: bool = false             # a leg is gone: lies down and drags itself along
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
@@ -48,7 +55,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	arms.finger_curl = 0.35; arms.support_curl = 0.35
 	model.rotation.x = -0.05          # leans in a little; the hunch itself is in zombie_pose
 	rotation.y = randf() * TAU
-	play("Idle_Standing")
+	play("Sway_Drunk_Loop")
 
 func _reach(x: float) -> Marker3D:
 	var mk := Marker3D.new(); mk.position = Vector3(x, 1.28, -0.5); add_child(mk)
@@ -145,11 +152,18 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	if kind == "leg":
 		_limp = maxf(_limp, clampf(total / stats.leg_break, 0.0, 1.0))
 		if total >= stats.leg_break and not crawling: _drop(); return
-	if crawling: return                                                   # already down: no standing flinch clip
+	if crawling or _kd > 0: return                                        # already down: no standing flinch clip
 	arms.active = false
+	_burst += d
+	if _burst >= stats.knockdown:                                         # thrown on its back; gets up again
+		_kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
+		anim.play("KnockDown_Begin", 0.08); anim.speed_scale = 1.0; return
 	var heavy := d >= stats.heavy_hit                                     # a big hit staggers, a small one flinches
 	if heavy: _stagger *= 1.5
-	anim.play("Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"], 0.08); anim.speed_scale = 1.4
+	var clip := "Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"]
+	if not heavy and kind == "arm": clip = "Hit_Shoulder_%s_React" % String(zone).get_slice("_", 1).to_upper()
+	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
+	anim.play(clip, 0.08); anim.speed_scale = 1.4
 
 # Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
 func _side(dir: Vector3) -> String:
@@ -158,7 +172,7 @@ func _side(dir: Vector3) -> String:
 	return "L" if r > 0.0 else "R"
 
 func _drop() -> void:
-	crawling = true; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
+	crawling = true; _kd = 0; arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	anim.play("Death_F_01", 0.1); anim.speed_scale = 1.3                  # falls on its face and stays in that pose
 	_stagger = anim.current_animation_length / 1.3 + 0.3
 
@@ -167,11 +181,17 @@ func die() -> void:
 	for zb in zones: zb.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
-	if not crawling:                                                      # a crawler is already on the ground
+	if _kd == 1 or _kd == 2:                                              # already on its back: stays there
+		anim.pause(); fall = global_basis.z * 0.4
+	elif not crawling:                                                    # a crawler is already on the ground
 		var from := _side(_shot_dir) if _shot_dir.length() > 0.01 else ("F" if randf() < 0.5 else "B")
 		var clip: String = {"F": "Death_B_01", "B": "Death_F_01", "L": "Death_L_01", "R": "Death_R_01"}[from]   # falls away from the shot
+		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
+		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
+		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
 		anim.play(clip, 0.1); anim.speed_scale = 1.0
-		fall = global_basis * ({"F": Vector3(0, 0, 0.8), "B": Vector3(0, 0, -0.8), "L": Vector3(0.5, 0, 0.6), "R": Vector3(-0.6, 0, 0.6)}[from] as Vector3)
+		var lies := DEATH_LIES[clip] as Vector2
+		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)
 	if stats.gore > 0.0: Gore.of(main).call("pool", global_position + fall, stats.pool_death * stats.gore)
 	get_tree().create_timer(30.0).timeout.connect(queue_free)
 
@@ -245,7 +265,16 @@ func _physics_process(dt: float) -> void:
 			l.position = l.position.lerp(Vector3(-0.2, 1.22 + sin(_sway * 1.7 + 1.0) * 0.06 - swing * 0.2, -0.5 - swing * 0.28), k)
 	# arms hang while it stands around, come up when it has prey (always used when crawling)
 	arms.active = _stagger <= 0.0
-	arms.influence = move_toward(arms.influence, 1.0 if (hunting or crawling) else 0.0, dt * 3.0)
+	var swiping := state == &"attack" and not crawling                    # the swipe clip moves the arms itself
+	arms.influence = move_toward(arms.influence, 1.0 if ((hunting and not swiping) or crawling) else 0.0, dt * (8.0 if swiping else 3.0))
+	_burst = maxf(0.0, _burst - dt * 6.0)
+	if _kd > 0:                                                           # knocked down: fall, lie, get up
+		_stagger = 0.2; _kd_t -= dt
+		if _kd_t <= 0.0:
+			_kd += 1
+			if _kd == 2: anim.play("KnockDown_Loop", 0.1); _kd_t = stats.knock_time
+			elif _kd == 3: anim.play("KnockDown_End", 0.1); anim.speed_scale = 1.3; _kd_t = 2.03 / 1.3
+			else: _kd = 0; pose.influence = 1.0
 	var v := Vector3.ZERO
 	var pace := 0.0
 	if _stagger > 0.0:
@@ -281,6 +310,7 @@ func _physics_process(dt: float) -> void:
 				pace = top
 				if dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false
+					if not crawling: anim.play("Attack_LightCombo01A", 0.1); anim.speed_scale = 0.8 / maxf(stats.attack_interval, 0.3)
 			&"attack":
 				_wind -= dt
 				if _wind <= 0.0 and not _struck:
@@ -299,7 +329,7 @@ func _physics_process(dt: float) -> void:
 			if v.length() > 0.1:
 				if pace > 2.4: play("Run_F", pace * step / stats.run_clip_speed)
 				else: play("Walk_F", pace * step / stats.walk_clip_speed)
-			else: play("Idle_Standing")
+			elif state != &"attack": play("Sway_Drunk_Loop")                 # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
