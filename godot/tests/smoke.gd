@@ -279,6 +279,23 @@ func _init() -> void:
 		var flat := _flat(r0, p.global_position)
 		if rise < 0.5: fails.append("did not walk up the ramp (rise %.2f m)" % rise)
 		if flat > 4.0 * 1.5 * 1.1: fails.append("gains speed on a ramp: %.1f m in 1.5 s" % flat)
+	# World: zombies can ask for a path around buildings (city), or get the straight line (flat level).
+	if lv != null:
+		var nv := lv.get("nav") as Node
+		var nt := 0.0
+		while OS.has_environment("GZ_NOCITY") == false and not (nv.get("ready_to_use") as bool) and nt < 30.0: await _wait(0.5); nt += 0.5
+		var a := Vector3(-40.0, 0.0, 78.0); var b := Vector3(60.0, 0.0, -60.0)
+		var pts := lv.call("path", a, b) as PackedVector3Array
+		if OS.has_environment("GZ_NOCITY"):
+			if pts.size() != 2: fails.append("flat level path should be the straight line")
+		elif not (nv.get("ready_to_use") as bool): fails.append("navigation mesh not ready after %.0f s" % nt)
+		else:
+			var plen := 0.0
+			for i in range(1, pts.size()): plen += pts[i].distance_to(pts[i - 1])
+			if pts.size() < 4 or plen < a.distance_to(b) - 1.0 or plen > a.distance_to(b) * 1.5: fails.append("odd path across the city: %d points, %.0f m" % [pts.size(), plen])
+			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
+			var nx := lv.call("next_point", a, b) as Vector3
+			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
 	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
 	if lv != null and not (p.get("dead") as bool):

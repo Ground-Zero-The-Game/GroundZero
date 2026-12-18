@@ -2,10 +2,12 @@ extends Node3D
 # The level: loads the city (or the flat test level), its environment, the fallback ground, and
 # answers "where can things stand". Everything else asks this node; nobody else touches the city.
 const Art := preload("res://core/art.gd")
+const Nav := preload("res://world/nav.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
 var city: Node                             # the Synty city scene; null in the flat test level
+var nav: Nav                               # street navigation: level.path(from, to)
 var mirrored_fixed: int = 0                # how many inside-out colliders were repaired at load
 
 func _ready() -> void:
@@ -19,6 +21,13 @@ func _ready() -> void:
 		mirrored_fixed = _fix_mirrored_colliders(city)
 		print("GZ level: ", mirrored_fixed, " mirrored mesh colliders made two-sided")
 	_fallback_ground()
+	nav = Nav.new(); add_child(nav)
+	if city != null: nav.start(city)       # the flat test level has no buildings to path around
+
+# Points to walk from one spot to another around buildings and cars; the straight line until the
+# navigation mesh is baked (a second or so after load) and in the flat test level.
+func path(from: Vector3, to: Vector3) -> PackedVector3Array: return nav.path(from, to)
+func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3: return nav.next_point(from, to, reach)
 
 func player_start() -> Vector3: return START
 

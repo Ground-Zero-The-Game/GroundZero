@@ -1,0 +1,76 @@
+extends Node
+# Street navigation for zombies. Bakes one navigation mesh from the city's static colliders (street
+# level only: roofs are cut off by the bake box, so zombies never plan across a roof) and answers
+# path queries. Until the bake finishes, path() just returns the straight line, so callers need no
+# special case. Shared numbers (agent size, bake box) are the constants below.
+const CELL := 0.5                 # coarse: the map sync grows fast with polygon count (set on the map below)
+const CELL_H := 0.25
+const AGENT_RADIUS := 0.5         # a zombie capsule is 0.35; the margin keeps paths off corners
+const AGENT_HEIGHT := 1.75
+const MAX_CLIMB := 0.5            # same as actor.STEP_HEIGHT
+const MAX_SLOPE := 45.0
+const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 5.0, 660))   # the city; up to 3.5 m: no roofs
+
+signal baked
+
+var ready_to_use: bool = false
+var bake_ms: int = 0
+var polygons: int = 0
+var _t0: int = 0
+var _nm: NavigationMesh
+var _region: NavigationRegion3D
+
+func _ready() -> void: set_process(false)
+
+func start(root: Node) -> void:
+	_nm = NavigationMesh.new()
+	_nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	_nm.geometry_collision_mask = 1
+	_nm.cell_size = CELL; _nm.cell_height = CELL_H
+	_nm.agent_radius = AGENT_RADIUS; _nm.agent_height = AGENT_HEIGHT
+	_nm.agent_max_climb = MAX_CLIMB; _nm.agent_max_slope = MAX_SLOPE
+	_nm.filter_baking_aabb = BOX
+	var map := (root as Node3D).get_world_3d().navigation_map
+	NavigationServer3D.map_set_cell_size(map, CELL); NavigationServer3D.map_set_cell_height(map, CELL_H)
+	_t0 = Time.get_ticks_msec()
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(_nm, src, root)      # must run on the main thread
+	NavigationServer3D.bake_from_source_geometry_data_async(_nm, src, _done)
+
+func _done() -> void:
+	_region = NavigationRegion3D.new(); _region.navigation_mesh = _nm; add_child(_region)
+	polygons = _nm.get_polygon_count(); bake_ms = Time.get_ticks_msec() - _t0
+	set_process(polygons > 0)
+
+# The map links the new region in the background; queries return nothing until that has finished.
+# An empty map answers "closest point" with the origin, so ask about a street spot 12 m from the start.
+func _process(_dt: float) -> void:
+	if NavigationServer3D.map_get_closest_point(_region.get_navigation_map(), Vector3(0, 0, 12)).z < 6.0: return
+	ready_to_use = true; set_process(false)
+	print("GZ nav: ", polygons, " polygons, baked in ", bake_ms, " ms, ready after ", Time.get_ticks_msec() - _t0, " ms")
+	baked.emit()
+
+# Points to walk from `from` to `to` (first point is near `from`). Straight line when there is no mesh.
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	if not ready_to_use: return PackedVector3Array([from, to])
+	var map := _region.get_navigation_map()
+	var p := NavigationServer3D.map_get_path(map, from, to, true)
+	return p if p.size() > 0 else PackedVector3Array([from, to])
+
+# The next spot to head for on the way to `to`: the first path point further than `reach` away.
+func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3:
+	var p := path(from, to)
+	for i in range(1, p.size()):
+		if Vector2(p[i].x - from.x, p[i].z - from.z).length() > reach: return p[i]
+	return to
+
+# The closest walkable point to `p` (null-safe: returns p itself with no mesh).
+func snap(p: Vector3) -> Vector3:
+	if not ready_to_use: return p
+	return NavigationServer3D.map_get_closest_point(_region.get_navigation_map(), p)
+
+# Is there a walkable route within `slack` metres of straight (used to reject spawns in sealed yards)?
+func reachable(from: Vector3, to: Vector3, slack: float = 4.0) -> bool:
+	if not ready_to_use: return true
+	var p := path(from, to)
+	return p.size() > 0 and p[p.size() - 1].distance_to(to) < slack
