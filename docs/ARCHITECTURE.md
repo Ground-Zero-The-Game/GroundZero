@@ -1,0 +1,50 @@
+# Ground Zero (Godot): architecture and how threads work
+
+The Godot 4.6 project is `godot/`. Licensed Synty files stay in `synty/` (private) and are linked in as `godot/Assets` (git-ignored). Run `godot/setup.sh` once in a fresh checkout: it fetches Godot 4.6.2, makes the link and imports.
+
+## Folders (one owner thread each)
+
+| Folder | Owner thread | What |
+|---|---|---|
+| `godot/player/` | Animation & Physics | `player.gd`: input, movement, third/first person camera, aiming. `player.tres` stats. |
+| `godot/animation/` | Animation & Physics | `arm_ik.gd` (hands on the gun, spine aim, finger curl, FP head hide), `polygon_anims.res` (the baked clip library the game plays), `bake_anims.gd` + `src_*` (converts Synty/Mixamo FBX clips onto the Apocalypse skeleton). |
+| `godot/weapons/` | Weapons | `weapon.gd` (held gun: hand targets, hitscan, ammo, recoil, reload), `weapon_stats.gd` + `rifle.tres`, `fx.gd` (muzzle flash, tracer, casings, impacts, gun sounds), `audio/`, `fx_src/`. |
+| `godot/enemies/` | Zombies | `zombie.gd`, `zombie.tres`. Zombies only: no friendly or civilian NPCs yet. |
+| `godot/world/` | World | `level.gd`: loads the city (or the flat test level), environment, fallback ground; `player_start()`, `ground_at(x,z)`, `open_spot(x,z,clear)`, `spawn_spots(around,n,...)`. `path(from,to)` / `next_point(from,to)`: street navigation (`nav.gd`, baked at load, ~1.5 s; straight line before that). Reach it as `main.level`. `batch.gd` merges identical city meshes into MultiMeshes at load (draw calls 9960 -> 3970 with distance hiding of small props; `GZ_NOBATCH=1` turns it off). `walk_test.gd` is the walkability survey. |
+| `godot/ui/` | (shared for now) | `pause.gd` (pause + settings), `bug_report.gd` (F8 reports). |
+| `godot/squad/` | RTS | `squad.gd`: the squad member body (auto-fire at the nearest zombie, `hold_fire` switch). Extended by `rts/unit.gd`. |
+| `godot/rts/` | RTS | Tab RTS mode. `rts.gd` camera, selection (click, box, shift, double-click), orders, HUD; `command.gd` orders as data + formations; `unit.gd` squad member with path following and selection ring; `rts_check.gd` smoke check. |
+| `godot/core/` | shared | `actor.gd` (base for anything that walks: capsule, model, animation player, IK, gravity, step-up), `art.gd` (art keys -> scenes), `character_stats.gd`. |
+| `godot/main.tscn`, `main.gd` | shared | Wires the level, player and zombies together; HUD, Tab RTS view. |
+| `godot/tests/` | shared | `smoke.gd` + `run.sh`. |
+
+Shared files (`core/`, `main.gd`, `tests/`, the workflow): keep changes small and say so in the commit message.
+
+## Rules
+
+1. **Typed GDScript**; scripts reference each other with `preload` constants.
+2. **Numbers live in `.tres` data**, not code.
+3. **Models by art key** (`core/art.gd`). `Art.visual(key)` also strips the physics bodies Synty prefabs carry.
+4. **Small scripts, one job each.**
+5. **Hands are placed on the weapon by IK**; a new gun needs hold points in its `.tres`, not new clips.
+6. **Synty files are never published.** Builds go to the private Actions artifact and the private itch.io draft only.
+7. **Look at motion as a frame strip, not one screenshot.** A frozen clip looks fine in a single frame. Render with `--fixed-fps 60`.
+
+## Branches and merging (several threads at once)
+
+- `main` is the playable game. Every push to `main` runs the smoke test, exports Windows and uploads to itch.io (channel `windows`), which is what the user plays.
+- Each thread works on its own branch `gz-<thread>` (for example `gz-weapons`) and only in its own folder.
+- To ship a step: `git fetch origin main && git merge origin/main`, run `godot/tests/run.sh fast` and then `godot/tests/run.sh` (both must print `SMOKE OK`), then `git push origin HEAD:main`. If the push is rejected, merge `origin/main` again and repeat. Small steps, often.
+- Commit the `.gd.uid` file Godot creates next to every new script (`git status` must be clean before you push).
+- Never push to `main` with a failing or skipped smoke test. If you add a feature, add a check for it to `tests/smoke.gd`.
+- CI also runs the smoke test on every `gz-*` branch push (no itch upload there).
+
+## Version numbers
+
+The HUD shows `v<VERSION>.<build>`, for example `v0.3.61`. `godot/VERSION` holds the first two numbers (bump the second for a milestone); the last is the CI run number, so every build is unique. Launch is 1.0; everything before it stays 0.x.
+
+## Not done yet
+
+- Player, weapon and zombie are built in code, not saved as their own `.tscn` scenes.
+- Aim, fire and reload have no clips (procedural IK motion). Zombies reuse the human walk.
+- No hit zones, limb damage or gore beyond a few chunks; zombies do not use `level.path()` yet.

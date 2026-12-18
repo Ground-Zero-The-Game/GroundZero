@@ -1,0 +1,10 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3 uid="uid://b7tshn0y5inss"]
+
+[ext_resource type="Texture2D" uid="uid://d3fpvw1i0c04x" path="res://Assets/Synty/PolygonApocalypse/Textures/Misc/Overgrowth_01.png" id="1_c2doj"]
+
+[resource]
+resource_name = "Overgrowth_01_mat"
+depth_draw_mode = 1
+albedo_texture = ExtResource("1_c2doj")
+roughness = 0.8
+uv1_scale = Vector3(1, 1, 0)

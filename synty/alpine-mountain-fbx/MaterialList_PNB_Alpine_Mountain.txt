@@ -1,0 +1,985 @@
+-------------------
+Folder Name: Props
+-------------------
+Prefab Name: SM_Prop_Backpack_01
+    Mesh Name: SM_Prop_Backpack_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Bench_01
+    Mesh Name: SM_Prop_Bench_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Cabin_01
+    Mesh Name: SM_Prop_Cabin_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Cabin_Door_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Cabin_Door_Glass_01
+        Slot: Glass_Mat_01
+            No textures assigned
+    Mesh Name: SM_Prop_Cabin_Glass_01
+        Slot: Glass_Mat_01
+            No textures assigned
+
+Prefab Name: SM_Prop_Campfire_01
+    Mesh Name: SM_Prop_Campfire_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Canoe_01
+    Mesh Name: SM_Prop_Canoe_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Chair_Folding_01
+    Mesh Name: SM_Prop_Chair_Folding_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Chair_Log_01
+    Mesh Name: SM_Prop_Chair_Log_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fishing_Rod_01
+    Mesh Name: SM_Prop_Fishing_Rod_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fishing_Rod_Stand_01
+    Mesh Name: SM_Prop_Fishing_Rod_Stand_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fish_Rack_01
+    Mesh Name: SM_Prop_Fish_Rack_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_Hook_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_Hook_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_Hook_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_Hook_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_Hook_05
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Fish_Rack_Fish_05
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fossil_01
+    Mesh Name: SM_Prop_Fossil_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ice_Auger_01
+    Mesh Name: SM_Prop_Ice_Auger_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ice_Axe_01
+    Mesh Name: SM_Prop_Ice_Axe_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ice_Fishing_Hut_01
+    Mesh Name: SM_Prop_Ice_Fishing_Hut_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Ice_Fishing_Hut_01_Door_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Ice_Fishing_Hut_01_Door_Latch_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Ice_Fishing_Hut_01_Glass_01
+        Slot: Glass_Mat_01
+            No textures assigned
+
+Prefab Name: SM_Prop_Jetty_01
+    Mesh Name: SM_Prop_Jetty_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Lookout_01
+    Mesh Name: SM_Prop_Lookout_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Oar_01
+    Mesh Name: SM_Prop_Oar_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sleeping_Bag_01
+    Mesh Name: SM_Prop_Sleeping_Bag_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sleeping_Bag_02
+    Mesh Name: SM_Prop_Sleeping_Bag_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tent_01
+    Mesh Name: SM_Prop_Tent_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Tent_01_Door_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Thermos_01
+    Mesh Name: SM_Prop_Thermos_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Pile_01
+    Mesh Name: SM_Prop_Wood_Pile_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Pile_02
+    Mesh Name: SM_Prop_Wood_Pile_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+-------------------
+Folder Name: Prefabs
+-------------------
+Prefab Name: SM_Env_Background_Trees_01
+    Mesh Name: SM_Env_Background_Trees_01
+        Slot: AlpineTree_04_Card
+            _Leaf_Texture: pine04.tga (_Leaf_Texture)
+            _Leaf_Normal: pine04_normals.png (_Leaf_Normal)
+            _Trunk_Texture: pine04.tga (_Trunk_Texture)
+            _Trunk_Normal: pine04_normals.png (_Trunk_Normal)
+        Slot: AlpineTree_02_Card
+            _Leaf_Texture: TreePine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: TreePine_02_normals.png (_Leaf_Normal)
+            _Trunk_Texture: TreePine_02.tga (_Trunk_Texture)
+            _Trunk_Normal: TreePine_02_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Background_Trees_02
+    Mesh Name: SM_Env_Background_Trees_02
+        Slot: AlpineTree_04_Card
+            _Leaf_Texture: pine04.tga (_Leaf_Texture)
+            _Leaf_Normal: pine04_normals.png (_Leaf_Normal)
+            _Trunk_Texture: pine04.tga (_Trunk_Texture)
+            _Trunk_Normal: pine04_normals.png (_Trunk_Normal)
+        Slot: AlpineTree_02_Card
+            _Leaf_Texture: TreePine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: TreePine_02_normals.png (_Leaf_Normal)
+            _Trunk_Texture: TreePine_02.tga (_Trunk_Texture)
+            _Trunk_Normal: TreePine_02_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Branch_01
+    Mesh Name: SM_Env_Branch_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Branch_02
+    Mesh Name: SM_Env_Branch_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Branch_03
+    Mesh Name: SM_Env_Branch_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Branch_04
+    Mesh Name: SM_Env_Branch_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Bush_01
+    Mesh Name: SM_Env_Bush_01_Branches_LOD0
+        Slot: Branches_01
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: Branches_01.tga (_Trunk_Texture)
+    Mesh Name: SM_Env_Bush_01_Branches_LOD1
+        Slot: Branches_01
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: Branches_01.tga (_Trunk_Texture)
+    Mesh Name: SM_Env_Bush_01_Leaves_LOD0
+        Slot: Alpine_Bush_01
+            _Leaf_Texture: Alpine_Bush_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_01_Leaves_LOD1
+        Slot: Alpine_Bush_01
+            _Leaf_Texture: Alpine_Bush_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Bush_01_Alt
+    Mesh Name: SM_Env_Bush_01_Alt_Branches_LOD0
+        Slot: Branches_01
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: Branches_01.tga (_Trunk_Texture)
+    Mesh Name: SM_Env_Bush_01_Alt_Branches_LOD1
+        Slot: Branches_01
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: Branches_01.tga (_Trunk_Texture)
+    Mesh Name: SM_Env_Bush_01_Alt_Leaves_LOD0
+        Slot: Alpine_Bush_01
+            _Leaf_Texture: Alpine_Bush_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_01_Alt_Leaves_LOD1
+        Slot: Alpine_Bush_01
+            _Leaf_Texture: Alpine_Bush_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Bush_02
+    Mesh Name: SM_Env_Bush_02_LOD0
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_02_LOD1
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_02_LOD2
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Bush_02_Alt
+    Mesh Name: SM_Env_Bush_02_Alt_LOD0
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_02_Alt_LOD1
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_02_Alt_LOD2
+        Slot: Alpine_Bush_02
+            _Leaf_Texture: Alpine_Bush_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_02_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Bush_Flower_01
+    Mesh Name: SM_Env_Bush_Flower_01_LOD0
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_Flower_01_LOD1
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_Flower_01_LOD2
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Bush_Flower_01_Alt
+    Mesh Name: SM_Env_Bush_Flower_01_Alt_LOD0
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_Flower_01_Alt_LOD1
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Bush_Flower_01_Alt_LOD2
+        Slot: Alpine_Bush_Flower_01
+            _Leaf_Texture: Alpine_Bush_Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Bush_Flowers_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Fishing_Hole_01
+    Mesh Name: SM_Env_Fishing_Hole_01
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+    Mesh Name: SM_Env_Fishing_Hole_Water_01
+        Slot: Water_Ice_Lake
+            _Shore_Foam_Noise_Texture: Noise_Small.png (_Shore_Foam_Noise_Texture)
+            _Normal_Texture: WaterNormals_01.png (_Normal_Texture)
+            _Scrolling_Texture: LODNoise.png (_Scrolling_Texture)
+            _Noise_Texture: Noise_Small.png (_Noise_Texture)
+            _SampleTexture2D_c5bda943a6134644bb954c2c5ced7db4_Texture_1_Texture2D: CausticsFlipBook.png (_SampleTexture2D_c5bda943a6134644bb954c2c5ced7db4_Texture_1_Texture2D)
+
+Prefab Name: SM_Env_Flowers_01
+    Mesh Name: SM_Env_Flowers_01_LOD0
+        Slot: Alpine_Flowers_01
+            _Leaf_Texture: Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Flowers_01_LOD1
+        Slot: Alpine_Flowers_01
+            _Leaf_Texture: Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Flowers_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Flowers_01_Alt
+    Mesh Name: SM_Env_Flowers_01_Alt_LOD0
+        Slot: Alpine_Flowers_01
+            _Leaf_Texture: Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Flowers_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Flowers_01_Alt_LOD1
+        Slot: Alpine_Flowers_01
+            _Leaf_Texture: Flowers_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Flowers_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Grass_01
+    Mesh Name: SM_Env_Grass_01_LOD0
+        Slot: Alpine_Grass_01
+            _Leaf_Texture: Alpine_Grass_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Grass_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_Grass_01_LOD1
+        Slot: Alpine_Grass_01
+            _Leaf_Texture: Alpine_Grass_01.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_Grass_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_GroundCover_01
+    Mesh Name: SM_Env_GroundCover_01_LOD0
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_GroundCover_01_LOD1
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_GroundCover_02
+    Mesh Name: SM_Env_GroundCover_02_LOD0
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_GroundCover_02_LOD1
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_GroundCover_03
+    Mesh Name: SM_Env_GroundCover_03_LOD0
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+    Mesh Name: SM_Env_GroundCover_03_LOD1
+        Slot: Alpine_GroundCover_01
+            _Leaf_Texture: Alpine_GroundCover_01 1.tga (_Leaf_Texture)
+            _Leaf_Normal: Alpine_GroundCover_01_normals.png (_Leaf_Normal)
+
+Prefab Name: SM_Env_Ground_Mound_Large_01
+    Mesh Name: SM_Env_Ground_Mound_Large_01
+        Slot: Snow_Rock_Tri
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_01
+    Mesh Name: SM_Env_Ice_Sheet_01
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_02
+    Mesh Name: SM_Env_Ice_Sheet_02
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_03
+    Mesh Name: SM_Env_Ice_Sheet_03
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_04
+    Mesh Name: SM_Env_Ice_Sheet_04
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_05
+    Mesh Name: SM_Env_Ice_Sheet_05
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Ice_Sheet_06
+    Mesh Name: SM_Env_Ice_Sheet_06
+        Slot: Triplanar_Ice_01
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Ice_Texture_03.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Ice_Texture_03.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Ice_Normals_02.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Ice_Normals_02.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Lake_01
+    Mesh Name: SM_Env_Lake_01
+        Slot: Water_Ice_Lake
+            _Shore_Foam_Noise_Texture: Noise_Small.png (_Shore_Foam_Noise_Texture)
+            _Normal_Texture: WaterNormals_01.png (_Normal_Texture)
+            _Scrolling_Texture: LODNoise.png (_Scrolling_Texture)
+            _Noise_Texture: Noise_Small.png (_Noise_Texture)
+            _SampleTexture2D_c5bda943a6134644bb954c2c5ced7db4_Texture_1_Texture2D: CausticsFlipBook.png (_SampleTexture2D_c5bda943a6134644bb954c2c5ced7db4_Texture_1_Texture2D)
+
+Prefab Name: SM_Env_Moss_Lumps_01
+    Mesh Name: SM_Env_Moss_Lumps_01
+        Slot: MossRock_Triplanar
+            _Triplanar_Texture_Top: Moss_Red_Texture_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Rock_Alpine_Light.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Rock_Alpine_Light.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Moss_Normals_01.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Moss_Lumps_02
+    Mesh Name: SM_Env_Moss_Lumps_02
+        Slot: MossRock_Triplanar
+            _Triplanar_Texture_Top: Moss_Red_Texture_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Rock_Alpine_Light.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Rock_Alpine_Light.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Moss_Normals_01.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Moss_Lumps_03
+    Mesh Name: SM_Env_Moss_Lumps_03
+        Slot: MossRock_Triplanar
+            _Triplanar_Texture_Top: Moss_Red_Texture_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: Rock_Alpine_Light.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: Rock_Alpine_Light.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Moss_Normals_01.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_MountainRange_01
+    Mesh Name: SM_Env_MountainRange_01
+        Slot: Snow_Rock_Tri_Background
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_MountainRange_02
+    Mesh Name: SM_Env_MountainRange_02
+        Slot: Snow_Rock_Tri_Background
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_MountainRange_03
+    Mesh Name: SM_Env_MountainRange_03
+        Slot: Snow_Rock_Tri_Background
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_MountainRange_04
+    Mesh Name: SM_Env_MountainRange_04
+        Slot: Snow_Rock_Tri_Background
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Pine_01
+    Mesh Name: SM_Env_Pine_01_LOD0
+        Slot: AlpineTree_Mat_01_Vibrant
+            _Leaf_Texture: Pine_cluster_01_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: pineFoliage_normals.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_01_LOD1
+        Slot: AlpineTree_Mat_01_Vibrant
+            _Leaf_Texture: Pine_cluster_01_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: pineFoliage_normals.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_01_LOD2
+        Slot: AlpineTree_01_Card
+            _Leaf_Texture: TreePine_01.tga (_Leaf_Texture)
+            _Leaf_Normal: TreePine_01_normals.png (_Leaf_Normal)
+            _Trunk_Texture: TreePine_01.tga (_Trunk_Texture)
+            _Trunk_Normal: TreePine_01_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Pine_02
+    Mesh Name: SM_Env_Pine_02_LOD0
+        Slot: AlpineTree_Mat_01_Vibrant
+            _Leaf_Texture: Pine_cluster_01_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: pineFoliage_normals.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_02_LOD1
+        Slot: AlpineTree_Mat_01_Vibrant
+            _Leaf_Texture: Pine_cluster_01_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: pineFoliage_normals.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_02_LOD2
+        Slot: AlpineTree_02_Card
+            _Leaf_Texture: TreePine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: TreePine_02_normals.png (_Leaf_Normal)
+            _Trunk_Texture: TreePine_02.tga (_Trunk_Texture)
+            _Trunk_Normal: TreePine_02_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Pine_03
+    Mesh Name: SM_Env_Pine_03_LOD0
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_03_LOD1
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_03_LOD2
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_03_LOD3
+        Slot: AlpineTree_03_Card
+            _Leaf_Texture: TreePine_03.tga (_Leaf_Texture)
+            _Leaf_Normal: TreePine_03_normals.png (_Leaf_Normal)
+            _Trunk_Texture: TreePine_03.tga (_Trunk_Texture)
+            _Trunk_Normal: TreePine_03_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Pine_04
+    Mesh Name: SM_Env_Pine_04_LOD0
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_04_LOD1
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_04_LOD2
+        Slot: AlpineTree_Mat_02_Vibrant
+            _Leaf_Texture: Pine_02_Vibrant.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_04_LOD3
+        Slot: AlpineTree_04_Card
+            _Leaf_Texture: pine04.tga (_Leaf_Texture)
+            _Leaf_Normal: pine04_normals.png (_Leaf_Normal)
+            _Trunk_Texture: pine04.tga (_Trunk_Texture)
+            _Trunk_Normal: pine04_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Pine_05
+    Mesh Name: SM_Env_Pine_05_LOD0
+        Slot: AlpineTree_Mat_02
+            _Leaf_Texture: Pine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_05_LOD1
+        Slot: AlpineTree_Mat_02
+            _Leaf_Texture: Pine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_05_LOD2
+        Slot: AlpineTree_Mat_02
+            _Leaf_Texture: Pine_02.tga (_Leaf_Texture)
+            _Leaf_Normal: Pine_02_Normal.png (_Leaf_Normal)
+            _Trunk_Texture: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Trunk_Texture)
+    Mesh Name: SM_Env_Pine_05_LOD3
+        Slot: AlpineTree_05_Card
+            _Leaf_Texture: pine05.tga (_Leaf_Texture)
+            _Leaf_Normal: pine05_normals.png (_Leaf_Normal)
+            _Trunk_Texture: pine05.tga (_Trunk_Texture)
+            _Trunk_Normal: pine05_normals.png (_Trunk_Normal)
+
+Prefab Name: SM_Env_Pine_Cone_01
+    Mesh Name: SM_Env_Pine_Cone_01_LOD0
+        Slot: Alpine_LOD_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Env_Pine_Cone_01_LOD1
+        Slot: Alpine_LOD_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Env_Pine_Cone_01_LOD2
+        Slot: Alpine_LOD_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Pine_NoLeaves_01
+    Mesh Name: SM_Env_Pine_NoLeaves_01_LOD0
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+    Mesh Name: SM_Env_Pine_NoLeaves_01_LOD1
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Pine_Stump_01
+    Mesh Name: SM_Env_Pine_Stump_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_01
+    Mesh Name: SM_Env_Rock_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_010
+    Mesh Name: SM_Env_Rock_010
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_02
+    Mesh Name: SM_Env_Rock_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_03
+    Mesh Name: SM_Env_Rock_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_04
+    Mesh Name: SM_Env_Rock_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_05
+    Mesh Name: SM_Env_Rock_05
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_06
+    Mesh Name: SM_Env_Rock_06
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_07
+    Mesh Name: SM_Env_Rock_07
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_08
+    Mesh Name: SM_Env_Rock_08
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_09
+    Mesh Name: SM_Env_Rock_09
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Cliff_01
+    Mesh Name: SM_Env_Rock_Cliff_01
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_02
+    Mesh Name: SM_Env_Rock_Cliff_02
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_03
+    Mesh Name: SM_Env_Rock_Cliff_03
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_04
+    Mesh Name: SM_Env_Rock_Cliff_04
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_05
+    Mesh Name: SM_Env_Rock_Cliff_05
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_06
+    Mesh Name: SM_Env_Rock_Cliff_06
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_07
+    Mesh Name: SM_Env_Rock_Cliff_07
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Cliff_Arch_01
+    Mesh Name: SM_Env_Rock_Cliff_Arch_01
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Rock_Pebbles_01
+    Mesh Name: SM_Env_Rock_Pebbles_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Pebbles_02
+    Mesh Name: SM_Env_Rock_Pebbles_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Pebbles_03
+    Mesh Name: SM_Env_Rock_Pebbles_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Pebbles_04
+    Mesh Name: SM_Env_Rock_Pebbles_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Pebbles_05
+    Mesh Name: SM_Env_Rock_Pebbles_05
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_River_01
+    Mesh Name: SM_Env_Rock_River_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_River_02
+    Mesh Name: SM_Env_Rock_River_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_River_03
+    Mesh Name: SM_Env_Rock_River_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_River_04
+    Mesh Name: SM_Env_Rock_River_04
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Rough_01
+    Mesh Name: SM_Env_Rock_Rough_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Rough_02
+    Mesh Name: SM_Env_Rock_Rough_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Small_01
+    Mesh Name: SM_Env_Rock_Small_01
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Small_02
+    Mesh Name: SM_Env_Rock_Small_02
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Rock_Small_03
+    Mesh Name: SM_Env_Rock_Small_03
+        Slot: PolygonNatureBiomes_Alpine_Mat_01
+            Albedo: PolygonNatureBiomesS2_Alpine_Texture_01.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Snow_Mound_01
+    Mesh Name: SM_Env_Snow_Mound_01
+        Slot: Snow_Rock_Tri
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Snow_Mound_02
+    Mesh Name: SM_Env_Snow_Mound_02
+        Slot: Snow_Rock_Tri
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Bottom: RiverRocks4_Texture.png (_Triplanar_Texture_Bottom)
+            _Triplanar_Texture_Side: RiverRocks4_Texture.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Bottom: Rock_Normals_01.png (_Triplanar_Normal_Texture_Bottom)
+            _Triplanar_Normal_Texture_Side: Rock_Normals_01.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Snow_Mound_03
+    Mesh Name: SM_Env_Snow_Mound_03
+        Slot: Triplanar_Snow_02
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Side: Snow_01.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Side: Snow_01_Normals.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Snow_Mound_04
+    Mesh Name: SM_Env_Snow_Mound_04
+        Slot: Triplanar_Snow_02
+            _Triplanar_Texture_Top: Snow_01.png (_Triplanar_Texture_Top)
+            _Triplanar_Texture_Side: Snow_01.png (_Triplanar_Texture_Side)
+            _Triplanar_Normal_Texture_Top: Snow_01_Normals.png (_Triplanar_Normal_Texture_Top)
+            _Triplanar_Normal_Texture_Side: Snow_01_Normals.png (_Triplanar_Normal_Texture_Side)
+
+Prefab Name: SM_Env_Stalactite_01
+    Mesh Name: SM_Env_Stalactite_01
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_02
+    Mesh Name: SM_Env_Stalactite_02
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_03
+    Mesh Name: SM_Env_Stalactite_03
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_04
+    Mesh Name: SM_Env_Stalactite_04
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_05
+    Mesh Name: SM_Env_Stalactite_05
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_06
+    Mesh Name: SM_Env_Stalactite_06
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_07
+    Mesh Name: SM_Env_Stalactite_07
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+
+Prefab Name: SM_Env_Stalactite_08
+    Mesh Name: SM_Env_Stalactite_08
+        Slot: Triplanar_Glacier_01
+            _Base_Albedo: IceWall_01 copy.png (_Base_Albedo)
+            _Base_Normal: IceWall_Normals_01.png (_Base_Normal)
+            _Top_Albedo: Snow_01.png (_Top_Albedo)
+            _Top_Normal: Snow_01_Normals.png (_Top_Normal)
+            _Refraction_Texture: caustic_height.png (_Refraction_Texture)
+            _Refraction_Height: caustic_height.png (_Refraction_Height)
+

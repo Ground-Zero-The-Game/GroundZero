@@ -134,3 +134,27 @@ Send each one to its thread when the user says go. Every thread first reads `CLA
 ## How ideas reach threads (Dec 18)
 
 The user gives every new idea to **HQ (Main)**. HQ writes it into `docs/backlog.md` (or the thread's design doc) under the owning thread, with the owner named, and pushes to `main`. Each thread reads its backlog section when it starts its next task. HQ messages a thread directly only when the idea changes work it is doing right now.
+
+## Godot POC (new thread, Dec 18; folder `godot/`)
+
+**Goal, as fast as possible:** one Godot 4.6 scene that answers "does it look and feel like a real game?" for the user. Not a port of the browser game.
+
+**Scene:** the POLYGON Apocalypse demo downtown (`synty/apocalypse-godot/Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn`) with:
+1. Golden-hour sun with soft shadows, SDFGI or baked light, volumetric fog, glow, a colour grade (look: the Synty trailers, Ebbtide, As One We Survive).
+2. The player: a Synty character (City Zombies pack survivors, or Military soldier), walk/run/crouch, **third person over the shoulder** and **first person**, switch with V; a gun that fires (placeholder hit, muzzle flash, sound).
+3. 20-40 zombies (City Zombies pack) that shamble toward you and die when shot. Animations: Synty/Mixamo/Quaternius UAL clips (we have UAL in `assets/quaternius/animation-library*`), retargeted.
+4. Your 4-person squad in cover behind a car, shooting the zombies.
+5. A high RTS camera toggle (Tab) to show the scene from above.
+
+**Delivery (the user tests on Windows, not a developer):**
+- A **GitHub Actions** workflow exports a **Windows .exe** (zip) on every push to `godot` paths; the user downloads it from the Actions run (the repo is private, so the build stays private). Do NOT put a Synty build on the public Cloudflare link.
+- Also give the user one-line steps to open `godot/` in the Godot editor if they want.
+- Screenshots in the cloud: Godot with `xvfb-run` and Mesa (`--rendering-driver opengl3`), or `--headless` for logic checks.
+
+**Rules:** Rule 1 still applies to everything that is not Synty (placeholders). Keep systems data-driven (art keys, stats as data). Use only the Synty folders you need (the repo is about 1.5 GB). Brief, cheap, plan first in 5-8 lines.
+
+### Godot POC: user concept (Dec 18, hand-drawn over a Demo_City screenshot)
+Rooftop base: the squad stands on a roof shooting down at zombies in the street; a bridge links the roof to the next roof; an "H" helipad on the roof where a helicopter lands to drop off/pick up people and supplies. Not in Milestone 1. Keep the squad + RTS (Tab) code for it. Later: helicopter (Synty Military pack), bridge piece, roof spawn point for the squad.
+
+## Godot · RTS (new thread, Dec 18; folder `godot/rts/`, branch `gz-rts`)
+First slice: real RTS camera on the Tab view (pan, zoom, rotate), a squad of 4 survivors, click and box selection with team ring and health bar, move / attack / hold / attack-move orders as data-driven commands, auto-fire at zombies in range, navmesh pathfinding. Later: O1-O4 (clear, loot, barricade orders), rooftop base and helicopter, minimap, base-building. Session: GZ · Godot · RTS. Owner of idea routing: HQ.

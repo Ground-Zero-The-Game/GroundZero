@@ -1,0 +1,76 @@
+extends Resource
+const SoundLayer := preload("res://weapons/sound_layer.gd")
+const Attachment := preload("res://weapons/attachment.gd")
+# Weapon numbers and hold points. One .tres per weapon; models are looked up by art key.
+@export var display_name: String = "Rifle"
+@export var art_key: String = "gun.rifle"
+@export var hide_parts: PackedStringArray = PackedStringArray()   # parts of the model to hide (names containing these)
+@export var automatic: bool = true          # false: one shot per trigger pull
+@export var pellets: int = 1                # projectiles per shot (a shotgun fires several)
+@export var spread: float = 0.0             # degrees: how far each projectile can stray from the aim
+@export var reload_per_round: bool = false  # loads one round per reload_time, and firing interrupts it (pump shotgun)
+@export var casing_scale: float = 0.75
+@export var casing_color: Color = Color(0.75, 0.6, 0.25)
+@export var damage: float = 1.0
+@export var fire_interval: float = 0.11
+@export var max_range: float = 150.0
+@export var mag_size: int = 30
+@export var reload_time: float = 3.0
+# Recoil (see recoil.gd). Angles in the pattern are degrees; the rest are radians and metres.
+@export var recoil_pattern: PackedVector2Array = PackedVector2Array()   # per shot of a burst: (climb up, drift left) in degrees
+@export var recoil_loop: int = 1            # how many entries at the end of the pattern repeat in a long burst
+@export var recoil_jitter: float = 0.05     # random degrees added to every step
+@export var recoil_max_climb: float = 7.0   # degrees: the aim never climbs further than this
+@export var recoil_reset_time: float = 0.3  # seconds without firing before the pattern starts over
+@export var recoil_recover_delay: float = 0.16   # seconds after the last shot before the aim comes back down
+@export var recoil_recover_speed: float = 7.0    # how fast it comes back (higher = snappier)
+@export var recoil_aim_mult: float = 0.6    # recoil multiplier while aiming down sights
+@export var recoil_crouch_mult: float = 0.8 # and while crouched (both stack)
+@export var recoil_pitch: float = 0.004     # radians of climb per shot when there is no pattern
+@export var recoil_punch: float = 0.011     # radians the camera snaps up per shot, then springs back
+@export var recoil_side: float = 0.004      # random sideways camera snap per shot
+@export var recoil_punch_speed: float = 34.0     # camera spring: stiffness and damping (1 = no bounce)
+@export var recoil_punch_damp: float = 0.75
+@export var recoil_kick: float = 0.03       # metres the gun jumps back per shot
+@export var recoil_tip: float = 0.035       # radians the muzzle tips up per shot
+@export var recoil_roll: float = 0.03       # random roll per shot
+@export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
+@export var recoil_gun_damp: float = 0.6
+# Effects
+@export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
+@export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
+@export var smoke_heat_max: float = 14.0    # the barrel cannot get hotter than this many shots
+@export var smoke_cool: float = 5.0         # shots of heat lost per second
+@export var flash_light: float = 6.0        # brightness of the light the flash throws
+@export var flash_range: float = 8.0
+@export var suppressor: Attachment          # the muzzle attachment T fits and removes (none = this gun cannot take one)
+@export var suppressed: bool = false        # starts with it fitted
+# Sound: layers are sound_layer.gd resources. Reload sounds play when the reload reaches each time (0..1).
+@export var shot_layers: Array[SoundLayer] = []
+@export var suppressed_layers: Array[SoundLayer] = []
+@export var dry_sound: SoundLayer                 # trigger pulled on an empty gun
+@export var dry_reload_delay: float = 0.4         # seconds after the dry click before the reload starts by itself
+@export var reload_sounds: Array[SoundLayer] = []
+@export var reload_sound_times: PackedFloat32Array = PackedFloat32Array()
+@export var reload_rack_time: float = 0.84        # when the bolt is racked (the gun jolts)
+@export var eject: Vector3 = Vector3(0.03, 0.06, -0.08)        # where casings leave the gun
+# Hold points in gun space (forward = -Z, up = +Y), metres.
+@export var grip: Vector3 = Vector3(0.035, -0.04, 0.07)        # right wrist
+@export var support: Vector3 = Vector3(-0.06, 0.03, -0.33)    # left wrist, under the handguard
+@export var magazine: Vector3 = Vector3(-0.05, -0.16, -0.2)    # left wrist while reloading
+@export var muzzle: Vector3 = Vector3(0.0, 0.09, -0.74)
+@export var sight_height: float = 0.155
+# Gun position relative to the eye for each stance.
+@export var hold_hip: Vector3 = Vector3(0.16, -0.29, -0.24)
+@export var hold_aim: Vector3 = Vector3(0.09, -0.2, -0.24)
+@export var grip_fp_shift: Vector3 = Vector3.ZERO       # first person, aiming down the sights: moves the firing hand down and back, out of the view (its fingers poked up beside the gun)
+@export var support_fp_shift: Vector3 = Vector3.ZERO    # first person, aiming down the sights: same for the support hand
+@export var hold_low: Vector3 = Vector3(0.17, -0.36, -0.3)          # third person low-ready (idle, walking, running): muzzle down, gun across the body
+@export var hold_low_rot: Vector3 = Vector3(-0.38, 0.12, 0.0)
+@export var carry_pitch_low: float = -18.0                              # muzzle pitch (degrees, world) in low-ready: level or down, never up
+@export var carry_pitch_sprint: float = -22.0                          # same while sprinting
+@export var hold_sprint: Vector3 = Vector3(-0.02, -0.4, -0.34)          # sprint carry: gun across the chest
+@export var hold_sprint_rot: Vector3 = Vector3(-0.2, 0.7, 0.0)    # muzzle up and to the left
+@export var hold_fp_hip: Vector3 = Vector3(0.15, -0.3, -0.42)
+@export var hold_fp_hip_rot: Vector3 = Vector3.ZERO     # extra turn on top of the automatic aim convergence
+@export var hold_fp_aim: Vector3 = Vector3(0.0, -0.155, -0.32)

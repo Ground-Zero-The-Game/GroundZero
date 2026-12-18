@@ -1,0 +1,23 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://enemies/zombie_sounds.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+voice_cap = 16
+sounds = {
+"idle": {"files": ["res://enemies/audio/zombienoise1.ogg", "res://enemies/audio/zombienoise2.ogg", "res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-16.ogg", "res://enemies/audio/zombie-17.ogg", "res://enemies/audio/zombie-9.ogg", "res://enemies/audio/zombie-15.ogg", "res://enemies/audio/zombie-23.ogg"], "db": -4.0, "pitch": Vector2(0.85, 1.1), "range": 32.0, "cooldown": 3.0},
+"moan": {"files": ["res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-18.ogg", "res://enemies/audio/zombie-21.ogg"], "db": -1.0, "pitch": Vector2(0.85, 1.05), "range": 45.0, "cooldown": 2.0},
+"alert": {"files": ["res://enemies/audio/zombie-19.ogg", "res://enemies/audio/zombie-20.ogg", "res://enemies/audio/zombieYell8.ogg", "res://enemies/audio/zombieYell10.ogg"], "db": 0.0, "pitch": Vector2(0.9, 1.1), "range": 40.0, "cooldown": 1.5},
+"runner": {"files": ["res://enemies/audio/fastzombie1.ogg"], "db": 1.0, "pitch": Vector2(0.9, 1.1), "range": 45.0, "cooldown": 2.0},
+"chase": {"files": ["res://enemies/audio/zombie-19.ogg", "res://enemies/audio/zombie-20.ogg", "res://enemies/audio/zombienoise3.ogg", "res://enemies/audio/zombie-21.ogg"], "db": -5.0, "pitch": Vector2(0.9, 1.15), "range": 28.0, "cooldown": 4.0},
+"attack": {"files": ["res://enemies/audio/zombieYell1.ogg", "res://enemies/audio/zombieYell2.ogg", "res://enemies/audio/zombieYell3.ogg", "res://enemies/audio/zombieYell4.ogg", "res://enemies/audio/zombieYell5.ogg", "res://enemies/audio/zombieYell6.ogg", "res://enemies/audio/zombie-24.ogg"], "db": 0.0, "pitch": Vector2(0.9, 1.1), "range": 30.0, "cooldown": 0.8},
+"hit": {"files": ["res://enemies/audio/zombie-3.ogg", "res://enemies/audio/zombie-5.ogg", "res://enemies/audio/zombie-6.ogg", "res://enemies/audio/zombie-7.ogg", "res://enemies/audio/zombie-11.ogg", "res://enemies/audio/zombie-13.ogg", "res://enemies/audio/zombieYell7.ogg", "res://enemies/audio/zombieYell9.ogg"], "db": -2.0, "pitch": Vector2(0.9, 1.15), "range": 30.0, "cooldown": 0.25},
+"death": {"files": ["res://enemies/audio/zombieDeath1.ogg", "res://enemies/audio/zombieDeath2.ogg", "res://enemies/audio/zombieDeath3.ogg", "res://enemies/audio/zombieDeath4.ogg", "res://enemies/audio/zombie-1.ogg", "res://enemies/audio/zombie-8.ogg"], "db": 1.0, "pitch": Vector2(0.9, 1.05), "range": 40.0, "cooldown": 1.0},
+"knockdown": {"files": ["res://enemies/audio/zombie-2.ogg", "res://enemies/audio/zombie-4.ogg", "res://enemies/audio/zombie-10.ogg"], "db": -1.0, "pitch": Vector2(0.9, 1.1), "range": 28.0, "cooldown": 1.0},
+"getup": {"files": ["res://enemies/audio/zombie-12.ogg", "res://enemies/audio/zombie-14.ogg", "res://enemies/audio/zombie-22.ogg"], "db": -3.0, "pitch": Vector2(0.9, 1.1), "range": 25.0, "cooldown": 1.0},
+"step_shuffle": {"files": ["res://enemies/audio/step_shuffle1.ogg", "res://enemies/audio/step_shuffle2.ogg", "res://enemies/audio/step_shuffle3.ogg"], "db": -9.0, "pitch": Vector2(0.85, 1.15), "range": 14.0, "cooldown": 0.2},
+"step_run": {"files": ["res://enemies/audio/step_run1.ogg", "res://enemies/audio/step_run2.ogg", "res://enemies/audio/step_run3.ogg"], "db": -6.0, "pitch": Vector2(0.9, 1.2), "range": 18.0, "cooldown": 0.12},
+"player.pain": {"files": ["res://enemies/audio/humanYell1.ogg", "res://enemies/audio/humanYell2.ogg", "res://enemies/audio/humanYell3.ogg", "res://enemies/audio/humanYell4.ogg", "res://enemies/audio/humanYell5.ogg"], "db": 0.0, "pitch": Vector2(0.95, 1.05), "range": 30.0, "cooldown": 0.5},
+"player.death": {"files": ["res://enemies/audio/humanDeath1.ogg", "res://enemies/audio/humanDeath2.ogg"], "db": 2.0, "pitch": Vector2(1.0, 1.0), "range": 40.0, "cooldown": 1.0}
+}

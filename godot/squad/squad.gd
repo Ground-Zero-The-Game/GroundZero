@@ -1,0 +1,68 @@
+extends "res://core/actor.gd"
+# Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
+# nearest visible zombie, walks where the RTS view orders it.
+const Weapon := preload("res://weapons/weapon.gd")
+const WeaponStats := preload("res://weapons/weapon_stats.gd")
+var weapon: Weapon
+var dest: Vector3 = Vector3.ZERO
+var moving: bool = false
+var tgt: Node3D = null
+var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
+var _think: float = 0.0
+var _cd: float = 0.0
+const RANGE := 45.0
+const RATE := 0.7
+
+func setup(m: Node, art_key: String, w: WeaponStats, max_hp: float) -> void:
+	main = m; hp = max_hp; _cd = randf() * 0.5
+	make_body(art_key, 8, 1)
+	var pivot := Node3D.new(); pivot.position.y = 1.5; add_child(pivot)
+	weapon = Weapon.new(); pivot.add_child(weapon); weapon.setup(w); weapon.hold = w.hold_hip; weapon.positional_sound = true
+	arms.right_target = weapon.grip; arms.left_target = weapon.support
+	weapon.fired.connect(_on_fired)
+	play("Idle_Standing")
+
+func move_to(p: Vector3) -> void:
+	dest = p; moving = true
+
+func _physics_process(dt: float) -> void:
+	apply_gravity(dt)
+	if dead:
+		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
+	var v := Vector3.ZERO
+	if moving:
+		var d := dest - global_position; d.y = 0.0
+		if d.length() < 0.4: moving = false
+		else: v = d.normalized() * 3.8; face(v, dt)
+	velocity.x = v.x; velocity.z = v.z
+	step_up(dt)
+	move_and_slide()
+	if v.length() > 0.1: play("Run_F", 0.95)
+	else: play("Idle_Standing")
+	_think -= dt
+	if _think <= 0.0:
+		_think = 0.25
+		tgt = main.call("nearest_zombie", global_position, RANGE) as Node3D
+		if tgt != null:
+			var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 1.4, 0), tgt.global_position + Vector3(0, 1.2, 0), 1)
+			if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): tgt = null
+	_cd -= dt
+	if tgt != null and not hold_fire and is_instance_valid(tgt) and not (tgt.get("dead") as bool):
+		if not moving: face(tgt.global_position - global_position, dt, 14.0)
+		if _cd <= 0.0:
+			_cd = RATE * randf_range(0.7, 1.3)
+			var a := weapon.muzzle.global_position
+			var aim := (tgt.global_position + Vector3(0, 1.2, 0) - a).normalized() + Vector3(randf_range(-0.03, 0.03), randf_range(-0.03, 0.03), randf_range(-0.03, 0.03))
+			weapon.floor_y = global_position.y
+			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
+
+func damage(n: float) -> void:
+	if dead: return
+	hp -= n
+	if hp <= 0.0:
+		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
+		play("Death_B_01", 1.0, 0.1)
+
+func _on_fired(_from: Vector3, _to: Vector3, hit: Dictionary) -> void:
+	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
+		(hit.collider as Node).call("hit", weapon.stats.damage, randf() < 0.15)

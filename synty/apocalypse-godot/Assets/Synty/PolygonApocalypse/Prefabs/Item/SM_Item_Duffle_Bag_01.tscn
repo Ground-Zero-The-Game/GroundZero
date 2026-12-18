@@ -1,0 +1,17 @@
+[gd_scene load_steps=4 format=3 uid="uid://bk4xnm46w4bkj"]
+
+[ext_resource type="ArrayMesh" uid="uid://cxuukfadofcpe" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Item_Duffle_Bag_01.res" id="1_hlwdw"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_aq2vw"]
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_3ju82"]
+points = PackedVector3Array(-0.37283477, 0.20389956, -0.20545395, -0.38033223, 0.009066114, -0.12535629, -0.45654273, 0.17445081, -0.043380067, -0.35833418, 0.30594692, -0.10341335, 0.37056762, 0.30594692, -0.10341335, 0.20924854, 0.14708325, -0.20545395, 0.34354377, 0.05665584, -0.18395068, -0.38173288, 0.008476445, 0.12301044, 0.3772412, -0.0046696966, -0.111567006, -0.3935146, 0.20181838, 0.14982958, -0.37283477, 0.2476044, 0.17353113, -0.16875547, 0.34968644, 0.086079195, 0.37056762, 0.30594692, 0.10058789, 0.3851506, 0.20389956, 0.20270844, 0.37806505, 0.036364302, 0.16425835, -0.18539819, 0.05176506, 0.20282833)
+
+[node name="SM_Item_Duffle_Bag_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_hlwdw")
+surface_material_override/0 = ExtResource("2_aq2vw")
+
+[node name="MeshCollider" type="StaticBody3D" parent="."]
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MeshCollider"]
+shape = SubResource("ConvexPolygonShape3D_3ju82")

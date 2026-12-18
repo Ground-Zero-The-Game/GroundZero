@@ -1,0 +1,487 @@
+extends "res://core/actor.gd"
+# Zombie: stands or strolls until it sees someone or hears a shot, goes to look, chases, winds up and hits,
+# gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
+const ZombieStats := preload("res://enemies/zombie_stats.gd")
+const HitBody := preload("res://enemies/zombie_hitbody.gd")
+const Horde := preload("res://enemies/horde.gd")
+const Voice := preload("res://enemies/zombie_voice.gd")
+const LimbCut := preload("res://enemies/limb_cut.gd")
+const Pose := preload("res://enemies/zombie_pose.gd")
+const Gore := preload("res://enemies/gore.gd")
+# Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
+const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
+	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
+const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
+var stats: ZombieStats
+var zones: Array[Dictionary] = []      # hit capsules: {zone, bone, tip, off (tip offset in bone space), r, on}. No physics bodies: they are tested by script when a shot lands
+var zone_dmg: Dictionary = {}          # zone -> damage taken there so far (limb reactions build on this)
+var last_zone: StringName = &""
+var severed: Array[StringName] = []     # zones that have been shot off
+var cutter: LimbCut
+var pose: Pose
+var _shot_dir: Vector3 = Vector3.ZERO   # way the last shot was travelling (picks the flinch and the fall)
+var _burst: float = 0.0                # damage taken in the last moment (several pellets add up)
+var _kd: int = 0                       # knockdown: 0 up, 1 falling, 2 lying, 3 getting up
+var _kd_t: float = 0.0
+var _way: Vector3 = Vector3.ZERO       # next spot on the navmesh path to the goal
+var _way_t: float = 0.0                # re-path timer (staggered per zombie, a path costs ~2 ms)
+var _gait: float = 0.0                 # per zombie: how uneven its steps are
+var crawling: bool = false             # a leg is gone: lies down and drags itself along
+var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
+var _neck: int = -1
+var speed: float = 1.0
+var genes: Dictionary = {}              # rolled at spawn by the horde (speed, size, strength, sight, hearing, night, mutant)
+var tgt: Node3D = null
+var state: StringName = &"idle"        # idle, wander, search (going to look), chase, attack
+var runner: bool = false               # rare: sprints when it chases
+var goal: Vector3 = Vector3.ZERO        # where it is walking to (wander spot, a noise, where prey was last seen)
+var _think: float = 0.0
+var _timer: float = 0.0                # idle: time left standing; wander: time left to get there
+var _lost: float = 0.0                 # search: seconds spent looking around at the spot
+var _travel: float = 0.0               # search: seconds spent walking to the spot
+var last_known: Vector3 = Vector3.ZERO   # where prey was last seen or a noise last heard (zero = none)
+var last_known_age: float = 1e9        # seconds since
+var _heard_loud: float = 0.0           # loudness (m) of the noise it is going to; a quieter one heard soon after is ignored
+var _wind: float = 0.0                 # attack: time until the hit lands
+var _struck: bool = false
+var _stagger: float = 0.0
+var _sway: float = 0.0
+
+func setup(m: Node, s: ZombieStats, art_key: String) -> void:
+	main = m; stats = s; hp = s.max_hp
+	genes = Horde.of(m).roll_genes(s)
+	speed = randf_range(s.walk_speed, s.run_speed) * (genes["speed"] as float); runner = randf() < s.runner_chance or (genes.get("runner", false) as bool)
+	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
+	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
+	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
+	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
+	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
+	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
+	pose.head_roll = randf_range(-s.head_roll, s.head_roll); pose.head_pitch = randf_range(s.head_pitch.x, s.head_pitch.y)
+	_gait = randf_range(0.3, 1.0) * s.gait_uneven
+	cutter = LimbCut.new(); skeleton.add_child(cutter)                    # after the arm IK, so a cut arm stays cut
+	arms.right_target = _reach(0.2); arms.left_target = _reach(-0.2)
+	arms.finger_curl = 0.35; arms.support_curl = 0.35
+	model.rotation.x = -0.05          # leans in a little; the hunch itself is in zombie_pose
+	rotation.y = randf() * TAU
+	play("Sway_Drunk_Loop")
+
+func _reach(x: float) -> Marker3D:
+	var mk := Marker3D.new(); mk.position = Vector3(x, 1.28, -0.5); add_child(mk)
+	return mk
+
+# --- distance tiers (see zombie_stats) -----------------------------------------------
+var lod: int = 0                       # 0 near .. 3 far / off screen (see zombie_stats.lod_dist)
+var _acc: float = 0.0                  # animation time not yet played (mid and far zombies animate at a lower rate)
+var _ptick: int = 0                    # far zombies run their physics step every few ticks
+var _meshes: Array[MeshInstance3D] = []
+var _shadow: bool = true
+var _frozen: bool = false              # a dead zombie that has finished falling: nothing updates any more
+
+func _setup_lod() -> void:
+	anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL      # we step it ourselves, at the tier's rate
+	skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL
+	for n in skeleton.get_children():                                     # the Synty prefab carries ~30 hidden outfit variants: drop them
+		if n is MeshInstance3D:
+			if (n as MeshInstance3D).visible: _meshes.append(n)
+			else: n.queue_free()
+	_acc = randf() * 0.05; _ptick = randi() % 3
+
+# Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
+func _apply_genes() -> void:
+	var sz := genes["size"] as float
+	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
+	if (genes["mutant"] as StringName) != &"":
+		var mat := StandardMaterial3D.new(); mat.albedo_color = genes["tint"] as Color
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		for mi in _meshes: mi.material_overlay = mat
+
+# Sounds (data in zombie_sounds.tres): far zombies stay silent, and a global voice cap keeps a crowd cheap.
+var _voice_t: float = 0.0
+var _step_i: int = 0
+func say(key: String) -> void:
+	if lod >= 3: return
+	Voice.of(main).say(key, global_position + Vector3(0, 1.5, 0), self)
+
+# Called by the horde manager every 0.2 s: rank 0 is the zombie nearest the player.
+var crowd_push: Vector3 = Vector3.ZERO  # set by the horde manager: away from neighbours that are too close
+var _solid: bool = true
+func apply_tier(rank: int, d: float, in_view: bool) -> void:
+	lod = 3
+	for i in 3:
+		if d < stats.lod_dist[i]: lod = i; break
+	if lod > 0 and d > 4.0 and not in_view: lod = 3                       # nobody sees a zombie behind the camera: it can animate slowly
+	if lod == 0 and rank >= stats.anim_full: lod = 1                      # budget: a crowd animates at full rate only for its nearest members
+	var want := d < stats.shadow_range and rank < stats.shadow_max        # same for shadows
+	if want != _shadow:
+		_shadow = want
+		for mi in _meshes: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
+	if solid != _solid:
+		_solid = solid
+		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)
+
+func _process(dt: float) -> void:
+	if _frozen: return
+	_acc += dt
+	var hz := stats.anim_hz[lod]
+	var step := 0.0 if hz <= 0.0 else 1.0 / hz
+	if _acc < step: return
+	anim.advance(_acc); skeleton.advance(_acc); _acc = 0.0
+	if dead and not anim.is_playing(): _frozen = true; set_physics_process(false)             # lying still: stop updating
+
+var _hitbody: StaticBody3D
+var _stand_cs: CollisionShape3D
+var _prone_cs: CollisionShape3D
+func _make_hitbody() -> void:
+	_hitbody = HitBody.new(); (_hitbody as Object).set("zombie", self)
+	_hitbody.collision_layer = 2; _hitbody.collision_mask = 0
+	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 2.0
+	cs.shape = cap; cs.position.y = 0.9; _hitbody.add_child(cs); add_child(_hitbody)
+	_stand_cs = cs                                                        # a second, lying-down shape is switched on while it crawls or is knocked down
+	_prone_cs = CollisionShape3D.new(); var lay := CapsuleShape3D.new(); lay.radius = 0.45; lay.height = 2.0
+	_prone_cs.shape = lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.3, -0.3)); _prone_cs.disabled = true
+	_hitbody.add_child(_prone_cs)
+
+func _set_prone(on: bool) -> void:
+	_stand_cs.set_deferred("disabled", on); _prone_cs.set_deferred("disabled", not on)
+
+# Hit areas: one row per capsule in stats.zone_parts, each on its own bone, so they follow the animation.
+# They are plain data (no physics bodies, which cost a lot when 50 zombies move 15 each every frame):
+# the zombie's one body catches the shot, and zone_at() then finds the capsule the bullet really went through.
+func _make_zones() -> void:
+	for row: Array in stats.zone_parts:
+		var bone := skeleton.find_bone(row[1] as String)
+		if bone < 0: continue
+		var rest := skeleton.get_bone_global_rest(bone)
+		var tip := skeleton.find_bone(row[2] as String)
+		var tip_rest: Vector3 = skeleton.get_bone_global_rest(tip).origin if tip >= 0 else rest.origin + (row[4] as Vector3)
+		zones.append({"zone": StringName(row[0] as String), "bone": bone, "tip": tip, "off": rest.affine_inverse() * tip_rest, "r": row[3] as float, "on": true})
+
+# Bone poses only include the posture and IK while the skeleton is updating, so the capsule ends are taken
+# from the skeleton_updated signal (every `zone_stride` updates: far zombies refresh less often).
+var zone_stride: int = 1
+var _zc: int = 0
+func _cache_zones() -> void:
+	_zc += 1
+	if _zc % zone_stride != 0 or dead: return
+	var xf := skeleton.global_transform
+	for z: Dictionary in zones:
+		if not (z["on"] as bool): continue
+		var pb := skeleton.get_bone_global_pose(z["bone"] as int)
+		z["a"] = xf * pb.origin
+		z["b"] = xf * (skeleton.get_bone_global_pose(z["tip"] as int).origin if (z["tip"] as int) >= 0 else pb * (z["off"] as Vector3))
+
+# The zone a bullet went through: the live capsule the ray (at pos, travelling along dir) passes closest to.
+func zone_at(pos: Vector3, dir: Vector3) -> StringName:
+	var d := dir.normalized() if dir.length() > 0.01 else Vector3.ZERO
+	var best := &"torso"; var best_gap := 1e9
+	var o := pos - d * 0.7
+	for z: Dictionary in zones:
+		if not (z["on"] as bool): continue
+		if not z.has("a"): continue
+		var a := z["a"] as Vector3; var b := z["b"] as Vector3
+		var gap: float
+		if d == Vector3.ZERO: gap = (Geometry3D.get_closest_point_to_segment(pos, a, b) - pos).length() - (z["r"] as float)
+		else:
+			var c := Geometry3D.get_closest_points_between_segments(o, o + d * 1.6, a, b)
+			gap = c[0].distance_to(c[1]) - (z["r"] as float)
+		if gap < best_gap: best_gap = gap; best = z["zone"] as StringName
+	return best
+
+# Shots arrive here (the weapon hits the zombie's body, on layer 2). pos/dir: where it landed and which way it went.
+func hit(dmg: float, head: bool = false, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
+	if pos == Vector3.INF: hit_zone(&"head" if head else &"torso", dmg); return
+	hit_zone(zone_at(pos, dir), dmg, pos, dir)
+
+# zone: "head", "torso", "arm_l", "arm_r", "leg_l", "leg_r". pos/dir: where the shot landed and its direction.
+func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
+	if dead: return
+	var kind := String(zone).get_slice("_", 0)
+	var d := dmg * (stats.zone_mult.get(kind, 1.0) as float)
+	if stats.gore > 0.0:                                                   # blood scales with the damage done
+		if pos == Vector3.INF: pos = global_position + Vector3(0, 1.2, 0)
+		var gore := Gore.of(main); var feet := global_position
+		gore.call("spray", pos, dir.normalized(), d * stats.gore, feet.y)
+		if d >= 1.0: gore.call("pool", Vector3(pos.x, feet.y, pos.z) + dir.normalized() * 0.4, stats.pool_hit * minf(d, 5.0) * stats.gore)
+	_shot_dir = Vector3(dir.x, 0.0, dir.z).normalized()
+	last_zone = zone; zone_dmg[zone] = (zone_dmg.get(zone, 0.0) as float) + d
+	hp -= d
+	if hp > 0.0: say("hit")
+	if hp <= 0.0:
+		if kind == "head" and randf() < stats.head_pop: _sever(zone, kind, dir)
+		die(); return
+	if stats.sever.has(kind) and (zone_dmg[zone] as float) >= (stats.sever[kind] as float): _sever(zone, kind, dir)
+	_react(zone, kind, d, dir)
+
+# Takes a limb off: hides it from its cut bone down, switches off its hit areas, throws a piece and gore.
+func _sever(zone: StringName, kind: String, dir: Vector3) -> void:
+	if severed.has(zone): return
+	var suffix := "_" + String(zone).get_slice("_", 1).to_upper() if String(zone).contains("_") else ""
+	var bone := skeleton.find_bone((stats.sever_bone[kind] as String) + suffix)
+	if bone < 0: return
+	severed.append(zone); cutter.cut.append(bone)
+	var length := 0.0; var radius := 0.06
+	for z: Dictionary in zones:
+		var b := z["bone"] as int
+		while b >= 0 and b != bone: b = skeleton.get_bone_parent(b)
+		if b == bone and (z["on"] as bool):                               # this hit area is on the lost part
+			z["on"] = false
+			var seg := (z["off"] as Vector3).length() if (z["tip"] as int) < 0 else (skeleton.get_bone_global_rest(z["tip"] as int).origin - skeleton.get_bone_global_rest(z["bone"] as int).origin).length()
+			length += seg + (z["r"] as float); radius = maxf(radius, z["r"] as float)
+	var at := skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
+	dir.y = 0.0; dir = dir.normalized()
+	var gore := Gore.of(main)
+	gore.call("chunks", at, dir, 6, 3.0, 0.5, global_position.y)
+	if kind == "head": gore.call("chunks", at + Vector3(0, 0.1, 0), Vector3.UP, 8, 3.5, 0.6, global_position.y)
+	else: gore.call("limb", at, dir * 2.0 + Vector3(randf_range(-1, 1), 3.0, randf_range(-1, 1)), length, radius, global_position.y)
+	if stats.gore > 0.0: gore.call("pool", Vector3(at.x, global_position.y, at.z), stats.pool_sever * stats.gore)
+	if kind == "arm":
+		if zone == &"arm_r": arms.right_target = null
+		else: arms.left_target = null
+
+# What a hit does besides damage: shove and turn away from the shot, lose an arm's reach, limp, drop to a crawl.
+func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
+	dir.y = 0.0
+	if dir.length() < 0.01 and tgt != null and is_instance_valid(tgt):     # no direction given: assume the target shot
+		dir = global_position - tgt.global_position; dir.y = 0.0
+	dir = dir.normalized()
+	velocity += dir * stats.knockback * d
+	var fwd := -global_basis.z; var side := global_basis.x.dot(dir)       # side > 0: pushed to its right
+	var twist := 0.5 if kind == "arm" else 0.25
+	if String(zone).ends_with("_l"): rotation.y -= twist                 # the hit side is thrown back
+	elif String(zone).ends_with("_r"): rotation.y += twist
+	else: rotation.y -= side * twist
+	_stagger = stats.stagger.get(kind, 0.4) as float
+	if state == &"attack": state = &"chase"                                # a hit breaks its swing
+	elif state != &"chase": hear(global_position - dir * 12.0, 1e9)       # shot from somewhere that way: go and look
+	var total := zone_dmg[zone] as float
+	if kind == "arm" and total >= stats.arm_break:
+		if zone == &"arm_r": arms.right_target = null
+		else: arms.left_target = null
+	if kind == "leg":
+		_limp = maxf(_limp, clampf(total / stats.leg_break, 0.0, 1.0))
+		if total >= stats.leg_break and not crawling: _drop(); return
+	_kick_parts(zone, kind, d, dir)
+	if crawling or _kd > 0: return                                        # already down: no standing flinch clip
+	arms.active = false
+	_burst += d
+	if _burst >= stats.knockdown:                                         # thrown on its back; gets up again
+		say("knockdown"); _set_prone(true); _kd = 1; _kd_t = 0.7; pose.influence = 0.0; model.rotation.x = 0.0; model.rotation.z = 0.0
+		anim.play("KnockDown_Begin", 0.08); anim.speed_scale = 1.0; return
+	var heavy := d >= stats.heavy_hit                                     # a big hit staggers, a small one flinches
+	if heavy: _stagger *= 1.5
+	var clip := "Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"]
+	if not heavy and kind == "arm": clip = "Hit_Shoulder_%s_React" % String(zone).get_slice("_", 1).to_upper()
+	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
+	anim.play(clip, 0.08); anim.speed_scale = 1.4
+
+# Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
+func _side(dir: Vector3) -> String:
+	var f := (-global_basis.z).dot(dir); var r := global_basis.x.dot(dir)
+	if absf(f) >= absf(r): return "B" if f > 0.0 else "F"
+	return "L" if r > 0.0 else "R"
+
+# Bone springs on top of the clips: the hit part moves the way the bullet travelled, then settles.
+func _kick_parts(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
+	var l := global_basis.inverse() * dir                                # shot direction in the body's space...
+	var sd := Vector3(-l.x, 0.0, -l.z).normalized()                      # ...and in the skeleton's (it faces +Z)
+	match kind:
+		"head": pose.kick(&"head", sd + Vector3(0, 0.25, 0), minf(d * stats.kick_head, stats.hit_kick_max)); pose.kick(&"trunk", sd, minf(d * stats.kick_trunk, 0.5))
+		"torso": pose.kick(&"trunk", sd, minf(d * stats.kick_trunk * 2.0, 0.8)); pose.kick(&"head", sd, minf(d * stats.kick_head * 0.4, 0.6))
+		"arm": pose.kick(&"arm_l" if String(zone).ends_with("_l") else &"arm_r", sd + Vector3(0, 0.6, 0), minf(d * stats.kick_arm, stats.hit_kick_max * 2.0))
+		"leg": pose.kick_dip(minf(d * stats.kick_dip, 0.35)); pose.kick(&"trunk", sd, minf(d * stats.kick_trunk, 0.5))
+
+func _drop() -> void:
+	crawling = true; _kd = 0; _set_prone(true); arms.active = false; model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
+	anim.play("Death_F_01", 0.1); anim.speed_scale = 1.3                  # falls on its face and stays in that pose
+	_stagger = anim.current_animation_length / 1.3 + 0.3
+
+func die() -> void:
+	say("death")
+	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false; _hitbody.collision_layer = 0
+	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
+	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
+	if _kd == 1 or _kd == 2:                                              # already on its back: stays there
+		anim.pause(); fall = global_basis.z * 0.4
+	elif not crawling:                                                    # a crawler is already on the ground
+		var from := _side(_shot_dir) if _shot_dir.length() > 0.01 else ("F" if randf() < 0.5 else "B")
+		var clip: String = {"F": "Death_B_01", "B": "Death_F_01", "L": "Death_L_01", "R": "Death_R_01"}[from]   # falls away from the shot
+		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
+		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
+		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
+		anim.play(clip, 0.1); anim.speed_scale = 1.0
+		var lies := DEATH_LIES[clip] as Vector2
+		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)
+	if stats.gore > 0.0: Gore.of(main).call("pool", global_position + fall, stats.pool_death * stats.gore)
+	get_tree().create_timer(30.0).timeout.connect(queue_free)
+
+# --- senses -------------------------------------------------------------------
+func _can_see(t: Node3D) -> bool:
+	var d := t.global_position - global_position
+	var dist := d.length()
+	var horde := Horde.of(main)
+	var dk := horde.darkness() as float
+	var mult := lerpf(stats.sight_day, stats.sight_night * (genes["night"] as float), dk)    # the dark cuts sight; the night gene copes better
+	if dk > 0.0: mult = maxf(mult, lerpf(mult, stats.lit_sight, horde.light_at(t.global_position) as float))   # a lit target is seen from further
+	if dist > stats.sight_range * (genes["sight"] as float) * mult: return false
+	d.y = 0.0
+	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false
+	var eye := global_position + Vector3(0, 0.4 if crawling else 1.6, 0)
+	var q := PhysicsRayQueryParameters3D.create(eye, t.global_position + Vector3(0, 1.3, 0), 1)     # walls block sight
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+# A noise at `at` that carries `radius` metres: go and look, unless already busy with prey.
+func hear(at: Vector3, radius: float) -> void:
+	if dead or state == &"chase" or state == &"attack": return
+	var dist := global_position.distance_to(at)
+	if dist > radius * (genes["hearing"] as float): return
+	if last_known_age < stats.noise_memory and radius < _heard_loud: return    # keeps the loudest of the last few seconds
+	_heard_loud = radius
+	goal = at + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)) * minf(dist * 0.12, 5.0)    # far noises are placed roughly
+	last_known = goal; last_known_age = 0.0
+	state = &"search"; _lost = 0.0; _travel = 0.0
+
+func _look_around() -> void:
+	var cand := main.call("nearest_target", global_position) as Node3D
+	if cand == null: tgt = null; return
+	if _can_see(cand):
+		tgt = cand; goal = cand.global_position; last_known = goal; last_known_age = 0.0; _heard_loud = 0.0; _lost = 0.0
+		if state != &"chase" and state != &"attack":
+			state = &"chase"
+			say("runner" if runner else "moan")
+			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
+	elif state == &"chase":
+		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
+
+func _wander() -> void:
+	var a := randf() * TAU
+	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
+	state = &"wander"; _timer = 8.0
+
+func _rest() -> void:
+	state = &"idle"; tgt = null; _timer = randf_range(stats.wander_pause.x, stats.wander_pause.y)
+
+# --- every physics frame ----------------------------------------------------------
+func _physics_process(dt: float) -> void:
+	if lod > 1:                                                           # far zombies think and move at a lower rate
+		_ptick += 1
+		var every := 2 if lod == 2 else 4
+		if _ptick % every != 0: return
+		dt *= every
+	apply_gravity(dt)
+	if dead:
+		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
+	_sway += dt
+	last_known_age += dt
+	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
+	var hunting := state == &"chase" or state == &"attack"
+	_voice_t -= dt                                                        # groans now and then; more often while hunting
+	if _voice_t <= 0.0:
+		_voice_t = randf_range(3.0, 8.0) if hunting else randf_range(5.0, 14.0)
+		say("chase" if hunting else "idle")
+	var swing := 0.0                                                      # attack: -1 arms drawn back .. +1 thrown forward
+	if state == &"attack": swing = -1.0 if _wind > 0.0 else 1.0
+	if crawling:
+		var chest := global_transform.affine_inverse() * (skeleton.global_transform * skeleton.get_bone_global_pose(_neck).origin)
+		if arms.right_target != null: (arms.right_target as Node3D).position = Vector3(chest.x + 0.22, 0.08, chest.z - 0.45 - 0.2 * pull)
+		if arms.left_target != null: (arms.left_target as Node3D).position = Vector3(chest.x - 0.22, 0.08, chest.z - 0.45 + 0.2 * pull)
+	else:
+		var k := clampf(dt * 14.0, 0.0, 1.0)
+		if arms.right_target != null:
+			var r := arms.right_target as Node3D
+			r.position = r.position.lerp(Vector3(0.2, 1.28 + sin(_sway * 2.1) * 0.06 - swing * 0.2, -0.5 - swing * 0.28), k)
+		if arms.left_target != null:
+			var l := arms.left_target as Node3D
+			l.position = l.position.lerp(Vector3(-0.2, 1.22 + sin(_sway * 1.7 + 1.0) * 0.06 - swing * 0.2, -0.5 - swing * 0.28), k)
+	# arms hang while it stands around, come up when it has prey (always used when crawling)
+	arms.active = _stagger <= 0.0
+	var swiping := state == &"attack" and not crawling                    # the swipe clip moves the arms itself
+	arms.influence = move_toward(arms.influence, 1.0 if ((hunting and not swiping) or crawling) else 0.0, dt * (8.0 if swiping else 3.0))
+	_burst = maxf(0.0, _burst - dt * 6.0)
+	if _kd > 0:                                                           # knocked down: fall, lie, get up
+		_stagger = 0.2; _kd_t -= dt
+		if _kd_t <= 0.0:
+			_kd += 1
+			if _kd == 2: anim.play("KnockDown_Loop", 0.1); _kd_t = stats.knock_time
+			elif _kd == 3: say("getup"); anim.play("KnockDown_End", 0.1); anim.speed_scale = 1.3; _kd_t = 2.03 / 1.3
+			else: _kd = 0; pose.influence = 1.0; _set_prone(false)
+	var v := Vector3.ZERO
+	var pace := 0.0
+	if _stagger > 0.0:
+		_stagger -= dt
+	else:
+		_think -= dt
+		if _think <= 0.0:
+			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
+			_look_around()
+		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
+			_rest()
+		hunting = tgt != null and (state == &"chase" or state == &"attack")
+		if not hunting and (state == &"chase" or state == &"attack"): _rest()
+		var top := stats.runner_speed if runner and hunting else speed
+		top *= 1.0 - _limp * stats.limp_slow
+		var reach := stats.attack_range
+		if crawling:
+			top = stats.crawl_speed * (0.3 + 0.7 * absf(pull)); reach += stats.crawl_reach     # moves in pulls
+		if hunting: goal = tgt.global_position
+		var d := goal - global_position; d.y = 0.0
+		var dist := d.length()
+		match state:
+			&"idle":
+				_timer -= dt
+				if _timer <= 0.0: _wander()
+			&"wander":
+				_timer -= dt; pace = top * stats.wander_pace
+				if dist < 0.5 or _timer <= 0.0 or (is_on_wall() and _timer < 7.0): _rest()
+			&"search":
+				if dist > 0.8:                                                  # walking to the spot
+					_travel += dt; pace = top * 0.85
+					if _travel > stats.search_travel: _rest()
+				else:                                                           # there: look around for a few seconds, then give up
+					_lost += dt; rotation.y += sin(_lost * 2.2) * dt * 1.6
+					if _lost > stats.search_look: _rest()
+			&"chase":
+				pace = top
+				if dist <= reach:
+					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
+					if not crawling: anim.play("Attack_LightCombo01A", 0.1); anim.speed_scale = 0.8 / maxf(stats.attack_interval, 0.3)
+			&"attack":
+				_wind -= dt
+				if _wind <= 0.0 and not _struck:
+					_struck = true
+					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float))        # stepping back in time dodges it
+				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
+		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
+		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:
+			var ph := anim.current_animation_position / anim.current_animation_length * TAU
+			step = 1.0 + _gait * sin(ph); pose.lurch = sin(ph) * stats.lurch
+			var si := int(ph / PI)                                          # two foot-falls per walk cycle
+			if si != _step_i:
+				_step_i = si
+				if lod <= 1: say("step_run" if pace > 2.4 else "step_shuffle")
+		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
+		if pace > 0.0 and dist > 0.05:
+			var heading := d                                                # walk the navmesh path round walls; straight in when close
+			_way_t -= dt
+			if dist > reach * 2.0:
+				if _way_t <= 0.0:
+					_way_t = 0.35 + randf() * 0.15
+					_way = main.level.next_point(global_position, goal)
+				var w := _way - global_position; w.y = 0.0
+				if w.length() > 0.2 and _way != Vector3.ZERO: heading = w
+			else: _way = Vector3.ZERO
+			v = heading.normalized() * pace * step; face(heading, dt, 2.0 if crawling else 4.0)
+		elif state == &"attack": face(d, dt, 8.0)
+		if not crawling:
+			if v.length() > 0.1:
+				if pace > 2.4: play("Run_F", pace * step / stats.run_clip_speed)
+				else: play("Walk_F", pace * step / stats.walk_clip_speed)
+			elif state != &"attack": play("Sway_Drunk_Loop")                 # the swipe clip plays through an attack
+			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
+			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
+	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
+	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
+	step_up(dt)
+	move_and_slide()

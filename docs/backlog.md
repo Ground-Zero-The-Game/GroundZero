@@ -159,3 +159,81 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
   - **Far / RTS / a skyscraper-high pile:** **impostors**: flat pictures of the low-poly zombie rendered from a few angles (they look like the 3D model but cost almost nothing), packed into a moving mass; the pile itself is a growing ramp shape covered in them. Slightly soft, never an eyesore.
   - Switch smoothly by distance and camera height (more detail in first person, less in RTS). Same art keys at every level.
   - Owner: Characters (meshes, impostors) + Command & AI (crowd sim). Target engine: Godot 4.
+
+## Godot look and atmosphere (Dec 18)
+
+- The user likes the POC's **vibrant, moody colours** (golden sky, warm haze, lavender shadows). Keep that grade as the baseline; don't "correct" it.
+- **G1 Weather:** rain, fog banks, wind, storms, snow per region; wet surfaces and puddles; lightning. Owner: World (Godot).
+- **G2 Ambient sound:** wind, distant groans, birds by day, crickets at night, city creaks, far-off gunfire; per area and time of day. Sources: Sonniss GDC bundle, Kenney, freesound CC0. Owner: World + a later Audio pass.
+- Working style for Godot: **small, simple steps, one feature per build**, each pushed so the user can play it.
+
+## Squad building orders: clear, loot, barricade (Dec 18)
+
+- **O1 Right-click a building** with a squad selected: they enter and **clear it room by room** (stack up at doors, slice corners, call "clear"), watchable from the RTS view.
+- **O2 Hold right-click** on a building: a radial menu (**Loot** / **Barricade** / later more); release on an option to order it. Barricade = clear, loot, then board up.
+- **O3 Animated looting:** they walk to each container and search it: open the kitchen cabinet, pull the bedside drawer, rummage, take items. **O4 Animated barricading:** walk to each window/door, hold a plank, hammer it in; planks appear and stay (and can be broken by zombies).
+- **How (smart objects):** every lootable or boardable thing (drawer, cabinet, fridge, window, door) carries data: where to stand, which way to face, which hand height (low/mid/high), which clip, how long, its loot table. The furniture part moves by code (drawer slides out, door swings), so no furniture animations are needed. The person plays a small set of **generic clips** (reach low / mid / high, open, rummage loop, kneel and search, pick up, hammer loop) with hand IK onto the handle or plank. A few clips cover every object.
+- **Clip sources:** Mixamo (free, large library of searching, picking up, opening, kneeling, hammering-style and rifle room-clearing moves), Synty animation packs (check the SyntyPass library), Quaternius UAL (we have it). Retarget onto the Synty skeleton in Godot.
+- Milestone: after M1 (player and gun) and the squad basics. Owner: future Godot threads (Squad orders + Animations + Interiors).
+
+## Zombie hit physics and dismemberment (Dec 18, user priority)
+
+- **Z14 Hit-location reactions:** where you shoot is where it reacts. Head shot: the head snaps back from the impact direction, then the body follows (stagger, fall, or drop dead on a lethal shot). Arm shot: that arm flails and recoils, slows its attack. Leg shot: stumble, drop to a knee, crawl. Torso shot: stagger back, doubled over. Stronger guns (shotgun) knock them back harder. Use the Synty zombie hit clips plus partial-body ragdoll or procedural bone springs so reactions follow the bullet direction.
+- **Z15 Dismemberment:** damage accumulates per body part; enough damage to a limb cuts it off (arm, leg, head, with shotgun or heavy hits sooner). The stump shows, the severed part is its own piece that falls and lies on the ground; a zombie missing an arm attacks one-handed, missing legs crawls, headless dies. Use the Boss/City Zombies models split at the joints (check the packs for separate limbs and gore parts) or hide the limb and spawn a matching severed mesh.
+- **Z16 Gore that looks good:** blood spray at the exit side and entry point, pools, splatter decals on walls and ground, chunks. Use the gore/blood parts and materials from the Synty zombie packs first (the City Zombies pack has a blood-colour shader), then tune volume per hit. Keep it readable and performant (pool decals, cap particles); a setting to lower gore.
+- Owner: GZ · Godot · Zombies, with Weapons (damage per weapon, hit zones) and Animation & Physics (ragdoll, recoil).
+
+## Body piles: dead zombies become the ladder (Dec 18, extends Z9)
+
+- **Z17 Corpse piles:** when zombies die near a wall or building, their bodies stay and count toward a **pile** there. The pile has a height (grows with the number of bodies, shrinks as bodies decay or are cleared) and a ramp shape. Living zombies **know** a pile is climbable: pathfinding treats the pile as walkable ground that gets higher, so a horde pushes toward the lowest, tallest approach to the player on a roof. Shoot the climbers and their bodies add to the pile (the more you kill, the faster they reach you). Shooting or exploding the pile (grenades, fire, vehicles) knocks bodies loose and lowers it.
+- **How (not real physics):** the pile is a height field per wall segment, not thousands of rigid bodies. Near the camera, bodies are real posed corpse meshes on the ramp (cap about 100-200, oldest fade to the height field); far away it's one growing mound shape with impostors. Climbing = zombies path up the height field with a climb clip. Corpses despawn on a timer or when the cap is reached, but the pile height persists so the pile doesn't collapse visually.
+- Depends on Z9 (pile-ups), Z13 (horde level of detail) and the zombie death/ragdoll work. Owner: Zombies thread (+ World for which walls and roofs count).
+
+## Dev loop: live updates while playing (idea, Dec 18)
+Owner: Godot (tooling) after Milestone 1.
+User wants to play on one monitor while threads fix the game from the other, and see changes land without a manual restart.
+- L1 (cheap, soon): in-game "update ready" toast. The game checks for a newer build; one key press swaps in only the changed game pack (.pck) and relaunches in about 5 s. No itch app step.
+- L2 (later): dev mode that hot-reloads scripts and data (.tres) while the game runs, no relaunch for tuning values (recoil, sway, zombie speed).
+- L3 (optional): run the game on a rented cloud GPU PC and stream it to the user's screen, so threads can edit files live there. Costs per hour, fiddly; only if L1/L2 are not enough.
+Note: the Claude threads already run in the cloud; renting GPUs only helps the game itself and AI asset generation.
+
+## Performance rule: runs on potatoes (Dec 18)
+Owner: every Godot thread; Zombies (zombie cost), World (buildings/props), Godot core (settings, tests).
+User: the game must run well on low-end PCs. Be clever about what is drawn and simulated.
+- Zombies: distance tiers (see Z13): full detail near, cheap mid, minimal far.
+- Buildings/props: LOD meshes (Godot visibility ranges), cull or fade far props and small clutter, simple far buildings (low-poly or flat-shaded silhouette), distance fog hides pop-in, stream/hide far city blocks, merge static meshes where possible, occlusion culling.
+- Shadows: short shadow distance, off for far and small objects.
+- Graphics presets Low / Medium / High (shadow distance, view distance, zombie anim rate, post effects); Low must hold 60 FPS on a weak PC.
+- F3 perf overlay; smoke test fails the build on a big frame-time regression.
+
+## Cyborg super boss and chipped zombies (Dec 18, future; asset not added yet)
+
+- **Z18 Cyborg boss faction ("the Chip"):** a super boss somewhere in the massive open world (not the end of the game, just one more character out there to find), a zombie cyborg (a failed experiment turned boss; Justin will add the model later) with **its own base**. Its **minions are zombies with an AI chip**: they are controlled by the boss, act as a coordinated army (flank, hold, retreat, focus a target), and are fast, smart and lethal, far above normal zombies. The player must track down the boss base and kill the boss; killing it **breaks the control** (chipped zombies go back to normal, or go wild), so the hunt is the goal.
+- **How it fits (no new engine):** chipped zombies are a separate faction/herd type in the far tier (`docs/zombie-brain.md`): same grid and herd records, but the herd takes its goal from the boss's own director-like brain instead of noise/light, and near-tier chipped zombies use a richer behaviour set (squad tactics) than the 5-state zombie. Boss base is a normal base with its own threat output feeding the wave director. Gives the director a real "enemy brain" for the waves it sends. Players can meet it early or late, or never, depending on where they roam.
+- **Needs first:** zombie brain steps 1-6 (`docs/zombie-brain.md`), herd records, the faction system (`docs/colony-design.md`), and the boss model. Owner: Zombies thread + Colony/Command & AI; Asset Pipeline or Justin supplies the model.
+- **Z18 note, "a faction that introduces itself" (Justin, Dec 18):** the Chip is not placed on the map for you to stumble on. It **announces itself**: first strange signs (a few chipped zombies that flank and retreat instead of rushing, a hijacked radio signal, survivors' rumours, a scout that watches and leaves), then a direct contact or demand, then raids. Like any faction in `docs/colony-design.md` it appears through the world's own rules and then makes itself known; the director decides when it first shows up and how fast it escalates.
+- **Z18 note, raid types (Justin, Dec 18):** the Chip (and the director) send different raid types, e.g. a **blitz**: a pack of chipped sprinters hits one tiny spot of the fence out of the dark, no early warning, to jump it and overwhelm it. See "Raid types" in `docs/zombie-brain.md`.
+
+## Status notes (Dec 18, evening)
+- **Z9 pile-ups: user tested, zombies do NOT pile or climb yet** (expected: needs climb/grab clips and Z13 crowd tiers). Still wanted. Order: Z13 horde tiers first (stage plan in `docs/zombie-horde.md`), then Z9, then Z17. Needs extra animation clips (climb, grab ledge, fall); add to `docs/asset-requests.md` / Mixamo list when Z9 starts.
+- **Thousands of zombies are mainly for the RTS view** (user): far/mid tiers (MultiMesh + baked animation texture, far = impostor sprites or auto-LOD) matter most there.
+- **Zombie sounds:** queued after horde stage 1, before gore (Z14-Z16).
+
+## R1 Fog of war for the RTS map (Dec 18, user)
+Owner: RTS thread (godot/rts/), with World for the look. After the first RTS slice (select + move) ships.
+User: fog of war must be beautiful, moody, and match the game's graphics and vibe. In RTS mode the player must NOT see the whole map; they explore and discover.
+- Three states: **unexplored** (hidden: dark, painterly haze, no buildings/zombies/loot drawn), **explored** (remembered terrain and buildings, dimmed and desaturated, no live units shown), **visible** (live, full colour, inside squad sight radius with line of sight).
+- Look: soft animated mist/smoke and ash drifting, warm-to-cold grade at the edges, slowly moving fog banks, edges feather smoothly (no hard pixel grid), subtle vignette; keep the golden-hour palette. Optional: faint hand-drawn "map paper" texture for unexplored. Must read as part of the world, not a flat black overlay.
+- Tech: a low-res reveal mask texture (per-map grid, e.g. 1 texel per 2 m) written by unit sight (circle + LOS against buildings), blurred/upsampled in a shader; sampled by a fullscreen/ground-plane shader and by building/prop/zombie materials (hide enemies outside visible; buildings show as remembered in explored). Cheap: update the mask only when units move cells; must hold 60 FPS on a low-to-mid PC.
+- Sight: per-unit sight radius as data (.tres), night and weather shrink it, towers/rooftops/binoculars extend it; zombie "seen" state feeds the later AI.
+- Also: the first-person/third-person game is NOT fogged; this is RTS-view only. Map markers and the minimap respect the same mask.
+- Later: scouts, flares, radio towers/drones reveal areas; save the explored mask per save.
+
+### R1 addendum (Dec 18): user's reference and tech notes
+- User likes the **Wartorn Tech "Volumetric Fog of War"** look (https://alexstachelek.artstation.com/projects/EzdEG2): fog that exists IN the scene, settles on the terrain, and lights shimmer inside it. Wants that vibe but matched to OUR low-poly art style, moody. Low-poly look: soft stylized mist, not photoreal; glowing lights (fires, windows, lamps) shimmering through the haze.
+- Tech options for the RTS thread to prototype (cheap first): (a) ground-hugging mist layers (a few scrolling translucent noise planes/particles) masked by the reveal texture; (b) Godot 4 volumetric fog + FogVolume with a fog shader whose density is read from the reveal mask (Forward+ only, finite range, costly: use only near the RTS camera focus, or only on high graphics preset); (c) fake the glow: additive light halos/sprites on lamps and fires inside fog; (d) post-process pass sampling the reveal mask. Must degrade to (a) on Low preset and hold 60 FPS on a low-to-mid PC. Black fog alone looks cheap (Riot and others found this): keep colour, haze and light.
+- Godot docs: https://docs.godotengine.org/en/4.6/tutorials/3d/volumetric_fog.html
+- **R1 style update (user, Dec 18):** the fog should be **stylized low-poly, cartoonish**, not realistic mist: think chunky soft cartoon clouds like early Fortnite "Save the World" (the PvE mode). Moody but readable and pretty; chunky low-poly cloud puffs/banks that drift and part where units reveal the map; warm lights glow and shimmer through them. Realistic volumetric fog is a maybe for High preset only.
+
+## S1 Playable 2D simulator for fast tactics/RTS tests (user idea, Dec 18)
+Owner: Sandbox/Simulator thread (`brain/`). User wants a super simple 2D game that has ALL the functions and ALL the brains of the real game, to test tactics, RTS orders, factions and zombies fast, then port the winners into the Godot game. Today `brain/` is a headless sim with a replay viewer (needs, loot, personality, dialogue, no zombies/combat/RTS yet). Make it INTERACTIVE: a top-down 2D view where the user can select squad units (click/box), give orders (move, attack, hold, clear/loot/barricade a building per O1-O4), watch NPC/zombie brains (Z-brain steps in docs/zombie-brain.md), speed up time, and reset with seeds. Keep rules and numbers in data files (`brain/data/*.json`) so the Godot game reads the same data; Godot ports the logic from the spec.

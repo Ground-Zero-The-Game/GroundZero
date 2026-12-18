@@ -1,0 +1,18 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://enemies/sound_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+rows = {
+"shot": {"loudness": 70.0, "kind": "gun"},
+"shot_suppressed": {"loudness": 9.0, "kind": "gun"},
+"run": {"loudness": 12.0, "kind": "movement"},
+"walk": {"loudness": 4.0, "kind": "movement"},
+"door": {"loudness": 10.0, "kind": "object"},
+"glass": {"loudness": 25.0, "kind": "object"},
+"melee": {"loudness": 8.0, "kind": "combat"},
+"vehicle": {"loudness": 40.0, "kind": "machine"},
+"explosion": {"loudness": 120.0, "kind": "machine"},
+"alarm": {"loudness": 60.0, "kind": "machine"}
+}

@@ -1,0 +1,86 @@
+extends "res://core/character_stats.gd"
+# Zombie numbers on top of the shared character stats: where it can be hit and how much each place hurts.
+# zone_mult: zone -> damage multiplier ("arm" and "leg" cover both sides).
+@export var zone_mult: Dictionary = {"head": 4.0, "torso": 1.0, "arm": 0.5, "leg": 0.6}
+# zone_parts: one capsule per row, [zone, bone, tip bone ("" = use reach), radius, reach].
+# The capsule runs from the bone to the tip bone (or bone + reach, in the model's rest space) and follows the bone.
+@export var zone_parts: Array = []
+# Reactions. stagger: zone kind -> seconds the zombie stops after a hit there. knockback: shove in m/s per point of damage.
+@export var stagger: Dictionary = {"head": 0.6, "torso": 0.45, "arm": 0.25, "leg": 0.5}
+@export var knockback: float = 2.5
+@export var knockdown: float = 2.2      # damage within a moment (a shotgun blast) that throws it on its back
+@export var knock_time: float = 1.6     # seconds it lies there before getting up
+@export var heavy_hit: float = 1.0      # damage in one hit that staggers (longer clip, longer stop) instead of a flinch
+@export var arm_break: float = 1.0      # damage to one arm before it hangs and stops reaching
+@export var leg_break: float = 1.2      # damage to one leg before the zombie drops and crawls
+@export var limp_slow: float = 0.5      # share of speed lost as a leg nears leg_break
+@export var crawl_speed: float = 0.45
+@export var crawl_reach: float = 1.2    # a crawler lies ahead of its feet: added to attack_range
+# Dismemberment. sever: zone kind -> damage to that limb before it comes off. sever_bone: where it is cut
+# (the bone and everything below it goes; "_L"/"_R" is added for arms and legs).
+@export var sever: Dictionary = {"arm": 1.5, "leg": 1.8}
+@export var sever_bone: Dictionary = {"arm": "Elbow", "leg": "LowerLeg", "head": "Head"}
+@export var head_pop: float = 0.6       # chance a killing headshot takes the head off
+# Gore. gore: 0 = none, 1 = normal amount of blood per point of damage. Pool sizes are radii in metres.
+@export var gore: float = 1.0
+@export var pool_hit: float = 0.14      # per point of damage, under a zombie that was hit hard
+@export var pool_sever: float = 0.3
+@export var pool_death: float = 0.65
+# Behaviour. Distances in metres, times in seconds.
+@export var sight_range: float = 28.0
+@export var sight_fov: float = 130.0     # degrees, the cone in front it can see in
+@export var feel_range: float = 3.5      # this close it notices you whichever way it faces
+@export var alert_radius: float = 9.0    # a zombie that spots prey stirs up the others this close
+@export var search_look: float = 2.5     # gets to the last known spot, looks around this long, then gives up
+@export var search_travel: float = 25.0  # but never walks to a spot for longer than this
+@export var noise_memory: float = 4.0    # a louder noise heard in this many seconds beats a quieter new one
+@export var wander_radius: float = 6.0
+@export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
+@export var wander_pace: float = 0.55    # share of its speed when just strolling
+@export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
+@export var runner_chance: float = 0.08
+@export var runner_speed: float = 4.4
+@export var walk_clip_speed: float = 1.5  # ground speed the Walk_F clip is made for
+@export var run_clip_speed: float = 4.2
+# Posture and gait (radians; (min, max) pairs are rolled once per zombie).
+@export var hunch: Vector2 = Vector2(0.3, 0.65)
+@export var lean: float = 0.22           # up to this far to either side
+@export var head_roll: float = 0.4       # up to this far to either side
+@export var head_pitch: Vector2 = Vector2(-0.25, 0.3)
+@export var lurch: float = 0.16          # trunk rock per step
+@export var gait_uneven: float = 0.4     # 0 = even steps; higher = one quick step, one slow drag
+# Hit springs (radians per point of damage, capped by hit_kick_max). Head snaps back, torso doubles over, arm flails, leg stumbles.
+@export var kick_head: float = 0.5
+@export var kick_trunk: float = 0.18
+@export var kick_arm: float = 0.9
+@export var kick_dip: float = 0.12       # metres the hips drop on a leg hit
+@export var hit_kick_max: float = 1.2
+# Distance tiers (metres from the player; zombies outside the camera view count as tier 3). Near: everything every frame.
+# Further out: animation and posture at a lower rate, movement at half or a quarter rate, sight checks less often.
+@export var lod_dist: PackedFloat32Array = PackedFloat32Array([6.0, 16.0, 35.0])      # tier 0 under 8 m, tier 1 under 22, tier 2 under 45, tier 3 beyond (or off screen)
+@export var anim_hz: PackedFloat32Array = PackedFloat32Array([0.0, 15.0, 10.0, 3.0])   # animation + posture rate per tier (0 = every frame)
+@export var anim_full: int = 12          # only the nearest this-many zombies animate at full rate, however close the rest are
+@export var solid_max: int = 40          # only the nearest this-many zombies collide with each other (a crowd of 80 would make physics blow up)
+@export var crowd_push: float = 0.9      # speed (m/s) a crowded zombie is steered away from neighbours when it is not solid
+@export var shadow_max: int = 10         # at most this many (nearest) zombies cast a shadow
+@export var shadow_range: float = 20.0   # only zombies this close cast a shadow
+# Genes (brain step 2). Each zombie rolls its genes at spawn from the horde's population record (mean and spread per
+# gene; the whole population can drift later), always inside gene_caps. Genes scale the numbers above, never replace them.
+@export var gene_caps: Dictionary = {"speed": Vector2(0.7, 1.6), "size": Vector2(0.8, 1.5), "strength": Vector2(0.6, 2.0),
+	"sight": Vector2(0.6, 1.6), "hearing": Vector2(0.6, 1.6), "night": Vector2(0.5, 1.6)}
+@export var gene_spread: float = 0.12              # standard deviation around the population mean
+@export var mutant_chance: float = 0.005           # about 1 in 200
+@export var mutant_max_alive: int = 3
+# Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
+@export var mutants: Dictionary = {
+	"brute": {"speed": 0.8, "size": 1.45, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"sprinter": {"speed": 1.6, "size": 0.95, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
+	"climber": {"speed": 1.1, "size": 0.9, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
+	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
+# Light and night (brain step 3). Sight range is multiplied by sight_day by day and by sight_night * the zombie's night gene in the
+# dark (a lit target is seen as if it were lighter: up to lit_sight). Lights that make noise lure idle zombies at night.
+@export var sight_day: float = 1.0
+@export var sight_night: float = 0.4
+@export var lit_sight: float = 1.0               # sight multiplier for a fully lit target, whatever the darkness
+@export var light_lure_chance: float = 0.15      # per horde tick, per lure light that has been noisy lately, at full darkness
+@export var light_lure_radius: float = 30.0

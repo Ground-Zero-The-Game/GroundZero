@@ -1,0 +1,13 @@
+#!/bin/bash
+# Runs the smoke test. "fast" = flat test level (seconds); default = the real city (about a minute).
+# Exit code is 0 only when the run printed SMOKE OK and no script or parse error, so
+# `tests/run.sh && git push` cannot push a broken build.
+cd "$(dirname "$0")/.."
+G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
+if [ "$1" = "fast" ]; then export GZ_NOCITY=1; fi
+"$G" --headless --import --path . >/dev/null 2>&1     # picks up FBX/WAV files that arrived in a merge
+OUT=$(timeout 600 "$G" --headless --fixed-fps 60 --path . -s res://tests/smoke.gd 2>&1)
+echo "$OUT" | grep -E "SMOKE|SCRIPT ERROR|Parse Error"
+if echo "$OUT" | grep -q "SMOKE OK" && ! echo "$OUT" | grep -qE "SCRIPT ERROR|Parse Error"; then exit 0; fi
+echo "SMOKE: NOT OK (do not push)"
+exit 1

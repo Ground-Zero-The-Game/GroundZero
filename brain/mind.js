@@ -54,6 +54,8 @@ BRAIN.MIND={
   if(hurt){const a=w.ents.find(x=>x.id===hurt.who);if(a&&a.alive&&W.dist(a,e)<30){const dx=e.x-a.x,dz=e.z-a.z,l=Math.hypot(dx,dz)||1;add((N.safety*(.5+tr.N)+e.emo.fear*.6)*(1.3-tr.R),'flee',{x:e.x+dx/l*30,z:e.z+dz/l*30},'run')}}
   // revenge: someone who hurt me is near and I am angry (grudge decides how long it lasts)
   if(pp){const g=P.recall(e,'attacker',m=>m.who===pp.id&&w.t-m.t<300+6000*tr.G)[0];if(g&&e.emo.anger>.15){add(e.emo.anger*(.4+tr.G)*(.5+tr.R),'attack',{target:pp.id},'revenge');SAY(w,e,'hold_grudge',pp)}}
+  // zombies: run from any I can see (bolder people wait longer; fear raises it)
+  if(pc.zeds.length){let zn=null,zd=1e9;for(const z of pc.zeds){const d=W.dist(e,z);if(d<zd){zd=d;zn=z}}if(zn&&zd<22){const dx=e.x-zn.x,dz=e.z-zn.z,l=Math.hypot(dx,dz)||1;e.emo.fear=Math.min(1,e.emo.fear+.05);add((1.1-.5*tr.R)*(1-zd/26)+e.emo.fear*.3,'flee',{x:e.x+dx/l*40,z:e.z+dz/l*40},'zombie!')}}
   // loot the dead nearby
   for(const o of W.near(w,e.x,e.z,D.reach*2,w.ents))if(!o.alive&&Object.keys(o.inv).length)add(.2+uH*.5,'loot',{target:o.id},'loot body');
   // search buildings I have seen and not emptied. Kind hints what is inside (grocery: food, pharmacy: bandages...). Need makes it urgent; otherwise curiosity.

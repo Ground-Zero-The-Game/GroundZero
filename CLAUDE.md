@@ -57,6 +57,22 @@ When a feature needs another thread's folder, add a small hook in your own code 
 | Ground height | `groundY(x,z)`, `TER` in `world/terrain.js` | The land has hills. Stand anything outdoors on `groundY(x,z)`. The town, your start camp (0,0) and the faction camps are flat at y=0. `TER.wet(x,z)` is the lake; `TER.rough(x,z,r)` says how uneven a spot is. |
 | Settings | `SET` | |
 
+## Usage limit (the user's rule, Dec 18; replaces the $10 checkpoint)
+
+The user is on a flat plan, so what matters is not hitting the plan's 5-hour usage limit, not total dollars.
+
+- **Sonnet only.** Never switch a thread to Fable or Opus.
+- **Per-task budget:** at the start of each task, call `get_session` (no id) and note `external_metadata.usage.cost_usd`. If a single task has used about **$5 more** than that (estimate of roughly 10-15% of a 5-hour window), **stop, push what is safe, and ask the user "This task has used about $X. Continue?"** Check about every 30 minutes.
+- **Warning status:** if `external_metadata.rate_limit_info.status` is anything other than `allowed` (e.g. `allowed_warning`), stop at a safe point and tell the user the plan limit is close.
+- Running totals from earlier tasks don't count; only the current task does.
+- **User approval, Dec 18 18:50 UTC (the user's own words in HQ chat: "approve it. Let it keep on working"):** keep working at `allowed_warning` until the status is no longer `allowed` or `allowed_warning` (a real limit), or one task adds about $5. The 5-hour window resets at 20:20 UTC. This approval applies to this window only; after the reset, the rule above applies as written.
+
+## Engine: moving to Godot 4 (decided Dec 18)
+
+- **The browser version (JavaScript/Three.js) is now the prototyping sandbox:** cheap place to try ideas (AI brains, colony, factions) before they go into Godot. Nothing is copied from it into Godot; only the lessons and designs move over.
+- The game is being rebuilt in **Godot 4.6** in `godot/`, with the Synty packs in `synty/` (private, licensed: read `synty/README.md`). **Milestone 1** (thread **GZ · Engine · Godot POC**) is only: the map, one player in third and first person, a gun held properly with good animations and camera, and a couple of zombies. Built clean (see `docs/ARCHITECTURE.md`). If it works, each thread rebuilds its own part in Godot, in order: core and cameras, combat, world, characters and zombies, then the simulation.
+- Until your thread's Godot turn comes, **plan only**: write how your part maps to Godot (nodes, scenes, data) in your section of `docs/threads.md`. Keep logic data-driven so it ports.
+
 ## Rule 1: placeholders only (decided Dec 17)
 
 **Don't make anything look good. Make it work.** All final art comes later from asset packs and AI-generated models, so every thread builds **simple placeholders**: plain boxes, cylinders or the existing models, flat colours, a text label if that helps. Spend the effort on functionality: it does what it should, with no bugs, no glitches and good performance.

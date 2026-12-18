@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://c61g45ncyocxj"]
+
+[ext_resource type="ArrayMesh" uid="uid://c012qmbcw71bp" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Attach_Waitress_Female_Glasses_01.res" id="1_tokcr"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_p5qpt"]
+
+[node name="SM_Chr_Attach_Waitress_Female_Glasses_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_tokcr")
+surface_material_override/0 = ExtResource("2_p5qpt")

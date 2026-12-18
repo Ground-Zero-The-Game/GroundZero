@@ -1,0 +1,9 @@
+[gd_scene load_steps=3 format=3 uid="uid://cnuso5qm2wub4"]
+
+[ext_resource type="ArrayMesh" uid="uid://bdatyequm2wyc" path="res://assets/Synty/PolygonApocalypse/Models/extracted/SM_Chr_Attach_Armour_Shoulder_Soft_L_01.res" id="1_ge8mx"]
+[ext_resource type="Material" uid="uid://ocqq8eqfnevf" path="res://Assets/Synty/PolygonApocalypse/Materials/Alts/PolygonApocalypse_01_A_mat.tres" id="2_afw7x"]
+
+[node name="SM_Chr_Attach_Armour_Shoulder_Soft_L_01" type="MeshInstance3D"]
+gi_mode = 2
+mesh = ExtResource("1_ge8mx")
+surface_material_override/0 = ExtResource("2_afw7x")

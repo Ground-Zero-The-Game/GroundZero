@@ -1,0 +1,214 @@
+extends Node
+# RTS mode (Tab): camera, selection, orders and the HUD overlay. main.gd owns the view switch and calls
+# enter()/leave(); everything about the squad lives here. Units are rts/unit.gd, orders rts/command.gd.
+const Unit := preload("res://rts/unit.gd")
+const Cmd := preload("res://rts/command.gd")
+const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
+const H_MIN := 12.0
+const H_MAX := 140.0
+const DRAG_MIN := 6.0               # pixels before a press becomes a box
+const DOUBLE_MS := 350
+const NAMES := ["Reyes", "Okafor", "Brandt", "Mori"]
+const KEYS := ["chr.squad.0", "chr.squad.1", "chr.squad.2", "chr.squad.3"]
+
+class Overlay extends Control:
+	var ctl: Node
+	func _draw() -> void: ctl.call("draw_overlay", self)
+
+var main: Node
+var units: Array[Node3D] = []
+var active: bool = false
+var focus: Vector3 = Vector3.ZERO
+var yaw: float = 0.0
+var height: float = 55.0
+var _h_goal: float = 55.0
+var _press: Vector2 = Vector2.ZERO
+var _down: bool = false
+var _drag: bool = false
+var _mouse: Vector2 = Vector2.ZERO
+var _last_click_ms: int = 0
+var _pan: bool = false
+var _overlay: Overlay
+var _panel: Label
+
+func setup(m: Node) -> void:
+	main = m
+	var cl := CanvasLayer.new(); cl.layer = 5; add_child(cl)
+	_overlay = Overlay.new(); _overlay.ctl = self; _overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; _overlay.visible = false; cl.add_child(_overlay)
+	_panel = Label.new(); _panel.position = Vector2(16, 0); _panel.add_theme_font_size_override("font_size", 16)
+	_panel.add_theme_color_override("font_outline_color", Color.BLACK); _panel.add_theme_constant_override("outline_size", 5)
+	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -120); _panel.visible = false; cl.add_child(_panel)
+
+# --- the squad ---------------------------------------------------------------------
+func spawn_squad(start: Vector3, weapon: Resource) -> void:
+	var spots: Array[Vector3] = main.get("level").call("spawn_spots", start, 4, 2.5, 7.0, 0.6, 1.6)
+	for i in 4:
+		var u := Unit.new(); main.add_child(u)
+		u.global_position = spots[i] if i < spots.size() else start + Vector3(2.0 + i * 1.5, 0.0, 2.0)
+		u.setup_unit(main, KEYS[i], NAMES[i], weapon, 80.0)
+		units.append(u); (main.get("squad") as Array[Node3D]).append(u)
+		u.tree_exiting.connect(func() -> void: units.erase(u))
+
+func live_units() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for u in units:
+		if is_instance_valid(u) and not (u.get("dead") as bool): out.append(u)
+	return out
+
+func selected_units() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for u in live_units():
+		if u.get("selected") as bool: out.append(u)
+	return out
+
+func select(list: Array, add: bool = false) -> void:
+	if not add:
+		for u in units:
+			if is_instance_valid(u): u.set("selected", false)
+	for u in list:
+		if is_instance_valid(u) and not (u.get("dead") as bool): u.set("selected", true)
+
+# --- orders ------------------------------------------------------------------------
+# One order for the whole selection: each gets a formation spot (nearest unit takes the nearest spot).
+func order_move(pos: Vector3, queued: bool = false) -> void:
+	var sel := selected_units()
+	if sel.is_empty(): return
+	var mid := Vector3.ZERO
+	for u in sel: mid += u.global_position
+	mid /= sel.size()
+	var spots := Cmd.formation(pos, sel.size(), pos - mid)
+	var left: Array = sel.duplicate()
+	for s in spots:
+		var best: Node3D = null; var bd := 1e18
+		for u: Node3D in left:
+			var d: float = (u.global_position - s).length_squared()
+			if d < bd: bd = d; best = u
+		left.erase(best); best.call("order", Cmd.move(s, queued))
+
+func order_stop() -> void:
+	for u in selected_units(): u.call("order", Cmd.stop())
+
+# --- picking -----------------------------------------------------------------------
+func _cam() -> Camera3D: return main.get("rts_cam") as Camera3D
+
+func ground_under(p: Vector2) -> Variant:
+	var c := _cam()
+	var o: Vector3 = c.project_ray_origin(p); var d: Vector3 = c.project_ray_normal(p)
+	var r: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(o, o + d * 800.0, 1))
+	return null if r.is_empty() else r.position
+
+func _screen(u: Node3D) -> Vector2: return _cam().unproject_position(u.global_position + Vector3(0, 0.9, 0))
+
+func _on_screen(u: Node3D) -> bool: return not _cam().is_position_behind(u.global_position)
+
+func units_in_rect(r: Rect2) -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for u in live_units():
+		if _on_screen(u) and r.has_point(_screen(u)): out.append(u)
+	return out
+
+func unit_at(p: Vector2) -> Node3D:
+	var best: Node3D = null; var bd := 34.0
+	for u in live_units():
+		if not _on_screen(u): continue
+		var d := _screen(u).distance_to(p)
+		if d < bd: bd = d; best = u
+	return best
+
+# --- view switch ---------------------------------------------------------------------
+func enter() -> void:
+	active = true; _down = false; _drag = false
+	focus = (main.get("player") as Node3D).global_position
+	yaw = 0.0; _h_goal = height
+	_overlay.visible = true; _panel.visible = true
+
+func leave() -> void:
+	active = false; _down = false; _drag = false; _pan = false
+	_overlay.visible = false; _panel.visible = false
+
+# --- per frame: camera, HUD -----------------------------------------------------------
+func _process(dt: float) -> void:
+	if not active: return
+	var v := Vector2.ZERO
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): v.y -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): v.y += 1.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): v.x -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): v.x += 1.0
+	if Input.is_key_pressed(KEY_Q): yaw -= dt * 1.4
+	if Input.is_key_pressed(KEY_E): yaw += dt * 1.4
+	var fast := 2.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0
+	focus += Vector3(v.x, 0, v.y).rotated(Vector3.UP, yaw) * dt * height * 0.9 * fast
+	focus.x = clampf(focus.x, -MAP_LIMIT, MAP_LIMIT); focus.z = clampf(focus.z, -MAP_LIMIT, MAP_LIMIT)
+	height = lerpf(height, _h_goal, clampf(dt * 10.0, 0.0, 1.0))
+	var c := _cam()
+	c.global_position = focus + Vector3(0, height, height * 0.55).rotated(Vector3.UP, yaw)
+	c.look_at(focus, Vector3.UP)
+	_overlay.queue_redraw()
+	_panel.text = _panel_text()
+
+func _panel_text() -> String:
+	var sel := selected_units()
+	var live := live_units().size()
+	if sel.is_empty(): return "Squad %d alive. Click or drag to select.   LMB select  Shift add  dbl-click all  RMB move  X stop  WASD/MMB pan  Q/E rotate  wheel zoom  Tab back" % live
+	var lines := PackedStringArray()
+	for u in sel:
+		var w: Variant = u.get("weapon")
+		var ammo := "%d/%d" % [w.ammo, w.stats.mag_size] if w != null else "-"
+		lines.append("%s   HP %d   Ammo %s   %s" % [u.get("unit_name"), int(u.get("hp")), ammo, "moving" if u.call("busy") else "ready"])
+	return "\n".join(lines)
+
+func draw_overlay(c: Control) -> void:
+	if _down and _drag:
+		var r := Rect2(_press, _mouse - _press).abs()
+		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
+	for u in live_units():
+		if not _on_screen(u): continue
+		var p := _cam().unproject_position(u.global_position + Vector3(0, 2.1, 0))
+		var f := clampf((u.get("hp") as float) / (u.get("max_health") as float), 0.0, 1.0)
+		c.draw_rect(Rect2(p.x - 15, p.y, 30, 4), Color(0, 0, 0, 0.7), true)
+		c.draw_rect(Rect2(p.x - 14, p.y + 1, 28.0 * f, 2), Color(0.3, 0.9, 0.3) if f > 0.4 else Color(0.95, 0.35, 0.25), true)
+
+# --- input: main.gd forwards _unhandled_input here while the RTS view is on -------------
+func handle_input(e: InputEvent) -> void:
+	if e is InputEventMouseMotion:
+		var mm := e as InputEventMouseMotion
+		_mouse = mm.position
+		if _pan:
+			var k := height * 0.0016
+			focus += Vector3(-mm.relative.x * k, 0, -mm.relative.y * k * 1.6).rotated(Vector3.UP, yaw)
+		elif _down and _press.distance_to(_mouse) > DRAG_MIN: _drag = true
+	elif e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		_mouse = mb.position
+		match mb.button_index:
+			MOUSE_BUTTON_WHEEL_UP: if mb.pressed: _h_goal = maxf(H_MIN, _h_goal * 0.88)
+			MOUSE_BUTTON_WHEEL_DOWN: if mb.pressed: _h_goal = minf(H_MAX, _h_goal / 0.88)
+			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
+			MOUSE_BUTTON_LEFT:
+				if mb.pressed: _down = true; _drag = false; _press = mb.position
+				elif _down:
+					_down = false
+					_finish_select(mb.shift_pressed)
+					_drag = false
+			MOUSE_BUTTON_RIGHT:
+				if mb.pressed:
+					var g: Variant = ground_under(mb.position)
+					if g != null: order_move(g as Vector3, mb.shift_pressed)
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		match (e as InputEventKey).keycode:
+			KEY_X: order_stop()
+			KEY_F1: select(live_units())
+
+func _finish_select(add: bool) -> void:
+	if _drag:
+		select(units_in_rect(Rect2(_press, _mouse - _press).abs()), add)
+		return
+	var u := unit_at(_mouse)
+	var now := Time.get_ticks_msec()
+	var dbl := now - _last_click_ms < DOUBLE_MS; _last_click_ms = now
+	if u == null:
+		if not add: select([])
+	elif dbl: select(units_in_rect(Rect2(Vector2.ZERO, get_viewport().get_visible_rect().size)), add)   # double-click: every squad unit on screen
+	elif add and u.get("selected") as bool: u.set("selected", false)
+	else: select([u], add)

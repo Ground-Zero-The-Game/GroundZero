@@ -1,0 +1,63 @@
+name: Godot Windows build
+# Exports the Godot POC as a Windows .exe zip. Private repo -> private artifact
+# (Actions run page -> Artifacts). Contains licensed Synty assets: NEVER publish it.
+on:
+  push:
+    branches: [main, godot, 'gz-*']
+    paths: ['godot/**', 'synty/**', '.github/workflows/godot-windows.yml']
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: 4.6.2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            godot
+            synty/apocalypse-godot
+            synty/city-zombies-fbx
+          sparse-checkout-cone-mode: true
+      - name: Install Godot + export templates
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable
+          curl -sL -o godot.zip $base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip
+          curl -sL -o tpl.tpz $base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz
+          unzip -q godot.zip && sudo mv Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+          mkdir -p ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          unzip -q tpl.tpz -d tpl && mv tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+      - name: Link Synty assets into the project
+        run: |
+          cd godot && rm -rf Assets CityZombies && cp -r ../synty/apocalypse-godot/Assets Assets && cp -r ../synty/city-zombies-fbx CityZombies
+      - name: Import
+        run: cd godot && (godot --headless --import || true)
+      - name: Smoke test (fails the build if the game is broken)
+        run: |
+          cd godot
+          timeout 600 godot --headless --fixed-fps 60 -s res://tests/smoke.gd 2>&1 | tee smoke.log | grep -E "SMOKE|SCRIPT ERROR|Parse Error" || true
+          grep -q "SMOKE OK" smoke.log
+          ! grep -qE "SCRIPT ERROR|Parse Error" smoke.log
+      - name: Export
+        run: |
+          cd godot && mkdir -p build
+          echo "$(cat VERSION).${GITHUB_RUN_NUMBER}" > version.txt
+          godot --headless --export-release "Windows Desktop" build/GroundZero.exe
+          ls -la build
+      - name: Zip
+        run: cd godot/build && zip -r ../../GroundZero-windows.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroundZero-windows
+          path: GroundZero-windows.zip
+          retention-days: 14
+      - name: Push to itch.io (private draft; main only; skipped if no key)
+        if: github.ref == 'refs/heads/main'
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          ITCH_TARGET: ${{ vars.ITCH_TARGET }}
+        run: |
+          if [ -z "$BUTLER_API_KEY" ] || [ -z "$ITCH_TARGET" ]; then echo "No BUTLER_API_KEY / ITCH_TARGET: skipping itch push"; exit 0; fi
+          curl -sL -o butler.zip https://broth.itch.zone/butler/linux-amd64/LATEST/archive/default
+          unzip -q butler.zip -d butler && chmod +x butler/butler
+          ./butler/butler push godot/build "$ITCH_TARGET:windows" --userversion "$(cat godot/VERSION).${GITHUB_RUN_NUMBER}"
