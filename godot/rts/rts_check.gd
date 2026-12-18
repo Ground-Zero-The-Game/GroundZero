@@ -54,6 +54,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for z: Node3D in m.get("zombies"):
 		if is_instance_valid(z): z.global_position = Vector3(0, -50, 0); z.set("state", &"idle"); z.set("tgt", null)
 	var u0: Node3D = units[0]
+	var u0_start := u0.global_position
 	var goal := u0.global_position
 	var spots: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 1, 14.0, 24.0, 1.0, 2.0)
 	if spots.is_empty(): fails.append("rts: no open spot to send the squad to"); return fails
@@ -71,7 +72,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not arrived:
 		var far := ""
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
-		fails.append("rts: move order not reached after 40 s (distances to goal:%s)" % far)
+		fails.append("rts: move order not reached after 40 s (distances to goal:%s; goal %s, first unit started at %s now %s, nav %s)" % [far, goal, u0_start, u0.global_position, str(m.get("level").get("nav") != null)])
 	if _flat(p_start, goal) > 6.0 and _flat(p_start, pl.global_position) < 3.0: fails.append("rts: the player did not move on the order")
 	await tree.create_timer(1.5).timeout            # let the squad settle, then nobody stands on a mate
 	for i in units.size():
