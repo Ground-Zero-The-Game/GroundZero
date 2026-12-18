@@ -10,7 +10,7 @@ const SKIP: Array[String] = ["Thumb", "IndexFinger", "Finger", "Prop", "Eyes", "
 const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir", "KnockDown_Loop", "Sway"]
 const FPS := 30.0
 # Rokoko gun takes (Mixamo skeleton): long mocap takes, cut into named clips below.
-const MX_SRC := "res://animation/src_rokoko/"
+const MX_SRC := "res://animation/src_mixamo/"      # Mixamo Pro Rifle Pack (raw FBX, never exported: see export_presets.cfg)
 const MX_MAP := {"Hips": "mixamorig_Hips", "Spine_01": "mixamorig_Spine", "Spine_02": "mixamorig_Spine1", "Spine_03": "mixamorig_Spine2",
 	"Neck": "mixamorig_Neck", "Head": "mixamorig_Head",
 	"Clavicle_L": "mixamorig_LeftShoulder", "Shoulder_L": "mixamorig_LeftArm", "Elbow_L": "mixamorig_LeftForeArm", "Hand_L": "mixamorig_LeftHand",
@@ -18,7 +18,10 @@ const MX_MAP := {"Hips": "mixamorig_Hips", "Spine_01": "mixamorig_Spine", "Spine
 	"UpperLeg_L": "mixamorig_LeftUpLeg", "LowerLeg_L": "mixamorig_LeftLeg", "Ankle_L": "mixamorig_LeftFoot", "Ball_L": "mixamorig_LeftToeBase",
 	"UpperLeg_R": "mixamorig_RightUpLeg", "LowerLeg_R": "mixamorig_RightLeg", "Ankle_R": "mixamorig_RightFoot", "Ball_R": "mixamorig_RightToeBase"}
 # [file, clip name, start s, end s, loop]
-const MX_CUTS := [["Rifle_Medium_mixamo.fbx", "Rifle_Idle", 5.0, 13.0, true]]
+const MX_LOOPS: Array[String] = ["Rifle_Idle", "Rifle_Idle_1", "Walk_With_Rifle", "Rifle_Run", "Rifle_Crouch_Walk"]
+# Locomotion clips: remove the forward travel (keep hip sway) so the game moves the character; the speed each
+# clip was captured at is printed by the bake (metres per second) for the animation speed scale.
+const MX_LOCOMOTION: Array[String] = ["Walk_With_Rifle", "Rifle_Run", "Rifle_Crouch_Walk"]
 
 func _skel(n: Node) -> Skeleton3D:
 	return n.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -96,9 +99,12 @@ func _fk(sk: Skeleton3D, bone: int) -> Transform3D:
 	return t
 
 func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
-	for cut: Array in MX_CUTS:
-		var path: String = MX_SRC + (cut[0] as String)
-		if not ResourceLoader.exists(path): continue
+	var dir := DirAccess.open(MX_SRC)
+	if dir == null: return
+	for file in dir.get_files():
+		if not file.ends_with(".fbx"): continue
+		var path: String = MX_SRC + file
+		var cname: String = file.get_basename()
 		var scene: Node = (load(path) as PackedScene).instantiate()
 		var sk := _skel(scene)
 		var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
@@ -112,14 +118,20 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 			gc_ref[b] = cs.get_bone_global_rest(cs.find_bone(b)).basis.orthonormalized()
 		var hips_i := sk.find_bone(MX_MAP["Hips"])
 		var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / sk.get_bone_global_rest(hips_i).origin.y
-		var t0: float = cut[2]; var t1: float = minf(cut[3], src.length)
+		var t0: float = 0.0; var t1: float = src.length
 		var out := Animation.new(); out.length = t1 - t0
-		if cut[4]: out.loop_mode = Animation.LOOP_LINEAR
+		if cname in MX_LOOPS: out.loop_mode = Animation.LOOP_LINEAR
+		var locomotion := cname in MX_LOCOMOTION
+		var travel := Vector3.ZERO
 		var tr := {}
 		for b in bones:
 			tr[b] = out.add_track(Animation.TYPE_ROTATION_3D); out.track_set_path(tr[b], NodePath("Skeleton3D:" + b))
 		var hp := out.add_track(Animation.TYPE_POSITION_3D); out.track_set_path(hp, NodePath("Skeleton3D:Hips"))
 		var origin := Vector3.ZERO
+		var hips_start := Vector3.ZERO; var hips_last := Vector3.ZERO
+		var hips_end_guess := Vector3.ZERO
+		sk.reset_bone_poses()
+		if locomotion: hips_end_guess = _hips_end(sk, src, hips_i, hips_scale)
 		var frames := int(ceil(out.length * FPS))
 		for k in frames + 1:
 			var t: float = minf(t0 + k / FPS, t1)
@@ -140,8 +152,23 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 					pb = gc[pn] if gc.has(pn) else cs.get_bone_global_rest(pi).basis.orthonormalized()
 				out.rotation_track_insert_key(tr[b], t - t0, (pb.inverse() * (gc[b] as Basis)).get_rotation_quaternion())
 			var hpos := _fk(sk, hips_i).origin * hips_scale
-			if k == 0: origin = Vector3(hpos.x, 0.0, hpos.z)      # each cut starts over the character's feet
-			out.position_track_insert_key(hp, t - t0, hpos - origin)
-		lib.add_animation(cut[1], out)
-		print("baked ", cut[1], " from ", cut[0], " len=", snappedf(out.length, 0.01))
+			if k == 0: origin = Vector3(hpos.x, 0.0, hpos.z); hips_start = origin
+			hips_last = Vector3(hpos.x, 0.0, hpos.z)
+			var fwd := Vector3(hpos.x, 0.0, hpos.z) - origin            # distance travelled since the first frame
+			if locomotion and out.length > 0.0: fwd = fwd - (hips_end_guess - origin) * ((t - t0) / out.length)   # keep the sway, drop the drift
+			elif not locomotion: fwd = Vector3(hpos.x - origin.x, 0.0, hpos.z - origin.z)      # one-shots (shoot, death, ...): fall/act in place
+			out.position_track_insert_key(hp, t - t0, Vector3(fwd.x if locomotion else 0.0, hpos.y, fwd.z if locomotion else 0.0))
+		lib.add_animation(cname, out)
+		print("baked ", cname, " len=", snappedf(out.length, 0.01), " travel=", snappedf(hips_last.distance_to(hips_start), 0.01), " m  speed=", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01), " m/s")
 		scene.free()
+
+# Where the hips end up on the clip's last frame, in the same units as the baked keys (horizontal only).
+func _hips_end(sk: Skeleton3D, src: Animation, hips_i: int, scale: float) -> Vector3:
+	sk.reset_bone_poses()
+	for i in src.get_track_count():
+		var bi := sk.find_bone(src.track_get_path(i).get_subname(0))
+		if bi < 0: continue
+		if src.track_get_type(i) == Animation.TYPE_POSITION_3D: sk.set_bone_pose_position(bi, src.position_track_interpolate(i, src.length))
+		elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, src.length))
+	var h := _fk(sk, hips_i).origin * scale
+	return Vector3(h.x, 0.0, h.z)

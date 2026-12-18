@@ -56,7 +56,8 @@ func _on_skeleton_updated() -> void:
 	# aim lean (arm_ik spine_pitch) is removed, so only the animation's bob, twist and breathing are left.
 	var chest := skeleton.get_bone_global_pose(_chest_bone).basis.orthonormalized() * _chest_rest.inverse()
 	var e := chest.get_euler(EULER_ORDER_YXZ)
-	_sway = Vector3((e.x - arms.spine_pitch * 0.7) * 1.6, 0.0, e.z * 1.6)
+	# The skeleton faces +Z but the body faces -Z (the model is turned half a circle), so pitch and roll change sign.
+	_sway = Vector3(clampf((-e.x - arms.spine_pitch * 0.7) * 0.9, -0.45, 0.45), 0.0, clampf(-e.z * 1.2, -0.35, 0.35))
 
 func controllable() -> bool:
 	return not dead and not (main.get("rts") as bool)
@@ -123,6 +124,11 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var d := "F"
 	if absf(v.z) >= absf(v.x): d = "F" if v.z < 0.0 else "B"
 	else: d = "L" if v.x < 0.0 else "R"
+	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
+	if d == "F":
+		if crouch: play("Rifle_Crouch_Walk", minf(sp / 0.51, 2.0)); return
+		if aiming or _hot > 0.0: play("Shoot_Rifle", sp / 1.76); return      # walking with the gun up
+		play("Walk_With_Rifle" if gait == "Walk" else "Rifle_Run", sp / (2.14 if gait == "Walk" else 3.64)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
@@ -206,4 +212,4 @@ func damage(n: float) -> void:
 	hp -= n; _regen = 0.0
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		play("Death_B_01", 1.0, 0.1)
+		play("Rifle_Death", 1.0, 0.1)

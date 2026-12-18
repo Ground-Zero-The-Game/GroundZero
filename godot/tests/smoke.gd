@@ -130,14 +130,14 @@ func _init() -> void:
 	var clip := ap.current_animation
 	var t1 := ap.current_animation_position
 	await _wait(0.25)
-	if not clip.begins_with("Run"): fails.append("walking plays '%s', not a Run clip" % clip)
+	if not (clip.begins_with("Run") or clip == "Rifle_Run"): fails.append("running plays '%s', not a run clip" % clip)
 	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
 	# the clip must actually move the legs (a bake bug once produced clips that were one frozen pose)
-	var run: Animation = ap.get_animation("Run_F")
+	var run: Animation = ap.get_animation("Rifle_Run")
 	var knee := run.find_track(NodePath("Skeleton3D:LowerLeg_L"), Animation.TYPE_ROTATION_3D)
 	var swing := 0.0
 	for k in 10: swing = maxf(swing, run.rotation_track_interpolate(knee, 0.0).angle_to(run.rotation_track_interpolate(knee, run.length * k / 10.0)))
-	if rad_to_deg(swing) < 20.0: fails.append("Run_F barely moves the knee (%.0f deg): the clip is frozen" % rad_to_deg(swing))
+	if rad_to_deg(swing) < 20.0: fails.append("Rifle_Run barely moves the knee (%.0f deg): the clip is frozen" % rad_to_deg(swing))
 	_leg_bone = sk_leg(p); (p.get("skeleton") as Skeleton3D).skeleton_updated.connect(_measure_leg)
 	await _wait(0.25)
 	(p.get("skeleton") as Skeleton3D).skeleton_updated.disconnect(_measure_leg)
