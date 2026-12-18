@@ -152,6 +152,8 @@ func _aim_and_camera(dt: float) -> void:
 	var aim_hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray_o, ray_o + ray_d * 25.0, SHOT_MASK, [get_rid()]))
 	var aim_dist := 25.0 if aim_hit.is_empty() else clampf(ray_o.distance_to(aim_hit.position as Vector3), 4.0, 25.0)
 	weapon.aim_point = ray_o + ray_d * aim_dist
+	weapon.carry_pitch_deg = ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
+	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air

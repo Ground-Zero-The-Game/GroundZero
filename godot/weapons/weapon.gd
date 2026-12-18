@@ -17,6 +17,8 @@ var fp_hands: bool = false              # set by the holder in first person: use
 var aim_point: Vector3 = Vector3.INF    # world point the barrel should converge on (the crosshair point); INF = none
 var aim_weight: float = 1.0             # 0 = ignore aim_point (sprint carry), 1 = barrel on the crosshair point
 var _conv: Vector3 = Vector3.ZERO       # smoothed pitch/yaw that turns the barrel onto aim_point
+var carry_pitch_deg: float = -18.0      # world pitch of the muzzle in carry poses (low-ready, sprint); negative = down. Level or below, never above the horizon.
+var carry_weight: float = 0.0           # 0 = pose rotation as is, 1 = muzzle pitch forced to carry_pitch_deg whatever the body animation does
 var hold_rot: Vector3 = Vector3.ZERO    # carry rotation the owner wants (for example the sprint carry)
 var floor_y: float = 0.0                # ground height under the holder, for falling casings
 var grip: Marker3D
@@ -231,3 +233,11 @@ func _process(dt: float) -> void:
 			conv = Vector3(asin(clampf(d.y, -1.0, 1.0)), atan2(-d.x, -d.z), 0.0) * aim_weight
 	_conv = _conv.lerp(conv, clampf(dt * 20.0, 0.0, 1.0))
 	rotation = _rbase + _conv + Vector3(v.x + recoil.tip, v.y, recoil.roll)
+	if carry_weight > 0.001:      # carry poses: the muzzle's world pitch is set outright, so torso lean and clips cannot tip it up or down
+		var fwd: Vector3 = -global_basis.z
+		var ty := sin(deg_to_rad(carry_pitch_deg))
+		var hz := Vector2(fwd.x, fwd.z)
+		hz = hz.normalized() if hz.length() > 0.001 else Vector2(0, -1)
+		var target := Vector3(hz.x * sqrt(1.0 - ty * ty), ty, hz.y * sqrt(1.0 - ty * ty))
+		var turn := Quaternion(fwd, fwd.slerp(target, clampf(carry_weight, 0.0, 1.0)))
+		global_basis = Basis(turn) * global_basis

@@ -213,3 +213,8 @@ User: the game must run well on low-end PCs. Be clever about what is drawn and s
 - **Needs first:** zombie brain steps 1-6 (`docs/zombie-brain.md`), herd records, the faction system (`docs/colony-design.md`), and the boss model. Owner: Zombies thread + Colony/Command & AI; Asset Pipeline or Justin supplies the model.
 - **Z18 note, "a faction that introduces itself" (Justin, Dec 18):** the Chip is not placed on the map for you to stumble on. It **announces itself**: first strange signs (a few chipped zombies that flank and retreat instead of rushing, a hijacked radio signal, survivors' rumours, a scout that watches and leaves), then a direct contact or demand, then raids. Like any faction in `docs/colony-design.md` it appears through the world's own rules and then makes itself known; the director decides when it first shows up and how fast it escalates.
 - **Z18 note, raid types (Justin, Dec 18):** the Chip (and the director) send different raid types, e.g. a **blitz**: a pack of chipped sprinters hits one tiny spot of the fence out of the dark, no early warning, to jump it and overwhelm it. See "Raid types" in `docs/zombie-brain.md`.
+
+## Status notes (Dec 18, evening)
+- **Z9 pile-ups: user tested, zombies do NOT pile or climb yet** (expected: needs climb/grab clips and Z13 crowd tiers). Still wanted. Order: Z13 horde tiers first (stage plan in `docs/zombie-horde.md`), then Z9, then Z17. Needs extra animation clips (climb, grab ledge, fall); add to `docs/asset-requests.md` / Mixamo list when Z9 starts.
+- **Thousands of zombies are mainly for the RTS view** (user): far/mid tiers (MultiMesh + baked animation texture, far = impostor sprites or auto-LOD) matter most there.
+- **Zombie sounds:** queued after horde stage 1, before gore (Z14-Z16).
