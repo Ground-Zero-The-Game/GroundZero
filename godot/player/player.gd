@@ -211,6 +211,7 @@ func _aim_and_camera(dt: float) -> void:
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	arms.anim_elbow = not fp
+	weapon.scale = weapon.scale.lerp(Vector3.ONE * (0.85 if fp else 1.0), clampf(dt * 12.0, 0.0, 1.0))      # first person: a slimmer viewmodel
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	var follow := 0.0 if arms == null else 1.0
