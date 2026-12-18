@@ -166,3 +166,12 @@ Note on A2: talking to an LLM *inside the shipped game* also costs money **per p
 - **G1 Weather:** rain, fog banks, wind, storms, snow per region; wet surfaces and puddles; lightning. Owner: World (Godot).
 - **G2 Ambient sound:** wind, distant groans, birds by day, crickets at night, city creaks, far-off gunfire; per area and time of day. Sources: Sonniss GDC bundle, Kenney, freesound CC0. Owner: World + a later Audio pass.
 - Working style for Godot: **small, simple steps, one feature per build**, each pushed so the user can play it.
+
+## Squad building orders: clear, loot, barricade (Dec 18)
+
+- **O1 Right-click a building** with a squad selected: they enter and **clear it room by room** (stack up at doors, slice corners, call "clear"), watchable from the RTS view.
+- **O2 Hold right-click** on a building: a radial menu (**Loot** / **Barricade** / later more); release on an option to order it. Barricade = clear, loot, then board up.
+- **O3 Animated looting:** they walk to each container and search it: open the kitchen cabinet, pull the bedside drawer, rummage, take items. **O4 Animated barricading:** walk to each window/door, hold a plank, hammer it in; planks appear and stay (and can be broken by zombies).
+- **How (smart objects):** every lootable or boardable thing (drawer, cabinet, fridge, window, door) carries data: where to stand, which way to face, which hand height (low/mid/high), which clip, how long, its loot table. The furniture part moves by code (drawer slides out, door swings), so no furniture animations are needed. The person plays a small set of **generic clips** (reach low / mid / high, open, rummage loop, kneel and search, pick up, hammer loop) with hand IK onto the handle or plank. A few clips cover every object.
+- **Clip sources:** Mixamo (free, large library of searching, picking up, opening, kneeling, hammering-style and rifle room-clearing moves), Synty animation packs (check the SyntyPass library), Quaternius UAL (we have it). Retarget onto the Synty skeleton in Godot.
+- Milestone: after M1 (player and gun) and the squad basics. Owner: future Godot threads (Squad orders + Animations + Interiors).
