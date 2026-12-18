@@ -17,8 +17,6 @@ var _open: bool = false
 var _panel: PanelContainer
 var _note: LineEdit
 var _status: Label
-var _toast: Label
-var _toast_t: float = 0.0
 var _rec: AudioEffectRecord
 var _mic: AudioStreamPlayer
 var _snapshot: Array[PackedByteArray] = []
@@ -40,9 +38,6 @@ func _ready() -> void:
 	_note = LineEdit.new(); _note.placeholder_text = "Type what went wrong (optional), or just talk"; box.add_child(_note)
 	_note.text_submitted.connect(func(_s: String) -> void: _finish())
 	var hint := Label.new(); hint.text = "F8 or Enter = save report      Esc = cancel"; box.add_child(hint)
-	_toast = Label.new(); _toast.position = Vector2(16, 80); _toast.add_theme_font_size_override("font_size", 20)
-	_toast.add_theme_color_override("font_outline_color", Color.BLACK); _toast.add_theme_constant_override("outline_size", 6)
-	add_child(_toast)
 	_setup_mic()
 	_http = HTTPRequest.new(); _http.request_completed.connect(_on_sent); add_child(_http)
 	for f: String in DirAccess.get_files_at(DIR):        # retry anything an earlier run could not send
@@ -57,9 +52,6 @@ func _setup_mic() -> void:
 	_mic = AudioStreamPlayer.new(); _mic.stream = AudioStreamMicrophone.new(); _mic.bus = "BugMic"; add_child(_mic)
 
 func _process(dt: float) -> void:
-	if _toast_t > 0.0:
-		_toast_t -= dt
-		if _toast_t <= 0.0: _toast.text = ""
 	if _open or get_tree().paused or DisplayServer.get_name() == "headless": return
 	_t += dt
 	if _t < FRAME_EVERY: return
@@ -79,6 +71,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif k == KEY_ESCAPE and _open:
 		_close(); get_viewport().set_input_as_handled()
+
+func _say(t: String) -> void:      # notification through the HUD toast (ui/hud.gd)
+	var h: Variant = get_parent().get("hud_ui")
+	if h != null: (h as Node).call("toast", t, 5.0)
 
 func open() -> void:             # hook: the pause menu's Debug tab button
 	if not _open: _begin()
@@ -121,9 +117,9 @@ func _finish() -> void:
 	var note := _note.text
 	_close()
 	var path := save_report(_snapshot, _state, note, voice)
-	_toast.text = "Bug report saved: " + path; _toast_t = 6.0
+	_say("Bug report saved: " + path)
 	if BUGBOX_URL != "" and path.ends_with(".zip"):
-		_queue.append(DIR + "/" + path.get_file()); _toast.text = "Sending report..."; _send_next()
+		_queue.append(DIR + "/" + path.get_file()); _say("Sending report..."); _send_next()
 
 # Upload: one zip at a time. The note and a short state summary travel as headers, the zip as the body.
 func _send_next() -> void:
@@ -147,7 +143,7 @@ func _send_next() -> void:
 		"X-GZ-State: " + JSON.stringify(_summary(st)).substr(0, 1500).uri_encode()])
 	_sending = path
 	if _http.request_raw(BUGBOX_URL, hdr, HTTPClient.METHOD_POST, bytes) != OK:
-		_sending = ""; _toast.text = "Saved locally, will retry"; _toast_t = 6.0
+		_sending = ""; _say("Saved locally, will retry")
 
 func _summary(st: Dictionary) -> Dictionary:
 	var pl: Dictionary = st.get("player", {})
@@ -159,10 +155,9 @@ func _on_sent(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray
 	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
 		DirAccess.make_dir_recursive_absolute(DIR + "/sent")
 		DirAccess.rename_absolute(path, DIR + "/sent/" + path.get_file())
-		_toast.text = "Report sent"
+		_say("Report sent")
 	else:
-		_toast.text = "Saved locally, will retry"   # stays in DIR; next launch retries
-	_toast_t = 6.0
+		_say("Saved locally, will retry")
 	if result == HTTPRequest.RESULT_SUCCESS and code < 300: _send_next()
 
 func save_report(frames: Array[PackedByteArray], state: Dictionary, note: String, voice: AudioStreamWAV) -> String:

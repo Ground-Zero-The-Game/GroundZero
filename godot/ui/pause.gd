@@ -93,7 +93,9 @@ func _build_controls(b: VBoxContainer) -> void:
 
 func _build_gameplay(b: VBoxContainer) -> void:
 	_slider(b, "Mouse sensitivity", "mouse_sens", 0.2, 3.0); _slider(b, "Field of view", "fov", 50.0, 100.0, "%d°", 1.0)
-	_check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
+	var xh := Widgets.option(["Crosshair: Cross", "Crosshair: Dot", "Crosshair: Off"], settings.v["crosshair"] as int, func(i: int) -> void: _put("crosshair", i))
+	b.add_child(xh); _syncers.append(func() -> void: xh.selected = settings.v["crosshair"] as int)
+	_check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
 func _build_debug(b: VBoxContainer) -> void:

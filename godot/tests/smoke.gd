@@ -660,6 +660,10 @@ func _init() -> void:
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
 	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
 	ust.call("reset"); pm.call("_apply_all")
+	var hud := m.get("hud_ui") as Node                         # HUD api: toast, prompt, damage arc must not error
+	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
+	await _wait(0.5)
+	hud.call("prompt", "")
 	await _voices(m, p)
 	_city_zombies()
 	_genes(m)

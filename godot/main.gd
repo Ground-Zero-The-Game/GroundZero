@@ -9,7 +9,7 @@ const BugReport := preload("res://ui/bug_report.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
-const UITheme := preload("res://ui/theme.gd")
+const Hud := preload("res://ui/hud.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
 
@@ -19,8 +19,7 @@ var zombies: Array[Node3D] = []
 var rts: bool = false
 var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
-var hud: Label
-var cross: Label
+var hud_ui: Hud            # HUD, toasts, prompts, damage direction (ui/hud.gd); reach it from any thread as main.hud_ui
 var level: Level           # the world: ask it for ground, spawn spots and (later) paths
 var version: String = "dev"
 var pause_menu: Pause
@@ -40,12 +39,7 @@ func _ready() -> void:
 	_spawn_all()
 
 func _hud() -> void:
-	var cl := CanvasLayer.new(); add_child(cl)
-	hud = Label.new(); hud.theme = UITheme.get_theme(); hud.position = Vector2(16, 12); hud.add_theme_font_size_override("font_size", 20)
-	hud.add_theme_color_override("font_outline_color", Color.BLACK); hud.add_theme_constant_override("outline_size", 6)
-	cl.add_child(hud)
-	cross = Label.new(); cross.theme = UITheme.get_theme(); cross.text = "+"; cross.add_theme_font_size_override("font_size", 28)
-	cross.set_anchors_preset(Control.PRESET_CENTER); cross.position -= Vector2(8, 18); cl.add_child(cross)
+	hud_ui = Hud.new(); add_child(hud_ui)
 
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
 
@@ -103,29 +97,12 @@ func toggle_rts() -> void:
 
 func _process(dt: float) -> void:
 	if player == null: return
-	var alive := 0
-	for z in zombies:
-		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
-	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if player.fp else "THIRD PERSON")
-	if player.dead: hud.text = "YOU DIED - press R to restart"
-	else:
-		var ammo := "RELOADING" if player.weapon.is_reloading() else "%d / %d" % [player.weapon.ammo, player.weapon.stats.mag_size]
-		if player.weapon.suppressed: mode += ", SUPPRESSED"
-		hud.text = "HP %d   %s %s   Zombies %d   [%s]   v%s\nWASD move  Shift sprint  Alt walk  Ctrl crouch  Space jump  Mouse aim  LMB fire  RMB aim  R reload  1-3 weapons  T suppressor  V view  Tab RTS view  Esc pause/settings  M mute  F8 bug report" % [
-			int(player.hp), player.weapon.stats.display_name, ammo, alive, mode, version]
-	cross.visible = not rts and not player.dead and not (player.fp and player.aiming)   # iron sights replace the crosshair
-	if _mark_t > 0.0:
-		_mark_t -= dt
-		if _mark_t <= 0.0:
-			cross.text = "+"; cross.add_theme_color_override("font_color", Color.WHITE)
+	hud_ui.update_from(self, dt)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_TAB:
 		toggle_rts()
 	if rts: rts_ctl.handle_input(e)
 
-# --- hit marker ----------------------------------------------------------------------
-var _mark_t: float = 0.0
-func hit_marker(kill: bool) -> void:
-	cross.text = "X" if kill else "x"; _mark_t = 0.18 if kill else 0.09
-	cross.add_theme_color_override("font_color", Color(1, 0.25, 0.2) if kill else Color.WHITE)
+# --- hit marker (drawn by the HUD) ------------------------------------------------------
+func hit_marker(kill: bool) -> void: hud_ui.hit_marker(kill)

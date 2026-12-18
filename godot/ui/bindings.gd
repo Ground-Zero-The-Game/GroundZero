@@ -5,5 +5,5 @@ const LIST := [
 	["Move", "W A S D"], ["Sprint", "Shift"], ["Walk slowly", "Alt"], ["Crouch", "Ctrl / C"], ["Jump", "Space"],
 	["Fire", "Left mouse"], ["Aim", "Right mouse"], ["Reload", "R"], ["Weapons", "1 - 3"], ["Suppressor", "T"],
 	["View (first / third person)", "V"], ["RTS view", "Tab"], ["Pause / settings", "Esc"], ["Mute", "M"],
-	["Performance overlay", "F3"], ["Bug report", "F8"],
+	["Controls hint on / off", "F1"], ["Performance overlay", "F3"], ["Bug report", "F8"],
 ]

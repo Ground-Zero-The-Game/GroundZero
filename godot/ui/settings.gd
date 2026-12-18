@@ -13,6 +13,8 @@ const DEFS := {
 	"mouse_sens": {"section": "input", "key": "mouse_sens", "default": 1.0},
 	"fov": {"section": "input", "key": "fov", "default": 70.0},
 	"invert_y": {"section": "input", "key": "invert_y", "default": false},
+	"crosshair": {"section": "hud", "key": "crosshair", "default": 0},         # 0 Cross, 1 Dot, 2 Off
+	"hint": {"section": "hud", "key": "hint", "default": true},                # compact controls line (F1)
 	"aim_toggle": {"section": "input", "key": "aim_toggle", "default": false},   # false = hold RMB to aim
 }
 var v: Dictionary = {}
