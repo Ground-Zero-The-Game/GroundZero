@@ -3,9 +3,9 @@ extends Node
 # level only: roofs are cut off by the bake box, so zombies never plan across a roof) and answers
 # path queries. Until the bake finishes, path() just returns the straight line, so callers need no
 # special case. Shared numbers (agent size, bake box) are the constants below.
-const CELL := 0.5                 # coarse: the map sync grows fast with polygon count (set on the map below)
+const CELL := 0.25                # fine enough that a 1 m doorway stays open after the agent radius is taken off
 const CELL_H := 0.25
-const AGENT_RADIUS := 0.5         # a zombie capsule is 0.35; the margin keeps paths off corners
+const AGENT_RADIUS := 0.25        # a person is 0.35: corners are cut by 10 cm, doorways stay passable
 const AGENT_HEIGHT := 1.75
 const MAX_CLIMB := 0.5            # same as actor.STEP_HEIGHT
 const MAX_SLOPE := 45.0
@@ -22,7 +22,12 @@ var _region: NavigationRegion3D
 
 func _ready() -> void: set_process(false)
 
+var _root: Node
+var _extra: Array[Node] = []
+var _dirty := false
+
 func start(root: Node, extra: Array[Node] = []) -> void:
+	_root = root; _extra = extra
 	_nm = NavigationMesh.new()
 	_nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_nm.geometry_collision_mask = 1
@@ -55,6 +60,20 @@ func _process(_dt: float) -> void:
 	ready_to_use = true; set_process(false)
 	print("GZ nav: ", polygons, " polygons, baked in ", bake_ms, " ms, ready after ", Time.get_ticks_msec() - _t0, " ms")
 	baked.emit()
+
+# A collider was removed or added (a door broken): bake again soon, once for any number of changes in a row.
+func mark_dirty() -> void:
+	if _dirty or not ready_to_use: return
+	_dirty = true
+	get_tree().create_timer(2.0).timeout.connect(_rebake)
+
+func _rebake() -> void:
+	_dirty = false
+	var nm := _nm.duplicate() as NavigationMesh
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, _root.get_parent() if not _extra.is_empty() else _root)
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func() -> void:
+		_nm = nm; _region.navigation_mesh = nm; polygons = nm.get_polygon_count())
 
 # Vault/climb links across low barriers (world/nav_links.gd): [{a, b, cls}], filled a moment after the mesh is ready.
 var links: Array[Dictionary] = []
