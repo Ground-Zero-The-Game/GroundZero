@@ -1,0 +1,40 @@
+extends RefCounted
+# Palette data and art keys for the editor. Art key "prop.<name>" -> Apocalypse Props/SM_Prop_<name>.tscn, "bld.<name>" -> Buildings/SM_Bld_<name>.tscn.
+# (Moves into core/art.gd when World's note fixes the key vocabulary.) Markers (spawn, loot) are plain coloured boxes, no art.
+const BASE := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
+const MARKERS := {"spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2)}
+static var _cache: Dictionary = {}
+
+static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" or "bld"
+	var key := "list." + kind
+	if _cache.has(key): return _cache[key]
+	var dir := "Props/" if kind == "prop" else "Buildings/"
+	var pre := "SM_Prop_" if kind == "prop" else "SM_Bld_"
+	var out: Array = []
+	for f in DirAccess.get_files_at(BASE + dir):
+		if f.ends_with(".tscn") and f.begins_with(pre): out.append(kind + "." + f.trim_prefix(pre).trim_suffix(".tscn"))
+	out.sort(); _cache[key] = out; return out
+
+static func kind_of(art: String) -> String:
+	if MARKERS.has(art): return art.get_slice(".", 0)
+	return "building" if art.begins_with("bld.") else "prop"
+
+static func scene_path(art: String) -> String:
+	if art.begins_with("prop."): return BASE + "Props/SM_Prop_" + art.trim_prefix("prop.") + ".tscn"
+	if art.begins_with("bld."): return BASE + "Buildings/SM_Bld_" + art.trim_prefix("bld.") + ".tscn"
+	return ""
+
+# One node for an art key: the Synty scene (physics stripped) or, for markers and anything missing, a coloured box.
+static func make_node(art: String, with_art: bool = true) -> Node3D:
+	var p := scene_path(art)
+	if with_art and p != "" and ResourceLoader.exists(p):
+		var n := (load(p) as PackedScene).instantiate() as Node3D
+		_strip(n); return n
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.6, 1.0, 0.6) if MARKERS.has(art) else Vector3(1, 1, 1)
+	var mat := StandardMaterial3D.new(); mat.albedo_color = MARKERS.get(art, Color(0.6, 0.6, 0.65)); b.material = mat
+	m.mesh = b; m.position.y = 0.5; var root := Node3D.new(); root.add_child(m); return root
+
+static func _strip(n: Node) -> void:
+	for c in n.get_children():
+		if c is CollisionObject3D: c.queue_free()
+		else: _strip(c)
