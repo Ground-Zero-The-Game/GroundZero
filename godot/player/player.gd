@@ -169,11 +169,14 @@ var _keep_cache := {}
 func _keep(clip: String) -> Dictionary:
 	if not _keep_cache.has(clip): _keep_cache[clip] = ClipTable.keep_hands(clip)
 	return _keep_cache[clip]
-func _wclass() -> String:
-	return ClipTable.class_of_weapon(String(weapon.stats.display_name), String(weapon.stats.weapon_class))
+var _wc_for: Object = null
+var _wc := "rifle"
+func _wclass() -> String:      # cached per weapon: no string work every frame
+	if weapon.stats != _wc_for: _wc_for = weapon.stats; _wc = ClipTable.class_of_weapon(String(weapon.stats.display_name), String(weapon.stats.weapon_class))
+	return _wc
 func _roles(role: String, fallback: Array, generic: bool = true) -> Array:
 	var c := _wclass()
-	var cnt := anim.get_animation_list().size()
+	var cnt := anim.get_animation_library("").get_animation_list_size()      # no array made per call
 	if c != _role_cls or cnt != _role_cnt: _role_cls = c; _role_cnt = cnt; _role_cache.clear(); _keep_cache.clear()      # a new weapon class or newly loaded clips: look again
 	var ck := role if generic else role + "!"
 	if not _role_cache.has(ck):

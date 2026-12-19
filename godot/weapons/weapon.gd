@@ -6,6 +6,7 @@ const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const Recoil := preload("res://weapons/recoil.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
+const GameMode := preload("res://ui/game_mode.gd")      # creative mode: unlimited ammo
 const Horde := preload("res://enemies/horde.gd")
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
@@ -51,6 +52,7 @@ var loadout: Loadout                    # the guns carried (number keys); loaded
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
 var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
+var stamina: float = 1.0                # melee stamina pool 0..1: each swing spends melee_stamina, it refills over time
 var strike_shapes: int = -1             # bodies the last melee swing overlapped (tests read this)
 var _swing_done: bool = false           # the blow of this swing has landed
 var _swing_dir: Vector3 = Vector3.FORWARD
@@ -157,7 +159,9 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
 	_reload = 0.0                            # firing breaks off a round-by-round reload
-	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = stats.flash_light * _mult("light_mult")
+	_cool = stats.fire_interval
+	if not GameMode.creative: ammo -= 1
+	flash.light_energy = stats.flash_light * _mult("light_mult")
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0
 	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0) * _mult("recoil_mult"))
 	var fx := _effects()
@@ -186,7 +190,8 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 
 # --- melee ----------------------------------------------------------------------------------
 func _try_swing(dir: Vector3, exclude: Array[RID], mask: int) -> bool:
-	if _swing >= 0.0 or _cool > 0.0 or _switch > 0.0: return false
+	if _swing >= 0.0 or _cool > 0.0 or _switch > 0.0 or stamina < stats.melee_stamina: return false      # too tired to swing
+	stamina -= stats.melee_stamina
 	_cool = stats.fire_interval; _swing = 0.0; _swing_done = false
 	_swing_dir = dir; _swing_ex = exclude; _swing_mask = mask
 	var fx := _effects()
@@ -216,6 +221,10 @@ func _melee_strike() -> void:
 		if struck.has(c.get_parent()): continue            # one hit per enemy (its body has several hit areas)
 		if struck.size() >= stats.melee_targets: break
 		struck.append(c.get_parent()); hit_any = true
+		var zb := c.get_parent() as CharacterBody3D
+		if zb != null and stats.melee_knockback > 0.0:
+			var away := Vector3(_swing_dir.x, 0.0, _swing_dir.z).normalized()
+			zb.velocity += away * stats.melee_knockback
 		var pos := c.global_position
 		if c.get_method_argument_count("hit") >= 4: c.call("hit", stats.damage, false, pos, _swing_dir)
 		else: c.call("hit", stats.damage, false)
@@ -233,6 +242,7 @@ func _melee_strike() -> void:
 		Horde.of(self).call("noise", stats.noise_id, eye, holder)
 
 func _process(dt: float) -> void:
+	if _swing < 0.0: stamina = minf(1.0, stamina + dt * stats.melee_regen)
 	_cool -= dt; _since_pull += dt
 	recoil.update(dt)
 	# a hot barrel keeps smoking for a moment after a long burst
