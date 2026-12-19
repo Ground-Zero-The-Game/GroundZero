@@ -509,7 +509,7 @@ func _init() -> void:
 			if is_instance_valid(zc) and not (zc.get("dead") as bool) and (zm == null or (zc as Node3D).global_position.distance_to(p.global_position) < zm.global_position.distance_to(p.global_position)): zm = zc
 		if zm == null: fails.append("no living zombie to swing at")
 		else:
-			zm.set_physics_process(false); zm.set("hp", 1000.0)
+			var zm_hp = zm.get("hp"); zm.set_physics_process(false); zm.set("hp", 1000.0)
 			zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
 			await _wait(0.7)       # the zombie's hit zones follow its distance tier: let that settle
 			_shots = 0; var melee_hits := [0]
@@ -522,7 +522,7 @@ func _init() -> void:
 			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s)" % [zm.global_position.distance_to(p.global_position), zm.get("dead")])
 			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
-			zm.set_physics_process(true)
+			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
