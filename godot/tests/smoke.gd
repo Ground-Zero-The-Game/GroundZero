@@ -802,6 +802,36 @@ func _init() -> void:
 	await _wait(0.6)
 	for ak_n in ["Rifle_Aim", "Rifle_Reload", "Rifle_Recoil"]: ak_lib.remove_animation(ak_n)
 	await _wait(0.5)
+	# A9 intake: every clip is mapped to a role (by its name) or listed as unused; the role picker falls back class -> rifle -> unarmed -> code
+	var ct := load("res://animation/clip_table.gd") as GDScript
+	var ct_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	var ct_names: Array = []
+	for ct_n in ct_lib.get_animation_list(): ct_names.append(String(ct_n))
+	var ct_un: Dictionary = ct.get_script_constant_map()["UNUSED"]
+	for ct_n: String in ct_names:
+		if (ct.call("clip_roles", ct_n) as Array).is_empty() and not ct_un.has(ct_n): fails.append("clip %s matches no role and is not on the unused list (rename it or add a rule in clip_table.gd)" % ct_n)
+	var ct_fake := ["Rifle_Idle", "Pistol_Idle", "Pistol_Reload", "SMG_Walk", "Walk_F", "Sniper_Aim", "Zombie_Idle"]
+	if ct.call("role_clip", ct_fake, "idle", "pistol") != "Pistol_Idle": fails.append("role picker: pistol idle should be Pistol_Idle")
+	if ct.call("role_clip", ct_fake, "idle", "shotgun") != "Rifle_Idle": fails.append("role picker: shotgun idle should fall back to the rifle's")
+	if ct.call("role_clip", ct_fake, "reload", "pistol") != "Pistol_Reload": fails.append("role picker: pistol reload")
+	if ct.call("role_clip", ct_fake, "walk", "smg") != "SMG_Walk": fails.append("role picker: smg walk")
+	if ct.call("role_clip", ct_fake, "aim", "bolt") != "Sniper_Aim": fails.append("role picker: sniper maps to the bolt class")
+	if ct.call("role_clip", ct_fake, "walk", "melee") != "Walk_F": fails.append("role picker: melee walk should fall back to the generic walk")
+	if ct.call("role_clip", ct_fake, "reload", "rifle") != "": fails.append("role picker: no rifle reload clip must fall back to code (empty)")
+	# an uploaded Pistol_Idle is played by the player with the pistol in hand, standing still
+	var ct_anim := p.get("anim") as AnimationPlayer
+	var ct_pl := ct_anim.get_animation_library("")
+	var ct_a := Animation.new(); ct_a.length = 1.0; ct_a.loop_mode = Animation.LOOP_LINEAR
+	ct_pl.add_animation("Pistol_Idle", ct_a)
+	var ct_gun := p.get("weapon") as Node3D
+	ct_gun.call("switch_to", 1)
+	await _wait(1.6)
+	p.set("fp", false); _key(KEY_W, false)
+	await _wait(0.6)
+	if ct_anim.current_animation != "Pistol_Idle": fails.append("uploaded Pistol_Idle was not used with the pistol in hand (%s)" % ct_anim.current_animation)
+	ct_pl.remove_animation("Pistol_Idle")
+	ct_gun.call("switch_to", _last_ranged())
+	await _wait(1.0)
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary

@@ -10,6 +10,7 @@ const SKIP: Array[String] = ["Thumb", "IndexFinger", "Finger", "Prop", "Eyes", "
 const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffle", "InAir", "KnockDown_Loop", "Sway"]
 const FPS := 30.0
 # Rokoko gun takes (Mixamo skeleton): long mocap takes, cut into named clips below.
+const ClipTable := preload("res://animation/clip_table.gd")
 const MX_SRC := "res://animation/src_mixamo/"      # Mixamo Pro Rifle Pack (raw FBX, never exported: see export_presets.cfg)
 const MX_MAP := {"Hips": "mixamorig_Hips", "Spine_01": "mixamorig_Spine", "Spine_02": "mixamorig_Spine1", "Spine_03": "mixamorig_Spine2",
 	"Neck": "mixamorig_Neck", "Head": "mixamorig_Head",
@@ -120,8 +121,8 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 		var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / sk.get_bone_global_rest(hips_i).origin.y
 		var t0: float = 0.0; var t1: float = src.length
 		var out := Animation.new(); out.length = t1 - t0
-		if cname in MX_LOOPS: out.loop_mode = Animation.LOOP_LINEAR
-		var locomotion := cname in MX_LOCOMOTION
+		if cname in MX_LOOPS or ClipTable.is_loop(cname): out.loop_mode = Animation.LOOP_LINEAR      # new clips: by the roles their name fits (clip_table.gd)
+		var locomotion := cname in MX_LOCOMOTION or ClipTable.is_locomotion(cname)
 		var travel := Vector3.ZERO
 		var tr := {}
 		for b in bones:
@@ -158,6 +159,7 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 			if locomotion and out.length > 0.0: fwd = fwd - (hips_end_guess - origin) * ((t - t0) / out.length)   # keep the sway, drop the drift
 			elif not locomotion: fwd = Vector3(hpos.x - origin.x, 0.0, hpos.z - origin.z)      # one-shots (shoot, death, ...): fall/act in place
 			out.position_track_insert_key(hp, t - t0, Vector3(fwd.x if locomotion else 0.0, hpos.y, fwd.z if locomotion else 0.0))
+		if locomotion: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # m/s it was captured at: the game scales the clip by speed / this
 		lib.add_animation(cname, out)
 		print("baked ", cname, " len=", snappedf(out.length, 0.01), " travel=", snappedf(hips_last.distance_to(hips_start), 0.01), " m  speed=", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01), " m/s")
 		scene.free()

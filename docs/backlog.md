@@ -364,3 +364,38 @@ Owner: Animation thread (godot/animation/). User downloads many free clips from 
 - **Idle pool for NPCs:** a character who has been standing still for a while (squad members, colonists, guards, civilians) plays idle variations: random pick from the idle pool of their current state (relaxed, alert/armed, wounded, tired, afraid, bored, cold), with a random delay (about 8-30 s), no repeat twice in a row, blend in and out, interrupted instantly by orders, alerts or damage. Each uploaded idle is added to the pool of the states it fits (Animation decides from the clip name and look; report the choice).
 - **General rule:** a new clip is never just stored. The intake report must say where the game now uses it; when no role exists yet (sitting, leaning, drinking, dancing), Animation adds the small behaviour that uses it (an "ambient action" table: state -> allowed clips -> trigger -> duration), keeping logic data-driven so the colony thread can later drive it from NPC needs (rest, boredom, social).
 - Zombies get the same idea (idle shamble variants, look around, stagger) via the Zombies thread's tier rules; Animation provides the pool, Zombies decides use.
+
+## I3 Buildings fully functional inside, plus looting (user, Dec 19: "get them all functional")
+Owner: World thread (interiors, containers, doors), Loot & Economy rules in the Godot port (items, loot tables), Animation for loot clips (Actions.play loot_low/mid/high, search_body already exist).
+Goal: every building the player or squad can see is usable inside, not just a shell.
+- **Enter every building:** each building has a working door (open/close/lock/break, squad opens via Actions.play open_door), windows that can be climbed through or barricaded (ties to M3 slots), stairs between floors that units and zombies path on, roof access where there is a way up.
+- **Furnished and solid:** I1 done for rooms by type; check the whole city, not only a few buildings: no empty shells, no props floating or blocking doorways, navmesh through every interior (nav bake includes interiors, doors, stairs).
+- **Looting (I2):** drawers, cabinets, fridge, shelves, lockers, crates, bodies as smart objects: stand spot, open animation, loot table by room type and building tier, "searched" state, container UI (inv_ui.open_container), player key + squad orders (O1 clear/O2 loot). Loot goes to main.player_inv; later economy E1-E9 tables replace placeholders.
+- **Indoor feel:** interior lights (lit rooms vs dark, flashlight), dust, sound inside vs outside, rain muffled (Atmosphere already handles roofs), zombies hiding inside (horde tiers) so buildings are risky to clear.
+- **Tools to finish it:** a debug overlay (key) showing per-building status: door ok, stairs ok, nav ok, container count, loot tier; and a smoke check that walks a unit into 5 sample buildings and loots one container each.
+- Order: audit all buildings with the overlay (list what is broken), fix doors/nav/stairs first, then I2 containers and loot tables, then indoor lights/sound.
+
+## I4 Animated squad building orders: clear room by room, loot, barricade (user, Dec 19)
+Owners: RTS thread (order logic, O1-O4 in godot/rts/), World (rooms, containers, window/door slots), Animation (clips via Actions.play and the A9 intake). Builds on O1-O4, I2/I3 and M3 slots.
+User picture: select a squad, order "loot this building": they enter and clear it **room by room**, and it is all visibly animated.
+- **Clear:** the squad stacks at the door, enters, and sweeps one room at a time (weapons up, units cover corners and angles, one checks closets), calls the room clear, then moves to the next. Zombies inside are fought as they appear; the order pauses for combat and resumes. Rooms come from the I1 room tags.
+- **Loot:** once a room is clear, a unit is assigned to its containers: **runs to the drawer/cabinet/fridge, plays the open animation, shuffles through it (loot_low/mid/high clips), takes items, closes it**, then the next container. Others hold watch (guard doorways and windows). Loot goes into the shared inventory with the toasts already in place. Containers show opened/searched.
+- **Barricade:** units walk to each window and door slot (M3 build slots), face it, **hammer planks on stage by stage** (hammer clip, planks appear step by step: empty, half, full), then move to the next opening.
+- Rooms are done in a sensible order (near to far), the squad stays together enough to cover each other, nobody walks through walls, nobody loots while enemies are in the room.
+- Every uploaded Mixamo clip that fits (open drawer, search, crouch-walk, door kick, hammering, room clearing, rifle sweep, kneel) must be used here via the A9 role table; missing clips fall back to the current Actions.play placeholders.
+- Needs smoke checks: ordered squad clears a 3-room test building room by room (rooms marked clear in order), one unit loots a container (container flagged searched, items in inventory), barricade order raises a window slot to full.
+
+## I5 Roofs fade away when your units are inside (user, Dec 19)
+Owner: World thread (building roof parts and materials), RTS thread for the trigger and camera rule. No roof hiding exists in the Godot game yet (the old browser game had it).
+- In the RTS view, when any of your units (squad, player) is inside a building, that building's **roof (and upper floors above them) turn transparent or fade out**, so you see the units and the rooms. When nobody is inside, the roof is back, fully solid. Smooth fade (about 0.3 s), per building, not global.
+- Same for the player walking inside in third person from above; in first person the roof stays (you are under it).
+- Needs the roof as a separable part of each building (split by height/material or a roof node list per building); use a dither/alpha fade shader on that part only, instanced and cheap (potato rules). Interiors must not render when seen from outside with the roof on.
+- Optional later: setting "always hide roofs in RTS" and "see through walls toward selected unit".
+- Smoke check: put a unit in a building, roof alpha goes to hidden within 1 s; remove it, roof returns.
+
+## A10 Atmosphere pass 2: better fog and depth (user, Dec 19: "not sure I like it, we could do a lot better with the fog")
+Owner: Atmosphere thread (godot/atmosphere/). Same art direction: artistic, moody, beautiful, not super realistic.
+- **Fog first:** real depth and layers. Volumetric fog (Godot 4 volumetric fog, with a Low/Med/High setting and an off switch for potatoes), a low ground mist that pools in streets and around the canal/lake, light shafts through it, and tinted distance haze per time of day (cool blue-grey at dawn, warm gold at golden hour, teal-purple at night). Fog thicker in low areas and between buildings, thinner on roofs. Fog that reacts to weather (light fog banks in clear, heavy in the fog preset, rain mist).
+- **Depth cues:** aerial perspective (far buildings fade to haze colour), silhouettes of far blocks, soft horizon.
+- **Whole look check:** look at the real game from the player view and the RTS view at several times of day, list what feels flat or ugly (colour, contrast, grading, sky, ground) and fix the biggest ones. Take screenshots before and after, send them to HQ.
+- Keep the frame cost low (potato rules): measure and report the cost per quality setting in docs/atmosphere-perf.md.
