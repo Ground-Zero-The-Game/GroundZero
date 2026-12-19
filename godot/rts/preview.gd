@@ -95,7 +95,7 @@ func _walkable(centre: Vector3, spot: Vector3, placed: Array[Dictionary]) -> Vec
 	cands.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(spot) < b.distance_squared_to(spot))
 	for cand in cands:
 		var clear := true
-		for o in placed: if Vector2(o.pos.x - cand.x, o.pos.z - cand.z).length() < 1.2: clear = false; break
+		for o in placed: if Vector2(o.pos.x - cand.x, o.pos.z - cand.z).length() < 1.6: clear = false; break
 		if clear and _direct(nav, c, cand): return nav.call("snap", cand)
 	return c
 

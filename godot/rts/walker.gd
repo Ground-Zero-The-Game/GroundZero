@@ -11,11 +11,14 @@ var goal: Vector3 = Vector3.ZERO
 var dest: Vector3 = Vector3.ZERO    # the point to head for now
 var done: bool = true
 var _stuck: float = 0.0
+var _near_t: float = 0.0            # time spent within NEAR of the final spot without reaching it (squad mates shoving each other)
+const NEAR := 2.0
+const NEAR_GIVE_UP := 4.0
 var _retries: int = 0
 var _last: Vector3 = Vector3.ZERO
 
 func plan(nav: Node, from: Vector3, to: Vector3) -> void:
-	goal = nav.call("snap", to); done = false; _stuck = 0.0
+	goal = nav.call("snap", to); done = false; _stuck = 0.0; _near_t = 0.0
 	path = nav.call("path", from, goal); pi = 1 if path.size() > 1 else 0
 	dest = goal
 
@@ -29,8 +32,12 @@ func tick(nav: Node, pos: Vector3, dt: float) -> bool:
 	while pi < path.size() - 1 and _flat(path[pi], pos) < REACH: pi += 1
 	dest = path[mini(pi, path.size() - 1)] if path.size() > 0 else goal
 	if pi >= path.size() - 1 and _flat(dest, pos) < GOAL: done = true; return false
+	if pi >= path.size() - 1 and _flat(dest, pos) < NEAR:           # close, but crowded off the exact spot: good enough after a few seconds
+		_near_t += dt
+		if _near_t > NEAR_GIVE_UP: done = true; return false
+	else: _near_t = 0.0
 	_stuck += dt
-	if pos.distance_to(_last) > 0.3 * SPEED * dt: _stuck = 0.0      # moving at a third of speed or better
+	if Vector2(pos.x - _last.x, pos.z - _last.z).length() > 0.3 * SPEED * dt: _stuck = 0.0      # moving along the ground at a third of speed or better (not just bouncing up and down)
 	_last = pos
 	if _stuck > 1.2:
 		if _retries < 2: _retries += 1; plan(nav, pos, goal)
