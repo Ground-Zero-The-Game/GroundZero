@@ -157,6 +157,8 @@ func _rand_dir(spread: float) -> Vector3:
 # --- the pieces of one shot ---------------------------------------------------------------
 # `size` scales the flash (1 = a bare rifle), `smoke` the smoke; attachments pass smaller numbers.
 func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks: bool = true) -> void:
+	var hud: Variant = get_parent().get("hud_ui")            # sound caption for Settings > Sound captions (ui/hud.gd)
+	if hud != null: (hud as Node).call("subtitle", "[Gunshot]", 0.8)
 	_shot_n += 1; last_flash = size
 	var big := size >= 0.8 and _shot_n % 3 == 0             # every third shot blooms wider, so a burst flickers
 	_flash_part(muzzle, "FX_Sphere_Spikes_01" if randf() < 0.5 else "FX_Sphere_Spikes_02", "flash",
