@@ -7,6 +7,7 @@ extends CanvasLayer
 const Gfx := preload("res://ui/gfx.gd")
 const Settings := preload("res://ui/settings.gd")
 const Keys := preload("res://ui/keys.gd")
+const Save := preload("res://ui/save.gd")
 const Inventory := preload("res://ui/inventory.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
@@ -51,7 +52,8 @@ func _ready() -> void:
 	_build_debug(_boxes["Debug"] as VBoxContainer)
 	var row := HBoxContainer.new(); box.add_child(row)
 	var resume := Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)); resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(resume)
-	var quit := Widgets.button("Quit game", func() -> void: get_tree().quit()); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
+	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
+	var quit := Widgets.button("Quit game", func() -> void: Save.save(get_parent()); get_tree().quit(), "Saves, then quits"); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
 	_apply_all()
 	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 540)) * 0.5
 
@@ -160,6 +162,10 @@ func _perf_shown() -> bool:
 
 func _sync() -> void:
 	for s: Callable in _syncers: s.call()
+
+func _save_game() -> void:
+	var ok := Save.save(get_parent())
+	(get_parent().get("hud_ui") as Node).call("toast", "Game saved" if ok else "Could not save", 2.5)
 
 func _test_crate() -> void:
 	var inv := Inventory.new(); inv.max_slots = 20; inv.max_weight = 0.0

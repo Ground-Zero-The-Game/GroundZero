@@ -733,6 +733,22 @@ func _init() -> void:
 	if not (m.get("player_inv").call("equip", (m.get("player_inv").get("slots") as Array).size() - 1) as bool) or (m.get("player_inv").get("equipment") as Dictionary).get("head", "") != "helmet": fails.append("equip helmet failed")
 	m.get("player_inv").call("unequip", "head")
 	var ui := m.get("inv_ui") as Node; ui.call("open_container", "Test crate", crate); await _wait(0.2); ui.call("close")
+	var ivp: RefCounted = m.get("player_inv"); var pidx := -1                # equipping a gun item puts that gun in the player's hands
+	for si in (ivp.get("slots") as Array).size():
+		if (ivp.get("slots") as Array)[si]["id"] == "pistol": pidx = si
+	if pidx < 0 or not (ivp.call("equip", pidx) as bool): fails.append("could not equip the pistol item")
+	else:
+		(m.get("inv_ui") as Node).call("apply_equipment", "weapon", "pistol"); await _wait(1.0)
+		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun")
+		(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.0)
+	var SV := load("res://ui/save.gd")                        # save/load round trip: position, hp, inventory, time
+	var pl0 := m.get("player") as Node3D; var pos0 := pl0.global_position; var inv0: RefCounted = m.get("player_inv")
+	var n_before: int = (inv0.get("slots") as Array).size()
+	if not (SV.call("save", m) as bool): fails.append("save failed")
+	pl0.global_position = pos0 + Vector3(5, 0, 5); inv0.call("add", "scrap", 3); pl0.set("hp", 10.0)
+	if not (SV.call("apply", m, SV.call("read")) as bool): fails.append("load failed")
+	if pl0.global_position.distance_to(pos0 + Vector3(0, 0.2, 0)) > 0.5 or (inv0.get("slots") as Array).size() != n_before or (pl0.get("hp") as float) < 11.0: fails.append("load did not restore position/inventory/hp")
+	DirAccess.remove_absolute(SV.get("PATH") as String)
 	var por := (load("res://ui/portrait.gd") as GDScript).call("make", p) as TextureRect     # face portrait helper for squad cards
 	m.add_child(por); await _wait(0.3)
 	if por.texture == null: fails.append("portrait has no texture")

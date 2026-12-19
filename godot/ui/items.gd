@@ -1,7 +1,7 @@
 extends RefCounted
 # Item table STUB for the UI (backlog E1 replaces it). Data only: the economy thread fills/replaces `TABLE`
 # or points `def()` at its own database; the inventory UI only ever calls Items.def(id) and Items.tip(id).
-# Fields: name, desc, cat (category), weight (kg per unit), stack (max per slot), equip (slot name or "": weapon/head/body/back), tier (0..4 rarity).
+# Fields: gun (weapon items: the weapons/*.tres the player holds when it is equipped), name, desc, cat (category), weight (kg per unit), stack (max per slot), equip (slot name or "": weapon/head/body/back), tier (0..4 rarity).
 const TABLE := {
 	"water": {"name": "Bottle of water", "desc": "Clean enough to drink.", "cat": "food", "weight": 0.5, "stack": 6, "equip": "", "tier": 0},
 	"beans": {"name": "Canned beans", "desc": "Dented, still sealed.", "cat": "food", "weight": 0.4, "stack": 8, "equip": "", "tier": 0},
@@ -9,7 +9,9 @@ const TABLE := {
 	"painkillers": {"name": "Painkillers", "desc": "Dulls the pain for a while.", "cat": "meds", "weight": 0.1, "stack": 10, "equip": "", "tier": 1},
 	"scrap": {"name": "Scrap metal", "desc": "Currency for crafting and trade.", "cat": "material", "weight": 0.8, "stack": 20, "equip": "", "tier": 0},
 	"ammo_762": {"name": "7.62 ammo", "desc": "Rifle rounds, box of 30.", "cat": "ammo", "weight": 0.6, "stack": 10, "equip": "", "tier": 1},
-	"rifle": {"name": "Assault rifle", "desc": "Old-world service rifle.", "cat": "weapon", "weight": 3.6, "stack": 1, "equip": "weapon", "tier": 2},
+	"rifle": {"name": "Assault rifle", "desc": "Old-world service rifle.", "cat": "weapon", "weight": 3.6, "stack": 1, "equip": "weapon", "tier": 2, "gun": "res://weapons/rifle.tres"},
+	"pistol": {"name": "Pistol", "desc": "Light sidearm.", "cat": "weapon", "weight": 1.0, "stack": 1, "equip": "weapon", "tier": 1, "gun": "res://weapons/pistol.tres"},
+	"shotgun": {"name": "Shotgun", "desc": "Close range, loud.", "cat": "weapon", "weight": 3.2, "stack": 1, "equip": "weapon", "tier": 2, "gun": "res://weapons/shotgun.tres"},
 	"bat": {"name": "Baseball bat", "desc": "Quiet. Heavy swing.", "cat": "weapon", "weight": 1.0, "stack": 1, "equip": "weapon", "tier": 0},
 	"helmet": {"name": "Combat helmet", "desc": "Takes a hit to the head.", "cat": "gear", "weight": 1.4, "stack": 1, "equip": "head", "tier": 2},
 	"vest": {"name": "Plate carrier", "desc": "Soft armour with pouches.", "cat": "gear", "weight": 4.5, "stack": 1, "equip": "body", "tier": 3},

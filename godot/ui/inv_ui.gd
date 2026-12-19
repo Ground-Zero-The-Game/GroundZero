@@ -23,8 +23,21 @@ var _cont_head: Label
 
 func is_open() -> bool: return _open
 
+# Gear changed: a weapon item puts that gun in the player's hands (via weapons/loadout.tres); head/body/back are only stored for now.
+func apply_equipment(slot: String, id: String) -> void:
+	if slot != "weapon" or id == "": return
+	var gun := Items.def(id).get("gun", "") as String
+	var p := get_parent().get("player") as Node
+	if gun == "" or p == null: return
+	var w := p.get("weapon") as Node
+	w.call("switch_to", -1)                                   # makes the weapon load its loadout
+	var lo: Variant = w.get("loadout")
+	if lo == null: return
+	var i := (lo.get("guns") as Array).find(load(gun))
+	if i >= 0: w.call("switch_to", i)
+
 func setup(inv: Inventory) -> void:
-	player_inv = inv; inv.changed.connect(_refresh)
+	player_inv = inv; inv.changed.connect(_refresh); equipped.connect(_on_equipped)
 
 func _ready() -> void:
 	layer = 12; process_mode = Node.PROCESS_MODE_ALWAYS
@@ -56,6 +69,8 @@ func close() -> void:
 func open_container(title: String, inv: Inventory) -> void:
 	if container != null: container.changed.disconnect(_refresh)
 	container = inv; _title = title; inv.changed.connect(_refresh); open()
+
+func _on_equipped(slot: String, id: String) -> void: apply_equipment(slot, id)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
