@@ -180,6 +180,24 @@ func _bosses(m: Node) -> void:
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
 	z.free()
 
+# Spawning over frames: 12 queued zombies all appear, and not all in one frame.
+func _spawn_queue(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var before := {}
+	for z in (m.get("zombies") as Array): before[(z as Object).get_instance_id()] = true      # count by identity: corpses of earlier tests may be freed meanwhile
+	H.call("spawn_over_frames", 12, (m.get("level") as Node).call("player_start") as Vector3, 8.0, 35.0)      # around the start (the player may have walked to the edge of the map)
+	await process_frame; await process_frame
+	var early := 0
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): early += 1
+	await _wait(3.0)
+	var fresh: Array = []
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): fresh.append(z)
+	if H.call("spawning") as int > 0: fails.append("spawn queue never finished")
+	if fresh.size() < 1: fails.append("queued spawns produced no zombies (queue %d, zombies %d, player %s, paused %s)" % [H.call("spawning"), (m.get("zombies") as Array).size(), p.global_position, str(m.get_tree().paused)])
+	if fresh.size() > 4 and early >= fresh.size(): fails.append("queued spawns all appeared in the first frames (%d of %d)" % [early, fresh.size()])
+	for z: Node3D in fresh:
+		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -785,6 +803,14 @@ func _init() -> void:
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
 	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
 	ust.call("reset"); pm.call("_apply_all")
+	var dbg := (pm.get("_boxes") as Dictionary)["Debug"] as Control          # Debug-tab buttons work, and sit above the fold (a long tab once hid the spawn button)
+	var zb := (m.get("zombies") as Array).size()
+	for c in dbg.get_children():
+		if c is Button and (c as Button).text.begins_with("Spawn 10 zombies"):
+			if (c as Control).position.y > 330.0: fails.append("Debug tab: the spawn button is too far down (y=%d), it would sit below the scroll fold" % int((c as Control).position.y))
+			(c as Button).pressed.emit()
+	await _wait(0.3)
+	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d)" % [zb, (m.get("zombies") as Array).size()])
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
@@ -822,6 +848,10 @@ func _init() -> void:
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)
 	hud.call("prompt", "")
+	hud.call("subtitle", "[Test]", 0.2); hud.call("item_prompt", "rifle", 1); hud.call("picked_up", "water", 2)      # HUD extras: captions, item popups, log, objectives
+	var objs: RefCounted = hud.get("objectives"); objs.call("add", "t1", "Test", "", 2); objs.call("progress", "t1", 2)
+	if (objs.call("active") as Array).any(func(o: Dictionary) -> bool: return o["id"] == "t1"): fails.append("objective did not complete at its goal")
+	hud.call("item_prompt", "", 0)
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
@@ -830,6 +860,7 @@ func _init() -> void:
 	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
+	await _spawn_queue(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)

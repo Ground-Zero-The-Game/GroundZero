@@ -1,0 +1,83 @@
+{
+ "_note": "One-click scenarios for play.html. Locations: {x,z}, 'house@x,z' = nearest house to that point, 'door@kind' = outside the door of the first building of that kind. Goals: survive_until (hour of day), survive_for (seconds), cleared_and_looted (kind), loot (kind).",
+ "siege": {
+  "name": "Siege",
+  "desc": "Night. Four survivors in a boarded house; a big horde is closing in. Re-board broken windows (Barricade) and hold out until dawn.",
+  "t0Hour": 21,
+  "squadAt": "house@60,-30",
+  "inside": true,
+  "barricade": true,
+  "people": 0,
+  "zombies": {
+   "count": 110,
+   "ring": [
+    50,
+    160
+   ],
+   "alert": true,
+   "alertShare": 0.5
+  },
+  "goal": {
+   "type": "survive_until",
+   "hour": 6
+  },
+  "plankHp": 8
+ },
+ "clear": {
+  "name": "Building clear",
+  "desc": "Day. Clear and loot the grocery. Zombies are inside. Use right-click on the building.",
+  "t0Hour": 10,
+  "squadAt": "door@grocery",
+  "people": 6,
+  "zombies": {
+   "count": 40,
+   "indoorTarget": "grocery",
+   "indoor": 14
+  },
+  "goal": {
+   "type": "cleared_and_looted",
+   "kind": "grocery"
+  }
+ },
+ "nightraid": {
+  "name": "Night raid",
+  "desc": "Deep night. Sneak to the gun shop (C = stealth) and loot it without waking the town.",
+  "t0Hour": 23,
+  "squadAt": {
+   "x": -40,
+   "z": 10
+  },
+  "stealth": true,
+  "people": 8,
+  "zombies": {
+   "count": 120
+  },
+  "goal": {
+   "type": "loot",
+   "kind": "gunshop"
+  }
+ },
+ "horde": {
+  "name": "Open-field horde",
+  "desc": "Day, no cover. A horde has heard you. Survive 10 minutes.",
+  "t0Hour": 12,
+  "squadAt": {
+   "x": -120,
+   "z": -60
+  },
+  "people": 0,
+  "zombies": {
+   "count": 110,
+   "ring": [
+    60,
+    160
+   ],
+   "alert": true,
+   "alertShare": 0.7
+  },
+  "goal": {
+   "type": "survive_for",
+   "seconds": 600
+  }
+ }
+}

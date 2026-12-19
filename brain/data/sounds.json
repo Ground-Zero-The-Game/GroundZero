@@ -1,5 +1,18 @@
 {
  "_note": "loudness = how far (metres) a noise can be heard by a zombie with hearing gene 1.0. From docs/zombie-brain.md step 1.",
- "shot":70,"shot_suppressed":9,"run":12,"walk":4,"door":10,"glass":25,"melee":8,"vehicle":40,"explosion":120,"alarm":60,
- "voice":8,"search":10,"fight":25
+ "shot": 70,
+ "shot_suppressed": 9,
+ "run": 12,
+ "walk": 4,
+ "door": 10,
+ "glass": 25,
+ "melee": 8,
+ "vehicle": 40,
+ "explosion": 120,
+ "alarm": 60,
+ "voice": 8,
+ "search": 10,
+ "fight": 25,
+ "sneak": 1.5,
+ "melee_quiet": 3
 }

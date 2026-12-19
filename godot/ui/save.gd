@@ -18,7 +18,7 @@ static func save(main: Node) -> bool:
 	if p == null or (p.get("dead") as bool): return false
 	var inv: RefCounted = main.get("player_inv")
 	var d := {"version": VERSION, "player": {"pos": [p.global_position.x, p.global_position.y, p.global_position.z], "yaw": p.get("yaw"), "pitch": p.get("pitch"), "hp": p.get("hp")},
-		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}}
+		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data()}
 	var a := _atmosphere(main)
 	if a != null:
 		d["time"] = {"hour": a.get("hour"), "auto": a.get("auto_cycle"), "minutes": a.get("cycle_minutes")}
@@ -55,6 +55,7 @@ static func apply(main: Node, d: Dictionary) -> bool:
 	for k: String in (idata.get("equipment", {}) as Dictionary): eq[k] = str((idata["equipment"] as Dictionary)[k])
 	inv.set("equipment", eq); inv.emit_signal("changed")
 	for slot: String in eq: main.get("inv_ui").call("apply_equipment", slot, eq[slot] as String)         # put the equipped gun back in hand
+	if d.has("objectives"): (main.get("hud_ui") as Node).get("objectives").from_data(d["objectives"] as Array)
 	var a := _atmosphere(main)
 	if a != null and d.has("time"):
 		var t: Dictionary = d["time"]

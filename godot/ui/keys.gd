@@ -7,7 +7,7 @@ const ACTIONS := [
 	["move_fwd", "Move forward", ["k:W"]], ["move_back", "Move back", ["k:S"]], ["move_left", "Move left", ["k:A"]], ["move_right", "Move right", ["k:D"]],
 	["sprint", "Sprint", ["k:SHIFT"]], ["walk", "Walk slowly", ["k:ALT"]], ["crouch", "Crouch", ["k:CTRL", "k:C"]], ["jump", "Jump", ["k:SPACE"]],
 	["fire", "Fire", ["m:1"]], ["aim", "Aim", ["m:2"]], ["reload", "Reload", ["k:R"]], ["suppressor", "Suppressor", ["k:T"]],
-	["view", "View (first / third person)", ["k:V"]], ["rts", "RTS view", ["k:TAB"]], ["inventory", "Inventory", ["k:I"]], ["interact", "Interact / search", ["k:E"]],
+	["view", "View (first / third person)", ["k:V"]], ["rts", "RTS view", ["k:TAB"]], ["inventory", "Inventory", ["k:I"]], ["interact", "Interact / search", ["k:E"]], ["log", "Message log", ["k:L"]], ["objectives", "Objectives", ["k:O"]],
 	["weapon_1", "Weapon 1", ["k:1"]], ["weapon_2", "Weapon 2", ["k:2"]], ["weapon_3", "Weapon 3", ["k:3"]],
 	["weapon_4", "Weapon 4", ["k:4"]], ["weapon_5", "Weapon 5", ["k:5"]],
 	["rts_hold", "RTS: hold position", ["k:H"]], ["rts_stop", "RTS: stop", ["k:X"]], ["rts_amove", "RTS: attack-move", ["k:F"]],

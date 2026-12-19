@@ -5,13 +5,23 @@ extends CanvasLayer
 #   prompt(text)                                      interaction prompt under the crosshair ("" clears it), e.g. "[E] Open door"
 #   damage_from(world_pos: Vector3)                   red arc on the screen edge pointing at the attacker
 #   hit_marker(kill: bool)                            crosshair flick when a shot lands
+#   item_prompt(item_id, count)                       "[E] Take <item> xN" plus its description, under the crosshair ("" id clears)
+#   picked_up(item_id, count)                         "+2 Bottle of water" toast in the item's rarity colour
+#   subtitle(text, secs = 1.6)                        sound caption, e.g. "[Gunshot]" (Settings > Sound captions); same text extends, not repeats
+#   objectives                                        ui/objectives.gd: add(id, title, desc, goal), progress(id, n), complete(id); O toggles the list
+#   L opens the message log (every toast of this session)
 # Settings used: crosshair (0 Cross, 1 Dot, 2 Off), hint (compact controls line). Both live in ui/settings.gd.
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
+const Items := preload("res://ui/items.gd")
+const Objectives := preload("res://ui/objectives.gd")
+const Minimap := preload("res://ui/minimap.gd")
 const MAX_TOASTS := 4
 const ARCS := 4
 const HINT := "WASD move   Shift sprint   Ctrl crouch   LMB fire   RMB aim   R reload   V view   Tab RTS   Esc menu   F1 hide"
 var root: Control
+var _hp_box: Control
+var _wp_box: Control
 var _hp_bar: ProgressBar
 var _hp_label: Label
 var _weapon_label: Label
@@ -28,6 +38,17 @@ var _toast_box: VBoxContainer
 var _arcs: Array[ColorRect] = []
 var _arc_t: Array[float] = []
 var _arc_ang: Array[float] = []
+var objectives := Objectives.new()
+var minimap: Minimap
+var _log: Array[String] = []
+var _log_panel: PanelContainer
+var _log_label: Label
+var _obj_panel: PanelContainer
+var _obj_label: Label
+var _obj_shown: bool = true
+var _sub: Label
+var _sub_t: float = 0.0
+var _item_tip: Label
 var _vignette: ColorRect
 var _vig_t: float = 0.0
 var _mark_t: float = 0.0
@@ -52,12 +73,12 @@ func _ready() -> void:
 	# health (bottom-left)
 	var hp := VBoxContainer.new(); hp.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); hp.position = Vector2(20, -74); hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hp_label = Widgets.label("", 18); hp.add_child(_hp_label)
-	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); root.add_child(hp)
+	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); root.add_child(hp); _hp_box = hp
 	# weapon + ammo (bottom-right)
 	var wp := VBoxContainer.new(); wp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); wp.position = Vector2(-260, -86); wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wp.custom_minimum_size = Vector2(240, 0)
 	_weapon_label = Widgets.label("", 16, UITheme.C_MUTED); _weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_weapon_label)
-	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); root.add_child(wp)
+	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); root.add_child(wp); _wp_box = wp
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
@@ -68,6 +89,18 @@ func _ready() -> void:
 	_prompt.custom_minimum_size = Vector2(500, 0); _prompt.position = Vector2(-250, 60); root.add_child(_prompt)
 	_banner = Widgets.label("YOU DIED  -  press R to restart", 40, UITheme.C_BAD); _banner.set_anchors_preset(Control.PRESET_CENTER); _banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_banner.custom_minimum_size = Vector2(900, 0); _banner.position = Vector2(-450, -120); _banner.visible = false; root.add_child(_banner)
+	# subtitles (bottom-centre), item tooltip (under the prompt)
+	_sub = Widgets.label("", 20); _sub.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); _sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sub.custom_minimum_size = Vector2(700, 0); _sub.position = Vector2(-350, -150); _sub.visible = false; root.add_child(_sub)
+	_item_tip = Widgets.label("", UITheme.FS_SMALL, UITheme.C_MUTED); _item_tip.set_anchors_preset(Control.PRESET_CENTER); _item_tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_item_tip.custom_minimum_size = Vector2(500, 0); _item_tip.position = Vector2(-250, 88); root.add_child(_item_tip)
+	# objectives tracker (right, under the corner) and the message log (centre-left, toggled with L)
+	_obj_panel = Widgets.panel(Vector2(250, 0)); _obj_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT); _obj_panel.position = Vector2(-266, 40); _obj_panel.visible = false
+	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _obj_label = Widgets.label("", 14); _obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _obj_panel.add_child(_obj_label); root.add_child(_obj_panel)
+	objectives.changed.connect(_refresh_objectives); _refresh_objectives()
+	_log_panel = Widgets.panel(Vector2(420, 0)); _log_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT); _log_panel.position = Vector2(16, -160); _log_panel.visible = false
+	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _log_label = Widgets.label("", 14); _log_panel.add_child(_log_label); root.add_child(_log_panel)
+	minimap = Minimap.new(); root.add_child(minimap); minimap.setup(get_parent())
 	# damage feedback: screen-edge flash + direction arcs
 	_vignette = ColorRect.new(); _vignette.set_anchors_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vignette.color = Color(0.7, 0.05, 0.03, 0.0); root.add_child(_vignette)
@@ -80,12 +113,34 @@ func _lbl(pos: Vector2, size: int) -> Label:
 
 # --- API ------------------------------------------------------------------------
 func toast(text: String, secs: float = 4.0, color: Color = UITheme.C_TEXT) -> void:
+	_log.append(text)
+	if _log.size() > 40: _log.pop_front()
 	var slot := 0
 	for i in MAX_TOASTS:                         # first free slot, else the oldest one
 		if _toast_t[i] <= 0.0: slot = i; break
 		if _toast_t[i] < _toast_t[slot]: slot = i
 	var l := _toasts[slot]; l.text = text; l.visible = true; l.add_theme_color_override("font_color", color)
 	_toast_t[slot] = secs; _toast_box.move_child(l, _toast_box.get_child_count() - 1)
+
+func item_prompt(id: String, n: int = 1) -> void:
+	if id == "": prompt(""); _item_tip.text = ""; return
+	var d := Items.def(id)
+	prompt("[E] Take %s%s" % [d["name"], (" x%d" % n) if n > 1 else ""]); _item_tip.text = "%s   %.1f kg" % [d["desc"], (d["weight"] as float) * n]
+
+func picked_up(id: String, n: int = 1) -> void:
+	toast("+%d %s" % [n, Items.def(id)["name"]], 2.5, Items.color_of(id))
+
+func subtitle(text: String, secs: float = 1.6) -> void:
+	if not _subtitles_on: return
+	_sub.text = text; _sub.visible = true; _sub_t = secs
+
+func _refresh_objectives() -> void:
+	var lines: PackedStringArray = []
+	for o in objectives.active():
+		var c := (" (%d/%d)" % [o["have"], o["goal"]]) if (o["goal"] as int) > 0 else ""
+		lines.append("> %s%s%s" % [o["title"], c, ("\n    " + (o["desc"] as String)) if o["desc"] != "" else ""])
+	_obj_label.text = "OBJECTIVES  (O)\n" + "\n".join(lines) if not lines.is_empty() else ""
+	_obj_panel.visible = _obj_shown and not lines.is_empty()
 
 func prompt(text: String) -> void:
 	if _prompt.text != text: _prompt.text = text
@@ -123,16 +178,23 @@ func update_from(main: Node, dt: float) -> void:
 	var sup := "   SUPPRESSED" if (weapon.get("suppressed") as bool) else ""
 	_txt(_status, "status", "Zombies %d   [%s]%s" % [alive, mode, sup])
 	_banner.visible = dead
+	_hp_box.visible = not rts; _wp_box.visible = not rts            # the RTS bar shows each member's health and ammo instead
 	_hp_bar.value = clampf(hp / maxhp, 0.0, 1.0)
 	var low := hp < maxhp * 0.3
 	if low != _hp_low or not _cache.has("hpinit"):
 		_hp_low = low; _cache["hpinit"] = true
-		_hp_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.C_BAD if low else UITheme.C_GOOD, UITheme.C_BORDER, 0, 0))
+		_hp_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.bad() if low else UITheme.good(), UITheme.C_BORDER, 0, 0))
 	_txt(_hp_label, "hp", "HP %d" % int(hp))
 	var ws := weapon.get("stats") as Resource
 	_txt(_weapon_label, "wn", ws.get("display_name") as String)
 	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int])
-	_hint.visible = (st["hint"] as bool) and not dead
+	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
+	_subtitles_on = st["subtitles"] as bool
+	minimap.visible = (st["minimap"] as bool) and rts and not dead
+	_obj_panel.position.y = 250.0 if minimap.visible else 40.0
+	if _sub_t > 0.0:
+		_sub_t -= dt
+		if _sub_t <= 0.0: _sub.visible = false
 	# damage: any hp drop flashes the edge and points at the nearest zombie within 4 m
 	if _last_hp >= 0.0 and hp < _last_hp - 0.01 and not dead:
 		var best: Node3D = null; var bd := 16.0
@@ -172,6 +234,7 @@ func update_from(main: Node, dt: float) -> void:
 		_fps_t = 0.5; _txt(_corner, "corner", "v%s   %d FPS" % [main.get("version") as String, Engine.get_frames_per_second()])
 
 var _cross_style: int = 0
+var _subtitles_on: bool = true
 var _hp_low: bool = false
 
 func _txt(l: Label, key: String, text: String) -> void:
@@ -191,6 +254,11 @@ func _draw_cross() -> void:
 			_cross.draw_line(d * 4.0, d * 11.0, Color(0, 0, 0, 0.6), 4.0); _cross.draw_line(d * 4.0, d * 11.0, Color(1, 1, 1, 0.9), 2.0)
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		if e.is_action_pressed("log"):
+			_log_panel.visible = not _log_panel.visible
+			if _log_panel.visible: _log_label.text = "MESSAGES  (L)\n" + ("\n".join(_log.slice(maxi(0, _log.size() - 14))) if not _log.is_empty() else "(none yet)")
+		elif e.is_action_pressed("objectives"): _obj_shown = not _obj_shown; _refresh_objectives()
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_F1:
 		var s: RefCounted = (get_parent().get("pause_menu") as Node).get("settings")
 		s.v["hint"] = not (s.v["hint"] as bool); s.call("save")

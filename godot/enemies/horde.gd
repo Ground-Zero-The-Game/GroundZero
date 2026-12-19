@@ -105,7 +105,28 @@ func noise(id: String, pos: Vector3, source: Object = null) -> void:
 	if _recent.size() > 24: _recent.pop_front()
 	alert(pos, l)
 
+# Spawn `count` zombies over several frames instead of one: each costs a few ms to build, so 50 at once is a freeze.
+# At least one per frame, then as many as fit in `spawn_budget_ms`. Returns nothing; watch main.zombies.
+var spawn_budget_ms: float = 2.5
+var _spawn_q: Array = []               # [remaining, around, rmin, rmax]
+func spawn_over_frames(count: int, around: Vector3, rmin: float, rmax: float) -> void:
+	_spawn_q.append([count, around, rmin, rmax, 0])
+func spawning() -> int:
+	var n := 0
+	for q: Array in _spawn_q: n += q[0] as int
+	return n
+
 func _process(dt: float) -> void:
+	if not _spawn_q.is_empty():
+		var t0 := Time.get_ticks_usec()
+		while not _spawn_q.is_empty():
+			var q := _spawn_q[0] as Array
+			var made := get_parent().call("spawn_zombies", 1, q[1], q[2], q[3]) as int
+			if made > 0: q[0] = (q[0] as int) - 1
+			if made > 0 and q.size() > 4: q[4] = 0
+			if made == 0: q[4] = (q[4] as int) + 1
+			if (q[0] as int) <= 0 or (q[4] as int) >= 8: _spawn_q.pop_front()   # done, or 8 failures in a row: no free spot, drop the rest
+			if (Time.get_ticks_usec() - t0) / 1000.0 > spawn_budget_ms: break
 	_noise_t += dt
 	if _noise_t >= 1.0: noises_per_s = _noise_n / _noise_t; _noise_n = 0; _noise_t = 0.0
 	_t -= dt

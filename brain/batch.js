@@ -3,7 +3,7 @@
 //   node brain/batch.js --runs 1000 --days 3 --people 40 [--workers 4] [--start 1] [--out brain/out]
 // Writes <out>/runs.jsonl (one line per run), <out>/report.md (the analysis), and replays of the most interesting runs.
 const {Worker,isMainThread,parentPort,workerData}=require('worker_threads'),fs=require('fs'),path=require('path'),os=require('os');
-function load(){for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','lab'])require('./'+f)}
+function load(){for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','scenarios','lab'])require('./'+f)}
 if(!isMainThread){
  load();const{seeds,days,people,out}=workerData;
  for(const s of seeds){const r=BRAIN.LAB.run(s,{days,people});parentPort.postMessage({type:'run',r})}
