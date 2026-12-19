@@ -446,9 +446,9 @@ func _init() -> void:
 	for pair: Array in [["meshcollider sm_veh_car_01 ", "metal"], ["capsulecollider sm_env_tree_02 ", "wood"], ["boxcollider sm_env_sidewalk_straight ", "concrete"], ["meshcollider sm_env_dirt_flat ", "dirt"]]:
 		if surf.call("from_name", pair[0]) != pair[1]: fails.append("surface of '%s' is not %s" % [pair[0], pair[1]])
 	var fx := m.get_tree().get_first_node_in_group("fx")
-	var kids0 := fx.get_child_count()
+	var kids0 := (fx.get("_bits") as Array).size()
 	fx.call("impact", p.global_position + Vector3(0, 0.5, -3), Vector3.UP, null)
-	if fx.get_child_count() < kids0 + 5: fails.append("a concrete impact made no debris")
+	if (fx.get("_bits") as Array).size() < kids0 + 5: fails.append("a concrete impact made no debris")
 	fx.call("shell", Transform3D(Basis(), p.global_position + Vector3(2, 1.2, 0)), p.global_position.y)
 	var casing: Object = (fx.get("_bits") as Array).back()
 	await _wait(2.5)
