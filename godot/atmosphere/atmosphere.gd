@@ -31,7 +31,7 @@ var _pick_timer: float = 0.0
 var _label: Label
 var _label_t: float = 0.0
 var auto_cycle: bool = false         # the day/night cycle runs (off by default)
-var cycle_minutes: float = 5.0       # real minutes for 24 game hours while the cycle runs
+var cycle_minutes: float = 20.0       # real minutes for 24 game hours while the cycle runs
 var _wx_button: Button
 var _hour_label: Label
 var _auto_box: CheckButton
@@ -49,6 +49,13 @@ var weather: Node
 var godrays: Node
 var skyfx: Node
 var fx: Node
+var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
+var fog_look: int = 0                # 0 auto (blue; warm gold at golden hour), 1 blue, 2 white, 3 grey
+var motion: float = 0.25             # Calm slider: 0 still .. 1 lively
+var reduce_motion: bool = false
+var fog_mode: int = 0                # 0 auto (by preset), 1 off, 2 simple, 3 volumetric
+var _gfx_menu_done: bool = false
+var _halo_mm: MultiMesh
 var _vignette: ColorRect
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
@@ -58,7 +65,10 @@ func _ready() -> void:
 	hour = data.get("default_time") as float
 	cycle_minutes = (data.get("day_seconds") as float) / 60.0 if (data.get("day_seconds") as float) > 0.0 else cycle_minutes
 	auto_cycle = (data.get("day_seconds") as float) > 0.0
+	motion = data.get("motion_default") as float
 	_load_settings()
+	if OS.has_environment("GZ_FOG"): fog_look = ["auto", "blue", "white", "grey"].find(OS.get_environment("GZ_FOG")); touched = true
+	if OS.has_environment("GZ_LAMP"): lamp_look = 1 if OS.get_environment("GZ_LAMP") == "warm" else 0
 	if OS.has_environment("GZ_TOD"):
 		hour = OS.get_environment("GZ_TOD").to_float(); touched = true
 	var level: Node = get_parent().get("level") as Node
@@ -98,6 +108,9 @@ func _find(root: Node, cls: String) -> Node:
 	return r[0] if not r.is_empty() else null
 
 # --- data -------------------------------------------------------------------------------
+func eff_motion() -> float:      # what drifting things multiply their speed by (Reduce motion pins it near zero)
+	return data.get("reduce_motion_factor") as float if reduce_motion else motion
+
 func _capture_base() -> void:
 	_base = {"lamp": 0.0, "elev": 33.0, "az": 0.0}
 	if _key != null:
@@ -111,7 +124,7 @@ func _capture_base() -> void:
 		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
 		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
 		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
-		_base["dome"] = Color(1, 1, 1, 1); _base["sky_fog"] = _env.fog_sky_affect; _base["sat"] = _env.adjustment_saturation; _base["contrast"] = _env.adjustment_contrast; _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity
+		_base["dome"] = Color(1, 1, 1, 1); _base["sky_fog"] = _env.fog_sky_affect; _base["sat"] = _env.adjustment_saturation; _base["contrast"] = _env.adjustment_contrast; _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity; _base["mist"] = 1.0
 		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
 
 func _build_keys() -> void:
@@ -147,7 +160,10 @@ func _apply() -> void:
 		var em := 1.0 + clampf((lamp_level - 0.4) / 0.6, 0.0, 1.0) * ((data.get("emission_night") as float) - 1.0)   # golden hour stays 1
 		if absf(em - _last_em) > 0.005: _last_em = em; weather.call("set_emission_scale", em)
 		if not touched and weather.call("active"): touched = true
+	_apply_fog_look(wx)
+	if (fog_look != 0 or lamp_look != 0) and not touched: touched = true
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
+	_fog_colour(s)
 	if not wx.is_empty(): _weather_mod(s, wx)
 	if _dome != null and s.has("dome"):
 		var dw := skyfx.get("dome_weight") as float if skyfx != null else 1.0
@@ -171,6 +187,24 @@ func _apply() -> void:
 			_env.background_mode = _bg_mode             # back at the default hour: the level's own sky
 		else:
 			_env.background_mode = Environment.BG_COLOR; _env.background_color = s["sky"] as Color
+
+# Fog colour looks (menu: Auto / Blue / White / Grey). Keeps each time of day's brightness, changes only the hue and saturation.
+func _fog_colour(s: Dictionary) -> void:
+	var away := absf(hour - (data.get("default_time") as float)); away = minf(away, 24.0 - away)
+	var gold := 1.0 - clampf((away - (data.get("golden_window") as float)) / 1.0, 0.0, 1.0)    # 1 inside the golden window
+	var keep := gold if fog_look == 0 else 0.0                                                   # Auto keeps the warm gold at golden hour
+	var hue := data.get("fog_blue_hue") as float; var sat := data.get("fog_blue_sat") as float
+	for f: String in ["fog_color", "vfog_albedo"]:
+		if not s.has(f): continue
+		var c := s[f] as Color
+		var v := clampf(maxf(c.v, 0.1) * (1.0 if f == "fog_color" else 1.1), 0.1, 0.95)
+		var target: Color
+		match fog_look:
+			2: target = Color.from_hsv(0.58, 0.05, clampf(v * 1.25, 0.1, 0.97))                  # soft white mist
+			3: target = Color.from_hsv(0.6, 0.13, clampf(v * 0.95, 0.08, 0.8))                    # cool light grey
+			_: target = Color.from_hsv(hue + (0.03 if hour > 18.5 or hour < 6.0 else 0.0), sat * (0.8 if f == "vfog_albedo" else 1.0), v)   # vibrant blue (violet-ish after dusk)
+		s[f] = target.lerp(c, keep)
+	if fog_look >= 2 and s.has("sky"): s["sky"] = (s["fog_color"] as Color).lerp(s["sky"] as Color, 0.25)
 
 func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	var g := wx["grey"] as float; var fl := weather.get("flash") as float
@@ -200,7 +234,7 @@ func _scan_lamps(city: Node) -> void:
 		if not heads.has(key): continue
 		var p := mi.global_transform * (heads[key] as Vector3)
 		var r := _rand(p)
-		_lamps.append({"pos": p, "color": (data.get("cold") as Color) if r < cold_share else (data.get("sodium") as Color),
+		_lamps.append({"pos": p, "cold": r < cold_share, "color": Color.WHITE,
 			"works": r2(r) >= dead, "flicker": 0.0 if r2(r) < dead or r3(r) >= fl else 0.35 + 0.5 * r3(r), "phase": r3(r)})
 
 func _find_dome(mi: MeshInstance3D) -> StandardMaterial3D:
@@ -213,7 +247,17 @@ func _rand(p: Vector3) -> float: return fposmod(sin(p.x * 12.9898 + p.z * 78.233
 func r2(r: float) -> float: return fposmod(r * 91.7 + 0.37, 1.0)
 func r3(r: float) -> float: return fposmod(r * 53.3 + 0.71, 1.0)
 
+func lamp_color(l: Dictionary) -> Color:
+	var set := (data.get("lamp_warm") if lamp_look == 1 else data.get("lamp_blue")) as Array
+	return set[1] as Color if l["cold"] else set[0] as Color
+
+func recolor_lamps() -> void:     # after the lamp colour choice changes
+	for l in _lamps: l["color"] = lamp_color(l)
+	if _halo_mm != null:
+		for i in _lamps.size(): _halo_mm.set_instance_color(i, _lamps[i]["color"] as Color)
+
 func _build_halos() -> void:
+	for l in _lamps: l["color"] = lamp_color(l)
 	if _lamps.is_empty(): return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true; mm.use_custom_data = true
@@ -227,6 +271,7 @@ func _build_halos() -> void:
 		mm.set_instance_custom_data(i, Color(1.0 if l["works"] else 0.0, l["flicker"] as float, l["phase"] as float, sz))
 	_halo_mat = ShaderMaterial.new(); _halo_mat.shader = HALO_SHADER
 	_halo_mat.set_shader_parameter("max_dist", data.get("halo_max_dist") as float)
+	_halo_mm = mm
 	var mmi := MultiMeshInstance3D.new(); mmi.multimesh = mm; mmi.material_override = _halo_mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-1000, -50, -1000), Vector3(2000, 200, 2000))   # the lamps span the whole map
@@ -269,6 +314,10 @@ func _pick_lights() -> void:
 			o.set_meta("lamp", null); o.visible = false
 
 func _process(dt: float) -> void:
+	if not _gfx_menu_done:
+		var pmn: Variant = get_parent().get("pause_menu")
+		if pmn != null and (pmn as Object).has_method("add_section"):
+			_gfx_menu_done = true; (pmn as Object).call("add_section", "Graphics", _build_graphics_menu)
 	var pm: Variant = get_parent().get("pause_menu")
 	if pm != null and (pm.get("quality") as int) != _quality:
 		_quality = pm.get("quality") as int; _vignette.visible = _quality > 0; _build_lights(); _pick_timer = 0.0; _apply_quality_env()
@@ -359,21 +408,65 @@ func _load_settings() -> void:
 	auto_cycle = cf.get_value("atmosphere", "auto", auto_cycle) as bool
 	cycle_minutes = cf.get_value("atmosphere", "minutes", cycle_minutes) as float
 	_auto_wx = cf.get_value("atmosphere", "auto_weather", false) as bool
+	motion = cf.get_value("atmosphere", "motion", motion) as float
+	reduce_motion = cf.get_value("atmosphere", "reduce_motion", false) as bool
+	fog_mode = cf.get_value("atmosphere", "fog_mode", 0) as int
+	fog_look = cf.get_value("atmosphere", "fog_look", 0) as int
+	lamp_look = cf.get_value("atmosphere", "lamp_look", 0) as int
 	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
-	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
 	cf.save(CFG)
 
 # Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
 # a plain fog density bump keeps the hazy look. Medium and High keep the look the user likes.
+# Fog look (data: atmo_data fog_*, mist_*): fog glows toward the sun, far things take the sky colour, and a low mist lies in the streets.
+func _apply_fog_look(wx: Dictionary) -> void:
+	if _env == null: return
+	var s := _sample(hour)
+	var m := (s.get("mist", 1.0) as float) * (wx.get("mist", 1.0) as float if not wx.is_empty() else 1.0)
+	_env.fog_sun_scatter = data.get("fog_sun_scatter") as float
+	_env.fog_aerial_perspective = data.get("fog_aerial") as float
+	_env.fog_height = data.get("mist_height") as float
+	_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
+
+func apply_fog_mode() -> void:
+	_apply_quality_env()
+
 func _apply_quality_env() -> void:
 	if _env == null: return
 	var qe := (data.get("quality_env") as Array)[clampi(_quality, 0, 2)] as Dictionary
-	_env.volumetric_fog_enabled = qe.get("volumetric_fog", true) as bool
+	var vol := qe.get("volumetric_fog", true) as bool
+	if fog_mode == 1 or fog_mode == 2: vol = false
+	elif fog_mode == 3: vol = true
+	_env.volumetric_fog_enabled = vol
+	_env.fog_enabled = fog_mode != 1
+	var vs := (data.get("vfog_volume_by_quality") as Array)[clampi(_quality, 0, 2)] as Vector2i
+	if vol: RenderingServer.environment_set_volumetric_fog_volume_size(maxi(vs.x, 24), maxi(vs.y, 24))
 	_env.ssao_enabled = qe.get("ssao", true) as bool
 	_env.ssil_enabled = qe.get("ssil", true) as bool
 	_fog_mult = qe.get("fog_mult", 1.0) as float
 	_env.fog_density = (_base.get("fog_density", 0.002) as float) * _fog_mult
 	if touched: _apply()
+
+# Graphics tab (hook: pause_menu.add_section): calm motion, reduce motion, fog type.
+func _build_graphics_menu(box: VBoxContainer) -> void:
+	var l := Label.new(); box.add_child(l)
+	var sl := HSlider.new(); sl.min_value = 0.0; sl.max_value = 1.0; sl.step = 0.01; sl.value = motion; sl.custom_minimum_size = Vector2(300, 24); box.add_child(sl)
+	var upd := func() -> void: l.text = "Calm atmosphere: fog, cloud and particle motion %d%%%s" % [int(round(motion * 100.0)), "  (Reduce motion is on)" if reduce_motion else ""]
+	upd.call()
+	sl.value_changed.connect(func(v: float) -> void: motion = v; upd.call(); _save_settings())
+	var rm := CheckButton.new(); rm.text = "Reduce motion (nearly still fog, dust, ash)"; rm.button_pressed = reduce_motion; box.add_child(rm)
+	rm.toggled.connect(func(on: bool) -> void: reduce_motion = on; upd.call(); _save_settings())
+	var cl := Label.new(); cl.text = "Fog colour"; box.add_child(cl)
+	var cb := OptionButton.new(); for n: String in ["Auto (blue, gold at golden hour)", "Blue", "White", "Grey"]: cb.add_item(n)
+	cb.selected = fog_look; box.add_child(cb); cb.item_selected.connect(func(i: int) -> void: fog_look = i; _save_settings())
+	var ll := Label.new(); ll.text = "Street lamp colour"; box.add_child(ll)
+	var lb := OptionButton.new(); for n: String in ["Blue-white", "Warm"]: lb.add_item(n)
+	lb.selected = lamp_look; box.add_child(lb); lb.item_selected.connect(func(i: int) -> void: lamp_look = i; recolor_lamps(); _save_settings())
+	var fl := Label.new(); fl.text = "Fog"; box.add_child(fl)
+	var ob := OptionButton.new(); for n: String in ["Auto (by quality)", "Off", "Simple", "Volumetric"]: ob.add_item(n)
+	ob.selected = fog_mode; box.add_child(ob)
+	ob.item_selected.connect(func(i: int) -> void: fog_mode = i; apply_fog_mode(); _save_settings())

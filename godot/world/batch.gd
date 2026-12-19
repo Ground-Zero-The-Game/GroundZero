@@ -24,6 +24,7 @@ static func run(root: Node, into: Node3D) -> Dictionary:
 		var mi := n as MeshInstance3D
 		total += 1
 		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null: continue
+		if String(mi.name).begins_with("SM_Bld_Door_Barricaded"): continue      # breakable: must stay a node (world/containers.gd)
 		var gt := mi.global_transform
 		if gt.basis.determinant() < 0.0: continue
 		var key := str(mi.mesh.get_rid().get_id()) + "|" + str(mi.material_override.get_rid().get_id() if mi.material_override else 0) \

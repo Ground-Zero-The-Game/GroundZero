@@ -73,7 +73,7 @@ func active() -> bool:     # anything differs from clear sky right now
 	return target != "clear" or float(cur["rain"]) > 0.001 or float(cur["sun"]) < 0.999 or flash > 0.001
 
 func _process(dt: float) -> void:
-	_t += dt
+	_t += dt * (atmo.call("eff_motion") as float)      # fog banks drift at the Calm setting's pace
 	if auto:
 		_auto_in -= dt
 		if _auto_in <= 0.0:

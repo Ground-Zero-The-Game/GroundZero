@@ -8,6 +8,7 @@ var data: Resource
 var atmo: Node
 var _fires: Array[Dictionary] = []     # {node, pos, light, phase}
 var _lights: Array[OmniLight3D] = []
+var _columns: Array[GPUParticles3D] = []
 var _ash: GPUParticles3D
 var _debris: GPUParticles3D          # leaves and paper blown along by atmo_wind
 var _quality: int = -1
@@ -66,7 +67,7 @@ func _make_fire(at: Vector3) -> Node3D:
 func _add_column(at: Vector3) -> void:      # a far smoke column: one tall slow smoke emitter, no light
 	var f := Node3D.new(); add_child(f); f.global_position = at
 	var smoke := _particles(24, 14.0, _mat_smoke, 14.0, Vector2(4.0, 6.0), _ramp([Color(0.2, 0.19, 0.2, 0.0), Color(0.22, 0.2, 0.2, 0.5), Color(0.3, 0.27, 0.28, 0.0)], [0.0, 0.15, 1.0]), Vector3(1.5, 0.8, 0.3), 6.0, Vector3(3, 1, 3), Vector2(1.0, 3.0))
-	smoke.visibility_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 400, 400)); f.add_child(smoke)
+	smoke.visibility_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 400, 400)); f.add_child(smoke); _columns.append(smoke)
 
 func _make_ash() -> GPUParticles3D:
 	var ash := _particles(120, 8.0, _mat_ember, 0.05, Vector2(0.05, 0.25), _ramp([Color(0.7, 0.65, 0.6, 0), Color(0.7, 0.65, 0.6, 0.55), Color(0.7, 0.65, 0.6, 0)], [0.0, 0.3, 1.0]), Vector3(0.25, -0.12, 0.1), 180.0, Vector3(16, 5, 16))
@@ -125,6 +126,11 @@ func _process(dt: float) -> void:
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["d"] as float) < (b["d"] as float))
 	var dark := 1.0 - 0.75 * (atmo.get("lamp_level") as float)        # unshaded smoke would glow grey at night: darken it with the light
 	_mat_smoke.albedo_color = Color(dark, dark, dark, 1.0)
+	var m := atmo.call("eff_motion") as float
+	_ash.speed_scale = 0.1 + 0.9 * m; _debris.speed_scale = 0.1 + 0.9 * m
+	for f in _fires:
+		for k in ["smoke"]: ((f["node"] as Node3D).get_node(k) as GPUParticles3D).speed_scale = 0.5 + 0.5 * m
+	for c in _columns: c.speed_scale = 0.1 + 0.9 * m
 	var t := Time.get_ticks_msec() * 0.001
 	for i in _lights.size():
 		var o := _lights[i]

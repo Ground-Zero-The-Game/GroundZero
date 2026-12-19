@@ -5,9 +5,33 @@ const Cmd := preload("res://rts/command.gd")
 
 func _flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z).length()
 
+# A clear, flat 8 m walk on the nav mesh (rays clear at knee and head height): [start, end], or [] if none. Tests that need
+# "a unit can walk there" use it, so a wall or a hedge in a random spot cannot make them flaky.
+func _open_walk(m: Node, around: Vector3) -> Array[Vector3]:
+	var nav: Node = m.get("level").get("nav")
+	var sp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	for cand in m.get("level").call("spawn_spots", around, 30, 4.0, 40.0, 1.5, 4.0):
+		for k in 8:
+			var d := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
+			var far: Vector3 = cand + d * 8.0
+			var onf: Vector3 = nav.call("snap", far)
+			var ons: Vector3 = nav.call("snap", cand)
+			var omid: Vector3 = nav.call("snap", (cand + far) * 0.5)
+			if Vector2(onf.x - far.x, onf.z - far.z).length() > 0.5 or absf(onf.y - ons.y) > 0.08 or absf(omid.y - ons.y) > 0.08: continue
+			if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 0.5, 0), far + Vector3(0, 0.5, 0), 1)).is_empty(): continue
+			if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 1.5, 0), far + Vector3(0, 1.5, 0), 1)).is_empty(): continue
+			return [cand, far]
+	return []
+
 func run(tree: SceneTree, m: Node) -> Array[String]:
 	var fails: Array[String] = []
 	var ctl: Node = m.get("rts_ctl")
+	# Earlier tests in smoke.gd give the player normal hp again (and the save/load test sets it to 10), so by now zombies may have killed
+	# the player. RTS mode needs a living player (and counts the pilot): bring them back before checking anything.
+	var plr: Node3D = m.get("player")
+	if plr.get("dead") as bool:
+		plr.set("dead", false); (plr.get("arms") as Node).set("active", true); (plr.get("weapon") as Node3D).visible = true
+	plr.set("hp", 1.0e9)
 	var units: Array = ctl.call("live_units")
 	if units.size() != 5:
 		var who := ""
@@ -145,11 +169,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	m.call("spawn_zombies", 1, u0.global_position, 6.0, 9.0)
 	var zt: Node3D = (m.get("zombies") as Array).back()
 	var nav: Node = m.get("level").get("nav")
-	for cand in m.get("level").call("spawn_spots", u0.global_position, 12, 5.0, 9.0, 1.0, 2.0):      # a spot with a short, direct walk (no 100 m detour around a wall)
-		var pth: PackedVector3Array = nav.call("path", u0.global_position, cand)
-		var plen := 0.0
-		for pi in range(1, pth.size()): plen += pth[pi].distance_to(pth[pi - 1])
-		if plen <= u0.global_position.distance_to(cand) * 1.5 + 2.0: zt.global_position = cand + Vector3(0, 0.2, 0); break
+	var tw := _open_walk(m, u0.global_position)                         # the zombie stands at the end of a clear 8 m walk from the unit
+	if tw.is_empty(): fails.append("rts: no open walk for the takedown check")
+	else:
+		u0.global_position = tw[0] + Vector3(0, 0.2, 0); zt.global_position = tw[1] + Vector3(0, 0.2, 0)
+		for uu in units: if uu != u0 and uu != ctl.get("pilot"): (uu as Node3D).global_position = tw[0] + Vector3(randf_range(-1.5, 1.5), 0.2, randf_range(-1.5, 1.5))      # the others stand with it, not nearer the zombie
+		await tree.process_frame
 	zt.set("hp", 3.0); zt.set_physics_process(false)                      # stands still: the test is about the order, not zombie AI
 	var shots_before: int = shots[0]
 	ctl.call("order_takedown", zt)
@@ -159,6 +184,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not (zt.get("dead") as bool):
 		var info := ""
 		for u: Node3D in units: info += " %s:%.1f:%s" % [u.get("unit_name"), u.global_position.distance_to(zt.global_position), (u.get("cmd") as Dictionary).get("type", "-")]
+		for u: Node3D in units:
+			if (u.get("cmd") as Dictionary).get("type", &"") == &"takedown":
+				var wk: Object = u.get("_walk")
+				info += " | %s moving=%s vel=%.1f walk.done=%s path=%d pi=%d vault=%s lock=%s stance=%s nav=%s zombie=%s ztier_solid=%s" % [u.get("unit_name"), u.get("moving"), (u.get("velocity") as Vector3).length(), wk.get("done"), (wk.get("path") as PackedVector3Array).size(), wk.get("pi"), not (u.get("_vault") as Dictionary).is_empty(), u.get("action_lock"), u.get("stance"), nav.get("ready_to_use"), zt.global_position, zt.get("_solid")]
 		fails.append("rts: takedown order did not kill the zombie in 20 s (%s)" % info)
 	if shots[0] != shots_before: fails.append("rts: stealth takedown made %d gunshots" % (shots[0] - shots_before))
 	ctl.call("set_stance", &"defensive")
@@ -207,7 +236,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		ctl.call("select", [units[0], units[1], units[2]])
 		var pv: Node = ctl.get("preview")
-		pv.call("begin", vstart)
+		pv.call("begin", vstart, false)                                  # cover snapping off: the ends must land exactly
 		pv.call("update", 1.0, vdest)
 		var lp: Array = pv.get("plan")
 		if not (pv.get("line_mode") as bool) or lp.size() != 3: fails.append("rts: a drag with 3 units selected did not make a line plan (%d spots)" % lp.size())
@@ -227,6 +256,35 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		pv.call("begin", vstart); pv.call("update", 1.0, vstart + (vdest - vstart).normalized() * 1.0)
 		if pv.get("line_mode") as bool: fails.append("rts: a 1 m drag became a line")
 		pv.call("cancel")
+	# cover by default: a 1.2 m wall in the way of a move order. A click beside it puts a unit hugging the wall, crouched, the ghost is a
+	# flat silhouette (not a cylinder) and a shorter one for the crouch; with cover off (Alt) the spot stays where it was.
+	if vstart != Vector3.INF:
+		var cw := StaticBody3D.new(); var ccs := CollisionShape3D.new(); var cbx := BoxShape3D.new(); cbx.size = Vector3(10.0, 1.2, 0.4)
+		ccs.shape = cbx; cw.add_child(ccs); m.add_child(cw); cw.collision_layer = 1
+		var cwp := vdest + Vector3(0, 0.6, 0)
+		cw.global_position = cwp
+		cw.look_at(Vector3(vstart.x, cwp.y, vstart.z))                             # the wall's long side faces the squad's side
+		await tree.process_frame
+		(units[0] as Node3D).global_position = vstart + Vector3(0, 0.2, 0)         # the squad comes from the near side, so the wall lies ahead of it
+		await tree.process_frame
+		ctl.call("select", [units[0]])
+		var pv2: Node = ctl.get("preview")
+		var click := vdest + (vstart - vdest).normalized() * 1.5                 # 1.5 m on the near side of the wall; the squad comes from vstart's side
+		pv2.call("begin", click, true)
+		var pl2: Array = pv2.get("plan")
+		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
+		else:
+			var cd := (pl2[0].pos as Vector3).distance_to(vdest)
+			if cd > 1.6: fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
+			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
+			if not ((gh0 as MeshInstance3D).mesh is QuadMesh): fails.append("rts: the ghost is not a flat silhouette")
+			elif ((gh0 as MeshInstance3D).mesh as QuadMesh).size.y > 1.1: fails.append("rts: the ghost in cover is not the crouched silhouette")
+		pv2.call("cancel")
+		pv2.call("begin", click, false)
+		var pl3: Array = pv2.get("plan")
+		if not pl3.is_empty() and (pl3[0].cover as bool): fails.append("rts: cover snapping stays on with it switched off")
+		pv2.call("cancel")
+		cw.queue_free()
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")

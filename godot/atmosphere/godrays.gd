@@ -67,6 +67,7 @@ func _process(_dt: float) -> void:
 		_mat.set_shader_parameter("strength", amount * (data.get("godray_strength") as float))
 		_mat.set_shader_parameter("tint", key.light_color.lerp(Color(1.0, 0.5, 0.22), 0.6))
 		rays.global_position = cam.global_position - cam.global_transform.basis.z * 1.0
+	dust.speed_scale = 0.1 + 0.9 * (atmo.call("eff_motion") as float)
 	var dust_on := (g.get("dust", 0) as int) > 0 and (0.25 + 0.75 * low) * energy * clear > 0.05
 	dust.emitting = dust_on
 	if dust_on:

@@ -63,3 +63,18 @@ extends Resource
 @export var fx_by_quality: Array[Dictionary] = []   # per preset: lights (real firelights), embers, flame (particles), ash
 @export var moods: Array = []                # one-click presets {name, hour, weather} for the menu
 @export var dome_fade: float = 1.0           # hours over which the painted dome (and its big baked sun disc) fades out after dome_hold
+# A10 fog and calm
+@export var motion_default: float = 0.25       # how much fog/cloud/particle drift moves (0 = still, 1 = lively); the Calm slider
+@export var reduce_motion_factor: float = 0.04 # motion while "Reduce motion" is on
+@export var fog_sun_scatter: float = 0.35      # fog glows toward the sun (cheap light shafts in haze, all presets)
+@export var fog_aerial: float = 0.3            # far things fade toward the sky colour
+@export var mist_height: float = 6.0           # ground mist: thicker below this height (m)
+@export var mist_density: float = 0.03         # base density of that mist (scaled per time of day by the key `mist`, per weather by `mist`)
+@export var vfog_volume_by_quality: Array = [Vector2i(0, 0), Vector2i(40, 48), Vector2i(64, 64)]   # volumetric fog froxel grid (size, depth)
+# Colour looks (A10): lamps and fog
+@export var lamp_blue: Array = [Color(0.62, 0.78, 1.0), Color(0.88, 0.94, 1.0)]    # blue-white lamp colours (main, cold share)
+@export var lamp_warm: Array = [Color(1.0, 0.62, 0.25), Color(0.78, 0.9, 1.0)]     # the old sodium look
+@export var window_blue: Color = Color(0.55, 0.75, 1.0)
+@export var fog_blue_hue: float = 0.6          # hsv hue of the blue haze (0.6 = clear blue)
+@export var fog_blue_sat: float = 0.62
+@export var golden_window: float = 1.5         # hours around the default time where Auto keeps the warm gold haze
