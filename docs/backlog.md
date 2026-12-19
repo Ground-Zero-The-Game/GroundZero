@@ -444,3 +444,6 @@ Zombies should be genuinely hard, not fodder. Final difficulty is decided togeth
 
 ## P-vault. Vault over barricades and fences (user, Dec 19)
 Player (and squad) must be able to vault low obstacles: barricades, fences, low walls, cars' hoods where sensible. Check what works today (`player/vault.gd`, nav_links vault), find which obstacles are not vaultable, make fences/barricades/sandbags tagged vaultable (height limit, climb for tall ones), zombies can't vault the player's barricades the same way (their own rule). Owners: Animation (player vault), World (tags on fences/barricades, nav_links), RTS (squad vault).
+
+## E-ammo. Ammo is rare at launch (user, Dec 19)
+Ammo should be rare and hard to find at launch. Starting kit: little or none; loot tables weight ammo very low (food/medical/melee much more common); found in small amounts, by type and calibre; not sold/crafted early; melee is the default tool. Put ammo rates in the loot data file (one number per ammo type) so it can be tuned. Owners: World (loot tables/containers I2), Weapons (starting kit, ammo per mag, reload cost), Zombies (do not drop ammo).
