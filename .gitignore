@@ -6,3 +6,4 @@ tools/stylelab/out/
 !assets/**/*.png
 !synty/**/*.png
 synty/**/*.import
+synty/**/Unreal_Characters/*_0.png
