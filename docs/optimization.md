@@ -28,3 +28,10 @@ Rule: measure before and after (draw calls, triangles, ms per frame via F3 / smo
 
 ## Measurements
 - Dec 19 22:32 UTC, user's PC (specs unknown), F3: **25 FPS** (location/quality not given). Target: 60 FPS on Medium.
+
+## World measurements (Dec 19, software GL, level only, draw calls / triangles at the start view)
+- Before today's pass: 6,517 draws (with interiors, clutter), 7.5M tris.
+- Fog-distance visibility ranges (main.get_meta("fog_end") + 40 m; land and mountains exempt): fog 130 vs 230: 4,751 vs 5,343 draws at the start view, long street 3,256 vs 4,360.
+- Building box occluders (59) + viewport occlusion culling: start 5,343 -> 5,117, commercial 2,339 -> 1,930.
+- Merge singles per material and 40 m chunk (`world/batch.gd _merge`): start 5,117 -> 2,933 draws (8.5M tris, +13%), long street 4,203 -> 2,658, town 2,546 -> 1,594. Interiors are drawn only within 14/22/35 m in game (not in this measurement).
+- Zombie paths: `nav.next_point` now returns a clear straight line without a path query, shares a 2 ms/physics-frame budget, and reports `level.perf()` (nav ms/s, paths, clear, skipped) for F3.
