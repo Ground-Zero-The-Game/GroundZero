@@ -159,6 +159,30 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		fails.append("rts: takedown order did not kill the zombie in 20 s (%s)" % info)
 	if shots[0] != shots_before: fails.append("rts: stealth takedown made %d gunshots" % (shots[0] - shots_before))
 	ctl.call("set_stance", &"defensive")
+	# vault: a low barrier the nav mesh does not know about blocks the way; the unit hops over instead of standing against it
+	var wallbody := StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(8.0, 0.9, 0.5)
+	wcs.shape = wbx; wallbody.add_child(wcs); m.add_child(wallbody)
+	var vpos := (units[0] as Node3D).global_position
+	var vgo: Array[Vector3] = m.get("level").call("spawn_spots", vpos, 6, 8.0, 14.0, 1.0, 2.0)
+	if not vgo.is_empty():
+		var vdest := vgo[0]
+		var vmid := (vpos + vdest) * 0.5
+		wallbody.global_position = Vector3(vmid.x, 0.45 + vmid.y, vmid.z)
+		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # the barrier lies across the way (long side perpendicular to the walk)
+		wallbody.collision_layer = 1
+		var vu: Node3D = units[1]
+		ctl.call("select", [vu])
+		var vstart := vu.global_position
+		ctl.call("order_move", vdest)
+		var saw_vault := false
+		t = 0.0
+		while t < 25.0:
+			await tree.create_timer(0.25).timeout; t += 0.25
+			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
+			if (vu.get("cmd") as Dictionary).is_empty(): break
+		if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault: pass          # reached it another way (walked round): fine
+		elif not saw_vault and _flat(vu.global_position, vdest) > 6.0: fails.append("rts: a unit blocked by a low barrier neither vaulted nor got round it")
+	wallbody.queue_free()
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")
@@ -192,6 +216,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if not st.get("barricaded", false): fails.append("rts: barricade order on %s (%d rooms) did not finish in 60 s" % [pick_name, pick_n])
 				if (ctl.get("planks") as Array).size() <= planks_before: fails.append("rts: barricade put up no planks")
 				if (ctl.get("loot_log") as Array).size() <= loot_before: fails.append("rts: loot order searched no rooms")
+				var inv: Object = m.get("player_inv")
+				if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails
