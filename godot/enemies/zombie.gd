@@ -5,6 +5,8 @@ const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Horde := preload("res://enemies/horde.gd")
 const Voice := preload("res://enemies/zombie_voice.gd")
+const Ambient := preload("res://animation/ambient.gd")
+const ClipTable := preload("res://animation/clip_table.gd")
 const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
@@ -100,6 +102,20 @@ func _apply_genes() -> void:
 		var mat := StandardMaterial3D.new(); mat.albedo_color = genes["tint"] as Color
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		for mi in _meshes: mi.material_overlay = mat
+
+# Idle variations (the Ambient pool of animation/ambient.gd): a zombie standing around plays a different idle every 8-30 s.
+# Zombie-ish clips join by their file name (a clip with "zombie" in its name joins the wounded pool); only clips with no gun in them.
+var _idle_dir := Ambient.Director.new()
+var _idle_pool: Array = []
+func _idle_variation(dt: float) -> void:
+	if _idle_pool.is_empty() and _idle_dir.wait <= dt:
+		var names := Array(anim.get_animation_list())
+		for st: String in ["wounded", "tired", "bored"]:
+			for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
+				if not _idle_pool.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _idle_pool.append(n)
+	var pick := _idle_dir.tick(dt, true, _idle_pool, func(c: String) -> float: return anim.get_animation(c).length) as String
+	if pick != "": play(pick, 1.0, Ambient.BLEND)
+	elif not _idle_dir.playing(): play("Sway_Drunk_Loop")
 
 # Sounds (data in zombie_sounds.tres): far zombies stay silent, and a global voice cap keeps a crowd cheap.
 var _voice_t: float = 0.0
@@ -487,7 +503,8 @@ func _physics_process(dt: float) -> void:
 			if v.length() > 0.1:
 				if pace > 2.4: play("Run_F", pace * step / stats.run_clip_speed)
 				else: play("Walk_F", pace * step / stats.walk_clip_speed)
-			elif state != &"attack": play("Sway_Drunk_Loop")                 # the swipe clip plays through an attack
+			elif state == &"idle" and not crawling and _kd == 0 and lod <= 2: _idle_variation(dt)   # standing around: now and then a different idle
+			elif state != &"attack": _idle_dir.cancel(); play("Sway_Drunk_Loop")          # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead

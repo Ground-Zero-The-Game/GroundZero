@@ -40,6 +40,8 @@ var _list: ItemList
 var _thumbs: Thumbs
 var _file_pick: OptionButton
 var _ask: TextEdit
+var _tpl_yaw: float = 0.0
+var _stage: HSlider
 var _file_name: LineEdit
 var _cat: OptionButton
 var _search: LineEdit
@@ -108,7 +110,7 @@ func snapv(v: Vector3) -> Vector3: return pl.snapv(v)
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
 	if map.path == "": map.path = MAPS + "map.json"
-	DirAccess.make_dir_recursive_absolute(map.path.get_base_dir())
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(map.path.get_base_dir()))
 	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
 
 func load_map(p: String) -> bool:
@@ -147,6 +149,7 @@ func _sync_node(id: int) -> void:
 		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
+	if k == "slot": n.scale.y *= [0.1, 0.5, 1.0, 0.35][clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)]      # stage preview: empty, half, full, broken
 
 var _path_mi: MeshInstance3D
 func _draw_all_paths() -> void:
@@ -276,6 +279,7 @@ func _click(sp: Vector2, add: bool) -> void:
 	match tool:
 		"place":
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
+			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _tpl_yaw); _refresh()
 			elif art != "": place(art, at)
 		"road", "region": pts.append([at.x, at.z]); _draw_lines()
 		_:
@@ -409,7 +413,7 @@ func _build_ui() -> void:
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers"]: _cat.add_item(c)
+	for c in ["Props", "Buildings", "Markers", "Templates"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
@@ -430,6 +434,10 @@ func _build_ui() -> void:
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
+	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
+	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
+	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
+	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
 	rv.add_child(Widgets.label("Q/E rotate 15°  PgUp/PgDn scale\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
 	_fill_list(); _fill_files()
@@ -440,7 +448,7 @@ func _fill_files() -> void:
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else Palette.MARKERS.keys())
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else pl.template_names().map(func(t: String) -> String: return "tpl." + t)))
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
@@ -464,3 +472,7 @@ func send_request() -> String:
 		var img := get_viewport().get_texture().get_image()
 		if img: img.save_png(dir + "/screen.png")
 	_toast("Request saved: " + ProjectSettings.globalize_path(dir)); return dir
+
+func save_template() -> void:
+	var n := _file_name.text.strip_edges() if _file_name and _file_name.text.strip_edges() != "" else "template_%d" % pl.template_names().size()
+	_toast("Template saved: " + n if pl.save_template(selected, n) else "Select objects first"); _fill_list()
