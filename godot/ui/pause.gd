@@ -176,7 +176,7 @@ func _spawn_test_zombies() -> void:
 	var main := get_parent()
 	var p := main.get("player") as Node3D
 	if p == null: return
-	main.call("spawn_zombies", 10, p.global_position, 8.0, 18.0)
+	(load("res://enemies/horde.gd") as GDScript).call("of", main).call("spawn_over_frames", 10, p.global_position, 8.0, 18.0)       # spread over frames: no freeze
 	set_paused(false)
 
 # --- applying -------------------------------------------------------------------

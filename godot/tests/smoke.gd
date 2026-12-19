@@ -180,6 +180,21 @@ func _bosses(m: Node) -> void:
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
 	z.free()
 
+# Spawning over frames: 12 queued zombies all appear, and not all in one frame.
+func _spawn_queue(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var n0 := (m.get("zombies") as Array).size()
+	H.call("spawn_over_frames", 12, p.global_position, 20.0, 40.0)
+	await process_frame; await process_frame
+	var early := (m.get("zombies") as Array).size() - n0
+	await _wait(3.0)
+	var done := (m.get("zombies") as Array).size() - n0
+	if H.call("spawning") as int > 0: fails.append("spawn queue never finished")
+	if done < 1: fails.append("queued spawns produced no zombies")
+	if done > 4 and early >= done: fails.append("queued spawns all appeared in the first frames (%d of %d)" % [early, done])
+	for z: Node3D in (m.get("zombies") as Array).slice(n0):
+		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -806,6 +821,7 @@ func _init() -> void:
 	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
+	await _spawn_queue(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)
