@@ -16,6 +16,7 @@ const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ambient": "
 var settings: Settings = Settings.new()
 var panel: PanelContainer
 var tabs: TabContainer
+var _upd: Button
 var _boxes: Dictionary = {}            # tab name -> VBoxContainer
 var _syncers: Array[Callable] = []     # refresh widgets from state when the menu opens
 var volume: float:
@@ -50,6 +51,10 @@ func _ready() -> void:
 	_build_graphics(_boxes["Graphics"] as VBoxContainer); _build_audio(_boxes["Audio"] as VBoxContainer)
 	_build_controls(_boxes["Controls"] as VBoxContainer); _build_gameplay(_boxes["Gameplay"] as VBoxContainer)
 	_build_debug(_boxes["Debug"] as VBoxContainer)
+	_upd = Widgets.button("Update", func() -> void: set_paused(false); (get_parent().get("updater") as Node).call("install"), "Saves, downloads the newest patch, restarts and puts you back here")
+	_upd.visible = false; box.add_child(_upd)
+	var up := get_parent().get("updater") as Node
+	if up != null: up.connect("changed", _sync_update)
 	var row := HBoxContainer.new(); box.add_child(row)
 	var resume := Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)); resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(resume)
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
@@ -165,6 +170,12 @@ func _perf_shown() -> bool:
 
 func _sync() -> void:
 	for s: Callable in _syncers: s.call()
+
+func _sync_update() -> void:
+	var u := get_parent().get("updater") as Node
+	var av := (u.get("available") as Dictionary) if u != null else {}
+	_upd.visible = not av.is_empty()
+	if not av.is_empty(): _upd.text = ("Updating..." if (u.get("busy") as bool) else "Update to v%s" % av["version"]); _upd.disabled = u.get("busy") as bool
 
 func _save_game() -> void:
 	var ok := Save.save(get_parent())

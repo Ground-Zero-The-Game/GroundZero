@@ -1,0 +1,42 @@
+# Animation wishlist: clips we still need (living list)
+
+For the user: this is the shopping list for Mixamo (free, FBX Binary, Without Skin, 30 fps, "In place" on for walking/running). Search the word in quotes. Put the files in one Google Drive folder ("Anyone with the link") and send the link. Never use Mocap Online. Name files with the gun word first if the clip is for a gun class (Pistol_Walk.fbx); a name with no gun word counts as unarmed. Rules for the rest are in docs/animation-intake.md.
+
+**How this list works:** every thread adds a line here the moment it needs a clip it does not have (what, why, which project, priority). Animation checks it off when a clip arrives and is used. Priority: **P1** blocks something being built now, **P2** soon, **P3** nice to have. HQ keeps it tidy. Last updated Dec 19.
+
+We already have the Pro Rifle Pack (idle, walk, run, sprint, start run, crouch walk, shoot, death, hit, grab/put back rifle, a few more: 59 clips total, see `godot/animation/intake_report.md`).
+
+## P1: squad building orders (I4) and roofs (I6)
+- "kick door" / "door breach" / "open door" (kick, push, open slowly)
+- "rifle sweep" / "room clear" / "rifle low ready walk" (walking with gun raised, checking corners, 90 degree turns)
+- "stack" / "kneel aim" / "crouch lean left / right" (corner peeking, cover)
+- "open drawer", "search", "rummage", "look through shelf", "pick up from floor" (kneel + stand, low/mid/high shelf)
+- "hammering" / "nailing" / "repair" / "build"
+- "carry box" / "carry heavy" idle and walk
+- "climb ladder" up/down, "climb over window", "climb wall", "vault over", "jump over" (obstacles), "jump down"
+- "prone" idle, "crawl" (belly crawl), "kneel" idle, "kneel aim", "crouch aim"
+- "stealth kill" / "takedown" pair (attacker and victim), "knife stab", "choke"
+
+## P1: guns (per class: rifle, pistol, shotgun, SMG, sniper/bolt, revolver)
+idle (2 variants), crouch idle, walk, run, sprint, crouch walk, strafe left/right/back, aim idle, aim walk, fire, recoil, reload (+ crouched), draw, holster, turn left/right, hit reactions F/B/L/R, death (3), get up, jump. Only the rifle is complete.
+
+## P2: melee
+idle, walk, run, swing (3 variants), combo, heavy swing, block, takedown, kick, push, "bat", "axe", "knife", "machete".
+
+## P2: zombies and bosses
+shamble idle variants, "zombie walk" variants (limp, drag leg), "zombie run", "crawl", "lunge" / "attack" variants, "scream" / "roar", "bite", "eat" (feeding on corpse), "climb" wall / pile, "grab ledge", "fall", "stumble", "get up", "bang on door" / "pound", "look around", deaths (headshot, fall back, collapse), hit reactions, stagger; boss: "smash" / "slam", "charge", "throw", "roar big", "boss walk".
+
+## P2: NPC and colony life (idle pool and ambient actions, A9)
+"sitting" idle (chair, ground, bench), "sit down" / "stand up", "sleeping" / "lying down", "eating", "drinking", "smoking", "talking" (2-3 variants), "arguing", "laughing", "crying", "pray", "lean on wall", "warming hands", "stretching", "looking around", "waiting", "bored idle", "tired idle", "afraid" / "cowering", "hands up" / "surrender", "cheering", "clapping", "waving", "pointing", "come here" gestures, "salute", "binoculars" / "scanning", "cooking" / "stir", "farming" / "digging" / "hoe", "chopping wood", "mining", "carrying" / "hauling", "trading" / "handshake", "injured walk" / "limping", "wounded" idle, "drag body", "treat wounded" / "bandage", "panic run".
+
+## P2: RTS squad barks (command gestures)
+"hand signal" halt / move up / enemy spotted / follow me / hold / clear; "radio" talking; "point at target".
+
+## P3: player extras
+"roll" / "dive", "slide", "land hard", "swim" / "tread water", "use item" (eat can, drink, medkit, bandage), "throw grenade", "flashlight", "build" / "place", "knock down" / "get up from knockdown", "push", "look back", "heavy breathing" idle.
+
+## P3: vehicles
+"enter car" / "exit car" (driver, passenger), "driving" idle, "steering", "passenger" idle, "gunner" turret, "ride truck bed", helicopter "sit in" and "board".
+
+## Requests from threads (append below)
+- (empty; threads add: `- [P?] clip, why, thread, date`)
