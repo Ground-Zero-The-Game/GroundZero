@@ -25,6 +25,13 @@ const KEEP_HANDS := {
 }
 # Authored clips the game uses in place of the code versions when they exist in polygon_anims.res (falls back to code when absent):
 #   Rifle_Aim (standing, aiming, third person)   Rifle_Reload (while the weapon reloads, third person)   Rifle_Recoil (added on top after each shot)
+# Any clip that fits one of these ROLES also keeps its hands (an authored aim/reload of any gun class): role -> blend times
+const KEEP_HANDS_ROLES := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
+static func keep_hands(clip: String) -> Dictionary:
+	if KEEP_HANDS.has(clip): return KEEP_HANDS[clip]
+	for r: String in clip_roles(clip):
+		if KEEP_HANDS_ROLES.has(r): return KEEP_HANDS_ROLES[r]
+	return {}
 const AIM_CLIP := "Rifle_Aim"
 const RELOAD_CLIP := "Rifle_Reload"
 const RECOIL_CLIP := "Rifle_Recoil"
@@ -41,9 +48,9 @@ const CLASS_WORDS := {
 	"melee": ["sword", "knife", "axe", "bat_", "machete", "melee", "punch", "kick", "slash", "stab", "club", "hammer", "attack", "combo", "takedown"],
 }
 const ROLE_RULES := {
-	"idle": ["idle-crouch-crouching-jump-land-shuffle-hit", "breathing", "standing-walk-run-idle-shuffle-hit-crouch"],
-	"walk": ["walk-crouch-strafe-start-stop-turn"],
-	"run": ["run-start-stop-sprint-turn-strafe-jump-drunk", "jog-start-stop"],
+	"idle": ["idle-crouch-crouching-jump-land-shuffle-hit-aim-reload-fire-shoot", "breathing", "standing-walk-run-idle-shuffle-hit-crouch"],
+	"walk": ["walk-crouch-strafe-start-stop-turn-aim-reload-fire-shoot"],
+	"run": ["run-start-stop-sprint-turn-strafe-jump-drunk-aim-reload-fire-shoot", "jog-start-stop"],
 	"start_run": ["start+run", "start+jog", "run+start"],
 	"sprint": ["sprint"],
 	"crouch_idle": ["crouch+idle", "crouching"],
@@ -52,7 +59,9 @@ const ROLE_RULES := {
 	"strafe_r": ["strafe+right", "strafe+_r", "strafer", "right+strafe"],
 	"strafe_back": ["back+strafe", "backward", "bckstrafe", "walk+back"],
 	"turn": ["turn", "pivot"],
-	"jump": ["jump", "inair", "fall+short", "land"],
+	"jump": ["jump-land-inair-over-idle_soft", "jump+idle"],
+	"fall": ["inair", "fall+short", "falling", "air_loop"],
+	"land": ["land", "landing"],
 	"aim": ["aim", "aiming", "ready", "stance"],
 	"fire": ["fire", "shoot", "firing", "shot"],
 	"recoil": ["recoil"],
@@ -110,13 +119,13 @@ static func clip_roles(clip: String) -> Array:
 	return out
 
 # The clip for (role, weapon class): the class's own clip, else the rifle's, else "" (the code version). `names` = the library's clip names.
-static func role_clip(names: Array, role: String, wclass: String) -> String:
-	var l := role_clips(names, role, wclass)
+static func role_clip(names: Array, role: String, wclass: String, generic: bool = true) -> String:
+	var l := role_clips(names, role, wclass, generic)
 	return "" if l.is_empty() else l[0] as String
 
 # All the clips for (role, class), best class first (the class's own, else rifle's, else the generic/unarmed ones), sorted by name.
-static func role_clips(names: Array, role: String, wclass: String) -> Array:
-	for c: String in [wclass, "rifle", "unarmed"]:
+static func role_clips(names: Array, role: String, wclass: String, generic: bool = true) -> Array:
+	for c: String in ([wclass, "rifle", "unarmed"] if generic else [wclass, "rifle"]):
 		var found: Array = []
 		for n: String in names:
 			if clip_class(n) == c and clip_roles(n).has(role): found.append(n)

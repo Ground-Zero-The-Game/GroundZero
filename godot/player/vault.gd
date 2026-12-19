@@ -7,7 +7,7 @@ const CLASSES := {
 	"climb": {"max_h": 2.1, "max_thick": 1.2, "dur": 1.5, "clip": "Jump_Idle", "arc": 0.15, "speed": 0.7},      # pull up and over a tall one
 }
 const MIN_H := 0.45          # lower than this the normal step-up handles it
-const REACH := 0.9           # how far ahead of the body an obstacle can be to start
+const REACH := 1.25          # how far ahead of the body an obstacle can be to start
 const MASK := 1
 
 # Looks ahead of body `p` (a CharacterBody3D): returns {} or {cls, start, apex, land, dur, clip, speed}.

@@ -892,6 +892,78 @@ func _init() -> void:
 	if (am.call("pool", am_names, "alert", "rifle", "Rifle_Idle") as Array).has("Rifle_Idle"): fails.append("idle pool: the base idle must not be its own variation")
 	if am.call("ambient_clip", am_names, "sit") != "Sit_Idle" or am.call("ambient_clip", am_names, "drink") != "Drinking" or am.call("ambient_clip", am_names, "lean") != "Leaning_Wall": fails.append("ambient clips are not found by name")
 	if am.call("ambient_clip", am_names, "dance") != "": fails.append("ambient: no dance clip uploaded, must return empty")
+	# per-gun-class clips and movement clips are picked by role from the library: pistol aim/reload/recoil/strafe, jump, turn, vault
+	var gc_p := p as CharacterBody3D
+	var gc_anim := p.get("anim") as AnimationPlayer
+	var gc_lib := gc_anim.get_animation_library("")
+	var gc_arms = p.get("arms")
+	var gc_gun := p.get("weapon") as Node3D
+	var gc_mk := func(gc_name: String, gc_len: float, gc_loop: bool) -> void:
+		var gc_a := Animation.new(); gc_a.length = gc_len; gc_a.loop_mode = Animation.LOOP_LINEAR if gc_loop else Animation.LOOP_NONE
+		var gc_t := gc_a.add_track(Animation.TYPE_ROTATION_3D); gc_a.track_set_path(gc_t, NodePath("Skeleton3D:Spine_03"))
+		gc_a.rotation_track_insert_key(gc_t, 0.0, Quaternion.IDENTITY); gc_a.rotation_track_insert_key(gc_t, gc_len, Quaternion(Vector3.RIGHT, 0.1))
+		gc_lib.add_animation(gc_name, gc_a)
+	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["Pistol_Strafe_Left", 1.0, true], ["Turn_Left", 0.8, true], ["Vault_Over", 1.2, false]]:
+		gc_mk.call(gc_n[0], gc_n[1], gc_n[2])
+	p.set("fp", false); _key(KEY_W, false)
+	gc_gun.call("switch_to", 1)
+	await _wait(1.6)
+	p.set("aim_override", true)
+	await _wait(0.8)
+	if gc_anim.current_animation != "Pistol_Aim": fails.append("pistol aim: Pistol_Aim not played (%s)" % gc_anim.current_animation)
+	if (gc_arms.get("hands_weight") as float) > 0.1: fails.append("pistol aim: the authored clip should keep its hands (weight %.2f)" % gc_arms.get("hands_weight"))
+	p.set("aim_override", false)
+	await _wait(0.5)
+	p.call("fire")
+	await physics_frame
+	if gc_arms.get("recoil_clip") == null or absf((gc_arms.get("recoil_clip") as Animation).length - 0.3) > 0.01: fails.append("pistol recoil: Pistol_Recoil not started on a shot")
+	await _wait(0.6)
+	gc_gun.call("reload")
+	await _wait(0.4)
+	if gc_anim.current_animation != "Pistol_Reload": fails.append("pistol reload: Pistol_Reload not played (%s)" % gc_anim.current_animation)
+	await _wait(3.5)
+	_key(KEY_A, true)
+	await _wait(0.8)
+	if gc_anim.current_animation != "Pistol_Strafe_Left": fails.append("pistol strafe: Pistol_Strafe_Left not played (%s)" % gc_anim.current_animation)
+	_key(KEY_A, false)
+	await _wait(0.6)
+	# the rifle has none of these: no pistol clip may leak across
+	gc_gun.call("switch_to", 0)
+	await _wait(1.6)
+	p.set("aim_override", true)
+	await _wait(0.6)
+	if gc_anim.current_animation == "Pistol_Aim": fails.append("a pistol clip was used with the rifle in hand")
+	p.set("aim_override", false)
+	await _wait(0.5)
+	# turning on the spot
+	p.set("yaw", 0.0)
+	for gc_i in 30:
+		p.set("yaw", (p.get("yaw") as float) + 0.12)
+		await physics_frame
+	if gc_anim.current_animation != "Turn_Left": fails.append("turn clip: Turn_Left not played while turning on the spot (%s)" % gc_anim.current_animation)
+	# jump uses the jump role (Jump_Idle here), not the fall clip, on the way up
+	p.call("set", "velocity", Vector3(0, 9.0, 0))
+	await _wait(0.3)
+	if gc_anim.current_animation != "Jump_Idle": fails.append("jump: the jump clip was not played on the way up (%s)" % gc_anim.current_animation)
+	await _wait(1.5)
+	if OS.has_environment("GZ_NOCITY"):
+		var gc_b := StaticBody3D.new(); var gc_s := CollisionShape3D.new(); var gc_box := BoxShape3D.new(); gc_box.size = Vector3(6.0, 0.9, 0.4); gc_s.shape = gc_box; gc_b.add_child(gc_s)
+		m.add_child(gc_b)
+		var gc_f: Vector3 = -(p as Node3D).global_basis.z
+		gc_b.look_at_from_position((p as Node3D).global_position + gc_f * 1.2 + Vector3(0, 0.45, 0), (p as Node3D).global_position + gc_f * 3.0 + Vector3(0, 0.45, 0))
+		await _wait(0.3)
+		_key(KEY_W, true); _key(KEY_SPACE, true)
+		var gc_vault_clip := ""
+		for gc_k in 30:      # the first frame jumps (nothing within reach yet), the vault starts when the body is at the barrier: watch for the clip
+			await _wait(0.1)
+			if gc_anim.current_animation == "Vault_Over": gc_vault_clip = "Vault_Over"
+		_key(KEY_W, false); _key(KEY_SPACE, false)
+		await _wait(2.0)
+		if gc_vault_clip != "Vault_Over": fails.append("vault: the uploaded Vault_Over clip was not played (%s)" % gc_vault_clip)
+		gc_b.queue_free()
+	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Pistol_Strafe_Left", "Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
+	gc_gun.call("switch_to", _last_ranged())
+	await _wait(1.2)
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
