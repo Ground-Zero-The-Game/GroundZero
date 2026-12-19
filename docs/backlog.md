@@ -384,3 +384,11 @@ User picture: select a squad, order "loot this building": they enter and clear i
 - Rooms are done in a sensible order (near to far), the squad stays together enough to cover each other, nobody walks through walls, nobody loots while enemies are in the room.
 - Every uploaded Mixamo clip that fits (open drawer, search, crouch-walk, door kick, hammering, room clearing, rifle sweep, kneel) must be used here via the A9 role table; missing clips fall back to the current Actions.play placeholders.
 - Needs smoke checks: ordered squad clears a 3-room test building room by room (rooms marked clear in order), one unit loots a container (container flagged searched, items in inventory), barricade order raises a window slot to full.
+
+## I5 Roofs fade away when your units are inside (user, Dec 19)
+Owner: World thread (building roof parts and materials), RTS thread for the trigger and camera rule. No roof hiding exists in the Godot game yet (the old browser game had it).
+- In the RTS view, when any of your units (squad, player) is inside a building, that building's **roof (and upper floors above them) turn transparent or fade out**, so you see the units and the rooms. When nobody is inside, the roof is back, fully solid. Smooth fade (about 0.3 s), per building, not global.
+- Same for the player walking inside in third person from above; in first person the roof stays (you are under it).
+- Needs the roof as a separable part of each building (split by height/material or a roof node list per building); use a dither/alpha fade shader on that part only, instanced and cheap (potato rules). Interiors must not render when seen from outside with the roof on.
+- Optional later: setting "always hide roofs in RTS" and "see through walls toward selected unit".
+- Smoke check: put a unit in a building, roof alpha goes to hidden within 1 s; remove it, roof returns.
