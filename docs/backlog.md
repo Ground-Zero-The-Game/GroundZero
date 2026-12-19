@@ -285,3 +285,14 @@ Owner: RTS thread (orders, stance), Zombies thread (noise/hearing hooks), Animat
 - **Z-fix packed build check:** CI check on the PACKED Windows build (spawn zombies, assert visible mesh); Zombies thread, in progress.
 - **S2 Simulator slice 2:** NPC training loop + feedback hooks + O1-O4 orders; on hold until usage allows. Perf fix done (cached map layer, capped canvas, x16 time cap).
 - **L2 Public site address:** user to send the workers.dev address so it is recorded in docs.
+
+## Asset deployment plan (Dec 19, user: "deploy more models from our assets to the game")
+All in `synty/` (private). Placeholders first, stable art keys in `godot/core/art.gd`; new model need not in the packs -> `docs/asset-requests.md`.
+- **A-Z Boss Zombies** (`boss-zombies-fbx`, ~20): the Brute (Z11) and other giants as rare/boss tiers; reuse the city_zombie.gd bone re-skin approach where rigs match. Owner: Zombies.
+- **A-M Military pack** (`military-godot`): soldier characters as squad/faction skins (colours per faction), vehicles (Humvee/trucks/helicopter for later V-tasks), base gear and props. Owner: Squad/Animation for characters, World for vehicles/props.
+- **A-G Weapon models:** Military gun meshes into the loadout (rifle, pistol, shotgun look-alikes, more later), attachment meshes from SM_Chr_Attach_* in City Zombies. Owner: Weapons.
+- **A-W Military Warehouse** (`military-warehouse-fbx`): warehouse/storage interiors as lootable high-tier buildings (I1/I2 room types "warehouse", "armory"). Owner: World.
+- **A-B Biomes:** Woodland Apocalypse Map + Alpine Mountain: forest/mountain regions outside the city (trees, rocks, terrain props), instanced/MultiMesh with visibility ranges. Owner: World (Flora).
+- **A-A Animals:** SIMPLE Forest/Farm Animals zips: deer/boar/bear/fox/rabbit wildlife + farm animals; hunting (E7/E9). Owner: future Wildlife thread.
+- **A-C More Town/Apocalypse props:** everything in the apocalypse-godot and town-godot packs not yet placed (cars, barricades, camps, signs) to make blocks varied and war-torn. Owner: World.
+Rule: every added model runs through the potato rules (instancing, visibility ranges, tier LOD) and shows a screenshot.
