@@ -5,6 +5,7 @@ const Art := preload("res://core/art.gd")
 const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
 const Interiors := preload("res://world/interiors.gd")
+const Containers := preload("res://world/containers.gd")
 const Clutter := preload("res://world/clutter.gd")
 const NavLinks := preload("res://world/nav_links.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
@@ -13,6 +14,7 @@ const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallb
 var city: Node                             # the Synty city scene; null in the flat test level
 var nav: Nav                               # street navigation: level.path(from, to)
 var clutter: Clutter                       # scattered war-torn props (A-C)
+var containers: Containers                 # lootable furniture and bodies (I2)
 var interiors: Interiors                   # furnished buildings and their room tags (I1)
 var batch_stats: Dictionary = {}           # city meshes merged into MultiMeshes at load (world/batch.gd)
 var mirrored_fixed: int = 0                # how many inside-out colliders were repaired at load
@@ -31,6 +33,9 @@ func _ready() -> void:
 			interiors = Interiors.new(); interiors.name = "Interiors"; add_child(interiors)
 			var t1 := Time.get_ticks_msec()
 			print("GZ level: ", interiors.build(city, get_parent()), " buildings furnished, ", interiors.rooms.size(), " rooms, in ", Time.get_ticks_msec() - t1, " ms")
+		if interiors != null:
+			containers = Containers.new(); containers.name = "Containers"; add_child(containers)
+			print("GZ level: ", containers.build(interiors, city, get_parent()), " lootable containers")
 		if not OS.has_environment("GZ_NOBATCH"):          # GZ_NOBATCH=1: draw the city unbatched, for comparing
 			var t0 := Time.get_ticks_msec()
 			var b := Batch.run(city, self); batch_stats = b
