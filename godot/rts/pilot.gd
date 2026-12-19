@@ -49,7 +49,7 @@ func _stance_fires(st: StringName) -> bool:
 	return ((load("res://rts/rts.tres").get("stances") as Dictionary).get(st, {}) as Dictionary).get("fire", true) as bool
 
 func set_stance(st: StringName) -> void:
-	stance = st
+	stance = st          # the player's own speed and noise follow the player's keys; only firing follows the stance here
 	if not _ambushing: hold_fire = not _stance_fires(st)
 
 func set_crouch(on: bool) -> void: crouched = on
@@ -66,6 +66,7 @@ func _begin(c: Dictionary) -> void:
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), player.global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); player.set("rts_dir", Vector3.ZERO); _ambushing = true; hold_fire = true
 		Cmd.ATTACK: _forced = c.tgt as Node3D
+		Cmd.TAKEDOWN: cmd = {}                       # the player does not do RTS takedowns (no melee kit yet)
 		_: cmd = {}; _walk.stop(); player.set("rts_dir", Vector3.ZERO)
 
 func route() -> Variant:

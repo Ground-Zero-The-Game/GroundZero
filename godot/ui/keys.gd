@@ -10,6 +10,9 @@ const ACTIONS := [
 	["view", "View (first / third person)", ["k:V"]], ["rts", "RTS view", ["k:TAB"]], ["inventory", "Inventory", ["k:I"]], ["interact", "Interact / search", ["k:E"]],
 	["weapon_1", "Weapon 1", ["k:1"]], ["weapon_2", "Weapon 2", ["k:2"]], ["weapon_3", "Weapon 3", ["k:3"]],
 	["weapon_4", "Weapon 4", ["k:4"]], ["weapon_5", "Weapon 5", ["k:5"]],
+	["rts_hold", "RTS: hold position", ["k:H"]], ["rts_stop", "RTS: stop", ["k:X"]], ["rts_amove", "RTS: attack-move", ["k:F"]],
+	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
+	["rts_select_all", "RTS: select whole squad", ["k:BACKSPACE"]],
 ]
 const FIXED := [["Pause / settings", "Esc"], ["Mute", "M"], ["Controls hint on / off", "F1"], ["Performance overlay", "F3"], ["Bug report", "F8"]]
 const PATH := "user://settings.cfg"

@@ -44,7 +44,9 @@ func compute(dest: Vector3, face: Vector3, use_cover: bool) -> Array[Dictionary]
 	var f := face
 	var threat := _threat_dir(dest, travel)
 	if f.length() < 0.01: f = threat if threat.length() > 0.01 else travel
-	var spots := Cmd.formation(dest, sel.size(), f, ctl.get("stats").get("spacing") as float, ctl.get("formation_kind"))
+	var spacing: float = ctl.get("stats").get("spacing") as float
+	if ctl.call("all_stealth"): spacing *= 1.8                                  # stealth squads spread out
+	var spots := Cmd.formation(dest, sel.size(), f, spacing, ctl.get("formation_kind"))
 	var taken: Array = []
 	var left: Array = sel.duplicate()
 	for s in spots:
@@ -87,8 +89,11 @@ func update(dt: float, g: Vector3) -> void:
 
 func commit(queued: bool) -> void:
 	if not active: return
+	var i := 0
 	for e in plan:
-		(e.unit as Node).call("order", Cmd.move(e.pos, queued, e.face if (e.face as Vector3).length() > 0.01 else Vector3.ZERO, e.cover as bool))
+		var c := Cmd.move(e.pos, queued, e.face if (e.face as Vector3).length() > 0.01 else Vector3.ZERO, e.cover as bool)
+		if ctl.call("all_stealth"): c["delay"] = i * 0.7                  # leave one at a time, not as a tight group
+		(e.unit as Node).call("order", c); i += 1
 	cancel()
 
 func cancel() -> void:

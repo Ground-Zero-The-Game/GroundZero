@@ -134,5 +134,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	while t < 10.0 and not (z0.get("dead") as bool):
 		await tree.create_timer(0.5).timeout; t += 0.5
 	if not (z0.get("dead") as bool): fails.append("rts: attack order did not kill the zombie in 10 s")
+	# stealth: slower and quiet, ranged units hold fire, a takedown order kills a zombie with no shot fired
+	ctl.call("select", ctl.call("live_units"))
+	ctl.call("set_stance", &"stealth")
+	if not ctl.call("all_stealth"): fails.append("rts: stealth stance not applied to the selection")
+	if (u0.get("speed_mult") as float) >= 1.0 or not (u0.get("hold_fire") as bool): fails.append("rts: stealth does not slow the unit and hold its fire")
+	m.call("spawn_zombies", 1, u0.global_position, 6.0, 9.0)
+	var zt: Node3D = (m.get("zombies") as Array).back()
+	zt.set("hp", 3.0); zt.set_physics_process(false)                      # stands still: the test is about the order, not zombie AI
+	var shots_before: int = shots[0]
+	ctl.call("order_takedown", zt)
+	t = 0.0
+	while t < 20.0 and not (zt.get("dead") as bool):
+		await tree.create_timer(0.5).timeout; t += 0.5
+	if not (zt.get("dead") as bool): fails.append("rts: takedown order did not kill the zombie in 20 s")
+	if shots[0] != shots_before: fails.append("rts: stealth takedown made %d gunshots" % (shots[0] - shots_before))
+	ctl.call("set_stance", &"defensive")
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails

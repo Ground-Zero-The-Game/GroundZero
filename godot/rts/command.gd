@@ -27,10 +27,14 @@ static func stop() -> Dictionary:
 
 const PATROL := &"patrol"        # pts: waypoints, walked in a loop; stops to shoot what it sees, then carries on
 const AMBUSH := &"ambush"        # hold fire and stay put until an enemy comes within `range`, then the whole group opens fire
+const TAKEDOWN := &"takedown"    # tgt: sneak up and kill it quietly (from behind = at once; from the front = a noisy struggle)
 const FORMATIONS := [&"line", &"column", &"wedge", &"circle"]
 
 static func patrol(points: Array[Vector3], queued: bool = false) -> Dictionary:
 	return {"type": PATROL, "pos": points[0], "pts": points, "i": 0, "tgt": null, "queued": queued}
+
+static func takedown(target: Node3D) -> Dictionary:
+	return {"type": TAKEDOWN, "pos": target.global_position, "tgt": target, "queued": false}
 
 static func ambush(group: int, trigger_range: float) -> Dictionary:
 	return {"type": AMBUSH, "pos": Vector3.ZERO, "tgt": null, "queued": false, "group": group, "range": trigger_range}

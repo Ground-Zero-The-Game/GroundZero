@@ -20,6 +20,7 @@ var _ring: MeshInstance3D
 var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
+var _delay: float = 0.0
 var _atk_t: float = 0.0
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
@@ -46,6 +47,11 @@ func _stance_fires(st: StringName) -> bool:
 
 func set_stance(st: StringName) -> void:
 	stance = st
+	var row := (stats.get("stances") as Dictionary).get(st, {}) as Dictionary           # speed, noise and visibility come from rts.tres
+	speed_mult = row.get("speed", 1.0) as float; noise_mult = row.get("noise", 1.0) as float; visibility_mult = row.get("visibility", 1.0) as float
+	move_clip = "Rifle_Crouch_Walk" if st == &"stealth" else "Run_F"
+	if st == &"stealth": set_crouch(true)
+	elif crouched and not _in_cover: set_crouch(false)
 	if not _ambushing: hold_fire = not _stance_fires(st)
 
 func set_crouch(on: bool) -> void:
@@ -56,7 +62,7 @@ func end_ambush() -> void:
 	cmd = Cmd.hold()
 
 func _begin(c: Dictionary) -> void:
-	cmd = c; forced_tgt = null; _atk_t = 0.0
+	cmd = c; forced_tgt = null; _atk_t = 0.0; _delay = c.get("delay", 0.0) as float
 	if _ambushing and c.type != Cmd.AMBUSH: end_ambush(); cmd = c
 	match c.type:
 		Cmd.MOVE, Cmd.ATTACK_MOVE:
@@ -66,6 +72,7 @@ func _begin(c: Dictionary) -> void:
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); moving = false; post = global_position; _ambushing = true; hold_fire = true
 		Cmd.ATTACK: forced_tgt = c.tgt as Node3D
+		Cmd.TAKEDOWN: _walk.plan(main.get("level").get("nav"), global_position, (c.tgt as Node3D).global_position); hold_fire = true
 		_: cmd = {}; _walk.stop(); moving = false
 
 func _next_order() -> void:
@@ -88,7 +95,8 @@ func _physics_process(dt: float) -> void:
 		var nav: Node = main.get("level").get("nav")
 		match cmd.type:
 			Cmd.MOVE:
-				if _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				if _delay > 0.0: _delay -= dt; moving = false                 # stealth squads leave one at a time
+				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
 				else: _next_order()
 			Cmd.ATTACK_MOVE:
 				if _alive(tgt): moving = false                        # something in sight: stop and shoot it
@@ -112,6 +120,17 @@ func _physics_process(dt: float) -> void:
 			Cmd.AMBUSH:
 				moving = false
 				if _alive(tgt) and global_position.distance_to(tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
+			Cmd.TAKEDOWN:
+				var t := cmd.tgt as Node3D
+				if not _alive(t): _next_order()
+				elif global_position.distance_to(t.global_position) <= 1.5:
+					var behind := (global_position - t.global_position).dot(-t.global_basis.z) < 0.0      # the zombie's forward is -Z
+					t.call("hit", 9999.0 if behind else 60.0, true)                                    # quiet: no gunshot, so no gunshot noise
+					_next_order()
+				else:
+					_atk_t -= dt
+					if _atk_t <= 0.0: _atk_t = 0.8; _walk.plan(nav, global_position, t.global_position)
+					_walk.tick(nav, global_position, dt); dest = _walk.dest; moving = true
 			Cmd.HOLD: moving = false
 	elif not dead and not (cmd.size() > 0): _idle(dt)
 	_separate()

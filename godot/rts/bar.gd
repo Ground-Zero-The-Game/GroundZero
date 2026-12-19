@@ -55,9 +55,8 @@ func _make_card(u: Node3D) -> Dictionary:
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(112, 96); p.mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := VBoxContainer.new(); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(v)
 	var top := HBoxContainer.new(); top.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(top)
-	var face := ColorRect.new(); face.custom_minimum_size = Vector2(34, 34); face.color = Color.from_hsv(fmod(float(String(u.get("unit_name")).hash() % 100) / 100.0, 1.0), 0.35, 0.55)
-	face.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(face)       # portrait placeholder: a coloured block with the initial
-	var ini := Label.new(); ini.text = String(u.get("unit_name")).left(1); ini.set_anchors_preset(Control.PRESET_CENTER); ini.mouse_filter = Control.MOUSE_FILTER_IGNORE; face.add_child(ini)
+	var face := (load("res://ui/portrait.gd") as GDScript).call("make", u, 56, 1.62, 3.0) as Control    # a live head render (ui/portrait.gd)
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(face)
 	var info := VBoxContainer.new(); info.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(info)
 	var nm := Label.new(); nm.text = u.get("unit_name") as String; nm.add_theme_font_size_override("font_size", 13); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.add_child(nm)
 	var ic := Label.new(); ic.text = _class_icon(u); ic.add_theme_font_size_override("font_size", 11); ic.modulate = Color(0.8, 0.8, 0.5); ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.add_child(ic)

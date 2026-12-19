@@ -102,6 +102,23 @@ func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 func order_hold() -> void:
 	for u in selected_units(): u.call("order", Cmd.hold())
 
+# Stealth stance + a zombie: the nearest melee unit (else nearest unit) sneaks up and kills it quietly; the rest hold fire.
+func order_takedown(t: Node3D) -> void:
+	var best: Node3D = null; var bd := 1e18; var melee := false
+	for u in selected_units():
+		if u == pilot: continue
+		var w: Variant = u.get("weapon")
+		var is_m: bool = w != null and w.stats != null and w.stats.weapon_class == "melee"
+		var d := u.global_position.distance_squared_to(t.global_position)
+		if (is_m and not melee) or (is_m == melee and d < bd): best = u; bd = d; melee = is_m
+	if best != null: best.call("order", Cmd.takedown(t))
+
+func all_stealth() -> bool:
+	var sel := selected_units()
+	if sel.is_empty(): return false
+	for u in sel: if u.get("stance") != &"stealth": return false
+	return true
+
 func order_attack(t: Node3D, queued: bool = false) -> void:
 	for u in selected_units(): u.call("order", Cmd.attack(t, queued))
 
@@ -293,7 +310,7 @@ func handle_input(e: InputEvent) -> void:
 						_mode = &""; return
 					var z := zombie_at(mb.position)
 					var g: Variant = ground_under(mb.position)
-					if z != null: order_attack(z, mb.shift_pressed)
+					if z != null: order_takedown(z) if all_stealth() else order_attack(z, mb.shift_pressed)
 					elif g != null and not selected_units().is_empty(): _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3)
 				elif _rmb:                                  # released: the order is given now
 					_rmb = false
@@ -301,19 +318,20 @@ func handle_input(e: InputEvent) -> void:
 					if gr != null: preview.update(1.0, gr as Vector3)           # final position, not the last 0.12 s tick
 					preview.commit(_rmb_queued)
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		match (e as InputEventKey).keycode:
-			KEY_X: order_stop()
-			KEY_H: order_hold()
-			KEY_F: command_button(&"amove")
-			KEY_P: command_button(&"patrol")
-			KEY_U: order_ambush()
-			KEY_C: toggle_crouch()
-			KEY_G: cycle_formation()
-			KEY_ENTER:
-				if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
-				_mode = &""
-			KEY_ESCAPE: _mode = &""; _rmb = false; preview.cancel()
-			KEY_F1: select(live_units())
+		if e.is_action_pressed("rts_stop"): order_stop()
+		elif e.is_action_pressed("rts_hold"): order_hold()
+		elif e.is_action_pressed("rts_amove"): command_button(&"amove")
+		elif e.is_action_pressed("rts_patrol"): command_button(&"patrol")
+		elif e.is_action_pressed("rts_ambush"): order_ambush()
+		elif e.is_action_pressed("crouch"): toggle_crouch()
+		elif e.is_action_pressed("rts_formation"): cycle_formation()
+		elif e.is_action_pressed("rts_select_all"): select(live_units())
+		else:
+			match (e as InputEventKey).keycode:
+				KEY_ENTER:
+					if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
+					_mode = &""
+				KEY_ESCAPE: _mode = &""; _rmb = false; preview.cancel()
 
 func _finish_select(add: bool) -> void:
 	if _drag:
