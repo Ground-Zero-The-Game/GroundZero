@@ -38,6 +38,7 @@ func _process(_dt: float) -> void:
 	var fog := (atmo.get("_env") as Environment).fog_light_color if atmo.get("_env") != null else Color(0.6, 0.4, 0.4)
 	_mat.set_shader_parameter("horizon_color", fog.lerp(key.light_color, 0.35))
 	_mat.set_shader_parameter("horizon_amount", (1.0 - dome_weight) * 0.55 * (1.0 - 0.6 * grey) if touched else 0.0)
+	_mat.set_shader_parameter("twinkle", 0.1 + 0.9 * (atmo.call("eff_motion") as float))
 	_mat.set_shader_parameter("sun_dir", to_sun)
 	_mat.set_shader_parameter("sun_color", key.light_color.lerp(Color(1.0, 0.75, 0.4), 0.4))
 	_mat.set_shader_parameter("sun_amount", sun_amount)
