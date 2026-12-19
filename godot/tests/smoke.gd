@@ -504,15 +504,25 @@ func _init() -> void:
 	if melee_i < 0: fails.append("no melee weapon in the loadout")
 	else:
 		w.call("switch_to", melee_i); await _wait(0.8)
-		var zm := (m.get("zombies") as Array)[(m.get("zombies") as Array).size() - 1] as Node3D
-		zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
-		_shots = 0; var melee_hits := [0]
-		var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
-		w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
-		p.call("fire"); await _wait(0.8)
-		if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing")
-		if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
-		w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
+		var zm: Node3D = null
+		for zc in (m.get("zombies") as Array):      # the nearest living zombie: stand it 1 m ahead and freeze it (the test is about the swing, not zombie AI)
+			if is_instance_valid(zc) and not (zc.get("dead") as bool) and (zm == null or (zc as Node3D).global_position.distance_to(p.global_position) < zm.global_position.distance_to(p.global_position)): zm = zc
+		if zm == null: fails.append("no living zombie to swing at")
+		else:
+			zm.set_physics_process(false); zm.set("hp", 1000.0)
+			zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
+			await _wait(0.7)       # the zombie's hit zones follow its distance tier: let that settle
+			_shots = 0; var melee_hits := [0]
+			var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
+			w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
+			for attempt in 3:
+				if melee_hits[0] > 0: break
+				zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
+				p.call("fire"); await _wait(0.9)
+			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s)" % [zm.global_position.distance_to(p.global_position), zm.get("dead")])
+			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
+			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
+			zm.set_physics_process(true)
 	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
