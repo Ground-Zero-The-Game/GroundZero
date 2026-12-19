@@ -5,7 +5,7 @@ globalThis.BRAIN=globalThis.BRAIN||{};
 BRAIN.SQUAD={
  spawn(w,n=4,at){const W=BRAIN.WORLD,A=at||{x:24,z:6};w.squad=[];w.squadHome={x:A.x,z:A.z};
   for(let i=0;i<n;i++){const e=W.person(w,A.x+(i%2)*2.5,A.z+Math.floor(i/2)*2.5);e.ctrl='player';e.arch='squad';e.name='S'+(i+1);e.traits.A=.8;e.traits.R=.5;
-   e.inv={rifle:1,ration:2,bottle:1,jacket:1,wood:6};e.worn=[];e.needs.hunger=e.needs.thirst=e.needs.sleep=.1;e.order={type:'hold'};w.squad.push(e)}return w.squad},
+   e.inv={rifle:1,ration:2,bottle:1,jacket:1,wood:6};e.worn=[];e.needs.hunger=e.needs.thirst=e.needs.sleep=.1;e.order={type:'hold'};if(i===3)e.inv.knife=1;w.squad.push(e)}return w.squad},
  // formation offsets for n units around (x,z), facing along (fx,fz): 'line' (side by side), 'column' (single file), 'wedge' (V)
  spread(n,x,z,fx,fz,kind='line',gap=2.6){const l=Math.hypot(fx,fz)||1;fx/=l;fz/=l;const px=-fz,pz=fx,out=[];
   for(let i=0;i<n;i++){const c=i-(n-1)/2;let a=0,b=0;if(kind==='line'){a=c*gap}else if(kind==='column'){b=-i*gap*.8+(n-1)*gap*.4}else{a=c*gap;b=-Math.abs(c)*gap*.9}
@@ -23,6 +23,13 @@ BRAIN.SQUAD={
   w.ev&&BRAIN.WORLD.ev(w,'order',units[0],null,{order:o.type,place:p.kind})},
  order(w,units,o){const Q=BRAIN.SQUAD;units=units.filter(u=>u.alive);if(!units.length)return;
   if(o.type==='clear'||o.type==='loot'||o.type==='barricade'){Q.buildingOrder(w,units,o);return}
+  if(o.type==='takedown'){const z=(w.zeds||[]).find(q=>q.id===o.target);if(!z)return;const melee=units.filter(u=>BRAIN.ACT.melee(u));
+   if(!melee.length){Q.order(w,units,{type:'attack',target:o.target});return}
+   const m=melee.sort((a,b)=>BRAIN.WORLD.dist(a,z)-BRAIN.WORLD.dist(b,z))[0];for(const u of units){u.act=null;u.move=null;u.order=u===m?{type:'takedown',target:o.target}:{type:'hold'}}return}
+  if(o.type==='move'&&units.some(u=>u.stance==='stealth')){let cx=0,cz=0;for(const u of units){cx+=u.x;cz+=u.z}cx/=units.length;cz/=units.length;
+   if(Math.hypot(o.x-cx,o.z-cz)>BRAIN.STANCE.bound.min){const pts=Q.coverPath(w,{x:cx,z:cz},o),oid=(w.nextId++);w.boundStage=w.boundStage||{};w.boundStage[oid]=0;
+    const spots=Q.spread(units.length,o.x,o.z,o.x-cx,o.z-cz,o.formation||'line');
+    units.forEach((u,i)=>{u.order={type:'move',x:spots[i].x,z:spots[i].z,run:false};u.bd={oid,pts,grp:i%2,arrived:-1};u.move=null;u.act=null});w.ev&&BRAIN.WORLD.ev(w,'bound_move',units[0],null,{legs:pts.length});return}}
   if(o.type==='move'||o.type==='attackmove'){let cx=0,cz=0;for(const u of units){cx+=u.x;cz+=u.z}cx/=units.length;cz/=units.length;
    const sorted=units.slice().sort((a,b)=>(a.x-cx)*(-(o.z-cz))+(a.z-cz)*(o.x-cx)-((b.x-cx)*(-(o.z-cz))+(b.z-cz)*(o.x-cx)));   // keep left-to-right order so units don't cross
    const spots=Q.spread(units.length,o.x,o.z,o.x-cx,o.z-cz,o.formation||'line');
@@ -47,14 +54,33 @@ BRAIN.SQUAD={
   if(hp<Dc.retreatHp){w.botRest=true;Q.order(w,us,{type:'move',x:w.squadHome.x,z:w.squadHome.z,formation:'wedge'});w.metrics.retreats=(w.metrics.retreats||0)+1;return}
   let best=null,bd=Dc.maxDist;for(const p of w.places)if(p.rect&&!p.cleared&&p.stock&&p.stock.length){const d=Math.hypot(p.x-cx,p.z-cz);if(d<bd){bd=d;best=p}}
   if(best){w.metrics.botOrders=(w.metrics.botOrders||0)+1;Q.order(w,us,{type:Dc.boardUp>=.5?'barricade':'loot',place:best.id})}},
- nearestEnemy(w,u,range){let b=null,bd=range;for(const z of(w.zeds||[])){if(!z.alive)continue;const d=BRAIN.WORLD.dist(u,z);if(d<=bd){bd=d;b=z}}return b},
+ nearestEnemy(w,u,range){const st=u.stance==='stealth',S=BRAIN.STANCE.stealth;let b=null,bd=st?Math.min(range,S.engageChaseWithin):range;for(const z of(w.zeds||[])){if(!z.alive||(st&&z.state!=='chase'))continue;const d=BRAIN.WORLD.dist(u,z);if(d<=bd){bd=d;b=z}}return b},
+ // stealth bounding: a route from cover point to cover point toward the goal (open-ground bounds if no cover), then leapfrog: one half of the squad moves while the other holds
+ coverPath(w,from,to){const St=BRAIN.STANCE.bound,cov=BRAIN.WORLD.cover(w),pts=[];let cur={x:from.x,z:from.z};
+  for(let n=0;n<40&&Math.hypot(to.x-cur.x,to.z-cur.z)>St.step+6;n++){const dc=Math.hypot(to.x-cur.x,to.z-cur.z);let best=null,bs=1e9;
+   for(const c of cov){const d=Math.hypot(c.x-cur.x,c.z-cur.z),dg=Math.hypot(to.x-c.x,to.z-c.z);if(d<3||d>St.coverRange||dg>dc-St.gain)continue;const lit=BRAIN.WORLD.fireNear(w,c)?20:0;const s=dg+lit;if(s<bs){bs=s;best=c}}
+   if(!best){const k=St.step/dc;best={x:cur.x+(to.x-cur.x)*k,z:cur.z+(to.z-cur.z)*k,open:true}}pts.push(best);cur=best}return pts},
+ updateBound(w,u){const B=u.bd,A=BRAIN.ACT,W=BRAIN.WORLD,K=B.pts.length,Q=BRAIN.SQUAD;w.boundStage=w.boundStage||{};const st=w.boundStage[B.oid]||0;
+  if(st>=K){u.bd=null;return false}
+  const mates=w.squad.filter(m=>m.alive&&m.bd&&m.bd.oid===B.oid),movers=mates.filter(m=>m.bd.grp===st%2);
+  if(!movers.length||movers.every(m=>m.bd.arrived===st)){w.boundStage[B.oid]=st+1;return true}
+  if(B.grp===st%2&&B.arrived!==st){const p=B.pts[st],slot=movers.indexOf(u),tx=p.x+(slot-(movers.length-1)/2)*2.2,tz=p.z;if(W.dist(u,{x:tx,z:tz})<=1.4){B.arrived=st;u.move=null}else if(!u.move&&!u.act)A.do(w,u,'go_to',{x:tx,z:tz})}
+  return true},
  tick(w,dt){
   const A=BRAIN.ACT,W=BRAIN.WORLD,Q=BRAIN.SQUAD,D=BRAIN.DATA;if(!w.squad)return;
   for(const u of w.squad){if(!u.alive)continue;
    // looking after themselves: eat and drink when needed (the player commands tactics, not chewing)
    if(!u.act){if(u.needs.hunger>.7){const k=Object.keys(u.inv).find(k=>D.items[k]&&D.items[k].food);if(k)A.do(w,u,'eat',{kind:k})}
     else if(u.needs.thirst>.7){const k=Object.keys(u.inv).find(k=>D.items[k]&&D.items[k].drink);if(k)A.do(w,u,'drink',{kind:k})}}
+   // footsteps make noise (quiet when sneaking); cover flag (near a wall corner/edge and standing still)
+   if(u.move){u._fs=(u._fs||0)-dt;if(u._fs<=0){u._fs=BRAIN.STANCE.footstepEvery;W.noise(w,u.x,u.z,u.move.run?'run':u.stance==='stealth'?'sneak':'walk',u)}}
+   u._cv=(u._cv||0)-dt;if(u._cv<=0){u._cv=.5;u.inCover=!u.move&&BRAIN.WORLD.cover(w).some(c=>Math.hypot(c.x-u.x,c.z-u.z)<2.4)}
    const o=u.order||{type:'hold'},range=A.weapon(u).range;
+   if(u.bd&&Q.updateBound(w,u)){const t=Q.nearestEnemy(w,u,range);if(t&&!u.act){u.move=null;A.do(w,u,'attack',{target:t.id})}continue}
+   if(o.type==='takedown'){const z=(w.zeds||[]).find(q=>q.id===o.target);if(!z||!z.alive){u.order={type:'hold'};u.move=null;continue}
+    const d=W.dist(u,z);if(d<=1.5){u.move=null;if(!u.act)A.do(w,u,'takedown',{target:z.id})}
+    else if(!u.act){const k=z.state==='chase'?0:2.4,bx=z.x-Math.cos(z.face||0)*k,bz=z.z-Math.sin(z.face||0)*k;if(d>3.2||z.state==='chase'){if(!u.move||Math.hypot(u.move.x-bx,u.move.z-bz)>1.2)A.do(w,u,'go_to',{x:bx,z:bz})}else A.do(w,u,'go_to',{x:z.x-Math.cos(z.face||0)*.9,z:z.z-Math.sin(z.face||0)*.9})}
+    continue}
    const shoot=t=>{if(!u.act)A.do(w,u,'attack',{target:t.id})};
    if(o.type==='clear'||o.type==='loot'||o.type==='barricade'){Q.runPlan(w,u,dt,shoot,range);continue}
    if(o.type==='hold'||o.type==='stop'){const t=Q.nearestEnemy(w,u,range);if(t)shoot(t)}
@@ -65,7 +91,5 @@ BRAIN.SQUAD={
     if(!t||!t.alive){u.order={type:'hold'};u.move=null}
     else if(W.dist(u,t)<=range*.9){u.move=null;shoot(t)}
     else if(!u.act)A.do(w,u,'go_to',{x:t.x,z:t.z,run:o.run})}
-   // a moving unit that is told to run makes noise
-   if(u.move&&u.move.run&&w.rng()<dt*.5)W.noise(w,u.x,u.z,'run',u);
   }}
 };

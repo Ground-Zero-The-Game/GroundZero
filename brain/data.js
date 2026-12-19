@@ -24,7 +24,7 @@ BRAIN.DATA={
  temp:{comfy:.5,band:.12,lag:1/1800,wetRate:1/600,dryRate:1/1800,wetChill:.15,shelterPull:.55,fireWarm:.3,fireR:5,shelterR:8,insMax:.8,dmg:.002,fireBurn:1800,rainChance:.25,rainLen:3600},
  barricade:{hp:3,max:9},   // hp one board-up adds to an opening; max per opening
  doctrine:{retreatHp:.35,boardUp:1,period:12,maxDist:140},   // the training bot's habits (tuner knobs)
- durations:{open_container:4,barricade:5,forage:6,search:10,give:2,wear:3,take_off:2,light_fire:6,eat:3,drink:2,pick_up:1,drop:1,loot:4,rest:8,sleep:30,talk:5,trade:6,treat:6,attack:1},
+ durations:{takedown:.4,open_container:4,barricade:5,forage:6,search:10,give:2,wear:3,take_off:2,light_fire:6,eat:3,drink:2,pick_up:1,drop:1,loot:4,rest:8,sleep:30,talk:5,trade:6,treat:6,attack:1},
  noise:{search:10,shot:60,door:12,fight:25,voice:8,footstep:3},
  loot:{scale:1,restockHours:48,restockFrac:.2},   // loot.scale multiplies building stock; restock = how often/how much buildings refill
  forage:{sites:12,regrowHours:12,yield:2},         // bushes/fields people can pick from; they regrow
