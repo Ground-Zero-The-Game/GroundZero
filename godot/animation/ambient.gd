@@ -7,7 +7,7 @@ const ClipTable := preload("res://animation/clip_table.gd")
 const STATE_WORDS := {
 	"relaxed": ["relaxed", "lean", "stretch", "talk", "look_around", "idle_1", "idle_2", "idle_3", "breathing", "casual", "happy"],
 	"alert":   ["alert", "scan", "ready", "watch", "guard", "look_around", "rifle_idle_1", "pistol_idle_1"],
-	"wounded": ["wounded", "injured", "limp", "hurt", "shuffle", "sway", "drunk", "pain"],
+	"wounded": ["wounded", "injured", "limp", "hurt", "shuffle", "sway", "drunk", "pain", "zombie"],
 	"tired":   ["tired", "yawn", "exhaust", "rubbing", "sway", "drunk", "weary"],
 	"afraid":  ["scared", "afraid", "fear", "cower", "panic", "shielding", "terrified"],
 	"bored":   ["bored", "impatient", "look_around", "check", "rubbing", "kick", "waiting", "fidget"],

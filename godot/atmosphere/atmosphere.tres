@@ -100,3 +100,4 @@ fog_start_share = 0.3
 fog_curve = 1.6
 fog_height_scale = 8.0
 far_margin = 1.15
+ufo_every = Vector2(900, 2700)

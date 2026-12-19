@@ -204,6 +204,24 @@ func _spawn_queue(m: Node, p: Node3D) -> void:
 	for z: Node3D in fresh:
 		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
 
+# Idle variations: a standing zombie picks a variation from the Ambient pool when its timer runs out (today: the shuffle clip).
+func _idle_variation(m: Node, p: Node3D) -> void:
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	z.set("hp", 1e6); z.set("state", &"idle"); z.set("tgt", null); z.set("lod", 0); z.set("_stagger", 0.0)
+	(z.get("genes") as Dictionary)["sight"] = 0.05; (z.get("genes") as Dictionary)["hearing"] = 0.05     # near the player (a near tier) but blind and deaf: it must stay idle
+	z.global_position = p.global_position + Vector3(14.0, 0.3, 0.0)
+	var dir := z.get("_idle_dir") as RefCounted
+	dir.set("wait", 0.0); dir.set("until", 0.0); dir.set("last", "")
+	await _wait(1.0)
+	z.set("state", &"idle")
+	await _wait(0.6)
+	z.global_position = p.global_position + Vector3(70.0, 0.3, 0.0)
+	var pool := z.get("_idle_pool") as Array
+	if pool.is_empty(): fails.append("a zombie's idle-variation pool is empty (expected at least the shuffle clip)")
+	elif (z.get("anim") as AnimationPlayer).current_animation == "Sway_Drunk_Loop" and not (dir.call("playing") as bool) and (dir.get("last") as String) == "": fails.append("a standing zombie never started an idle variation")
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -591,6 +609,12 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		var ufo := atmo.get("ufo") as Node
+		if ufo == null: fails.append("no weird-sky node")
+		else:
+			ufo.call("trigger"); await _wait(0.3)
+			if not (ufo.get("active") as bool): fails.append("UFO did not start")
+			ufo.set("active", false); (ufo.get("_quad") as Node3D).visible = false
 		if atmo.get("skyfx") == null: fails.append("no sky extras node")
 		var amb := atmo.get("ambient") as Node
 		if amb == null or AudioServer.get_bus_index("Ambient") < 0: fails.append("no ambient sound node / bus")
@@ -1102,6 +1126,10 @@ func _init() -> void:
 			(c as Button).pressed.emit()
 	await _wait(0.3)
 	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
+	var Wg := load("res://ui/widgets.gd")                     # Synty UI icons: every item has an icon, unknown ids fall back, art panel style loads
+	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
+		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
@@ -1170,6 +1198,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _idle_variation(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)

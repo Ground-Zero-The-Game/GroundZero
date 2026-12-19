@@ -86,6 +86,7 @@ func _refresh() -> void:
 	for slot: String in Items.SLOTS:                                  # equipment line
 		var row := HBoxContainer.new(); _left.add_child(row)
 		var id := inv.equipment.get(slot, "") as String
+		row.add_child(Widgets.icon(Items.icon_id(id) if id != "" else "armor", 28, Color.WHITE if id != "" else Color(1, 1, 1, 0.25)))
 		var l := Widgets.label("%s: %s" % [slot.capitalize(), Items.def(id)["name"] if id != "" else "-"], 15, Items.color_of(id) if id != "" else UITheme.C_MUTED)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; if id != "": l.tooltip_text = Items.tip(id); l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(l)
@@ -117,6 +118,7 @@ func _refresh() -> void:
 
 func _item_row(id: String, n: int) -> HBoxContainer:
 	var row := HBoxContainer.new()
+	row.add_child(Widgets.icon(Items.icon_id(id), 36))
 	var l := Widgets.label("%s%s" % [Items.def(id)["name"], (" x%d" % n) if n > 1 else ""], 15, Items.color_of(id))
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL; l.tooltip_text = Items.tip(id, n); l.mouse_filter = Control.MOUSE_FILTER_PASS; row.add_child(l)
 	row.add_child(Widgets.label("%.1f kg" % ((Items.def(id)["weight"] as float) * n), 13, UITheme.C_MUTED))
