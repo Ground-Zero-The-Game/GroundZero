@@ -808,7 +808,7 @@ func _init() -> void:
 			if (c as Control).position.y > 330.0: fails.append("Debug tab: the spawn button is too far down (y=%d), it would sit below the scroll fold" % int((c as Control).position.y))
 			(c as Button).pressed.emit()
 	await _wait(0.3)
-	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d)" % [zb, (m.get("zombies") as Array).size()])
+	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
