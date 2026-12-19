@@ -17,6 +17,8 @@ var busy: bool = false
 var _http: HTTPRequest
 var _dl: HTTPRequest
 var _announced: String = ""
+var _hash_tid: int = -1
+var _hash: String = ""
 
 func base() -> String:
 	var u := OS.get_environment("GZ_UPDATE_URL")
@@ -72,7 +74,13 @@ func _on_download(result: int, code: int, _h: PackedStringArray, _b: PackedByteA
 	var f := FileAccess.open(TMP, FileAccess.READ)
 	if f == null or f.get_length() > MAX_BYTES or f.get_length() < 100: _fail("file size looks wrong"); return
 	f.close()
-	if not Patch.stage(TMP, str(available["version"]), str(available["sha256"])): _fail("the file did not match its checksum"); return
+	_hash_tid = WorkerThreadPool.add_task(func() -> void: _hash = FileAccess.get_sha256(ProjectSettings.globalize_path(TMP)))      # hashing off the main thread
+
+func _process(_dt: float) -> void:
+	if _hash_tid < 0 or not WorkerThreadPool.is_task_completed(_hash_tid): return
+	WorkerThreadPool.wait_for_task_completion(_hash_tid); _hash_tid = -1
+	if _hash.to_lower() != str(available.get("sha256", "")).to_lower(): _fail("the file did not match its checksum"); return
+	if not Patch.stage_verified(TMP, str(available["version"]), _hash): _fail("could not store the update"); return
 	Patch.set_resume()
 	_toast("Update downloaded. Restarting ...", Color.WHITE)
 	get_tree().create_timer(0.6).timeout.connect(relaunch)

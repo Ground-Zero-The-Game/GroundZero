@@ -172,9 +172,12 @@ func update_from(main: Node, dt: float) -> void:
 	var weapon := p.get("weapon") as Node
 	var hp := p.get("hp") as float
 	var maxhp := (p.get("stats") as Resource).get("max_hp") as float
-	var alive := 0
-	for z: Node in (main.get("zombies") as Array):
-		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
+	_count_t -= dt                                  # counting zombies walks the whole horde: 4 times a second is plenty
+	if _count_t <= 0.0:
+		_count_t = 0.25; _alive = 0
+		for z: Node in (main.get("zombies") as Array):
+			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
+	var alive := _alive
 	var fp := p.get("fp") as bool
 	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if fp else "THIRD PERSON")
 	var sup := "   SUPPRESSED" if (weapon.get("suppressed") as bool) else ""
@@ -238,6 +241,8 @@ func update_from(main: Node, dt: float) -> void:
 		_fps_t = 0.5; _txt(_corner, "corner", "v%s   %d FPS" % [main.get("version") as String, Engine.get_frames_per_second()])
 
 var _cross_style: int = 0
+var _count_t: float = 0.0
+var _alive: int = 0
 var _subtitles_on: bool = true
 var _hp_low: bool = false
 
