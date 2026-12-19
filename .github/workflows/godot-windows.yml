@@ -19,6 +19,7 @@ jobs:
             synty/apocalypse-godot
             synty/city-zombies-fbx
             synty/boss-zombies-fbx
+            synty/military-godot
           sparse-checkout-cone-mode: true
       - name: Install Godot + export templates
         run: |
@@ -30,7 +31,7 @@ jobs:
           unzip -q tpl.tpz -d tpl && mv tpl/templates/* ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
       - name: Link Synty assets into the project
         run: |
-          cd godot && rm -rf Assets CityZombies BossZombies && cp -r ../synty/apocalypse-godot/Assets Assets && cp -r ../synty/city-zombies-fbx CityZombies && cp -r ../synty/boss-zombies-fbx BossZombies
+          cd godot && rm -rf Assets CityZombies BossZombies && mkdir -p Assets/Synty && cp -r ../synty/apocalypse-godot/Assets/Synty/PolygonApocalypse Assets/Synty/PolygonApocalypse && ./tools/slice_military.sh ../synty/military-godot/Assets/Synty/PolygonMilitary Assets/Synty/PolygonMilitary && cp -r ../synty/city-zombies-fbx CityZombies && cp -r ../synty/boss-zombies-fbx BossZombies
       - name: Import
         run: cd godot && (godot --headless --import || true)
       - name: Smoke test (fails the build if the game is broken)

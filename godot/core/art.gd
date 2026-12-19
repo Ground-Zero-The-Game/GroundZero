@@ -5,10 +5,14 @@ const KEYS := {
 	"city": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn",
 	"city.dressing": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_Building_Interior_Dressing.tscn",   # Synty's hand-dressed interiors, one group per building type
 	"chr.player": P + "Characters/SM_Chr_Soldier_Male_01.tscn",
-	"chr.squad.0": P + "Characters/SM_Chr_Soldier_Female_01.tscn",
-	"chr.squad.1": P + "Characters/SM_Chr_Sheriff_Male_01.tscn",
-	"chr.squad.2": P + "Characters/SM_Chr_Hunter_Male_01.tscn",
-	"chr.squad.3": P + "Characters/SM_Chr_Scout_Female_01.tscn",
+	"chr.squad.0": "res://Assets/Synty/PolygonMilitary/Prefabs/Characters/SM_Chr_Soldier_Female_02.tscn",      # squad = Military pack people (same rig); the Apocalypse look-alikes stay under chr.apoc.*
+	"chr.squad.1": "res://Assets/Synty/PolygonMilitary/Prefabs/Characters/SM_Chr_Soldier_Male_02.tscn",
+	"chr.squad.2": "res://Assets/Synty/PolygonMilitary/Prefabs/Characters/SM_Chr_Contractor_Male_01.tscn",
+	"chr.squad.3": "res://Assets/Synty/PolygonMilitary/Prefabs/Characters/SM_Chr_Contractor_Female_01.tscn",
+	"chr.apoc.squad.0": P + "Characters/SM_Chr_Soldier_Female_01.tscn",
+	"chr.apoc.squad.1": P + "Characters/SM_Chr_Sheriff_Male_01.tscn",
+	"chr.apoc.squad.2": P + "Characters/SM_Chr_Hunter_Male_01.tscn",
+	"chr.apoc.squad.3": P + "Characters/SM_Chr_Scout_Female_01.tscn",
 	"chr.zombie.0": P + "Characters/SM_Chr_Zombie_Male_01.tscn",
 	"chr.zombie.1": P + "Characters/SM_Chr_Zombie_Female_01.tscn",
 	"chr.zombie.2": P + "Characters/SM_Chr_Zombie_Female_02.tscn",
@@ -18,10 +22,44 @@ const KEYS := {
 	"gun.shotgun": P + "Weapons/Guns/SM_Wep_Shotgun_01.tscn",
 	"att.suppressor": P + "Weapons/Modular/SM_Wep_Mod_Attach_Silencer_01.tscn",
 }
+# POLYGON Military soldiers and other people (same 50-bone rig as the Apocalypse characters, so every baked clip and the arm IK work on them).
+# Key = "chr.mil." + the file name without "SM_Chr_", lower case: chr.mil.soldier_male_01, chr.mil.insurgent_female_02, chr.mil.soldier_male_01_alt_02 ...
+const MIL := "res://Assets/Synty/PolygonMilitary/Prefabs/Characters/"
+# Faction skins: which look each faction's people use (colour = the pack's own camo variants). Data only; pick with skin(faction, i).
+const SKINS := {
+	"player":     ["soldier_male_01", "soldier_female_01", "soldier_male_02", "soldier_female_02"],
+	"army":       ["soldier_male_01", "soldier_female_01", "soldier_male_02", "soldier_female_02"],
+	"army_desert": ["soldier_male_01_alt_01", "soldier_female_01_alt_01", "soldier_male_02_alt_01", "soldier_female_02_alt_01"],
+	"army_dark":  ["soldier_male_01_alt_02", "soldier_female_01_alt_02", "soldier_male_02_alt_02", "soldier_female_02_alt_02"],
+	"army_snow":  ["soldier_male_02_alt_03", "soldier_male_02_alt_04"],
+	"insurgents": ["insurgent_male_01", "insurgent_male_02", "insurgent_male_03", "insurgent_female_01", "insurgent_male_04", "insurgent_female_02", "insurgent_male_05"],
+	"contractors": ["contractor_male_01", "contractor_female_01", "contractor_male_02", "contractor_female_01"],
+	"civilians":  ["civilian_male_01", "civilian_female_01", "civilian_male_02", "civilian_female_02"],
+	"special":    ["leader_male_01", "ghillie_male_01", "pilot_male_01", "pilot_female_01", "bombsuit_male_01"],
+}
 const ANIMS := "res://animation/polygon_anims.res"
 
 static func scene(key: String) -> PackedScene:
+	if key.begins_with("chr.mil."): return load(mil_path(key)) as PackedScene
 	return load(KEYS[key]) as PackedScene
+
+static func mil_path(key: String) -> String:
+	var stem := key.trim_prefix("chr.mil.")
+	for alt in ["_alt_0"]:
+		var i := stem.find(alt)
+		if i >= 0: return MIL + "Alt_Soldiers/SM_Chr_" + _cap(stem) + ".tscn"
+	return MIL + "SM_Chr_" + _cap(stem) + ".tscn"
+
+# "soldier_male_01_alt_02" -> "Soldier_Male_01_Alt_02"
+static func _cap(stem: String) -> String:
+	var out := []
+	for part in stem.split("_"): out.append((part as String).capitalize())
+	return "_".join(out)
+
+# The art key for person i of a faction look (wraps round).
+static func skin(faction: String, i: int) -> String:
+	var list: Array = SKINS.get(faction, SKINS["army"])
+	return "chr.mil." + (list[i % list.size()] as String)
 
 # A model to look at only: the Synty prefabs ship with their own physics bodies, which must not
 # collide with the actor that carries them (that was the "flying sideways" bug).
@@ -32,7 +70,19 @@ static func visual(key: String) -> Node3D:
 		return (load("res://enemies/city_zombie.gd") as GDScript).call("build", load("res://core/art.gd"), key.trim_prefix("chr.zombie.city.")) as Node3D
 	var n := scene(key).instantiate() as Node3D
 	_strip_physics(n)
+	if key.begins_with("chr.mil.") or key.begins_with("chr.squad."): _fix_mil_rig(n.find_child("Skeleton3D", true, false) as Skeleton3D)
 	return n
+
+# The Military pack hangs Spine_01 off Root instead of Hips (the Apocalypse rig has it under Hips), so the spine would not
+# follow the hips in any clip. Re-parent it under Hips keeping the exact same bind pose; everything else already matches.
+static func _fix_mil_rig(sk: Skeleton3D) -> void:
+	if sk == null: return
+	var spine := sk.find_bone("Spine_01"); var hips := sk.find_bone("Hips")
+	if spine < 0 or hips < 0 or sk.get_bone_parent(spine) == hips: return
+	var g := sk.get_bone_global_rest(spine)
+	sk.set_bone_parent(spine, hips)
+	sk.set_bone_rest(spine, sk.get_bone_global_rest(hips).affine_inverse() * g)
+	sk.reset_bone_poses()
 
 static func _strip_physics(n: Node) -> void:
 	if n is CollisionObject3D:

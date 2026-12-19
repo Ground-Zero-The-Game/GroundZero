@@ -2,7 +2,10 @@
 # One-time setup in a fresh checkout or cloud session: Godot 4.6.2, the Synty link, first import.
 set -e
 cd "$(dirname "$0")"
-[ -e Assets ] || ln -s ../synty/apocalypse-godot/Assets Assets
+[ -L Assets ] && rm Assets      # old layout: one link to the Apocalypse pack
+mkdir -p Assets/Synty
+[ -e Assets/Synty/PolygonApocalypse ] || ln -s ../../../synty/apocalypse-godot/Assets/Synty/PolygonApocalypse Assets/Synty/PolygonApocalypse
+[ -e Assets/Synty/PolygonMilitary ] || { [ -d ../synty/military-godot ] && ./tools/slice_military.sh; } || true      # a slice (copy), not a link: importing through a link rewrites the pack's own mesh files
 [ -e CityZombies ] || ln -s ../synty/city-zombies-fbx CityZombies
 [ -e BossZombies ] || ln -s ../synty/boss-zombies-fbx BossZombies
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
