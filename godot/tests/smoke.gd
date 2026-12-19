@@ -599,7 +599,7 @@ func _init() -> void:
 	# carry poses: with no aim input the muzzle is never above the horizon (idle, walk, run, sprint; all guns)
 	p.set("hp", 1.0e6)
 	var carry_gun := p.get("weapon") as Node3D
-	for g in 3:
+	for g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", g)
 		await _wait(1.6)
 		for state: Array in [["idle", -1, -1], ["walk", KEY_W, KEY_ALT], ["run", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
@@ -674,7 +674,7 @@ func _init() -> void:
 		print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
-	for ads_g in 3:
+	for ads_g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", ads_g)
 		await _wait(1.0)
 		var ads_worst := 0.0
