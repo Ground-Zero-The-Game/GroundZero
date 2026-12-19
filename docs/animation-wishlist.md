@@ -38,6 +38,11 @@ shamble idle variants, "zombie walk" variants (limp, drag leg), "zombie run", "c
 ## P3: vehicles
 "enter car" / "exit car" (driver, passenger), "driving" idle, "steering", "passenger" idle, "gunner" turret, "ride truck bed", helicopter "sit in" and "board".
 
+## Arrived but not wired (Animation keeps this current; see `godot/animation/intake_report.md`, column "used where now")
+As of the Dec 19 intake: all 59 clips we have are played somewhere (player roles, hit/death tables, zombie reactions, squad actions). No uploaded clip is waiting unused.
+Roles that have a place in the game but no clip yet (so they fall back to code or a stand-in): turn left/right, vault/climb (stand-in: jump clip, procedural arc), carry, wounded walk (stand-in: Sway_Drunk_Loop), flee, command gestures, sit/lean/drink/eat/talk/dance/cheer/cry/cold/wave ambient actions, and aim/reload/recoil for every gun class except the rifle (the rifle path takes an authored `Rifle_Aim`/`Rifle_Reload`/`Rifle_Recoil`; the other classes need the same hook when their clips arrive).
+After each intake: cross off what arrived and is used (delete the line), and move anything the report shows as UNUSED or "not played yet" up here.
+
 ## Requests from threads (append below)
 - [P1] zombie crawl (prone, dragging on the arms, loop) + fall-to-prone, why: a zombie with a shot-off leg now holds the last frame of Death_F_01 and moves its arms by IK, Zombies, 2026-12-19
 - [P1] zombie shamble walk and zombie run (stiff, dragging foot, arms out, loops), why: all zombies reuse the human Walk_F/Run_F with a procedural hunch, Zombies, 2026-12-19
