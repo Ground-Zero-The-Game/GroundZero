@@ -447,3 +447,4 @@ Player (and squad) must be able to vault low obstacles: barricades, fences, low 
 
 ## E-ammo. Ammo is rare at launch (user, Dec 19)
 Ammo should be rare and hard to find at launch. Starting kit: little or none; loot tables weight ammo very low (food/medical/melee much more common); found in small amounts, by type and calibre; not sold/crafted early; melee is the default tool. Put ammo rates in the loot data file (one number per ammo type) so it can be tuned. Owners: World (loot tables/containers I2), Weapons (starting kit, ammo per mag, reload cost), Zombies (do not drop ammo).
+Addendum (user): ammo is a very valuable resource, treat it like currency/the key scarce resource (high value in trade and economy, worth defending and risking for).
