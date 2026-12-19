@@ -16,3 +16,16 @@ const T := {
 	"draw":      {"clip": "Grab_Rifle_From_Back", "speed": 3.0, "max_s": 0.25, "from": 2.0},  # second half of a weapon switch
 	"death":     {"clip": "Rifle_Death"},
 }
+
+# Clips whose authored arm pose wins: while one plays, arm_ik.gd does not pull the hands onto the gun (the gun follows the clip's right hand instead).
+# "in"/"out": seconds to blend from the code pose to the clip's hands and back. Authored in Blender (see synty/blender-pack/README.md).
+const KEEP_HANDS := {
+	"Rifle_Aim":    {"in": 0.12, "out": 0.15},
+	"Rifle_Reload": {"in": 0.15, "out": 0.20},
+}
+# Authored clips the game uses in place of the code versions when they exist in polygon_anims.res (falls back to code when absent):
+#   Rifle_Aim (standing, aiming, third person)   Rifle_Reload (while the weapon reloads, third person)   Rifle_Recoil (added on top after each shot)
+const AIM_CLIP := "Rifle_Aim"
+const RELOAD_CLIP := "Rifle_Reload"
+const RECOIL_CLIP := "Rifle_Recoil"
+

@@ -8,6 +8,9 @@ var follow_hand: float = 0.0           # 0..1: carry the gun with the clip's own
 var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animation alone, before this modifier leans the spine; skeleton space
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
+var hands_weight: float = 1.0           # 1 = the IK pulls both hands onto the gun; 0 = the playing clip's own arm pose wins (clips flagged in clip_table.gd KEEP_HANDS)
+var recoil_clip: Animation = null      # an authored Rifle_Recoil clip, added on top of the pose (additive: its change from its first frame)
+var recoil_t: float = -1.0             # seconds into the recoil clip, < 0 = not playing
 var hide_head: bool = false
 var anim_elbow: bool = true             # elbow bends the way the clip's elbow does (off in first person: a steady elbow-down pose)
 var finger_curl: float = 0.9          # right hand (pistol grip)
@@ -58,12 +61,45 @@ func _process_modification_with_delta(_delta: float) -> void:
 		var ng := sk.get_bone_global_pose(n)
 		ng.basis = Basis(Vector3.UP, -spine_yaw) * ng.basis
 		sk.set_bone_global_pose(n, ng)
+	var arm_bones: Array = _arm_bones(sk)
+	var clip_rot := {}
+	if hands_weight < 0.999:
+		for i: int in arm_bones: clip_rot[i] = sk.get_bone_pose_rotation(i)
 	if right_target != null: _solve(sk, "R", right_target)
 	if left_target != null: _solve(sk, "L", left_target)
+	if hands_weight < 0.999:      # blend from the clip's own arm pose (weight 0) to the IK pose (weight 1), bone by bone
+		for i: int in arm_bones: sk.set_bone_pose_rotation(i, (clip_rot[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), clampf(hands_weight, 0.0, 1.0)))
+	if recoil_clip != null and recoil_t >= 0.0:
+		recoil_t += _delta
+		if recoil_t > recoil_clip.length: recoil_t = -1.0
+		else: _apply_recoil(sk)
 	if hide_head:      # first person: shrink the head to a point tucked inside the chest, so nothing of it shows
 		var hd := sk.find_bone("Head")
 		var chest := sk.get_bone_global_pose(sk.find_bone("Spine_02")).origin
 		sk.set_bone_global_pose(hd, Transform3D(Basis().scaled(Vector3.ONE * 0.001), chest))
+
+var _arm_cache: Array = []
+func _arm_bones(sk: Skeleton3D) -> Array:      # every bone below the shoulders (arms, hands, fingers)
+	if not _arm_cache.is_empty(): return _arm_cache
+	for i in sk.get_bone_count():
+		var b := sk.get_bone_parent(i)
+		while b >= 0:
+			var n := sk.get_bone_name(b)
+			if n == "Shoulder_L" or n == "Shoulder_R": break
+			b = sk.get_bone_parent(b)
+		if b >= 0 or sk.get_bone_name(i).begins_with("Shoulder_"): _arm_cache.append(i)
+	return _arm_cache
+
+# Additive recoil: for each rotation track of the clip, add its change since the first frame on top of the current pose.
+func _apply_recoil(sk: Skeleton3D) -> void:
+	for t in recoil_clip.get_track_count():
+		if recoil_clip.track_get_type(t) != Animation.TYPE_ROTATION_3D: continue
+		var path := String(recoil_clip.track_get_path(t))
+		var i := sk.find_bone(path.get_slice(":", path.get_slice_count(":") - 1))
+		if i < 0 or recoil_clip.track_get_key_count(t) == 0: continue
+		var q0: Quaternion = recoil_clip.track_get_key_value(t, 0)
+		var qt: Quaternion = recoil_clip.rotation_track_interpolate(t, recoil_t)
+		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * (q0.inverse() * qt))
 
 func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	var s := sk.find_bone("Shoulder_" + side); var e := sk.find_bone("Elbow_" + side); var h := sk.find_bone("Hand_" + side)
