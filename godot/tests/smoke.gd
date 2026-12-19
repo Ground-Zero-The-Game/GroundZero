@@ -543,6 +543,8 @@ func _init() -> void:
 			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
 			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
 			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
+		atmo.call("set_hour", 19.5); await _wait(0.2)
+		if (atmo.get("skyfx").get("dome_weight") as float) > 0.05: fails.append("painted sky dome (big baked disc) still visible at 19:30")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
