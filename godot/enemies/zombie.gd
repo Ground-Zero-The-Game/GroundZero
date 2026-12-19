@@ -31,6 +31,7 @@ var crawling: bool = false             # a leg is gone: lies down and drags itse
 var _limp: float = 0.0                 # 0..1, worst leg damage / leg_break
 var _neck: int = -1
 var speed: float = 1.0
+var art: String = ""                   # the art key actually used
 var genes: Dictionary = {}              # rolled at spawn by the horde (speed, size, strength, sight, hearing, night, mutant)
 var tgt: Node3D = null
 var state: StringName = &"idle"        # idle, wander, search (going to look), chase, attack
@@ -51,9 +52,12 @@ var _sway: float = 0.0
 func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
 	genes = Horde.of(m).roll_genes(s)
+	var boss := (s.mutant_art.get(String(genes.get("mutant", &"")), "") as String)
+	if boss != "": art_key = boss                                          # a mutant is a boss zombie (rare)
+	art = art_key
 	speed = randf_range(s.walk_speed, s.run_speed) * (genes["speed"] as float); runner = randf() < s.runner_chance or (genes.get("runner", false) as bool)
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
-	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER)
+	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER, 0.35 * clampf(genes["size"] as float, 1.0, 1.6))
 	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
@@ -92,7 +96,7 @@ func _setup_lod() -> void:
 func _apply_genes() -> void:
 	var sz := genes["size"] as float
 	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
-	if (genes["mutant"] as StringName) != &"":
+	if (genes["mutant"] as StringName) != &"" and not art.begins_with("chr.zombie.boss."):
 		var mat := StandardMaterial3D.new(); mat.albedo_color = genes["tint"] as Color
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		for mi in _meshes: mi.material_overlay = mat

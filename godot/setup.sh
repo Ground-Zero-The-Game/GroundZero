@@ -4,6 +4,7 @@ set -e
 cd "$(dirname "$0")"
 [ -e Assets ] || ln -s ../synty/apocalypse-godot/Assets Assets
 [ -e CityZombies ] || ln -s ../synty/city-zombies-fbx CityZombies
+[ -e BossZombies ] || ln -s ../synty/boss-zombies-fbx BossZombies
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
 if [ ! -x "$G" ]; then
   mkdir -p "$HOME/godot462"

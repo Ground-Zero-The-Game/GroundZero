@@ -73,7 +73,7 @@ extends "res://core/character_stats.gd"
 @export var mutant_max_alive: int = 3
 # Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
 @export var mutants: Dictionary = {
-	"brute": {"speed": 0.8, "size": 1.45, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"brute": {"speed": 0.8, "size": 1.25, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
 	"sprinter": {"speed": 1.6, "size": 0.95, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
 	"climber": {"speed": 1.1, "size": 0.9, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
 	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
@@ -84,3 +84,5 @@ extends "res://core/character_stats.gd"
 @export var lit_sight: float = 1.0               # sight multiplier for a fully lit target, whatever the darkness
 @export var light_lure_chance: float = 0.15      # per horde tick, per lure light that has been noisy lately, at full darkness
 @export var light_lure_radius: float = 30.0
+# Mutants wear a boss model (art keys chr.zombie.boss.*; they replace the zombie's own look). Missing entry = tinted normal zombie.
+@export var mutant_art: Dictionary = {"brute": "chr.zombie.boss.brute", "screamer": "chr.zombie.boss.blobber", "climber": "chr.zombie.boss.slobber", "sprinter": "chr.zombie.boss.wretch"}

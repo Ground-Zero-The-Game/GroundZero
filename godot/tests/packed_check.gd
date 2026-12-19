@@ -13,6 +13,12 @@ func _init() -> void:
 	m.call("spawn_zombies", 30, p.global_position, 4.0, 30.0)
 	await create_timer(2.5).timeout                  # let animation and posture run
 	var zs := m.get("zombies") as Array
+	var Art = load("res://core/art.gd")
+	for b: String in ["brute", "blobber", "slobber", "wretch"]:                # every boss must have a real mesh in the pack
+		var v := Art.visual("chr.zombie.boss." + b) as Node3D
+		var bm := v.find_child("Boss_" + b, true, false) as MeshInstance3D
+		if bm == null or bm.mesh == null or bm.mesh.get_aabb().size.length() < 0.5: fails.append("boss %s has no mesh in the pack" % b)
+		v.free()
 	print("PACKED zombies ", zs.size(), "  files in City dir: ", DirAccess.get_files_at("res://CityZombies/FBX/Characters/").size())
 	var kinds := {}
 	for z: Node3D in zs:

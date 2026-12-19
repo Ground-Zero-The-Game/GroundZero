@@ -157,6 +157,28 @@ func _stealth(m: Node, p: Node3D) -> void:
 	t.free()
 	z.global_position = p.global_position + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
 
+# Boss zombies: every boss builds a skinned mesh on the rig; a mutant spawns as a boss model; two of one boss share mesh and material.
+func _bosses(m: Node) -> void:
+	var Art = load("res://core/art.gd")
+	for b: String in ["brute", "blobber", "slobber", "wretch"]:
+		var v := Art.visual("chr.zombie.boss." + b) as Node3D
+		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
+		var mi := v.find_child("Boss_" + b, true, false) as MeshInstance3D
+		if sk == null or mi == null or mi.mesh == null or mi.mesh.get_aabb().size.length() < 0.5: fails.append("boss %s did not build a mesh" % b)
+		else:
+			var v2 := Art.visual("chr.zombie.boss." + b) as Node3D
+			var mi2 := v2.find_child("Boss_" + b, true, false) as MeshInstance3D
+			if mi.mesh != mi2.mesh or mi.skin != mi2.skin or mi.material_override != mi2.material_override: fails.append("boss %s does not share mesh, skin and material" % b)
+			v2.free()
+		v.free()
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var p := m.get("player") as Node3D
+	H.set("force_mutant", "brute")
+	m.call("spawn_zombies", 1, p.global_position, 20.0, 40.0)
+	var z := (m.get("zombies") as Array).back() as Node3D
+	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
+	z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -728,6 +750,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	_genes(m)
+	_bosses(m)
 	await _night(m, p)
 	await _stealth(m, p)
 	await _perf(m)
