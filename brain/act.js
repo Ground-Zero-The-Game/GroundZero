@@ -64,6 +64,10 @@ BRAIN.ACT=(()=>{
     P().remember(a,w,'place',{kind:p.kind,x:p.x,z:p.z,id:p.id,offers:p.offers,door:p.door,bld:true,left:p.stock.length})}},
   forage:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.offers.includes('forage'))return'no_site';if(!reach(a,p))return'too_far';return p.food>0?null:'barren'},
    done:(w,a,g)=>{const p=find(w.places,g.place);if(p.food<=0)return'gone';p.food--;give(a,'berries',1);if(p.food<D().forage.yield&&!(p.next>w.t))p.next=w.t+D().forage.regrowHours*3600;w.metrics.forages=(w.metrics.forages||0)+1}},
+  open_container:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';const c=W().containers(p)[g.c];if(!c)return'no_container';if(Math.hypot(a.x-c.x,a.z-c.z)>2.4)return'too_far';return(p.stock||[]).some(s=>s.c===g.c)?null:'empty'},
+   done:(w,a,g)=>{const p=find(w.places,g.place);const rows=p.stock.filter(s=>s.c===g.c);p.stock=p.stock.filter(s=>s.c!==g.c);let n=0;for(const s of rows){give(a,s.kind,s.n);n+=s.n}w.metrics.sqLoot=(w.metrics.sqLoot||0)+n;W().noise(w,a.x,a.z,'search',a);W().ev(w,'loot_container',a,null,{place:p.kind,items:n})}},
+  barricade:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';const o=W().openings(p)[g.i];if(!o)return'no_opening';if(!has(a,'wood'))return'no_wood';return Math.hypot(a.x-o.x,a.z-o.z)<=2.6?null:'too_far'},
+   done:(w,a,g)=>{const p=find(w.places,g.place);if(!has(a,'wood'))return'no_wood';take(a,'wood');p.barr=p.barr||[];p.barr[g.i]=Math.min(D().barricade.max,(p.barr[g.i]||0)+D().barricade.hp);w.barrBld=w.barrBld||[];if(!w.barrBld.includes(p))w.barrBld.push(p);w.metrics.barricades=(w.metrics.barricades||0)+1;W().noise(w,a.x,a.z,'door',a);W().ev(w,'barricade',a,null,{place:p.kind,opening:g.i})}},
   // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
   give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);

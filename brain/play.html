@@ -5,8 +5,8 @@
 <canvas id=c></canvas>
 <div id=bar><span id=hud>loading...</span><br>
 <button id=bp>Pause</button><button id=b1>x1</button><button id=b4>x4</button><button id=b16>x16</button>
-seed <input id=seed size=6 value=1> <button id=br>Reset</button> formation <button id=bf>line</button></div>
-<div id=help><b>Controls</b><br>Left click / drag box: select<br>Right click: move (formation) or attack the zombie under the cursor<br>A + left click: attack-move<br>H hold, S stop, F formation, Shift+right click: run<br>Space pause, 1/2/3 speed, R reset<br>Wheel zoom, arrows/WASD or middle-drag: pan<br>Blue = your squad, green = NPCs, dark red = zombies. Rings = noise.</div>
+seed <input id=seed size=6 value=1> <button id=br>Reset</button> formation <button id=bf>line</button><br>Feedback on the selected units: <button id=bgood>\u{1F44D} good</button><button id=bbad>\u{1F44E} bad</button><button id=bsave>save log</button></div><div id=menu style="display:none;position:fixed;background:#000d;padding:6px;border-radius:4px;z-index:5"></div>
+<div id=help><b>Controls</b><br>Left click / drag box: select<br>Right click: move (formation) or attack the zombie under the cursor<br>Right click a building: clear it (O1). Hold right click: menu Loot / Barricade<br>+ / - (or buttons): thumbs up/down on what the selected units are doing<br>A + left click: attack-move<br>H hold, S stop, F formation, Shift+right click: run<br>Space pause, 1/2/3 speed, R reset<br>Wheel zoom, arrows/WASD or middle-drag: pan<br>Blue = your squad, green = NPCs, dark red = zombies. Rings = noise.</div>
 <div id=log></div>
 <script src=rng.js></script><script src=data.js></script><script src=datafiles.js></script><script src=world.js></script><script src=talk.js></script>
 <script src=perc.js></script><script src=act.js></script><script src=mind.js></script><script src=zombie.js></script><script src=squad.js></script><script src=lab.js></script><script src=play.js></script>
