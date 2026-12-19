@@ -638,6 +638,13 @@ func _init() -> void:
 			for pr: Dictionary in cl.get("placed"): cats[pr["cat"]] = true
 			if (cl.get("placed") as Array).size() < 150 or not (cats.has("vehicle") and cats.has("barricade") and cats.has("camp") and cats.has("junk")):
 				fails.append("too little street clutter: %d props, %s" % [(cl.get("placed") as Array).size(), str(cats.keys())])
+		var lk := (lv.get("nav") as Node).get("links") as Array
+		if lk.size() < 20: fails.append("too few vault/climb nav links: %d" % lk.size())
+		else:
+			var kinds := {}
+			for l: Dictionary in lk: kinds[l["cls"]] = true
+			if not kinds.has("vault") or not kinds.has("climb"): fails.append("nav links should include vault and climb classes: %s" % str(kinds.keys()))
+			if ((lv.get("nav") as Node).call("link_at", (lk[0] as Dictionary)["a"]) as Dictionary).is_empty(): fails.append("link_at finds no link at a link's own end")
 		if ((lv.get("nav") as Node).get("polygons") as int) < 10000: fails.append("navmesh too small with clutter: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 	# World (I1): city buildings are furnished, with room tags the loot system can read.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
