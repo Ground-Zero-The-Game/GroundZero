@@ -12,7 +12,7 @@ extends Resource
 @export var lamp_heads: Dictionary = {}
 @export var lamp_range: float = 14.0          # reach of a real light
 @export var lamp_energy: float = 2.2
-@export var lights_by_quality: PackedInt32Array = PackedInt32Array([2, 4, 8])   # real OmniLights per graphics preset (Low, Medium, High)
+@export var lights_by_quality: PackedInt32Array = PackedInt32Array([2, 3, 6])   # real OmniLights per graphics preset (Low, Medium, High)
 @export var light_pick_radius: float = 70.0   # only lamps this close to the camera can get a real light
 @export var halo_size: float = 3.2            # metres across the glow billboard
 @export var halo_max_dist: float = 260.0      # glow billboards fade out beyond this
