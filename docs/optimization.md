@@ -25,3 +25,6 @@ Rule: measure before and after (draw calls, triangles, ms per frame via F3 / smo
 ## Process
 - Each thread: list top 3 costs found in your area, fix cheap ones, report in 3 lines, then add to the table below.
 - HQ: after merges, run a frame-time capture and keep `docs/atmosphere-perf.md` current (real GPU numbers need the user's F3 readout).
+
+## Measurements
+- Dec 19 22:32 UTC, user's PC (specs unknown), F3: **25 FPS** (location/quality not given). Target: 60 FPS on Medium.
