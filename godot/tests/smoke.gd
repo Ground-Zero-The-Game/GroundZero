@@ -535,6 +535,8 @@ func _init() -> void:
 			atmo.set("hour", 23.0)
 			if (amb.call("bed_gain", "crickets") as float) < 0.9 or (amb.call("bed_gain", "birds") as float) > 0.1: fails.append("night ambience wrong")
 			amb.call("shot")
+		if not (atmo.call("apply_mood", "Stormy Night") as bool) or absf((atmo.get("hour") as float) - 23.0) > 0.01: fails.append("mood preset did not set the hour")
+		atmo.call("apply_mood", "Golden Hour")
 		var env := atmo.get("_env") as Environment
 		if env != null:
 			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
