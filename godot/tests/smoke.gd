@@ -1096,6 +1096,10 @@ func _init() -> void:
 			(c as Button).pressed.emit()
 	await _wait(0.3)
 	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
+	var Wg := load("res://ui/widgets.gd")                     # Synty UI icons: every item has an icon, unknown ids fall back, art panel style loads
+	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
+		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])

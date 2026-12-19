@@ -24,6 +24,7 @@ var _hp_box: Control
 var _wp_box: Control
 var _hp_bar: ProgressBar
 var _hp_label: Label
+var _weapon_icon: TextureRect
 var _weapon_label: Label
 var _ammo_label: Label
 var _status: Label
@@ -75,8 +76,9 @@ func _ready() -> void:
 	_hp_label = Widgets.label("", 18); hp.add_child(_hp_label)
 	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); root.add_child(hp); _hp_box = hp
 	# weapon + ammo (bottom-right)
-	var wp := VBoxContainer.new(); wp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); wp.position = Vector2(-260, -86); wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var wp := VBoxContainer.new(); wp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); wp.position = Vector2(-260, -150); wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wp.custom_minimum_size = Vector2(240, 0)
+	_weapon_icon = Widgets.icon("rifle", 56); _weapon_icon.size_flags_horizontal = Control.SIZE_SHRINK_END; wp.add_child(_weapon_icon)
 	_weapon_label = Widgets.label("", 16, UITheme.C_MUTED); _weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_weapon_label)
 	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); root.add_child(wp); _wp_box = wp
 	# controls hint (bottom-centre)
@@ -186,7 +188,9 @@ func update_from(main: Node, dt: float) -> void:
 		_hp_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.bad() if low else UITheme.good(), UITheme.C_BORDER, 0, 0))
 	_txt(_hp_label, "hp", "HP %d" % int(hp))
 	var ws := weapon.get("stats") as Resource
-	_txt(_weapon_label, "wn", ws.get("display_name") as String)
+	var wname := ws.get("display_name") as String
+	if _cache.get("wn", "") != wname: _weapon_icon.texture = Widgets.icon_tex(wname.to_lower().replace(" ", "_"))
+	_txt(_weapon_label, "wn", wname)
 	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int])
 	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
 	_subtitles_on = st["subtitles"] as bool
