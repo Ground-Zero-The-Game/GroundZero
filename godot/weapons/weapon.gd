@@ -39,6 +39,7 @@ var _wisp: float = 0.0
 var _reload_k: float = 0.0              # how far the reload was last frame (0..1), to fire its sounds once
 var _dry_wait: float = 0.0              # after a dry click: time until the reload starts
 var dry_fires: int = 0
+var reload_by_clip: bool = false         # the holder plays an authored reload clip: skip the code reload motion (the timing and ammo stay)
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
 var suppressed: bool = false           # a fitted attachment is quietening the gun
 var attachments := {}                   # slot -> Attachment
@@ -258,10 +259,10 @@ func _process(dt: float) -> void:
 		if _reload_k <= stats.reload_rack_time and k > stats.reload_rack_time: recoil.jolt(0.4)
 		_reload_k = k
 		var dip := sin(clampf(k, 0.0, 1.0) * PI)               # gun tilts down and rolls, then returns
-		rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
+		if not reload_by_clip: rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
 		var grab := sin(clampf((k - 0.15) / 0.7, 0.0, 1.0) * PI)     # left hand: to the magazine, pull down, back
 		var pull := sin(clampf((k - 0.3) / 0.4, 0.0, 1.0) * PI)
-		support.position = stats.support.lerp(stats.magazine + Vector3(0, -0.12 * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
+		if not reload_by_clip: support.position = stats.support.lerp(stats.magazine + Vector3(0, -0.12 * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
 		if _reload <= 0.0:
 			if stats.reload_per_round:
 				ammo += 1

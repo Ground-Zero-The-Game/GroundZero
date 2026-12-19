@@ -179,7 +179,11 @@ func _spawn_test_zombies() -> void:
 	var main := get_parent()
 	var p := main.get("player") as Node3D
 	if p == null: return
-	(load("res://enemies/horde.gd") as GDScript).call("of", main).call("spawn_over_frames", 10, p.global_position, 8.0, 18.0)       # spread over frames: no freeze
+	var made := 0                          # open ground near the player can be scarce (inside the town, by the lake): widen the ring until it fits
+	for ring: Array in [[8.0, 18.0], [4.0, 35.0], [4.0, 70.0]]:
+		made = main.call("spawn_zombies", 10, p.global_position, ring[0] as float, ring[1] as float) as int
+		if made > 0: break
+	(main.get("hud_ui") as Node).call("toast", ("Spawned %d zombies" % made) if made > 0 else "No open ground nearby to spawn on", 2.5)
 	set_paused(false)
 
 # --- applying -------------------------------------------------------------------

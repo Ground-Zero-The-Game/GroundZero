@@ -587,6 +587,8 @@ func _init() -> void:
 			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
 			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
 			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
+		atmo.call("set_hour", 19.5); await _wait(0.2)
+		if (atmo.get("skyfx").get("dome_weight") as float) > 0.05: fails.append("painted sky dome (big baked disc) still visible at 19:30")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
@@ -710,6 +712,62 @@ func _init() -> void:
 	var rx_expect: String = rx.call("hit_clip", "torso", rx.call("side_of", rx_pb, rx_pb.z), 6.0)
 	if (p.get("anim") as AnimationPlayer).current_animation != rx_expect: fails.append("player hit reaction: wanted %s, playing %s" % [rx_expect, (p.get("anim") as AnimationPlayer).current_animation])
 	await _wait(1.6)
+	# authored clips from Blender: Rifle_Aim / Rifle_Reload / Rifle_Recoil are used when present (falling back to code when absent),
+	# and a clip flagged in clip_table.gd KEEP_HANDS lets its own arm pose win over the hand IK
+	var ak_p := p as CharacterBody3D
+	var ak_anim := p.get("anim") as AnimationPlayer
+	var ak_lib := ak_anim.get_animation_library("")
+	var ak_arms = p.get("arms")
+	var ak_gun = p.get("weapon")
+	p.set("fp", false); _key(KEY_W, false)
+	await _wait(1.0)
+	p.set("aim_override", true)
+	await _wait(0.6)
+	if ak_anim.current_animation == "Rifle_Aim": fails.append("authored aim played although no Rifle_Aim clip exists")
+	p.set("aim_override", false)
+	var ak_pose := func(ak_name: String, ak_bone: String, ak_deg: float, ak_len: float) -> void:
+		var ak_a := Animation.new(); ak_a.length = ak_len; ak_a.loop_mode = Animation.LOOP_LINEAR if ak_name == "Rifle_Aim" else Animation.LOOP_NONE
+		var ak_t := ak_a.add_track(Animation.TYPE_ROTATION_3D); ak_a.track_set_path(ak_t, NodePath("Skeleton3D:" + ak_bone))
+		if ak_name == "Rifle_Aim":      # a constant authored right elbow, far from where the IK would put it
+			ak_a.rotation_track_insert_key(ak_t, 0.0, Quaternion(Vector3.FORWARD, deg_to_rad(70.0))); ak_a.rotation_track_insert_key(ak_t, ak_len, Quaternion(Vector3.FORWARD, deg_to_rad(70.0)))
+		else:
+			ak_a.rotation_track_insert_key(ak_t, 0.0, Quaternion.IDENTITY); ak_a.rotation_track_insert_key(ak_t, ak_len, Quaternion(Vector3.RIGHT, deg_to_rad(ak_deg)))
+		ak_lib.add_animation(ak_name, ak_a)
+	ak_pose.call("Rifle_Aim", "Elbow_R", 0.0, 1.0)
+	ak_pose.call("Rifle_Reload", "Elbow_L", 30.0, 1.0)
+	ak_pose.call("Rifle_Recoil", "Spine_03", 20.0, 0.3)
+	var ak_elbow := [0.0]
+	var ak_rec := func() -> void:
+		var sk2 := ak_p.get("skeleton") as Skeleton3D
+		ak_elbow[0] = rad_to_deg((sk2.get_bone_pose_rotation(sk2.find_bone("Elbow_R")) as Quaternion).angle_to(Quaternion(Vector3.FORWARD, deg_to_rad(70.0))))
+	var ak_sk := p.get("skeleton") as Skeleton3D
+	ak_sk.skeleton_updated.connect(ak_rec)
+	p.set("aim_override", true)
+	await _wait(1.0)
+	if ak_anim.current_animation != "Rifle_Aim": fails.append("authored Rifle_Aim was not played (%s)" % ak_anim.current_animation)
+	if (ak_arms.get("hands_weight") as float) > 0.05: fails.append("keep-hands flag on: hands_weight is %.2f, want 0" % ak_arms.get("hands_weight"))
+	if ak_elbow[0] > 12.0: fails.append("keep-hands flag on: the right elbow is %.0f deg from the authored pose" % ak_elbow[0])
+	p.set("aim_override", false)
+	await _wait(1.0)
+	if (ak_arms.get("hands_weight") as float) < 0.95: fails.append("keep-hands flag off: hands_weight stayed %.2f after the clip ended" % ak_arms.get("hands_weight"))
+	ak_sk.skeleton_updated.disconnect(ak_rec)
+	# authored reload: plays while reloading, the code reload motion is skipped, back to normal when done
+	for ak_i in 3:
+		p.call("fire")
+		await _wait(0.2)
+	ak_gun.call("reload")
+	await _wait(0.4)
+	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s)" % ak_anim.current_animation)
+	await _wait(3.5)
+	if (ak_gun.get("reload_by_clip") as bool): fails.append("reload_by_clip stayed on after the reload")
+	# authored recoil: starts on every shot
+	ak_arms.set("recoil_t", -1.0)
+	p.call("fire")
+	await physics_frame
+	if (ak_arms.get("recoil_t") as float) < 0.0 and ak_arms.get("recoil_clip") == null: fails.append("authored Rifle_Recoil did not start on a shot")
+	await _wait(0.6)
+	for ak_n in ["Rifle_Aim", "Rifle_Reload", "Rifle_Recoil"]: ak_lib.remove_animation(ak_n)
+	await _wait(0.5)
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
@@ -836,7 +894,7 @@ func _init() -> void:
 			if (c as Control).position.y > 330.0: fails.append("Debug tab: the spawn button is too far down (y=%d), it would sit below the scroll fold" % int((c as Control).position.y))
 			(c as Button).pressed.emit()
 	await _wait(0.3)
-	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d)" % [zb, (m.get("zombies") as Array).size()])
+	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])

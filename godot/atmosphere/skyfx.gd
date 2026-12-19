@@ -23,7 +23,7 @@ func _process(_dt: float) -> void:
 	if key == null or cam == null: return
 	var hour := atmo.get("hour") as float; var def := (data.get("default_time") as float)
 	var away := absf(hour - def); away = minf(away, 24.0 - away)
-	dome_weight = 1.0 - smoothstep(float(data.get("dome_hold")), float(data.get("dome_hold")) + 2.0, away)
+	dome_weight = 1.0 - smoothstep(float(data.get("dome_hold")), float(data.get("dome_hold")) + float(data.get("dome_fade")), away)
 	var touched := atmo.get("touched") as bool
 	var lamp := atmo.get("lamp_level") as float
 	var grey := 0.0
@@ -33,8 +33,11 @@ func _process(_dt: float) -> void:
 	var day := clampf(key.light_energy / 0.6, 0.0, 1.0)
 	var sun_amount := (1.0 - dome_weight) * day * (1.0 - 0.85 * grey) if touched else 0.0
 	var night := clampf((lamp - 0.6) / 0.4, 0.0, 1.0) * (1.0 - day) if touched else 0.0
-	_sphere.visible = touched and (sun_amount > 0.01 or night > 0.01)
+	_sphere.visible = touched and (sun_amount > 0.01 or night > 0.01 or dome_weight < 0.99)
 	_sphere.global_position = cam.global_position
+	var fog := (atmo.get("_env") as Environment).fog_light_color if atmo.get("_env") != null else Color(0.6, 0.4, 0.4)
+	_mat.set_shader_parameter("horizon_color", fog.lerp(key.light_color, 0.35))
+	_mat.set_shader_parameter("horizon_amount", (1.0 - dome_weight) * 0.55 * (1.0 - 0.6 * grey) if touched else 0.0)
 	_mat.set_shader_parameter("sun_dir", to_sun)
 	_mat.set_shader_parameter("sun_color", key.light_color.lerp(Color(1.0, 0.75, 0.4), 0.4))
 	_mat.set_shader_parameter("sun_amount", sun_amount)
