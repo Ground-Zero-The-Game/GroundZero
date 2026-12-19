@@ -61,3 +61,14 @@ window_color = Color(1.0, 0.68, 0.32, 1)
 window_flicker_share = 0.2
 window_strength = 0.8
 vignette = 0.35
+fx_fire_props = ["SM_Prop_FirePit_01", "SM_Prop_Barrel_Coloured_01", "SM_Prop_Barrel_Nuke_01", "SM_Prop_Barrel_Nuke_02"]
+fx_barrel_share = 0.35
+fx_fire_max = 8
+fx_range = 90.0
+fx_light_energy = 2.6
+fx_columns = [Vector3(-320, 0, -260), Vector3(380, 0, -420), Vector3(-440, 0, 210), Vector3(520, 0, 140)]
+fx_by_quality = Array[Dictionary]([
+{"lights": 1, "embers": false, "flame": 8, "ash": 0},
+{"lights": 2, "embers": true, "flame": 14, "ash": 70},
+{"lights": 4, "embers": true, "flame": 18, "ash": 150}
+])
