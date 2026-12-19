@@ -554,6 +554,12 @@ func _init() -> void:
 				p.call("fire"); await _wait(0.9)
 			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s, bodies overlapped %s, pitch %.2f)" % [zm.global_position.distance_to(p.global_position), zm.get("dead"), w.get("strike_shapes"), p.get("pitch")])
 			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
+			w.set("stamina", 0.0); w.set("_cool", 0.0); w.set("_swing", -1.0)      # too tired: no swing at all
+			p.call("fire"); await _wait(0.1)
+			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
+			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
+			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
+			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)

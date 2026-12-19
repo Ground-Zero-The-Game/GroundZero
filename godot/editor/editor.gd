@@ -32,6 +32,8 @@ var _prev_cam: Camera3D
 var _was_paused: bool = false
 var _gizmo: MeshInstance3D
 var _lines: MeshInstance3D
+var _last_mouse: Vector2 = Vector2(-1, -1)
+var _last_cam: Transform3D
 var _drag: Dictionary = {}             # active drag: {axis, start, from:{id:pos}}
 var _ui: CanvasLayer
 var _status: Label
@@ -77,16 +79,39 @@ func set_active(on: bool) -> void:
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_render_lite(true)
 		_rebuild_all()
 	else:
+		_render_lite(false)
 		get_tree().paused = _was_paused
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
 	_ui.visible = on; _gizmo.visible = on; _lines.visible = on
 	mode_changed.emit(on)
 
+# Lag fix: while editing, the game world is frozen but still drawn with everything the game has on. Turn off the expensive parts
+# (fog, SSAO/SSR/SSIL/glow, shadows, the street lamps) and draw less far; everything is put back on leave.
+var _lite_saved: Array = []
+func _render_lite(on: bool) -> void:
+	if not on:
+		for r: Array in _lite_saved:
+			if is_instance_valid(r[0] as Object): (r[0] as Object).set(r[1] as String, r[2])
+		_lite_saved.clear(); cam.far = 3000.0; return
+	cam.far = 700.0
+	if main == null: return
+	for n in main.find_children("*", "WorldEnvironment", true, false):
+		var env := (n as WorldEnvironment).environment
+		if env == null: continue
+		for prop: String in ["fog_enabled", "volumetric_fog_enabled", "ssao_enabled", "ssr_enabled", "ssil_enabled", "sdfgi_enabled", "glow_enabled"]:
+			_lite_saved.append([env, prop, env.get(prop)]); env.set(prop, false)
+	for n in main.find_children("*", "Light3D", true, false):
+		var l := n as Light3D
+		if l.shadow_enabled: _lite_saved.append([l, "shadow_enabled", true]); l.shadow_enabled = false
+		if not (l is DirectionalLight3D) and l.visible: _lite_saved.append([l, "visible", true]); l.visible = false
+
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
 func play_from_cursor() -> void:
+	cursor = _ground_hit(get_viewport().get_mouse_position())
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
 
@@ -194,15 +219,18 @@ func _process(dt: float) -> void:
 	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var right := cam.global_basis.x
 	cam.global_position += (fwd * f.y + right * f.x + Vector3.UP * up) * spd * dt
-	cursor = _ground_hit(get_viewport().get_mouse_position())
-	if ghost: ghost.position = snapv(cursor)
-	if tool == "road" or tool == "region": _draw_lines()
-	if Engine.get_process_frames() % 60 == 0: reload_if_changed()
+	var mp := get_viewport().get_mouse_position()
+	if tool != "select" and (mp != _last_mouse or cam.global_transform != _last_cam):      # the cursor ray hits the whole city: only when needed and only when something moved
+		_last_mouse = mp; _last_cam = cam.global_transform
+		cursor = _ground_hit(mp)
+		if ghost: ghost.position = snapv(cursor)
+		if tool == "road" or tool == "region": _draw_lines()
+	if Engine.get_process_frames() % 120 == 0: reload_if_changed()
 
 func _ground_hit(sp: Vector2) -> Vector3:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
 	if cam.get_world_3d():
-		var q := PhysicsRayQueryParameters3D.create(o, o + d * 2000.0)
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * 1200.0, 1)
 		var h := cam.get_world_3d().direct_space_state.intersect_ray(q)
 		if not h.is_empty(): return h["position"]
 	if absf(d.y) > 0.001:
@@ -452,7 +480,7 @@ func _fill_list() -> void:
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
-			if _list.item_count <= 80 and not Palette.MARKERS.has(k): _thumbs.request(k)
+			if _list.item_count <= 40 and not Palette.MARKERS.has(k): _thumbs.request(k)
 			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
 
 func _on_thumb(key: String, tex: Texture2D) -> void:

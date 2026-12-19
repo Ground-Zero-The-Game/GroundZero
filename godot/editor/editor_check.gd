@@ -38,7 +38,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if FileAccess.get_file_as_string(TMP) != t1: f.append("editor: second save is not byte-identical")
 	ed2.map.regenerate_keep_pinned()
 	if ed2.map.objects.has(gen) or ed2.map.count() != ed.map.count() - 1: f.append("editor: regenerate should drop only unpinned objects")
-	ed.set_active(true); await tree.process_frame; ed.set_active(false); await tree.process_frame
+	ed.main = m
+	var sh0 := 0
+	for l in m.find_children("*", "Light3D", true, false): if (l as Light3D).shadow_enabled or ((l as Node3D).visible and not (l is DirectionalLight3D)): sh0 += 1
+	ed.set_active(true); await tree.process_frame
+	for l in m.find_children("*", "Light3D", true, false): if (l as Light3D).shadow_enabled: f.append("editor: shadows still on in edit mode"); break
+	ed.set_active(false); await tree.process_frame
+	var sh1 := 0
+	for l in m.find_children("*", "Light3D", true, false): if (l as Light3D).shadow_enabled or ((l as Node3D).visible and not (l is DirectionalLight3D)): sh1 += 1
+	if sh0 != sh1: f.append("editor: leaving edit mode did not restore lights (%d -> %d)" % [sh0, sh1])
+	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
