@@ -60,3 +60,9 @@ func routes(name: String, from: Vector3, n: int) -> Array:
 		var room: Dictionary = left.pop_at(best)
 		(out[i % n] as Array).append(room.pos as Vector3); cur = room.pos; i += 1
 	return out
+
+# The room tag at a visited position (kitchen, bedroom...), "" if unknown.
+func tag_at(bname: String, pos: Vector3) -> String:
+	for r: Dictionary in (get_building(bname).get("rooms", []) as Array):
+		if Vector2(r.pos.x - pos.x, r.pos.z - pos.z).length() < 1.0: return r.tag as String
+	return ""

@@ -127,13 +127,30 @@ func order_building(bname: String, kind: StringName) -> void:
 		pts.assign(routes[i] as Array)
 		if not pts.is_empty(): sel[i].call("order", Cmd.sequence(bname, pts, acts))
 
-func action_done(_u: Node3D, action: String, pos: Vector3, bname: String) -> void:
+func action_done(u: Node3D, action: String, pos: Vector3, bname: String) -> void:
 	if action == "loot":
-		loot_log.append({"building": bname, "tag": "room", "pos": pos})
+		var tag := buildings.tag_at(bname, pos)
+		loot_log.append({"building": bname, "tag": tag, "pos": pos})
+		_give_loot(u, tag)
 	elif action == "hammer":
 		var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.3, 0.12, 0.35); pl.mesh = bm   # placeholder look; art key prop.planks
 		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.45, 0.3, 0.18); pl.material_override = mat
 		main.add_child(pl); pl.global_position = pos + Vector3(0, 1.2, 0); planks.append(pl)
+
+# Rolls a room's loot table (rts.tres) into the colony inventory (main.player_inv) and says so on the HUD.
+func _give_loot(u: Node3D, tag: String) -> void:
+	var tables := stats.get("loot_tables") as Dictionary
+	var table: Array = tables.get(tag, tables["default"])
+	var found := PackedStringArray()
+	var items := load("res://ui/items.gd") as GDScript
+	for roll in randi_range(1, 3):
+		var row: Array = table[randi() % table.size()]
+		var n := randi_range(row[1] as int, row[2] as int)
+		var inv: Object = main.get("player_inv")
+		if inv != null: n -= inv.call("add", row[0], n) as int                    # add() returns how many did NOT fit
+		if n > 0: found.append("%s x%d" % [(items.call("def", row[0]) as Dictionary)["name"], n])
+	var ui: Object = main.get("hud_ui")
+	if ui != null and not found.is_empty(): ui.call("toast", "%s found: %s" % [u.get("unit_name"), ", ".join(found)], 3.5)
 
 func sequence_done(_u: Node3D, c: Dictionary) -> void:
 	var st: Dictionary = building_state.get(c.building, {"cleared": false, "looted": false, "barricaded": false})
