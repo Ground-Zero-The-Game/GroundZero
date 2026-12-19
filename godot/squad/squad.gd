@@ -1,4 +1,5 @@
 extends "res://core/actor.gd"
+const Reactions := preload("res://animation/reactions.gd")
 # Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
 # nearest visible zombie, walks where the RTS view orders it.
 const Weapon := preload("res://weapons/weapon.gd")
@@ -66,12 +67,16 @@ func _physics_process(dt: float) -> void:
 			weapon.floor_y = global_position.y
 			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
 
-func damage(n: float) -> void:
+# dir/zone are optional (reactions.gd): where the blow came from and which body part took it.
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
 	hp -= n
+	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
 	if hp <= 0.0:
 		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
-		play("Death_B_01", 1.0, 0.1)
+		play(Reactions.death_clip(side, zone, randf()), 1.0, 0.1)
+	elif n >= 5.0 and velocity.length() < 0.5:        # a flinch while standing still
+		play(Reactions.hit_clip(zone, side, n), Reactions.SPEED, 0.1)
 
 func _on_fired(_from: Vector3, _to: Vector3, hit: Dictionary) -> void:
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
