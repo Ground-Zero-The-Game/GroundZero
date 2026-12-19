@@ -78,3 +78,9 @@ extends Resource
 @export var fog_blue_hue: float = 0.6          # hsv hue of the blue haze (0.6 = clear blue)
 @export var fog_blue_sat: float = 0.62
 @export var golden_window: float = 1.5         # hours around the default time where Auto keeps the warm gold haze
+# Distance fog (A10 redo): cheap depth fog that fully hides what is beyond fog end; the camera far clip follows it.
+@export var fog_end_by_quality: PackedFloat32Array = PackedFloat32Array([130.0, 230.0, 400.0])   # metres at the player camera (Low, Medium, High)
+@export var fog_start_share: float = 0.3       # fog starts at this share of the end distance
+@export var fog_curve: float = 1.6
+@export var fog_height_scale: float = 8.0      # extra metres of fog end per metre of camera height above 4 m (RTS camera is high)
+@export var far_margin: float = 1.15           # camera far = fog end * this

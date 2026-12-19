@@ -50,11 +50,15 @@ var godrays: Node
 var skyfx: Node
 var fx: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
+var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
+var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
 var fog_look: int = 0                # 0 auto (blue; warm gold at golden hour), 1 blue, 2 white, 3 grey
 var motion: float = 0.25             # Calm slider: 0 still .. 1 lively
 var reduce_motion: bool = false
 var fog_mode: int = 0                # 0 auto (by preset), 1 off, 2 simple, 3 volumetric
 var _gfx_menu_done: bool = false
+var sky_radius: float = 900.0         # sky objects (dome, sun/moon sphere) are drawn inside this radius so the camera far clip (fog end) never cuts them
+var _far_in: float = 0.0
 var _halo_mm: MultiMesh
 var _vignette: ColorRect
 var _quality: int = -1
@@ -67,6 +71,7 @@ func _ready() -> void:
 	auto_cycle = (data.get("day_seconds") as float) > 0.0
 	motion = data.get("motion_default") as float
 	_load_settings()
+	if OS.has_environment("GZ_FOGDIST"): fog_dist = OS.get_environment("GZ_FOGDIST").to_float()
 	if OS.has_environment("GZ_FOG"): fog_look = ["auto", "blue", "white", "grey"].find(OS.get_environment("GZ_FOG")); touched = true
 	if OS.has_environment("GZ_LAMP"): lamp_look = 1 if OS.get_environment("GZ_LAMP") == "warm" else 0
 	if OS.has_environment("GZ_TOD"):
@@ -100,7 +105,7 @@ func _ready() -> void:
 	var vcl := CanvasLayer.new(); vcl.layer = 1; add_child(vcl); vcl.add_child(_vignette)
 	_label = Label.new(); _label.position = Vector2(20, 60); _label.visible = false
 	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
-	if _dome != null: _dome_x0 = _dome.uv1_offset.x
+	if _dome != null: _dome_x0 = _dome.uv1_offset.x; _dome.disable_fog = true       # the dome is the sky: fog must not paint over it
 	_apply()
 
 func _find(root: Node, cls: String) -> Node:
@@ -124,7 +129,7 @@ func _capture_base() -> void:
 		_base["fog_color"] = _env.fog_light_color; _base["fog_density"] = _env.fog_density
 		_base["vfog_albedo"] = _env.volumetric_fog_albedo; _base["vfog_density"] = _env.volumetric_fog_density
 		_base["ambient_color"] = _env.ambient_light_color; _base["ambient_energy"] = _env.ambient_light_energy
-		_base["dome"] = Color(1, 1, 1, 1); _base["sky_fog"] = _env.fog_sky_affect; _base["sat"] = _env.adjustment_saturation; _base["contrast"] = _env.adjustment_contrast; _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity; _base["mist"] = 1.0
+		_base["dome"] = Color(1, 1, 1, 1); _base["sky_fog"] = 1.0; _base["sat"] = _env.adjustment_saturation; _base["contrast"] = _env.adjustment_contrast; _base["exposure"] = _env.tonemap_exposure; _base["glow"] = _env.glow_intensity; _base["mist"] = 1.0
 		_base["sky"] = _env.background_color; _bg_mode = _env.background_mode
 
 func _build_keys() -> void:
@@ -178,7 +183,7 @@ func _apply() -> void:
 	if _fill != null:
 		_fill.light_color = s["fill_color"] as Color; _fill.light_energy = s["fill_energy"] as float
 	if _env != null:
-		_env.fog_light_color = s["fog_color"] as Color; _env.fog_density = (s["fog_density"] as float) * _fog_mult
+		_env.fog_light_color = s["fog_color"] as Color
 		_env.volumetric_fog_albedo = s["vfog_albedo"] as Color; _env.volumetric_fog_density = s["vfog_density"] as float
 		_env.ambient_light_color = s["ambient_color"] as Color; _env.ambient_light_energy = s["ambient_energy"] as float
 		_env.fog_sky_affect = s["sky_fog"] as float; _env.adjustment_saturation = s["sat"] as float; _env.adjustment_contrast = s["contrast"] as float
@@ -314,6 +319,13 @@ func _pick_lights() -> void:
 			o.set_meta("lamp", null); o.visible = false
 
 func _process(dt: float) -> void:
+	_far_in -= dt
+	var vcam := get_viewport().get_camera_3d()
+	if vcam != null:
+		sky_radius = vcam.far * 0.9
+		if _dome_node != null:          # the painted dome acts as a sky box: kept inside the camera far clip, following the camera
+			_dome_node.global_position = vcam.global_position
+			_dome_node.scale = Vector3.ONE * (sky_radius / 1712.0)
 	if not _gfx_menu_done:
 		var pmn: Variant = get_parent().get("pause_menu")
 		if pmn != null and (pmn as Object).has_method("add_section"):
@@ -412,12 +424,13 @@ func _load_settings() -> void:
 	reduce_motion = cf.get_value("atmosphere", "reduce_motion", false) as bool
 	fog_mode = cf.get_value("atmosphere", "fog_mode", 0) as int
 	fog_look = cf.get_value("atmosphere", "fog_look", 0) as int
+	fog_dist = cf.get_value("atmosphere", "fog_dist", 1.0) as float
 	lamp_look = cf.get_value("atmosphere", "lamp_look", 0) as int
 	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
-	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "fog_dist", fog_dist); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
 	cf.save(CFG)
 
 # Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
@@ -430,6 +443,29 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	_env.fog_sun_scatter = data.get("fog_sun_scatter") as float
 	_env.fog_aerial_perspective = data.get("fog_aerial") as float
 	_env.fog_height = data.get("mist_height") as float
+	# cheap depth fog: opaque from fog end on, so what is farther can be culled; the camera far clip follows
+	var q := clampi(_quality, 0, 2)
+	var end := (data.get("fog_end_by_quality") as PackedFloat32Array)[q] * fog_dist
+	var cam := get_viewport().get_camera_3d()
+	if cam != null: end += maxf(cam.global_position.y - 4.0, 0.0) * (data.get("fog_height_scale") as float)
+	if not wx.is_empty(): end /= sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
+	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
+	_env.fog_mode = Environment.FOG_MODE_DEPTH
+	if not touched: _env.fog_sky_affect = 1.0
+	_env.fog_density = 1.0
+	_env.fog_depth_begin = fog_end_eff * (data.get("fog_start_share") as float)
+	_env.fog_depth_end = fog_end_eff
+	_env.fog_depth_curve = data.get("fog_curve") as float
+	if _far_in <= 0.0:
+		_far_in = 0.5
+		var main := get_parent()
+		main.set_meta("fog_end", fog_end_eff)
+		var far := maxf(fog_end_eff * (data.get("far_margin") as float), 60.0)
+		for cn: String in ["rts_cam"]:
+			var c := main.get(cn) as Camera3D
+			if c != null: c.far = far
+		var pl := main.get("player") as Node
+		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = far
 	_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
 
 func apply_fog_mode() -> void:
@@ -448,7 +484,6 @@ func _apply_quality_env() -> void:
 	_env.ssao_enabled = qe.get("ssao", true) as bool
 	_env.ssil_enabled = qe.get("ssil", true) as bool
 	_fog_mult = qe.get("fog_mult", 1.0) as float
-	_env.fog_density = (_base.get("fog_density", 0.002) as float) * _fog_mult
 	if touched: _apply()
 
 # Graphics tab (hook: pause_menu.add_section): calm motion, reduce motion, fog type.
@@ -460,13 +495,14 @@ func _build_graphics_menu(box: VBoxContainer) -> void:
 	sl.value_changed.connect(func(v: float) -> void: motion = v; upd.call(); _save_settings())
 	var rm := CheckButton.new(); rm.text = "Reduce motion (nearly still fog, dust, ash)"; rm.button_pressed = reduce_motion; box.add_child(rm)
 	rm.toggled.connect(func(on: bool) -> void: reduce_motion = on; upd.call(); _save_settings())
-	var cl := Label.new(); cl.text = "Fog colour"; box.add_child(cl)
-	var cb := OptionButton.new(); for n: String in ["Auto (blue, gold at golden hour)", "Blue", "White", "Grey"]: cb.add_item(n)
-	cb.selected = fog_look; box.add_child(cb); cb.item_selected.connect(func(i: int) -> void: fog_look = i; _save_settings())
+	var dl := Label.new(); box.add_child(dl)
+	var ds := HSlider.new(); ds.min_value = 0.5; ds.max_value = 1.5; ds.step = 0.05; ds.value = fog_dist; ds.custom_minimum_size = Vector2(300, 24); box.add_child(ds)
+	var dupd := func() -> void: dl.text = "Fog distance: %d%% of the preset (%d m fully hidden)" % [int(round(fog_dist * 100.0)), int(fog_end_eff)]
+	dupd.call(); ds.value_changed.connect(func(v: float) -> void: fog_dist = v; dupd.call(); _save_settings())
 	var ll := Label.new(); ll.text = "Street lamp colour"; box.add_child(ll)
 	var lb := OptionButton.new(); for n: String in ["Blue-white", "Warm"]: lb.add_item(n)
 	lb.selected = lamp_look; box.add_child(lb); lb.item_selected.connect(func(i: int) -> void: lamp_look = i; recolor_lamps(); _save_settings())
 	var fl := Label.new(); fl.text = "Fog"; box.add_child(fl)
-	var ob := OptionButton.new(); for n: String in ["Auto (by quality)", "Off", "Simple", "Volumetric"]: ob.add_item(n)
+	var ob := OptionButton.new(); for n: String in ["Auto (distance fog)", "Off", "Distance fog", "Volumetric (costly)"]: ob.add_item(n)
 	ob.selected = fog_mode; box.add_child(ob)
 	ob.item_selected.connect(func(i: int) -> void: fog_mode = i; apply_fog_mode(); _save_settings())
