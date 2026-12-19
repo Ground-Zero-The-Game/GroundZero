@@ -9,7 +9,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var fails: Array[String] = []
 	var ctl: Node = m.get("rts_ctl")
 	var units: Array = ctl.call("live_units")
-	if units.size() != 5: fails.append("rts: %d selectable (4 squad + the player), want 5" % units.size()); return fails
+	if units.size() != 5:
+		var who := ""
+		for uu in ctl.get("units"): who += " %s(dead=%s,valid=%s)" % [uu.get("unit_name") if is_instance_valid(uu) else "freed", uu.get("dead") if is_instance_valid(uu) else "-", is_instance_valid(uu)]
+		fails.append("rts: %d selectable (4 squad + the player), want 5:%s" % [units.size(), who]); return fails
 	for u: Node3D in units: u.set("hp", 1.0e9); u.set("max_health", 1.0e9); u.set("hold_fire", false)
 	(m.get("player") as Node3D).global_position = (units[0] as Node3D).global_position + Vector3(1.5, 0.3, 1.5)      # earlier smoke tests walked the player far off
 	await tree.process_frame
@@ -159,30 +162,46 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		fails.append("rts: takedown order did not kill the zombie in 20 s (%s)" % info)
 	if shots[0] != shots_before: fails.append("rts: stealth takedown made %d gunshots" % (shots[0] - shots_before))
 	ctl.call("set_stance", &"defensive")
-	# vault: a low barrier the nav mesh does not know about blocks the way; the unit hops over instead of standing against it
-	var wallbody := StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(8.0, 0.9, 0.5)
-	wcs.shape = wbx; wallbody.add_child(wcs); m.add_child(wallbody)
-	var vpos := (units[0] as Node3D).global_position
-	var vgo: Array[Vector3] = m.get("level").call("spawn_spots", vpos, 6, 8.0, 14.0, 1.0, 2.0)
-	if not vgo.is_empty():
-		var vdest := vgo[0]
-		var vmid := (vpos + vdest) * 0.5
-		wallbody.global_position = Vector3(vmid.x, 0.45 + vmid.y, vmid.z)
-		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # the barrier lies across the way (long side perpendicular to the walk)
-		wallbody.collision_layer = 1
-		var vu: Node3D = units[1]
+	# vault: a 0.9 m barrier 60 m wide lies across a clear 8 m walk that the nav mesh knows nothing about. Walking round is
+	# impossible inside the time limit, so the unit must hop over it. Deterministic: a fixed straight walk on open ground.
+	var vu: Node3D = units[1]
+	var vnav: Node = m.get("level").get("nav")
+	var vsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	var vstart := Vector3.INF; var vdest := Vector3.INF
+	for cand in m.get("level").call("spawn_spots", (units[0] as Node3D).global_position, 30, 4.0, 40.0, 1.5, 4.0):
+		for k in 8:
+			var dirv := Vector3(cos(TAU * k / 8.0), 0.0, sin(TAU * k / 8.0))
+			var vfar: Vector3 = cand + dirv * 8.0
+			var onf: Vector3 = vnav.call("snap", vfar)
+			var ons: Vector3 = vnav.call("snap", cand)
+			var omid: Vector3 = vnav.call("snap", (cand + vfar) * 0.5)
+			if Vector2(onf.x - vfar.x, onf.z - vfar.z).length() > 0.5 or absf(onf.y - ons.y) > 0.08 or absf(omid.y - ons.y) > 0.08: continue      # flat ground: no curbs for the probe to trip on
+			if not vsp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 0.5, 0), vfar + Vector3(0, 0.5, 0), 1)).is_empty(): continue
+			if not vsp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 1.5, 0), vfar + Vector3(0, 1.5, 0), 1)).is_empty(): continue
+			vstart = cand; vdest = vfar; break
+		if vstart != Vector3.INF: break
+	if vstart == Vector3.INF: fails.append("rts: no open 8 m walk found for the vault check")
+	else:
+		var wallbody := StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(60.0, 0.9, 0.5)
+		wcs.shape = wbx; wallbody.add_child(wcs); m.add_child(wallbody); wallbody.collision_layer = 1
+		var vmid := (vstart + vdest) * 0.5
+		wallbody.global_position = Vector3(vmid.x, vstart.y + 0.45, vmid.z)
+		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
+		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+		vu.global_position = vstart + Vector3(0, 0.2, 0)
+		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
-		var vstart := vu.global_position
 		ctl.call("order_move", vdest)
 		var saw_vault := false
 		t = 0.0
-		while t < 25.0:
+		while t < 20.0:
 			await tree.create_timer(0.25).timeout; t += 0.25
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
-			if (vu.get("cmd") as Dictionary).is_empty(): break
-		if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault: pass          # reached it another way (walked round): fine
-		elif not saw_vault and _flat(vu.global_position, vdest) > 6.0: fails.append("rts: a unit blocked by a low barrier neither vaulted nor got round it")
-	wallbody.queue_free()
+			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
+		await tree.create_timer(1.0).timeout
+		if not saw_vault: fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s)" % [vu.global_position, vdest])
+		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
+		wallbody.queue_free()
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")
