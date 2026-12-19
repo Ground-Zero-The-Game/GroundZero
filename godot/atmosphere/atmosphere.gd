@@ -61,6 +61,8 @@ var fog_mode: int = 0                # 0 auto (by preset), 1 off, 2 simple, 3 vo
 var _gfx_menu_done: bool = false
 var sky_radius: float = 900.0         # sky objects (dome, sun/moon sphere) are drawn inside this radius so the camera far clip (fog end) never cuts them
 var _weird: bool = true
+var _fog_sig: int = 0
+var _env_sig: int = 0
 var _far_in: float = 0.0
 var _halo_mm: MultiMesh
 var _vignette: ColorRect
@@ -176,6 +178,9 @@ func _apply() -> void:
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	_fog_colour(s)
 	if not wx.is_empty(): _weather_mod(s, wx)
+	var esig := hash([s, snappedf(skyfx.get("dome_weight") as float, 0.01) if skyfx != null else 1.0, _quality])
+	if esig == _env_sig: return                     # same look as last frame: skip every environment, light and material write
+	_env_sig = esig
 	if _dome != null and s.has("dome"):
 		var dw := skyfx.get("dome_weight") as float if skyfx != null else 1.0
 		_dome.albedo_color = (s["dome"] as Color) * dw
@@ -458,6 +463,9 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if cam != null: end += maxf(cam.global_position.y - 4.0, 0.0) * (data.get("fog_height_scale") as float)
 	if not wx.is_empty(): end /= sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
 	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
+	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(m, 0.02), fog_mode, _quality, touched])
+	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
+	_fog_sig = fsig
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
