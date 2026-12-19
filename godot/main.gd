@@ -52,6 +52,7 @@ func _ready() -> void:
 
 func _hud() -> void:
 	hud_ui = Hud.new(); add_child(hud_ui)
+	hud_ui.objectives.add("scav", "Search houses for supplies", "Loot containers with E", 3); hud_ui.objectives.add("squad", "Keep your squad alive")      # stub objectives (backlog Q-items)
 
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
 
