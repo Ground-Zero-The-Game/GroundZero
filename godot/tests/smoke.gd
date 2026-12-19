@@ -174,10 +174,11 @@ func _bosses(m: Node) -> void:
 	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
 	var p := m.get("player") as Node3D
 	H.set("force_mutant", "brute")
-	m.call("spawn_zombies", 1, p.global_position, 20.0, 40.0)
-	var z := (m.get("zombies") as Array).back() as Node3D
+	var z := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D        # built directly: spawn_zombies may find no free spot in the city
+	m.add_child(z); z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
+	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
-	z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
+	z.free()
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
