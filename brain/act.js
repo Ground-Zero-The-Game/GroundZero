@@ -46,7 +46,7 @@ BRAIN.ACT=(()=>{
   attack:{pre:(w,a,g)=>{const o=targetOf(w,g.target);if(!o||!o.alive)return'no_target';return W().dist(a,o)<=bestWeapon(a).range?null:'too_far'},
    done:(w,a,g)=>{const o=targetOf(w,g.target);if(!o||!o.alive)return'gone';const wp=bestWeapon(a),d=W().dist(a,o);
     W().noise(w,a.x,a.z,wp.noise,a);if(w.fx)w.fx.push({x1:a.x,z1:a.z,x2:o.x,z2:o.z,t:w.t});
-    if(w.rng()>wp.acc*(1-.5*d/wp.range))return'miss';
+    if(w.rng()>(wp.acc+(a.inCover?BRAIN.STANCE.cover.accBonus:0))*(1-.5*d/wp.range))return'miss';
     const dmg=wp.dmg*(.8+.4*w.rng());o.hp-=dmg;o.lastHitBy=a.zed?'zed':'person';
     if(o.zed){if(o.hp<=0){o.alive=false;W().ev(w,'zed_killed',a,o);w.metrics.zedKills=(w.metrics.zedKills||0)+1}else if(o.state!=='chase'){o.last={x:a.x,z:a.z};o.state='search';o.age=0}return}
     const r=o.rel[a.id]||(o.rel[a.id]={trust:.3,fear:0,debt:0});r.trust=0;r.fear=Math.min(1,r.fear+.4);o.needs.safety=1;P().remember(o,w,'attacker',{who:a.id,t:w.t,id:'att'+a.id});

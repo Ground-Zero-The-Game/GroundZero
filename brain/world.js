@@ -37,7 +37,9 @@ BRAIN.WORLD={
   if(p.stock)p.stock.forEach((s,k)=>{if(s.c===undefined)s.c=k%p._cont.length});return p._cont},
  openings(p){if(p._open)return p._open;const r=p.rect,cx=(r.x0+r.x1)/2,cz=(r.z0+r.z1)/2;return p._open=[{i:0,kind:'door',x:p.door.x,z:p.door.z},{i:1,kind:'window',x:cx-3,z:r.z0-1},{i:2,kind:'window',x:cx+3,z:r.z1+1},{i:3,kind:'window',x:r.x0-1,z:cz}]},
  // cover: building corners and wall midpoints, a metre outside the wall. Built once per world.
- cover(w){if(w._cover)return w._cover;const out=[];for(const p of w.places)if(p.rect){const r=p.rect,cx=(r.x0+r.x1)/2,cz=(r.z0+r.z1)/2;for(const[x,z]of[[r.x0-1.2,r.z0-1.2],[r.x1+1.2,r.z0-1.2],[r.x0-1.2,r.z1+1.2],[r.x1+1.2,r.z1+1.2],[cx,r.z0-1.2],[cx,r.z1+1.2],[r.x0-1.2,cz],[r.x1+1.2,cz]])out.push({x,z})}return w._cover=out},
+ cover(w){if(w._cover)return w._cover;const out=[];for(const p of w.places)if(p.rect){const r=p.rect,cx=(r.x0+r.x1)/2,cz=(r.z0+r.z1)/2;for(const[x,z]of[[r.x0-1.2,r.z0-1.2],[r.x1+1.2,r.z0-1.2],[r.x0-1.2,r.z1+1.2],[r.x1+1.2,r.z1+1.2]])out.push({x,z});   // corners
+   const nx=Math.max(1,Math.floor((r.x1-r.x0)/3)),nz=Math.max(1,Math.floor((r.z1-r.z0)/3));   // then a spot every ~3 m along each wall
+   for(let i=0;i<nx;i++){const x=r.x0+(r.x1-r.x0)*(i+.5)/nx;out.push({x,z:r.z0-1.2},{x,z:r.z1+1.2})}for(let j=0;j<nz;j++){const z=r.z0+(r.z1-r.z0)*(j+.5)/nz;out.push({x:r.x0-1.2,z},{x:r.x1+1.2,z})}}if(w.map&&w.map.props)for(const q of w.map.props){const hw=q.w/2+1,hd=q.d/2+1;for(const[x,z]of[[q.x-hw,q.z],[q.x+hw,q.z],[q.x,q.z-hd],[q.x,q.z+hd]])out.push({x,z,prop:true})}return w._cover=out},
  zedInside(w,p){const r=p.rect;return(w.zeds||[]).filter(z=>z.alive&&z.x>=r.x0-.5&&z.x<=r.x1+.5&&z.z>=r.z0-.5&&z.z<=r.z1+.5)},
  inLake(w,x,z){const L=w.map&&w.map.lake;return L?Math.hypot((x-L.x)/L.rx,(z-L.z)/L.rz)<1.05:false},
  // random outdoor point, not in the lake; bias=chance to land in the town area

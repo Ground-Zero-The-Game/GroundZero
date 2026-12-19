@@ -13,5 +13,12 @@
   "step": 14,
   "gain": 4,
   "coverRange": 16
+ },
+ "cover": {
+  "snap": 6,
+  "sightMult": 0.75,
+  "damageMult": 0.8,
+  "accBonus": 0.1,
+  "_note": "Cover by default: a move that lands within 'snap' metres of cover snaps each unit to a free cover spot. Standing still at cover: zombies see you at sightMult, bites do damageMult, your shots get accBonus."
  }
 }

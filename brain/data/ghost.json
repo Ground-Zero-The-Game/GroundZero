@@ -1,0 +1,47 @@
+{
+ "_note": "Ghost preview: a flat person silhouette seen from above (shoulders ellipse, head circle, facing wedge). Units are metres, x = right of facing, y = forward. crouch = the compact version shown when the spot is cover. Not a circle or cylinder.",
+ "stand": [
+  {
+   "t": "ellipse",
+   "ox": 0,
+   "oy": 0,
+   "rx": 0.55,
+   "ry": 0.3
+  },
+  {
+   "t": "circle",
+   "ox": 0,
+   "oy": 0.1,
+   "r": 0.22
+  },
+  {
+   "t": "wedge",
+   "ox": 0,
+   "oy": 0.45,
+   "w": 0.2,
+   "h": 0.3
+  }
+ ],
+ "crouch": [
+  {
+   "t": "ellipse",
+   "ox": 0,
+   "oy": 0,
+   "rx": 0.5,
+   "ry": 0.38
+  },
+  {
+   "t": "circle",
+   "ox": 0,
+   "oy": 0.15,
+   "r": 0.2
+  },
+  {
+   "t": "wedge",
+   "ox": 0,
+   "oy": 0.5,
+   "w": 0.16,
+   "h": 0.22
+  }
+ ]
+}
