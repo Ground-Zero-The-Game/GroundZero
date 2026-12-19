@@ -16,6 +16,7 @@ const Widgets := preload("res://ui/widgets.gd")
 const Items := preload("res://ui/items.gd")
 const Objectives := preload("res://ui/objectives.gd")
 const Minimap := preload("res://ui/minimap.gd")
+const GameMode := preload("res://ui/game_mode.gd")
 const MAX_TOASTS := 4
 const ARCS := 4
 const HINT := "WASD move   Shift sprint   Ctrl crouch   LMB fire   RMB aim   R reload   V view   Tab RTS   Esc menu   F1 hide"
@@ -72,15 +73,14 @@ func _ready() -> void:
 	_corner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; _corner.custom_minimum_size = Vector2(260, 0); _corner.position = Vector2(-276, 10)
 	_corner.add_theme_color_override("font_color", UITheme.C_MUTED)
 	# health (bottom-left)
-	var hp := VBoxContainer.new(); hp.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); hp.position = Vector2(20, -74); hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hpp := _corner_box(Control.PRESET_BOTTOM_LEFT, "dogear"); var hp := VBoxContainer.new(); hpp.add_child(hp)
 	_hp_label = Widgets.label("", 18); hp.add_child(_hp_label)
-	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); root.add_child(hp); _hp_box = hp
+	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); _hp_box = hpp
 	# weapon + ammo (bottom-right)
-	var wp := VBoxContainer.new(); wp.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); wp.position = Vector2(-260, -150); wp.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wp.custom_minimum_size = Vector2(240, 0)
+	var wpp := _corner_box(Control.PRESET_BOTTOM_RIGHT, "dogear"); var wp := VBoxContainer.new(); wpp.add_child(wp); wp.custom_minimum_size = Vector2(240, 0)
 	_weapon_icon = Widgets.icon("rifle", 56); _weapon_icon.size_flags_horizontal = Control.SIZE_SHRINK_END; wp.add_child(_weapon_icon)
 	_weapon_label = Widgets.label("", 16, UITheme.C_MUTED); _weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_weapon_label)
-	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); root.add_child(wp); _wp_box = wp
+	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); _wp_box = wpp
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
@@ -109,6 +109,15 @@ func _ready() -> void:
 	for i in ARCS:
 		var a := ColorRect.new(); a.size = Vector2(90, 10); a.pivot_offset = Vector2(45, 5); a.color = Color(0.85, 0.1, 0.08, 0.0); a.visible = false
 		a.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(a); _arcs.append(a); _arc_t.append(0.0); _arc_ang.append(0.0)
+
+# A HUD box anchored to a bottom corner, growing inwards from it, drawn with a Synty frame shape.
+func _corner_box(preset: int, frame: String) -> PanelContainer:
+	var pc := PanelContainer.new(); pc.mouse_filter = Control.MOUSE_FILTER_IGNORE; pc.add_theme_stylebox_override("panel", UITheme.frame_box(frame))
+	pc.set_anchors_preset(preset as Control.LayoutPreset)
+	var left := preset == Control.PRESET_BOTTOM_LEFT
+	pc.offset_left = 14 if left else -14; pc.offset_right = 14 if left else -14; pc.offset_top = -12; pc.offset_bottom = -12
+	pc.grow_horizontal = Control.GROW_DIRECTION_END if left else Control.GROW_DIRECTION_BEGIN; pc.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	root.add_child(pc); return pc
 
 func _lbl(pos: Vector2, size: int) -> Label:
 	var l := Widgets.label("", size); l.position = pos; root.add_child(l); return l
@@ -181,7 +190,7 @@ func update_from(main: Node, dt: float) -> void:
 	var fp := p.get("fp") as bool
 	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if fp else "THIRD PERSON")
 	var sup := "   SUPPRESSED" if (weapon.get("suppressed") as bool) else ""
-	_txt(_status, "status", "Zombies %d   [%s]%s" % [alive, mode, sup])
+	_txt(_status, "status", "Zombies %d   [%s]%s%s" % [alive, mode, sup, "   CREATIVE" if GameMode.creative else ""])
 	_banner.visible = dead
 	_hp_box.visible = not rts; _wp_box.visible = not rts            # the RTS bar shows each member's health and ammo instead
 	_hp_bar.value = clampf(hp / maxhp, 0.0, 1.0)
@@ -194,7 +203,7 @@ func update_from(main: Node, dt: float) -> void:
 	var wname := ws.get("display_name") as String
 	if _cache.get("wn", "") != wname: _weapon_icon.texture = Widgets.icon_tex(wname.to_lower().replace(" ", "_"))
 	_txt(_weapon_label, "wn", wname)
-	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int])
+	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else ("INF" if GameMode.creative else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int]))
 	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
 	_subtitles_on = st["subtitles"] as bool
 	minimap.visible = (st["minimap"] as bool) and rts and not dead

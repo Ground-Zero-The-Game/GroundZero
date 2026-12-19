@@ -6,6 +6,7 @@ const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const Recoil := preload("res://weapons/recoil.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
+const GameMode := preload("res://ui/game_mode.gd")      # creative mode: unlimited ammo
 const Horde := preload("res://enemies/horde.gd")
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
@@ -158,7 +159,9 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
 	_reload = 0.0                            # firing breaks off a round-by-round reload
-	_cool = stats.fire_interval; ammo -= 1; flash.light_energy = stats.flash_light * _mult("light_mult")
+	_cool = stats.fire_interval
+	if not GameMode.creative: ammo -= 1
+	flash.light_energy = stats.flash_light * _mult("light_mult")
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0
 	recoil.shot((stats.recoil_aim_mult if aimed else 1.0) * (stats.recoil_crouch_mult if braced else 1.0) * _mult("recoil_mult"))
 	var fx := _effects()
