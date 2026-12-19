@@ -636,6 +636,29 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (I2): lootable containers: found near furniture, loot made by room tag, searched state, squad search_now moves items.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var ct := lv.get("containers") as Node
+		if ct == null: fails.append("no containers")
+		else:
+			var cl := ct.get("list") as Array
+			if cl.size() < 500: fails.append("too few lootable containers: %d" % cl.size())
+			else:
+				var ci := 0
+				for k in cl.size():                      # one with something in it, in a building
+					if (cl[k] as Dictionary)["kind"] == "furniture" and (cl[k] as Dictionary)["tag"] == "armory": ci = k; break
+				var cp := (cl[ci] as Dictionary)["pos"] as Vector3
+				if (ct.call("nearest", cp + Vector3(0.8, 0.0, 0.0)) as int) < 0: fails.append("no container found next to a container")
+				var inv: RefCounted = ct.call("inventory_of", ci)
+				var got := 0
+				for tries in 40:       # an unlucky empty one is possible: try a few
+					inv = ct.call("inventory_of", (ci + tries) % cl.size()); got = (inv.get("slots") as Array).size()
+					if got > 0: ci = (ci + tries) % cl.size(); break
+				if got == 0: fails.append("no container had any loot in 40 tries")
+				else:
+					var bag := (load("res://ui/inventory.gd") as GDScript).new() as RefCounted
+					if (ct.call("search_now", ci, bag) as int) < 1 or not ((cl[ci] as Dictionary)["searched"] as bool): fails.append("search_now moved nothing or did not mark searched")
+					if not (bag.get("slots") as Array).size() > 0: fails.append("squad inventory got nothing from a container")
 	# World (A-C): war-torn clutter is scattered over the streets, and the navmesh still covers the city with it in.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var cl := lv.get("clutter") as Node
