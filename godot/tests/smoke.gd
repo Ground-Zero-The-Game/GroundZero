@@ -832,6 +832,30 @@ func _init() -> void:
 	ct_pl.remove_animation("Pistol_Idle")
 	ct_gun.call("switch_to", _last_ranged())
 	await _wait(1.0)
+	# idle pool + ambient actions (animation/ambient.gd): random 8-30 s delay, never the same twice in a row, cut at once, pools by state, ambient clips by name
+	var am := load("res://animation/ambient.gd") as GDScript
+	var am_dir = am.get_script_constant_map()["Director"].new(12345)
+	var am_pool := ["Relaxed_A", "Relaxed_B", "Relaxed_C"]
+	var am_len := func(_c): return 3.0
+	var am_t := 0.0; var am_last_t := 0.0; var am_prev := ""; var am_starts := 0; var am_bad := ""
+	while am_t < 1200.0:
+		var am_pick: String = am_dir.tick(0.1, true, am_pool, am_len)
+		am_t += 0.1
+		if am_pick != "":
+			var am_gap := am_t - am_last_t
+			if am_starts > 0 and (am_gap < 8.0 + 3.0 - 0.2 or am_gap > 30.0 + 3.0 + 0.3): am_bad = "gap %.1f s" % am_gap
+			if am_pick == am_prev: am_bad = "same clip twice (%s)" % am_pick
+			am_prev = am_pick; am_last_t = am_t; am_starts += 1
+	if am_bad != "" or am_starts < 30: fails.append("idle director: %s, %d variations in 1200 s" % [am_bad, am_starts])
+	am_dir.tick(0.1, true, am_pool, am_len); am_dir.until = 2.0
+	am_dir.cancel()
+	if am_dir.playing(): fails.append("idle director: cancel() did not cut the variation")
+	var am_names := ["Idle_Standing", "Rifle_Idle", "Rifle_Idle_1", "Tired_Yawn", "Scared_Idle", "Sit_Idle", "Drinking", "Leaning_Wall", "Zombie_Idle_Shamble"]
+	if not (am.call("pool", am_names, "tired", "unarmed", "Idle_Standing") as Array).has("Tired_Yawn"): fails.append("idle pool: Tired_Yawn should be in the tired pool")
+	if not (am.call("pool", am_names, "afraid", "unarmed", "Idle_Standing") as Array).has("Scared_Idle"): fails.append("idle pool: Scared_Idle should be in the afraid pool")
+	if (am.call("pool", am_names, "alert", "rifle", "Rifle_Idle") as Array).has("Rifle_Idle"): fails.append("idle pool: the base idle must not be its own variation")
+	if am.call("ambient_clip", am_names, "sit") != "Sit_Idle" or am.call("ambient_clip", am_names, "drink") != "Drinking" or am.call("ambient_clip", am_names, "lean") != "Leaning_Wall": fails.append("ambient clips are not found by name")
+	if am.call("ambient_clip", am_names, "dance") != "": fails.append("ambient: no dance clip uploaded, must return empty")
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
