@@ -19,3 +19,7 @@ extends Resource
 @export var sight_radius: float = 32.0        # fog of war: how far a unit sees (metres)
 @export var sight_feather: float = 6.0        # the soft edge of what it sees
 @export var fog_cell: float = 2.0             # metres per texel of the reveal mask
+@export var clear_pause: float = 0.8          # seconds a unit stops in a room to "call clear"
+@export var loot_time: float = 3.0            # seconds spent searching a room
+@export var hammer_time: float = 2.5          # seconds spent boarding up a room
+@export var radial_hold: float = 0.35         # hold right-click this long on a building for the radial menu

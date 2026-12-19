@@ -66,7 +66,7 @@ func _begin(c: Dictionary) -> void:
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), player.global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); player.set("rts_dir", Vector3.ZERO); _ambushing = true; hold_fire = true
 		Cmd.ATTACK: _forced = c.tgt as Node3D
-		Cmd.TAKEDOWN: cmd = {}                       # the player does not do RTS takedowns (no melee kit yet)
+		Cmd.TAKEDOWN, Cmd.SEQUENCE: cmd = {}                       # the player does not do RTS takedowns (no melee kit yet)
 		_: cmd = {}; _walk.stop(); player.set("rts_dir", Vector3.ZERO)
 
 func route() -> Variant:

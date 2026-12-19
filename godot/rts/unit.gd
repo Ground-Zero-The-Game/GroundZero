@@ -21,6 +21,10 @@ var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
 var _delay: float = 0.0
+var _si: int = 0                    # building work: which room, which action, and the action timer
+var _ai: int = 0
+var _acting: bool = false
+var _act_t: float = 0.0
 var _atk_t: float = 0.0
 
 func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: float) -> void:
@@ -72,8 +76,21 @@ func _begin(c: Dictionary) -> void:
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); moving = false; post = global_position; _ambushing = true; hold_fire = true
 		Cmd.ATTACK: forced_tgt = c.tgt as Node3D
+		Cmd.SEQUENCE: _si = 0; _acting = false; _begin_leg()
 		Cmd.TAKEDOWN: _walk.plan(main.get("level").get("nav"), global_position, (c.tgt as Node3D).global_position); hold_fire = true
 		_: cmd = {}; _walk.stop(); moving = false
+
+func _begin_leg() -> void:
+	var pts := cmd.pts as Array
+	if _si >= pts.size(): _finish_sequence(); return
+	_walk.plan(main.get("level").get("nav"), global_position, pts[_si])
+
+func _finish_sequence() -> void:
+	main.get("rts_ctl").call("sequence_done", self, cmd)
+	set_crouch(stance == &"stealth"); _next_order()
+
+func _action_time(a: String) -> float:
+	return stats.get("clear_pause" if a == "clear" else ("loot_time" if a == "loot" else "hammer_time")) as float
 
 func _next_order() -> void:
 	if not cmd.is_empty() and cmd.type == Cmd.MOVE:                # arrived: take cover (crouch) and turn to face
@@ -120,6 +137,18 @@ func _physics_process(dt: float) -> void:
 			Cmd.AMBUSH:
 				moving = false
 				if _alive(tgt) and global_position.distance_to(tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
+			Cmd.SEQUENCE:
+				var acts := cmd.actions as Array
+				if _acting:
+					moving = false; _act_t -= dt
+					if _act_t <= 0.0:
+						main.get("rts_ctl").call("action_done", self, acts[_ai], (cmd.pts as Array)[_si], cmd.building)
+						_ai += 1
+						if _ai >= acts.size(): _acting = false; _si += 1; set_crouch(stance == &"stealth"); _begin_leg()
+						else: _act_t = _action_time(acts[_ai]); set_crouch(acts[_ai] == "loot")
+				elif _alive(tgt): moving = false                              # a zombie in sight: deal with it first
+				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				else: _acting = true; _ai = 0; _act_t = _action_time(acts[0]); set_crouch(acts[0] == "loot"); moving = false
 			Cmd.TAKEDOWN:
 				var t := cmd.tgt as Node3D
 				if not _alive(t): _next_order()
@@ -129,7 +158,7 @@ func _physics_process(dt: float) -> void:
 					_next_order()
 				else:
 					_atk_t -= dt
-					if _atk_t <= 0.0: _atk_t = 0.8; _walk.plan(nav, global_position, t.global_position)
+					if _atk_t <= 0.0 or _walk.done: _atk_t = 0.8; _walk.plan(nav, global_position, t.global_position)      # re-plan at once if the last route ended short
 					_walk.tick(nav, global_position, dt); dest = _walk.dest; moving = true
 			Cmd.HOLD: moving = false
 	elif not dead and not (cmd.size() > 0): _idle(dt)

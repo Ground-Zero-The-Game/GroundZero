@@ -147,8 +147,45 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	t = 0.0
 	while t < 20.0 and not (zt.get("dead") as bool):
 		await tree.create_timer(0.5).timeout; t += 0.5
-	if not (zt.get("dead") as bool): fails.append("rts: takedown order did not kill the zombie in 20 s")
+	if not (zt.get("dead") as bool):
+		var info := ""
+		for u: Node3D in units: info += " %s:%.1f:%s" % [u.get("unit_name"), u.global_position.distance_to(zt.global_position), (u.get("cmd") as Dictionary).get("type", "-")]
+		fails.append("rts: takedown order did not kill the zombie in 20 s (%s)" % info)
 	if shots[0] != shots_before: fails.append("rts: stealth takedown made %d gunshots" % (shots[0] - shots_before))
 	ctl.call("set_stance", &"defensive")
+	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
+	if not OS.has_environment("GZ_NOCITY"):
+		var bl: Object = ctl.get("buildings")
+		if not (bl.call("ready", m.get("level")) as bool): fails.append("rts: building data not available")
+		else:
+			var pick_name := ""; var pick_n := 99
+			for bn: String in bl.call("names"):
+				var rn := ((bl.call("get_building", bn) as Dictionary).rooms as Array).size()
+				if rn >= 2 and rn < pick_n: pick_n = rn; pick_name = bn
+			if pick_name == "": fails.append("rts: no building with 2+ walkable rooms")
+			else:
+				var bdata: Dictionary = bl.call("get_building", pick_name)
+				var door_spot: Vector3 = (bdata.rooms as Array)[0].pos
+				var k := 0
+				for u: Node3D in units:                                 # stand the squad in the first room (the test is the work, not the walk there)
+					if u == ctl.get("pilot"): continue
+					u.global_position = door_spot + Vector3(k * 0.8, 0.3, 0); k += 1
+				await tree.process_frame
+				for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+				ctl.call("select", ctl.call("live_units"))
+				var planks_before := (ctl.get("planks") as Array).size()
+				var loot_before := (ctl.get("loot_log") as Array).size()
+				ctl.call("order_building", pick_name, &"barricade")
+				t = 0.0
+				while t < 60.0:
+					await tree.create_timer(0.5).timeout; t += 0.5
+					var busy := false
+					for u: Node3D in units: if u != ctl.get("pilot") and (u.get("cmd") as Dictionary).get("type", &"") == &"sequence": busy = true
+					if not busy: break
+				var st: Dictionary = (ctl.get("building_state") as Dictionary).get(pick_name, {})
+				if not st.get("barricaded", false): fails.append("rts: barricade order on %s (%d rooms) did not finish in 60 s" % [pick_name, pick_n])
+				if (ctl.get("planks") as Array).size() <= planks_before: fails.append("rts: barricade put up no planks")
+				if (ctl.get("loot_log") as Array).size() <= loot_before: fails.append("rts: loot order searched no rooms")
+				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails

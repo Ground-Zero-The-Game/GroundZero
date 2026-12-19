@@ -6,6 +6,7 @@ const Pilot := preload("res://rts/pilot.gd")
 const Bar := preload("res://rts/bar.gd")
 const Preview := preload("res://rts/preview.gd")
 const Fog := preload("res://rts/fog.gd")
+const Buildings := preload("res://rts/building.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -38,6 +39,14 @@ var _panel: Label
 var _bar: Bar
 var preview: Preview
 var fog: Fog
+var buildings := Buildings.new()
+var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}: what the squad has done there
+var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
+var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
+var _rmb_building: String = ""           # right button went down on a building: tap = clear, hold = radial menu
+var _rmb_t: float = 0.0
+var _radial: bool = false
+var _radial_at: Vector2 = Vector2.ZERO
 var fog_enabled: bool = true
 var _rmb: bool = false
 var _rmb_queued: bool = false
@@ -98,6 +107,46 @@ func order_move(pos: Vector3, queued: bool = false) -> void:
 # Attack-move: same spread, each walks with eyes open (stops to shoot what it sees).
 func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.attack_move(e.pos, queued))
+
+# --- building orders (O1-O4) ---------------------------------------------------------
+const RADIAL := [["Clear", &"clear"], ["Loot", &"loot"], ["Barricade", &"barricade"]]
+
+# kind: &"clear" (sweep every room), &"loot" (clear, then search each room), &"barricade" (clear, loot, then board up each room).
+func order_building(bname: String, kind: StringName) -> void:
+	var sel: Array[Node3D] = []
+	for u in selected_units(): if u != pilot: sel.append(u)
+	if sel.is_empty() or not buildings.ready(main.get("level")): return
+	var mid := Vector3.ZERO
+	for u in sel: mid += u.global_position
+	var routes := buildings.routes(bname, mid / sel.size(), sel.size())
+	var acts: Array[String] = ["clear"]
+	if kind != &"clear": acts.append("loot")
+	if kind == &"barricade": acts.append("hammer")
+	for i in sel.size():
+		var pts: Array[Vector3] = []
+		pts.assign(routes[i] as Array)
+		if not pts.is_empty(): sel[i].call("order", Cmd.sequence(bname, pts, acts))
+
+func action_done(_u: Node3D, action: String, pos: Vector3, bname: String) -> void:
+	if action == "loot":
+		loot_log.append({"building": bname, "tag": "room", "pos": pos})
+	elif action == "hammer":
+		var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.3, 0.12, 0.35); pl.mesh = bm   # placeholder look; art key prop.planks
+		var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.45, 0.3, 0.18); pl.material_override = mat
+		main.add_child(pl); pl.global_position = pos + Vector3(0, 1.2, 0); planks.append(pl)
+
+func sequence_done(_u: Node3D, c: Dictionary) -> void:
+	var st: Dictionary = building_state.get(c.building, {"cleared": false, "looted": false, "barricaded": false})
+	var acts := c.actions as Array
+	st.cleared = true
+	if acts.has("loot"): st.looted = true
+	if acts.has("hammer"): st.barricaded = true
+	building_state[c.building] = st
+
+# The building under a ground point (roofs count), or "".
+func building_at(g: Vector3) -> String:
+	if not buildings.ready(main.get("level")): return ""
+	return buildings.at_point(g, 5.0)
 
 func order_hold() -> void:
 	for u in selected_units(): u.call("order", Cmd.hold())
@@ -239,6 +288,9 @@ func _process(dt: float) -> void:
 	var c := _cam()
 	c.global_position = focus + Vector3(0, height, height * 0.55).rotated(Vector3.UP, yaw)
 	c.look_at(focus, Vector3.UP)
+	if _rmb_building != "":
+		_rmb_t += dt
+		if _rmb_t > (stats.get("radial_hold") as float): _radial = true
 	if _rmb:
 		var gp: Variant = ground_under(get_viewport().get_mouse_position())
 		if gp != null: preview.update(dt, gp as Vector3)
@@ -260,7 +312,24 @@ func enemy_points() -> Array[Vector3]:
 		if is_instance_valid(z) and not (z.get("dead") as bool): out.append(z.global_position)
 	return out
 
+# Which radial option the mouse points at (up = Loot, left = Clear, right = Barricade), or &"" inside the dead centre.
+func _radial_pick(p: Vector2) -> StringName:
+	var d := p - _radial_at
+	if d.length() < 22.0: return &""
+	var a := d.angle()                                     # 0 = right, -PI/2 = up
+	if a > -PI * 5.0 / 6.0 and a < -PI / 6.0: return &"loot"
+	if a >= -PI / 6.0 and a < PI / 2.0: return &"barricade"
+	return &"clear"
+
 func draw_overlay(c: Control) -> void:
+	if _radial:
+		c.draw_circle(_radial_at, 22.0, Color(0, 0, 0, 0.55))
+		var pick := _radial_pick(_mouse)
+		var spots := {&"clear": Vector2(-70, 12), &"loot": Vector2(0, -62), &"barricade": Vector2(70, 12)}
+		for o: Array in RADIAL:
+			var at: Vector2 = _radial_at + (spots[o[1]] as Vector2)
+			c.draw_circle(at, 34.0, Color(0.2, 0.7, 0.35, 0.85) if o[1] == pick else Color(0.08, 0.09, 0.08, 0.85))
+			c.draw_string(ThemeDB.fallback_font, at + Vector2(-28, 5), o[0] as String, HORIZONTAL_ALIGNMENT_CENTER, 56.0, 13)
 	preview.draw(c, _cam())
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
@@ -293,7 +362,7 @@ func handle_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN: if mb.pressed: _h_goal = minf(H_MAX, _h_goal / 0.88)
 			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
-				if mb.pressed and _rmb: _rmb = false; preview.cancel(); return         # left-click while right is held: cancel the order
+				if mb.pressed and (_rmb or _rmb_building != ""): _rmb = false; _rmb_building = ""; _radial = false; preview.cancel(); return         # left-click while right is held: cancel the order
 				if mb.pressed and _mode != &"":
 					var ga: Variant = ground_under(mb.position)
 					if ga != null and _mode == &"amove": order_attack_move(ga as Vector3, mb.shift_pressed); _mode = &""
@@ -311,7 +380,18 @@ func handle_input(e: InputEvent) -> void:
 					var z := zombie_at(mb.position)
 					var g: Variant = ground_under(mb.position)
 					if z != null: order_takedown(z) if all_stealth() else order_attack(z, mb.shift_pressed)
-					elif g != null and not selected_units().is_empty(): _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3)
+					elif g != null and not selected_units().is_empty():
+						var bn := building_at(g as Vector3)
+						if bn != "": _rmb_building = bn; _rmb_t = 0.0; _radial = false; _radial_at = mb.position
+						else: _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3)
+				elif _rmb_building != "":                   # released on a building: the radial menu's pick, or clear on a quick tap
+					var bn := _rmb_building; _rmb_building = ""
+					if _radial:
+						_radial = false
+						var pick := _radial_pick(mb.position)
+						if pick != &"": order_building(bn, pick)
+					else:
+						order_building(bn, &"clear")
 				elif _rmb:                                  # released: the order is given now
 					_rmb = false
 					var gr: Variant = ground_under(mb.position)
@@ -331,7 +411,7 @@ func handle_input(e: InputEvent) -> void:
 				KEY_ENTER:
 					if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
 					_mode = &""
-				KEY_ESCAPE: _mode = &""; _rmb = false; preview.cancel()
+				KEY_ESCAPE: _mode = &""; _rmb = false; _rmb_building = ""; _radial = false; preview.cancel()
 
 func _finish_select(add: bool) -> void:
 	if _drag:
