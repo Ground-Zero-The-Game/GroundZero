@@ -392,3 +392,10 @@ Owner: World thread (building roof parts and materials), RTS thread for the trig
 - Needs the roof as a separable part of each building (split by height/material or a roof node list per building); use a dither/alpha fade shader on that part only, instanced and cheap (potato rules). Interiors must not render when seen from outside with the roof on.
 - Optional later: setting "always hide roofs in RTS" and "see through walls toward selected unit".
 - Smoke check: put a unit in a building, roof alpha goes to hidden within 1 s; remove it, roof returns.
+
+## A10 Atmosphere pass 2: better fog and depth (user, Dec 19: "not sure I like it, we could do a lot better with the fog")
+Owner: Atmosphere thread (godot/atmosphere/). Same art direction: artistic, moody, beautiful, not super realistic.
+- **Fog first:** real depth and layers. Volumetric fog (Godot 4 volumetric fog, with a Low/Med/High setting and an off switch for potatoes), a low ground mist that pools in streets and around the canal/lake, light shafts through it, and tinted distance haze per time of day (cool blue-grey at dawn, warm gold at golden hour, teal-purple at night). Fog thicker in low areas and between buildings, thinner on roofs. Fog that reacts to weather (light fog banks in clear, heavy in the fog preset, rain mist).
+- **Depth cues:** aerial perspective (far buildings fade to haze colour), silhouettes of far blocks, soft horizon.
+- **Whole look check:** look at the real game from the player view and the RTS view at several times of day, list what feels flat or ugly (colour, contrast, grading, sky, ground) and fix the biggest ones. Take screenshots before and after, send them to HQ.
+- Keep the frame cost low (potato rules): measure and report the cost per quality setting in docs/atmosphere-perf.md.
