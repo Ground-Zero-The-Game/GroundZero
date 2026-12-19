@@ -7,6 +7,7 @@ const Bar := preload("res://rts/bar.gd")
 const Preview := preload("res://rts/preview.gd")
 const Fog := preload("res://rts/fog.gd")
 const Buildings := preload("res://rts/building.gd")
+const Job := preload("res://rts/job.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -43,6 +44,8 @@ var buildings := Buildings.new()
 var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}: what the squad has done there
 var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
+var _job: Job
+var _job_id: int = 0
 var _rmb_building: String = ""           # right button went down on a building: tap = clear, hold = radial menu
 var _rmb_t: float = 0.0
 var _radial: bool = false
@@ -118,14 +121,34 @@ func order_building(bname: String, kind: StringName) -> void:
 	if sel.is_empty() or not buildings.ready(main.get("level")): return
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
-	var routes := buildings.routes(bname, mid / sel.size(), sel.size())
-	var acts: Array[String] = ["clear"]
-	if kind != &"clear": acts.append("loot")
-	if kind == &"barricade": acts.append("hammer")
-	for i in sel.size():
-		var pts: Array[Vector3] = []
-		pts.assign(routes[i] as Array)
-		if not pts.is_empty(): sel[i].call("order", Cmd.sequence(bname, pts, acts))
+	var route: Array[Vector3] = []
+	route.assign(buildings.routes(bname, mid / sel.size(), 1)[0] as Array)
+	if route.is_empty(): return
+	_job_id += 1
+	var j := Job.new()
+	j.start(self, main, _job_id, bname, kind, sel, route)
+	_job = j
+
+func job_active() -> bool: return _job != null and not _job.done
+
+# A container was opened and searched: roll its loot into the colony inventory (rts.tres tables) and flag it searched.
+func container_searched(u: Node3D, pos: Vector3, bname: String) -> void:
+	var tag := buildings.tag_at(bname, pos) if buildings.tag_at(bname, pos) != "" else _nearest_tag(bname, pos)
+	loot_log.append({"building": bname, "tag": tag, "pos": pos})
+	_give_loot(u, tag)
+
+func _nearest_tag(bname: String, pos: Vector3) -> String:
+	var best := ""; var bd := 1e18
+	for r: Dictionary in (buildings.get_building(bname).get("rooms", []) as Array):
+		var d := Vector2(r.pos.x - pos.x, r.pos.z - pos.z).length_squared()
+		if d < bd: bd = d; best = r.tag as String
+	return best
+
+# A window or door slot got another plank stage (1 half, 2 full): put up a placeholder plank for it (art key prop.planks).
+func slot_planked(pos: Vector3, stage: int) -> void:
+	var pl := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(1.3, 0.12, 0.35) if stage == 1 else Vector3(1.3, 0.5, 0.15); pl.mesh = bm
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.45, 0.3, 0.18); pl.material_override = mat
+	main.add_child(pl); pl.global_position = pos + Vector3(0, 0.9 + stage * 0.25, 0); planks.append(pl)
 
 func action_done(u: Node3D, action: String, pos: Vector3, bname: String) -> void:
 	if action == "loot":
@@ -290,6 +313,7 @@ func leave() -> void:
 
 # --- per frame: camera, HUD -----------------------------------------------------------
 func _process(dt: float) -> void:
+	if _job != null and _job.tick(dt): _job = null
 	if not active: return
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): v.y -= 1.0
