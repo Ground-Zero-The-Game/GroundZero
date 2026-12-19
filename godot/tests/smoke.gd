@@ -628,6 +628,16 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (A-C): war-torn clutter is scattered over the streets, and the navmesh still covers the city with it in.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var cl := lv.get("clutter") as Node
+		if cl == null: fails.append("no clutter")
+		else:
+			var cats := {}
+			for pr: Dictionary in cl.get("placed"): cats[pr["cat"]] = true
+			if (cl.get("placed") as Array).size() < 150 or not (cats.has("vehicle") and cats.has("barricade") and cats.has("camp") and cats.has("junk")):
+				fails.append("too little street clutter: %d props, %s" % [(cl.get("placed") as Array).size(), str(cats.keys())])
+		if ((lv.get("nav") as Node).get("polygons") as int) < 10000: fails.append("navmesh too small with clutter: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 	# World (I1): city buildings are furnished, with room tags the loot system can read.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var iv := lv.get("interiors") as Node

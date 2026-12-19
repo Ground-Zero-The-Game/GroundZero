@@ -22,7 +22,7 @@ var _region: NavigationRegion3D
 
 func _ready() -> void: set_process(false)
 
-func start(root: Node) -> void:
+func start(root: Node, extra: Array[Node] = []) -> void:
 	_nm = NavigationMesh.new()
 	_nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_nm.geometry_collision_mask = 1
@@ -34,7 +34,13 @@ func start(root: Node) -> void:
 	NavigationServer3D.map_set_cell_size(map, CELL); NavigationServer3D.map_set_cell_height(map, CELL_H)
 	_t0 = Time.get_ticks_msec()
 	var src := NavigationMeshSourceGeometryData3D.new()
-	NavigationServer3D.parse_source_geometry_data(_nm, src, root)      # must run on the main thread
+	# Bake the city and the clutter but not the interiors: both go in a group, and the parent is parsed once
+	# (a second parse call would replace the first one's geometry).
+	_nm.geometry_source_geometry_mode = NavigationMesh.SOURCE_GEOMETRY_GROUPS_WITH_CHILDREN
+	_nm.geometry_source_group_name = &"gz_nav"
+	root.add_to_group(&"gz_nav")
+	for e in extra: e.add_to_group(&"gz_nav")
+	NavigationServer3D.parse_source_geometry_data(_nm, src, root.get_parent() if not extra.is_empty() else root)      # must run on the main thread
 	NavigationServer3D.bake_from_source_geometry_data_async(_nm, src, _done)
 
 func _done() -> void:
