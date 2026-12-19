@@ -10,6 +10,7 @@ const Weather := preload("res://atmosphere/weather.gd")
 const Godrays := preload("res://atmosphere/godrays.gd")
 const Skyfx := preload("res://atmosphere/skyfx.gd")
 const Windows := preload("res://atmosphere/windows.gd")
+const AmbientFx := preload("res://atmosphere/fx.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -46,6 +47,7 @@ var ambient: Node
 var weather: Node
 var godrays: Node
 var skyfx: Node
+var fx: Node
 var _vignette: ColorRect
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
@@ -75,6 +77,7 @@ func _ready() -> void:
 	_build_lights()
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
+	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
@@ -270,6 +273,7 @@ func _process(dt: float) -> void:
 		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	if weather != null: weather.call("set_quality", _quality)
 	if godrays != null: godrays.call("set_quality", _quality)
+	if fx != null: fx.call("set_quality", _quality)
 	_apply()
 	_pick_timer -= dt
 	if _pick_timer <= 0.0: _pick_timer = 0.25; _pick_lights()
