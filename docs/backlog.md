@@ -448,3 +448,6 @@ Player (and squad) must be able to vault low obstacles: barricades, fences, low 
 ## E-ammo. Ammo is rare at launch (user, Dec 19)
 Ammo should be rare and hard to find at launch. Starting kit: little or none; loot tables weight ammo very low (food/medical/melee much more common); found in small amounts, by type and calibre; not sold/crafted early; melee is the default tool. Put ammo rates in the loot data file (one number per ammo type) so it can be tuned. Owners: World (loot tables/containers I2), Weapons (starting kit, ammo per mag, reload cost), Zombies (do not drop ammo).
 Addendum (user): ammo is a very valuable resource, treat it like currency/the key scarce resource (high value in trade and economy, worth defending and risking for).
+
+## C1. Creative mode on the main menu (user, Dec 19)
+A "Creative mode" button on the home menu. Start with teams (squads), guns and **unlimited ammo**. Separate from survival (S1, E-ammo): no scarcity, no save-progress pressure. Minimum: pick team size/teams, all guns available, ammo and reload free, healing/god toggle optional, spawn zombies/units/items from the debug menu, access to map editor. Owners: UI (menu button, mode flag `GameMode.creative`), Weapons (unlimited ammo flag), RTS (start with squad/teams), Zombies (spawn controls). One shared flag so every thread can check it.
