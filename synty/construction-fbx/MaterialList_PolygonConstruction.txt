@@ -1,0 +1,4014 @@
+-------------------
+Folder Name: Buildings
+-------------------
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_01
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_02
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_03
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_Short_01
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_Short_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_Short_02
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_Short_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Pillar_Short_03
+    Mesh Name: SM_Bld_ConcreteFrame_Pillar_Short_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Wall_01
+    Mesh Name: SM_Bld_ConcreteFrame_Wall_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteFrame_Wall_02
+    Mesh Name: SM_Bld_ConcreteFrame_Wall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_01
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_02
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_03
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_Short_01
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_Short_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_Short_02
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_Short_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Pillar_Short_03
+    Mesh Name: SM_Bld_ConcreteRebar_Pillar_Short_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Wall_01
+    Mesh Name: SM_Bld_ConcreteRebar_Wall_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Wall_02
+    Mesh Name: SM_Bld_ConcreteRebar_Wall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Wall_03
+    Mesh Name: SM_Bld_ConcreteRebar_Wall_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Wall_04
+    Mesh Name: SM_Bld_ConcreteRebar_Wall_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_ConcreteRebar_Wall_05
+    Mesh Name: SM_Bld_ConcreteRebar_Wall_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Floor_01
+    Mesh Name: SM_Bld_Concrete_Floor_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Floor_02
+    Mesh Name: SM_Bld_Concrete_Floor_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Floor_03
+    Mesh Name: SM_Bld_Concrete_Floor_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Floor_04
+    Mesh Name: SM_Bld_Concrete_Floor_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_01
+    Mesh Name: SM_Bld_Concrete_Pillar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_02
+    Mesh Name: SM_Bld_Concrete_Pillar_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_03
+    Mesh Name: SM_Bld_Concrete_Pillar_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_Short_01
+    Mesh Name: SM_Bld_Concrete_Pillar_Short_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_Short_02
+    Mesh Name: SM_Bld_Concrete_Pillar_Short_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Pillar_Short_03
+    Mesh Name: SM_Bld_Concrete_Pillar_Short_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Slab_04
+    Mesh Name: SM_Bld_Concrete_Slab_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Wall_01
+    Mesh Name: SM_Bld_Concrete_Wall_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Concrete_Wall_02
+    Mesh Name: SM_Bld_Concrete_Wall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Crane_01
+    Mesh Name: SM_Bld_Crane_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Section_01
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Top_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Slide_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_Beams_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_Container_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_Wire_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Ceiling_01
+    Mesh Name: SM_Bld_House_Ceiling_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Ceiling_02
+    Mesh Name: SM_Bld_House_Ceiling_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Corner_01
+    Mesh Name: SM_Bld_House_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Corner_02
+    Mesh Name: SM_Bld_House_Corner_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Roof_Beam_01
+    Mesh Name: SM_Bld_House_Roof_Beam_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Truss_01
+    Mesh Name: SM_Bld_House_Truss_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Truss_02
+    Mesh Name: SM_Bld_House_Truss_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_01
+    Mesh Name: SM_Bld_House_Wall_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_02
+    Mesh Name: SM_Bld_House_Wall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_03
+    Mesh Name: SM_Bld_House_Wall_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_04
+    Mesh Name: SM_Bld_House_Wall_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Door_01
+    Mesh Name: SM_Bld_House_Wall_Door_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Door_02
+    Mesh Name: SM_Bld_House_Wall_Door_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Door_03
+    Mesh Name: SM_Bld_House_Wall_Door_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Door_04
+    Mesh Name: SM_Bld_House_Wall_Door_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Window_01
+    Mesh Name: SM_Bld_House_Wall_Window_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Window_02
+    Mesh Name: SM_Bld_House_Wall_Window_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Window_03
+    Mesh Name: SM_Bld_House_Wall_Window_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_House_Wall_Window_04
+    Mesh Name: SM_Bld_House_Wall_Window_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Portable_Office_01
+    Mesh Name: SM_Bld_Portable_Office_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Portable_Office_Door_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Portable_Office_Glass_01
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Portable_Office_02
+    Mesh Name: SM_Bld_Portable_Office_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Portable_Office_Door_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Portable_Office_Glass_02
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Short
+    Mesh Name: SM_Bld_Retainer_Wall_01_Short
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Short_Angled
+    Mesh Name: SM_Bld_Retainer_Wall_01_Short_Angled
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Short_Corner
+    Mesh Name: SM_Bld_Retainer_Wall_01_Short_Corner
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Tall
+    Mesh Name: SM_Bld_Retainer_Wall_01_Tall
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Tall_Angled
+    Mesh Name: SM_Bld_Retainer_Wall_01_Tall_Angled
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_01_Tall_Corner
+    Mesh Name: SM_Bld_Retainer_Wall_01_Tall_Corner
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Short
+    Mesh Name: SM_Bld_Retainer_Wall_02_Short
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Short_Angled
+    Mesh Name: SM_Bld_Retainer_Wall_02_Short_Angled
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Short_Corner
+    Mesh Name: SM_Bld_Retainer_Wall_02_Short_Corner
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Tall
+    Mesh Name: SM_Bld_Retainer_Wall_02_Tall
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Tall_Angled
+    Mesh Name: SM_Bld_Retainer_Wall_02_Tall_Angled
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_02_Tall_Corner
+    Mesh Name: SM_Bld_Retainer_Wall_02_Tall_Corner
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_Stone_01
+    Mesh Name: SM_Bld_Retainer_Wall_Stone_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_Stone_01_End_01
+    Mesh Name: SM_Bld_Retainer_Wall_Stone_01_End_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_Retainer_Wall_Stone_01_End_02
+    Mesh Name: SM_Bld_Retainer_Wall_Stone_01_End_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_SmokeStack_01
+    Mesh Name: SM_Bld_SmokeStack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_WaterTank_01
+    Mesh Name: SM_Bld_WaterTank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_WaterTank_02
+    Mesh Name: SM_Bld_WaterTank_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_WaterTank_03
+    Mesh Name: SM_Bld_WaterTank_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Bld_WaterTower_01
+    Mesh Name: SM_Bld_WaterTower_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+
+-------------------
+Folder Name: Characters
+-------------------
+Prefab Name: SM_Chr_Builder_Female_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_Harness_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_HighVis_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_Male_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_Overalls_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_Raincoat_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Builder_Singlet_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Inspector_Female_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Inspector_Male_01
+    Mesh Name: SM_Chr_Builder_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Harness_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_HighVis_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Overalls_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Raincoat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Builder_Singlet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Female_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Inspector_Male_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Environments
+-------------------
+Prefab Name: SM_Env_Bone_Ribcage_01
+    Mesh Name: SM_Env_Bone_Ribcage_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Bone_Rib_01
+    Mesh Name: SM_Env_Bone_Rib_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Bone_Vertebrae_01
+    Mesh Name: SM_Env_Bone_Vertebrae_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_DirtRoad_Corner_01
+    Mesh Name: SM_Env_DirtRoad_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_DirtRoad_Driveway_01
+    Mesh Name: SM_Env_DirtRoad_Driveway_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_DirtRoad_End_01
+    Mesh Name: SM_Env_DirtRoad_End_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_DirtRoad_Straight_01
+    Mesh Name: SM_Env_DirtRoad_Straight_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Dust_01
+    Mesh Name: SM_Env_Dirt_Dust_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Edge_Corner_01
+    Mesh Name: SM_Env_Dirt_Edge_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Edge_Corner_02
+    Mesh Name: SM_Env_Dirt_Edge_Corner_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Edge_Ramp_01
+    Mesh Name: SM_Env_Dirt_Edge_Ramp_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Edge_Ramp_Road_01
+    Mesh Name: SM_Env_Dirt_Edge_Ramp_Road_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Edge_Straight_01
+    Mesh Name: SM_Env_Dirt_Edge_Straight_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Hole_01
+    Mesh Name: SM_Env_Dirt_Hole_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Pile_01
+    Mesh Name: SM_Env_Dirt_Pile_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Pile_02
+    Mesh Name: SM_Env_Dirt_Pile_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Pile_03
+    Mesh Name: SM_Env_Dirt_Pile_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Pile_04
+    Mesh Name: SM_Env_Dirt_Pile_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rocks_01
+    Mesh Name: SM_Env_Dirt_Rocks_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rocks_02
+    Mesh Name: SM_Env_Dirt_Rocks_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rocks_03
+    Mesh Name: SM_Env_Dirt_Rocks_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rocks_04
+    Mesh Name: SM_Env_Dirt_Rocks_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rock_01
+    Mesh Name: SM_Env_Dirt_Rock_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rock_02
+    Mesh Name: SM_Env_Dirt_Rock_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rock_03
+    Mesh Name: SM_Env_Dirt_Rock_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Rock_04
+    Mesh Name: SM_Env_Dirt_Rock_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Round_01
+    Mesh Name: SM_Env_Dirt_Round_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Round_02
+    Mesh Name: SM_Env_Dirt_Round_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Slope_Corner_01
+    Mesh Name: SM_Env_Dirt_Slope_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Slope_Straight_01
+    Mesh Name: SM_Env_Dirt_Slope_Straight_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Square_01
+    Mesh Name: SM_Env_Dirt_Square_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Dirt_Square_02
+    Mesh Name: SM_Env_Dirt_Square_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Sidewalk_Driveway_01
+    Mesh Name: SM_Env_Sidewalk_Driveway_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Env_Sidewalk_Driveway_02
+    Mesh Name: SM_Env_Sidewalk_Driveway_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Small_Rocks_01
+    Mesh Name: SM_Generic_Small_Rocks_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Small_Rocks_02
+    Mesh Name: SM_Generic_Small_Rocks_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Generic
+-------------------
+Prefab Name: SM_Generic_CloudRing_01
+    Mesh Name: SM_Generic_CloudRing_01
+        Slot: Cloud_01
+            No textures assigned
+
+Prefab Name: SM_Generic_Cloud_01
+    Mesh Name: SM_Generic_Cloud_01
+        Slot: Cloud_01
+            No textures assigned
+
+Prefab Name: SM_Generic_Cloud_02
+    Mesh Name: SM_Generic_Cloud_02
+        Slot: Cloud_01
+            No textures assigned
+
+Prefab Name: SM_Generic_Cloud_03
+    Mesh Name: SM_Generic_Cloud_03
+        Slot: Cloud_01
+            No textures assigned
+
+Prefab Name: SM_Generic_Cloud_04
+    Mesh Name: SM_Generic_Cloud_04
+        Slot: Cloud_01
+            No textures assigned
+
+Prefab Name: SM_Generic_Grass_Patch_01
+    Mesh Name: SM_Generic_Grass_Patch_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Grass_Patch_02
+    Mesh Name: SM_Generic_Grass_Patch_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Grass_Patch_03
+    Mesh Name: SM_Generic_Grass_Patch_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Ground_01
+    Mesh Name: SM_Generic_Ground_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Ground_02
+    Mesh Name: SM_Generic_Ground_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Ground_03
+    Mesh Name: SM_Generic_Ground_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_TreeDead_01
+    Mesh Name: SM_Generic_TreeDead_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_TreeStump_01
+    Mesh Name: SM_Generic_TreeStump_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Tree_01
+    Mesh Name: SM_Generic_Tree_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Tree_02
+    Mesh Name: SM_Generic_Tree_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Tree_03
+    Mesh Name: SM_Generic_Tree_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Tree_04
+    Mesh Name: SM_Generic_Tree_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Water_Plane_01
+    Mesh Name: SM_Generic_Water_Plane_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Generic_Water_Plane_02
+    Mesh Name: SM_Generic_Water_Plane_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Items
+-------------------
+Prefab Name: SM_Item_Alcohol_01
+    Mesh Name: SM_Item_Alcohol_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Alcohol_02
+    Mesh Name: SM_Item_Alcohol_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Alcohol_03
+    Mesh Name: SM_Item_Alcohol_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Battery_01
+    Mesh Name: SM_Item_Battery_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Battery_02
+    Mesh Name: SM_Item_Battery_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Chisel_01
+    Mesh Name: SM_Item_Chisel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Clipboard_01
+    Mesh Name: SM_Item_Clipboard_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Crowbar_01
+    Mesh Name: SM_Item_Crowbar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Flask_Mug_01
+    Mesh Name: SM_Item_Flask_Mug_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Hammer_Claw
+    Mesh Name: SM_Item_Hammer_Claw
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Hammer_Mallet
+    Mesh Name: SM_Item_Hammer_Mallet
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Hammer_Sledge
+    Mesh Name: SM_Item_Hammer_Sledge
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Handsaw_01
+    Mesh Name: SM_Item_Handsaw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Handsaw_02
+    Mesh Name: SM_Item_Handsaw_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_01
+    Mesh Name: SM_Item_Nail_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_02
+    Mesh Name: SM_Item_Nail_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_03
+    Mesh Name: SM_Item_Nail_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_04
+    Mesh Name: SM_Item_Nail_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_05
+    Mesh Name: SM_Item_Nail_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_06
+    Mesh Name: SM_Item_Nail_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_07
+    Mesh Name: SM_Item_Nail_07
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_08
+    Mesh Name: SM_Item_Nail_08
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Nail_09
+    Mesh Name: SM_Item_Nail_09
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Paint_Brush_01
+    Mesh Name: SM_Item_Paint_Brush_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Paint_Brush_02
+    Mesh Name: SM_Item_Paint_Brush_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Paint_Roller_01
+    Mesh Name: SM_Item_Paint_Roller_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Item_Paint_Roller_01_Brush
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Paint_Roller_02
+    Mesh Name: SM_Item_Paint_Roller_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Item_Paint_Roller_02_Brush
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Pencil_01
+    Mesh Name: SM_Item_Pencil_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Pencil_02
+    Mesh Name: SM_Item_Pencil_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Pliers_01
+    Mesh Name: SM_Item_Pliers_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Item_Pliers_01_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Prybar_01
+    Mesh Name: SM_Item_Prybar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Radio_01
+    Mesh Name: SM_Item_Radio_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Screw_01
+    Mesh Name: SM_Item_Screw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Screw_02
+    Mesh Name: SM_Item_Screw_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Screw_03
+    Mesh Name: SM_Item_Screw_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Screw_04
+    Mesh Name: SM_Item_Screw_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Screw_Driver_01
+    Mesh Name: SM_Item_Screw_Driver_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Spirit_Level_01
+    Mesh Name: SM_Item_Spirit_Level_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_SprayCan_01
+    Mesh Name: SM_Item_SprayCan_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_SprayCan_02
+    Mesh Name: SM_Item_SprayCan_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Square_01
+    Mesh Name: SM_Item_Square_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Tape_01
+    Mesh Name: SM_Item_Tape_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Tape_Measure_01
+    Mesh Name: SM_Item_Tape_Measure_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Item_Tape_Measure_01_Tape
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_ToiletRoll_01
+    Mesh Name: SM_Item_ToiletRoll_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Trowel_01
+    Mesh Name: SM_Item_Trowel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Trowel_02
+    Mesh Name: SM_Item_Trowel_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_WalkieTalkie_01
+    Mesh Name: SM_Item_WalkieTalkie_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Wrench_01
+    Mesh Name: SM_Item_Wrench_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Item_Wrench_02
+    Mesh Name: SM_Item_Wrench_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Props
+-------------------
+Prefab Name: SM_Prop_Anvil_01
+    Mesh Name: SM_Prop_Anvil_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_BarrelStack_01
+    Mesh Name: SM_Prop_BarrelStack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_BarrelStack_02
+    Mesh Name: SM_Prop_BarrelStack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_BarrelStack_03_Tarp
+    Mesh Name: SM_Prop_BarrelStack_03_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_01
+    Mesh Name: SM_Prop_Barrel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_02
+    Mesh Name: SM_Prop_Barrel_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_03
+    Mesh Name: SM_Prop_Barrel_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_Coloured_01
+    Mesh Name: SM_Prop_Barrel_Coloured_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_Oil_01
+    Mesh Name: SM_Prop_Barrel_Oil_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Barrel_Oil_01_Pump
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Barrel_Oil_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_Trash_01
+    Mesh Name: SM_Prop_Barrel_Trash_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrel_Water_01
+    Mesh Name: SM_Prop_Barrel_Water_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barricade_01
+    Mesh Name: SM_Prop_Barricade_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barricade_Concrete_01
+    Mesh Name: SM_Prop_Barricade_Concrete_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrier_01
+    Mesh Name: SM_Prop_Barrier_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrier_Long_01
+    Mesh Name: SM_Prop_Barrier_Long_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrier_Long_02_Tarp
+    Mesh Name: SM_Prop_Barrier_Long_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrier_Plastic_01
+    Mesh Name: SM_Prop_Barrier_Plastic_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Barrier_Plastic_02
+    Mesh Name: SM_Prop_Barrier_Plastic_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Battery_Charger_Dual_01
+    Mesh Name: SM_Prop_Battery_Charger_Dual_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Battery_Charger_Dual_01_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Battery_Charger_Dual_01_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Battery_Charger_Single_01
+    Mesh Name: SM_Prop_Battery_Charger_Single_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Battery_Charger_Single_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Beam_01
+    Mesh Name: SM_Prop_Beam_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Beam_Stack_01
+    Mesh Name: SM_Prop_Beam_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_01
+    Mesh Name: SM_Prop_Brick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_02
+    Mesh Name: SM_Prop_Brick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_03
+    Mesh Name: SM_Prop_Brick_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_Stack_01
+    Mesh Name: SM_Prop_Brick_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_Stack_02
+    Mesh Name: SM_Prop_Brick_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_Stack_03
+    Mesh Name: SM_Prop_Brick_Stack_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Brick_Stack_04
+    Mesh Name: SM_Prop_Brick_Stack_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CarBattery_01
+    Mesh Name: SM_Prop_CarBattery_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_01
+    Mesh Name: SM_Prop_CardboardBox_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_02
+    Mesh Name: SM_Prop_CardboardBox_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_03
+    Mesh Name: SM_Prop_CardboardBox_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_04
+    Mesh Name: SM_Prop_CardboardBox_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_05
+    Mesh Name: SM_Prop_CardboardBox_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_06
+    Mesh Name: SM_Prop_CardboardBox_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_Stack_01
+    Mesh Name: SM_Prop_CardboardBox_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_Stack_02
+    Mesh Name: SM_Prop_CardboardBox_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_Stack_03
+    Mesh Name: SM_Prop_CardboardBox_Stack_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_CardboardBox_Stack_03_Tarp
+    Mesh Name: SM_Prop_CardboardBox_Stack_03_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Chair_Folding_01
+    Mesh Name: SM_Prop_Chair_Folding_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Chair_Metal_01
+    Mesh Name: SM_Prop_Chair_Metal_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Chair_Plastic_01
+    Mesh Name: SM_Prop_Chair_Plastic_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Cinderblock_01
+    Mesh Name: SM_Prop_Cinderblock_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Compactor_01
+    Mesh Name: SM_Prop_Compactor_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Compactor_02
+    Mesh Name: SM_Prop_Compactor_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Compressor_01
+    Mesh Name: SM_Prop_Compressor_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_ConcreteBag_01
+    Mesh Name: SM_Prop_ConcreteBag_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_ConcreteBag_Stack_01
+    Mesh Name: SM_Prop_ConcreteBag_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_ConcreteBag_Stack_02
+    Mesh Name: SM_Prop_ConcreteBag_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_ConcreteBag_Stack_03
+    Mesh Name: SM_Prop_ConcreteBag_Stack_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Mixer_01
+    Mesh Name: SM_Prop_Concrete_Mixer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Concrete_Mixer_01_Bowl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Concrete_Mixer_01_Wheel
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_01
+    Mesh Name: SM_Prop_Concrete_Slab_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_02
+    Mesh Name: SM_Prop_Concrete_Slab_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_03
+    Mesh Name: SM_Prop_Concrete_Slab_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_04
+    Mesh Name: SM_Prop_Concrete_Slab_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_Pile_01
+    Mesh Name: SM_Prop_Concrete_Slab_Pile_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_Pile_02
+    Mesh Name: SM_Prop_Concrete_Slab_Pile_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_Pile_02_Tarp
+    Mesh Name: SM_Prop_Concrete_Slab_Pile_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Concrete_Slab_Pile_03
+    Mesh Name: SM_Prop_Concrete_Slab_Pile_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Cone_01
+    Mesh Name: SM_Prop_Cone_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Cone_02
+    Mesh Name: SM_Prop_Cone_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Cone_Barrier_01
+    Mesh Name: SM_Prop_Cone_Barrier_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Construction_Blocks_01
+    Mesh Name: SM_Prop_Construction_Blocks_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Construction_Blocks_02
+    Mesh Name: SM_Prop_Construction_Blocks_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Construction_Blocks_03
+    Mesh Name: SM_Prop_Construction_Blocks_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crane_Section_01
+    Mesh Name: SM_Prop_Crane_Section_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_01
+    Mesh Name: SM_Prop_Crate_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_02
+    Mesh Name: SM_Prop_Crate_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_03
+    Mesh Name: SM_Prop_Crate_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_Large_01
+    Mesh Name: SM_Prop_Crate_Large_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_Stack_01
+    Mesh Name: SM_Prop_Crate_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Crate_Stack_02_Tarp
+    Mesh Name: SM_Prop_Crate_Stack_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Drill_Bit_01
+    Mesh Name: SM_Prop_Drill_Bit_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Drill_Bit_02
+    Mesh Name: SM_Prop_Drill_Bit_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Drink_Dispenser_01
+    Mesh Name: SM_Prop_Drink_Dispenser_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Drop_Saw_01
+    Mesh Name: SM_Prop_Drop_Saw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Drop_Saw_01_Slide
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Drop_Saw_01_Saw
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Drop_Saw_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Elevator_01
+    Mesh Name: SM_Prop_Elevator_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Elevator_01_Mesh
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+
+Prefab Name: SM_Prop_Elevator_02
+    Mesh Name: SM_Prop_Elevator_02
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Elevator_Door_02
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Elevator_Frame_01
+    Mesh Name: SM_Prop_Elevator_Frame_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Elevator_Frame_02
+    Mesh Name: SM_Prop_Elevator_Frame_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_Concrete_01
+    Mesh Name: SM_Prop_Fence_Concrete_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_Concrete_Pillar_01
+    Mesh Name: SM_Prop_Fence_Concrete_Pillar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_MetalSheet_01
+    Mesh Name: SM_Prop_Fence_MetalSheet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_MetalSheet_02
+    Mesh Name: SM_Prop_Fence_MetalSheet_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_MetalSheet_03
+    Mesh Name: SM_Prop_Fence_MetalSheet_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fence_Wire_01
+    Mesh Name: SM_Prop_Fence_Wire_01
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Floodlights_01
+    Mesh Name: SM_Prop_Floodlights_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fuel_Tank_01
+    Mesh Name: SM_Prop_Fuel_Tank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Fuel_Tank_01_Base_01
+    Mesh Name: SM_Prop_Fuel_Tank_01_Base_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_GasCan_01
+    Mesh Name: SM_Prop_GasCan_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Generator_01
+    Mesh Name: SM_Prop_Generator_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Generator_Large_01
+    Mesh Name: SM_Prop_Generator_Large_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Generator_Small_01
+    Mesh Name: SM_Prop_Generator_Small_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_HandTrolley_01
+    Mesh Name: SM_Prop_HandTrolley_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_HandTrolley_Wheel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_HandTrolley_Wheel_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Iron_Sheet_01
+    Mesh Name: SM_Prop_Iron_Sheet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Iron_Sheet_02
+    Mesh Name: SM_Prop_Iron_Sheet_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_I_Beam_01
+    Mesh Name: SM_Prop_I_Beam_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_I_Beam_02
+    Mesh Name: SM_Prop_I_Beam_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_01
+    Mesh Name: SM_Prop_Junk_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_02
+    Mesh Name: SM_Prop_Junk_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_03
+    Mesh Name: SM_Prop_Junk_Stack_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_04
+    Mesh Name: SM_Prop_Junk_Stack_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_05
+    Mesh Name: SM_Prop_Junk_Stack_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_06
+    Mesh Name: SM_Prop_Junk_Stack_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_07
+    Mesh Name: SM_Prop_Junk_Stack_07
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Junk_Stack_08
+    Mesh Name: SM_Prop_Junk_Stack_08
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_01
+    Mesh Name: SM_Prop_Ladder_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_02
+    Mesh Name: SM_Prop_Ladder_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_03
+    Mesh Name: SM_Prop_Ladder_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Extender_01
+    Mesh Name: SM_Prop_Ladder_Extender_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Ladder_Extender_Slide_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Folding_01
+    Mesh Name: SM_Prop_Ladder_Folding_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Ladder_Folding_Legs_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Small_01
+    Mesh Name: SM_Prop_Ladder_Small_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Small_02
+    Mesh Name: SM_Prop_Ladder_Small_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Small_03
+    Mesh Name: SM_Prop_Ladder_Small_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Ladder_Small_04
+    Mesh Name: SM_Prop_Ladder_Small_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Light_Portable_01
+    Mesh Name: SM_Prop_Light_Portable_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Light_Portable_Pole_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Light_Portable_Lights_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Bucket_Closed_01
+    Mesh Name: SM_Prop_Paint_Bucket_Closed_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Bucket_Closed_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Bucket_Open_01
+    Mesh Name: SM_Prop_Paint_Bucket_Open_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Bucket_Open_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Closed_Alt_01
+    Mesh Name: SM_Prop_Paint_Can_Closed_Alt_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Closed_Alt_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Closed_Alt_02
+    Mesh Name: SM_Prop_Paint_Can_Closed_Alt_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Closed_Alt_02_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Closed_Black_01
+    Mesh Name: SM_Prop_Paint_Can_Closed_Black_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Closed_Black_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Closed_White_01
+    Mesh Name: SM_Prop_Paint_Can_Closed_White_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Closed_White_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Open_Alt_01
+    Mesh Name: SM_Prop_Paint_Can_Open_Alt_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Open_Alt_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Open_Alt_02
+    Mesh Name: SM_Prop_Paint_Can_Open_Alt_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Open_Alt_02_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Open_Black_01
+    Mesh Name: SM_Prop_Paint_Can_Open_Black_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Open_Black_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Can_Open_White_01
+    Mesh Name: SM_Prop_Paint_Can_Open_White_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Paint_Can_Open_White_01_Handle
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Tray_01
+    Mesh Name: SM_Prop_Paint_Tray_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Paint_Tray_02
+    Mesh Name: SM_Prop_Paint_Tray_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_PalletStack_01
+    Mesh Name: SM_Prop_PalletStack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_PalletStack_02
+    Mesh Name: SM_Prop_PalletStack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pallet_01
+    Mesh Name: SM_Prop_Pallet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pallet_02
+    Mesh Name: SM_Prop_Pallet_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pallet_03
+    Mesh Name: SM_Prop_Pallet_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_01
+    Mesh Name: SM_Prop_Pipe_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_01
+    Mesh Name: SM_Prop_Pipe_Concrete_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_02
+    Mesh Name: SM_Prop_Pipe_Concrete_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Huge_01
+    Mesh Name: SM_Prop_Pipe_Concrete_Huge_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Huge_02
+    Mesh Name: SM_Prop_Pipe_Concrete_Huge_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Huge_03
+    Mesh Name: SM_Prop_Pipe_Concrete_Huge_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Huge_Corner_01
+    Mesh Name: SM_Prop_Pipe_Concrete_Huge_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Large_01
+    Mesh Name: SM_Prop_Pipe_Concrete_Large_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Large_02
+    Mesh Name: SM_Prop_Pipe_Concrete_Large_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Large_03
+    Mesh Name: SM_Prop_Pipe_Concrete_Large_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Large_Corner_01
+    Mesh Name: SM_Prop_Pipe_Concrete_Large_Corner_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Concrete_Stack_01
+    Mesh Name: SM_Prop_Pipe_Concrete_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Stack_01
+    Mesh Name: SM_Prop_Pipe_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Pipe_Stack_02
+    Mesh Name: SM_Prop_Pipe_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_01
+    Mesh Name: SM_Prop_Plank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_02
+    Mesh Name: SM_Prop_Plank_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_Long_01
+    Mesh Name: SM_Prop_Plank_Long_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_Long_Stack_01
+    Mesh Name: SM_Prop_Plank_Long_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_Long_Stack_02
+    Mesh Name: SM_Prop_Plank_Long_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_Stack_01
+    Mesh Name: SM_Prop_Plank_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plank_Stack_02
+    Mesh Name: SM_Prop_Plank_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_01
+    Mesh Name: SM_Prop_Plans_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_02
+    Mesh Name: SM_Prop_Plans_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_03
+    Mesh Name: SM_Prop_Plans_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_04
+    Mesh Name: SM_Prop_Plans_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_05
+    Mesh Name: SM_Prop_Plans_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_06
+    Mesh Name: SM_Prop_Plans_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_07
+    Mesh Name: SM_Prop_Plans_07
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_08
+    Mesh Name: SM_Prop_Plans_08
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_09
+    Mesh Name: SM_Prop_Plans_09
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plans_10
+    Mesh Name: SM_Prop_Plans_10
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plant_01
+    Mesh Name: SM_Prop_Plant_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plant_02
+    Mesh Name: SM_Prop_Plant_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plastic_Pipe_Spool_01
+    Mesh Name: SM_Prop_Plastic_Pipe_Spool_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plywood_01
+    Mesh Name: SM_Prop_Plywood_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plywood_Stack_01
+    Mesh Name: SM_Prop_Plywood_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Plywood_Stack_02
+    Mesh Name: SM_Prop_Plywood_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Portable_Saw_Stand_01
+    Mesh Name: SM_Prop_Portable_Saw_Stand_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portable_Saw_Stand_01_Roller_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portable_Saw_Stand_01_Roller_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Portaloo_01
+    Mesh Name: SM_Prop_Portaloo_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portaloo_01_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Portaloo_Temp_01
+    Mesh Name: SM_Prop_Portaloo_Temp_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portaloo_Temp_Bucket_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portaloo_Temp_Bucket_Lid_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Portaloo_Temp_Door_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_01
+    Mesh Name: SM_Prop_Poster_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_02
+    Mesh Name: SM_Prop_Poster_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_03
+    Mesh Name: SM_Prop_Poster_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_04
+    Mesh Name: SM_Prop_Poster_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_05
+    Mesh Name: SM_Prop_Poster_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_06
+    Mesh Name: SM_Prop_Poster_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Poster_07
+    Mesh Name: SM_Prop_Poster_07
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_PowerBoxes_01
+    Mesh Name: SM_Prop_PowerBoxes_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_PowerBoxes_02
+    Mesh Name: SM_Prop_PowerBoxes_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_PowerBoxes_03
+    Mesh Name: SM_Prop_PowerBoxes_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Powercable_01
+    Mesh Name: SM_Prop_Powercable_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Powercable_02
+    Mesh Name: SM_Prop_Powercable_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Powercable_03
+    Mesh Name: SM_Prop_Powercable_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Powercable_04
+    Mesh Name: SM_Prop_Powercable_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Powercable_05
+    Mesh Name: SM_Prop_Powercable_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Propane_01
+    Mesh Name: SM_Prop_Propane_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Propane_Tall_02
+    Mesh Name: SM_Prop_Propane_Tall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Radio_01
+    Mesh Name: SM_Prop_Radio_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rebar_Stack_01
+    Mesh Name: SM_Prop_Rebar_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rebar_Stack_02
+    Mesh Name: SM_Prop_Rebar_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Roadblock_01
+    Mesh Name: SM_Prop_Roadblock_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Roadblock_02
+    Mesh Name: SM_Prop_Roadblock_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Roadblock_03
+    Mesh Name: SM_Prop_Roadblock_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_RoadSign_Bag_01
+    Mesh Name: SM_Prop_RoadSign_Bag_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Roller_Stand_01
+    Mesh Name: SM_Prop_Roller_Stand_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Roller_Stand_01_Roller
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Roller_Track_01
+    Mesh Name: SM_Prop_Roller_Track_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_RubbishBin_01
+    Mesh Name: SM_Prop_RubbishBin_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_RubbishBin_01_Lid
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubbish_Chute_01
+    Mesh Name: SM_Prop_Rubbish_Chute_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubbish_Chute_02
+    Mesh Name: SM_Prop_Rubbish_Chute_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubbish_Papers_01
+    Mesh Name: SM_Prop_Rubbish_Papers_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubbish_Papers_02
+    Mesh Name: SM_Prop_Rubbish_Papers_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubbish_Papers_03
+    Mesh Name: SM_Prop_Rubbish_Papers_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubble_Concrete_01
+    Mesh Name: SM_Prop_Rubble_Concrete_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubble_Concrete_02
+    Mesh Name: SM_Prop_Rubble_Concrete_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Rubble_Concrete_03
+    Mesh Name: SM_Prop_Rubble_Concrete_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sawhorse_01
+    Mesh Name: SM_Prop_Sawhorse_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Saw_Horse_01
+    Mesh Name: SM_Prop_Saw_Horse_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_01
+    Mesh Name: SM_Prop_Scaffold_01
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_02
+    Mesh Name: SM_Prop_Scaffold_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_03
+    Mesh Name: SM_Prop_Scaffold_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Base_01
+    Mesh Name: SM_Prop_Scaffold_Base_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Ladder_01
+    Mesh Name: SM_Prop_Scaffold_Ladder_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Preset_01
+    Mesh Name: SM_Prop_Scaffold_Preset_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+        Slot: Fence_01
+            Albedo: Fence_Alpha.tga (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Preset_02_Tarp
+    Mesh Name: SM_Prop_Scaffold_Preset_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Ramp_01
+    Mesh Name: SM_Prop_Scaffold_Ramp_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Ramp_02
+    Mesh Name: SM_Prop_Scaffold_Ramp_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Stackable_01
+    Mesh Name: SM_Prop_Scaffold_Stackable_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Stackable_01_Tarp_1
+    Mesh Name: SM_Prop_Scaffold_Stackable_01_Tarp_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Scaffold_Stackable_01_Tarp_2
+    Mesh Name: SM_Prop_Scaffold_Stackable_01_Tarp_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Shelter_01
+    Mesh Name: SM_Prop_Shelter_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Shipping_Container_01
+    Mesh Name: SM_Prop_Shipping_Container_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Shipping_Container_Small_01
+    Mesh Name: SM_Prop_Shipping_Container_Small_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_01
+    Mesh Name: SM_Prop_Sign_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_02
+    Mesh Name: SM_Prop_Sign_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_03
+    Mesh Name: SM_Prop_Sign_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_04
+    Mesh Name: SM_Prop_Sign_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_05
+    Mesh Name: SM_Prop_Sign_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_06
+    Mesh Name: SM_Prop_Sign_06
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_07
+    Mesh Name: SM_Prop_Sign_07
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_08
+    Mesh Name: SM_Prop_Sign_08
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_09
+    Mesh Name: SM_Prop_Sign_09
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_10
+    Mesh Name: SM_Prop_Sign_10
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_11
+    Mesh Name: SM_Prop_Sign_11
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_Road_01
+    Mesh Name: SM_Prop_Sign_Road_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Sign_Road_02
+    Mesh Name: SM_Prop_Sign_Road_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_01
+    Mesh Name: SM_Prop_Skip_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Skip_01_Lid
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_01
+    Mesh Name: SM_Prop_Skip_Large_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_01_Insert_01
+    Mesh Name: SM_Prop_Skip_Large_01_Insert_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_01_Insert_02
+    Mesh Name: SM_Prop_Skip_Large_01_Insert_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_02
+    Mesh Name: SM_Prop_Skip_Large_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_02_Insert_01
+    Mesh Name: SM_Prop_Skip_Large_02_Insert_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_02_Insert_02
+    Mesh Name: SM_Prop_Skip_Large_02_Insert_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_02_Tarp
+    Mesh Name: SM_Prop_Skip_Large_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_03
+    Mesh Name: SM_Prop_Skip_Large_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Skip_Large_03_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Skip_Large_03_Insert_01
+    Mesh Name: SM_Prop_Skip_Large_03_Insert_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Slatbox_01
+    Mesh Name: SM_Prop_Slatbox_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Slatbox_02
+    Mesh Name: SM_Prop_Slatbox_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Spade_01
+    Mesh Name: SM_Prop_Spade_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Spotlight_01
+    Mesh Name: SM_Prop_Spotlight_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_01
+    Mesh Name: SM_Prop_StorageShelf_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Large_01
+    Mesh Name: SM_Prop_StorageShelf_Large_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Large_Pipe_01
+    Mesh Name: SM_Prop_StorageShelf_Large_Pipe_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Large_Pipe_02_Tarp
+    Mesh Name: SM_Prop_StorageShelf_Large_Pipe_02_Tarp
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Large_Plank_01
+    Mesh Name: SM_Prop_StorageShelf_Large_Plank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Pipes_01
+    Mesh Name: SM_Prop_StorageShelf_Pipes_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_StorageShelf_Plank_01
+    Mesh Name: SM_Prop_StorageShelf_Plank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_SupportBeam_Extender_01
+    Mesh Name: SM_Prop_SupportBeam_Extender_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_SupportBeam_Extender_Slide_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Survey_Tool_01
+    Mesh Name: SM_Prop_Survey_Tool_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Table_01
+    Mesh Name: SM_Prop_Table_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Table_02
+    Mesh Name: SM_Prop_Table_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Table_Saw_01
+    Mesh Name: SM_Prop_Table_Saw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Table_Saw_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Table_Saw_01_Guide
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tarp_Generic_01
+    Mesh Name: SM_Prop_Tarp_Generic_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tarp_Generic_02
+    Mesh Name: SM_Prop_Tarp_Generic_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tarp_Generic_03
+    Mesh Name: SM_Prop_Tarp_Generic_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tarp_Generic_04
+    Mesh Name: SM_Prop_Tarp_Generic_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tarp_Generic_05
+    Mesh Name: SM_Prop_Tarp_Generic_05
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tile_Stack_01
+    Mesh Name: SM_Prop_Tile_Stack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tile_Stack_02
+    Mesh Name: SM_Prop_Tile_Stack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TireStack_01
+    Mesh Name: SM_Prop_TireStack_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TireStack_02
+    Mesh Name: SM_Prop_TireStack_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TireStack_03
+    Mesh Name: SM_Prop_TireStack_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tire_01
+    Mesh Name: SM_Prop_Tire_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Toilet_Bucket_01
+    Mesh Name: SM_Prop_Toilet_Bucket_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Toilet_Bucket_Lid_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_ToolBox_01
+    Mesh Name: SM_Prop_ToolBox_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_ToolBox_Lid_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tool_Bucket_01
+    Mesh Name: SM_Prop_Tool_Bucket_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Tractor_Tire_01
+    Mesh Name: SM_Prop_Tractor_Tire_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TrafficLight_Directional_01
+    Mesh Name: SM_Prop_TrafficLight_Directional_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Traffic_Barrel_01
+    Mesh Name: SM_Prop_Traffic_Barrel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Traffic_Barrel_02
+    Mesh Name: SM_Prop_Traffic_Barrel_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TrashBag_01
+    Mesh Name: SM_Prop_TrashBag_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_TrashBag_02
+    Mesh Name: SM_Prop_TrashBag_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Trestle_Table_01
+    Mesh Name: SM_Prop_Trestle_Table_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Vice_01
+    Mesh Name: SM_Prop_Vice_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Watertank_01
+    Mesh Name: SM_Prop_Watertank_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wheelbarrow_01
+    Mesh Name: SM_Prop_Wheelbarrow_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Prop_Wheelbarrow_Wheel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wirespool_01
+    Mesh Name: SM_Prop_Wirespool_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wirespool_02
+    Mesh Name: SM_Prop_Wirespool_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wirespool_Small_01
+    Mesh Name: SM_Prop_Wirespool_Small_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wooden_Table_Top_01
+    Mesh Name: SM_Prop_Wooden_Table_Top_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Frame_01
+    Mesh Name: SM_Prop_Wood_Frame_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Frame_02
+    Mesh Name: SM_Prop_Wood_Frame_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Frame_03
+    Mesh Name: SM_Prop_Wood_Frame_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Walkway_01
+    Mesh Name: SM_Prop_Wood_Walkway_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Prop_Wood_Walkway_02
+    Mesh Name: SM_Prop_Wood_Walkway_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_DumpTray_01_Dirt_01
+    Mesh Name: SM_Veh_Truck_01_DumpTray_01_Dirt_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_DumpTray_02_Dirt_01
+    Mesh Name: SM_Veh_Truck_01_DumpTray_02_Dirt_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Tools
+-------------------
+Prefab Name: SM_Tool_Angle_Grinder_01
+    Mesh Name: SM_Tool_Angle_Grinder_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Angle_Grinder_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Angle_Grinder_01_Disk
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Angle_Grinder_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Battery_01
+    Mesh Name: SM_Tool_Battery_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Battery_02
+    Mesh Name: SM_Tool_Battery_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Battery_03
+    Mesh Name: SM_Tool_Battery_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_BoxCutter_01
+    Mesh Name: SM_Tool_BoxCutter_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_BoxCutter_Blade_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Buffer_01
+    Mesh Name: SM_Tool_Buffer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Buffer_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Buffer_01_Disk
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Buffer_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Chisel_01
+    Mesh Name: SM_Tool_Chisel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Circular_Saw_01
+    Mesh Name: SM_Tool_Circular_Saw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Circular_Saw_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Circular_Saw_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Circular_Saw_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Concrete_Breaker_Hand_01
+    Mesh Name: SM_Tool_Concrete_Breaker_Hand_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Concrete_Breaker_Hand_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Concrete_Breaker_Hand_01_Bit
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Concrete_Breaker_Hand_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Concrete_Breaker_Jackhammer_01
+    Mesh Name: SM_Tool_Concrete_Breaker_Jackhammer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Concrete_Breaker_Jackhammer_01_Bit
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Concrete_Saw_01
+    Mesh Name: SM_Tool_Concrete_Saw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Concrete_Saw_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Crowbar_01
+    Mesh Name: SM_Tool_Crowbar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Drill_01
+    Mesh Name: SM_Tool_Drill_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Drill_Battery_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Drill_Chuck_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Drill_Bit_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Drill_Trigger_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Hammer_Claw
+    Mesh Name: SM_Tool_Hammer_Claw
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Hammer_Mallet
+    Mesh Name: SM_Tool_Hammer_Mallet
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Hammer_Sledge
+    Mesh Name: SM_Tool_Hammer_Sledge
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Handsaw_01
+    Mesh Name: SM_Tool_Handsaw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Handsaw_02
+    Mesh Name: SM_Tool_Handsaw_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Impact_Driver_01
+    Mesh Name: SM_Tool_Impact_Driver_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Impact_Driver_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Impact_Driver_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Orbital_Sander_01
+    Mesh Name: SM_Tool_Orbital_Sander_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Orbital_Sander_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Paint_Brush_01
+    Mesh Name: SM_Tool_Paint_Brush_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Paint_Brush_02
+    Mesh Name: SM_Tool_Paint_Brush_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Paint_Roller_01
+    Mesh Name: SM_Tool_Paint_Roller_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Paint_Roller_01_Brush
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Paint_Roller_02
+    Mesh Name: SM_Tool_Paint_Roller_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Paint_Roller_02_Brush
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Pipe_Wrench_01
+    Mesh Name: SM_Tool_Pipe_Wrench_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Pliers_01
+    Mesh Name: SM_Tool_Pliers_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Pliers_01_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Prybar_01
+    Mesh Name: SM_Tool_Prybar_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Saber_Saw_01
+    Mesh Name: SM_Tool_Saber_Saw_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Saber_Saw_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Saber_Saw_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Saber_Saw_01_Trigger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Screw_Driver_01
+    Mesh Name: SM_Tool_Screw_Driver_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Spirit_Level_01
+    Mesh Name: SM_Tool_Spirit_Level_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Square_01
+    Mesh Name: SM_Tool_Square_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Tape_Measure_01
+    Mesh Name: SM_Tool_Tape_Measure_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Tape_Measure_01_Tape
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Tool_Nailgun_01
+    Mesh Name: SM_Tool_Tool_Nailgun_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Nailgun_Trigger_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Torch_01
+    Mesh Name: SM_Tool_Torch_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Torch_01_Battery
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Tool_Torch_01_Triger
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Trowel_01
+    Mesh Name: SM_Tool_Trowel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Trowel_02
+    Mesh Name: SM_Tool_Trowel_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Wirecutter_01
+    Mesh Name: SM_Tool_Wirecutter_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Wrench_01
+    Mesh Name: SM_Tool_Wrench_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Tool_Wrench_02
+    Mesh Name: SM_Tool_Wrench_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Vehicles
+-------------------
+Prefab Name: SM_Veh_Bulldozer_01
+    Mesh Name: SM_Veh_Bulldozer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Blade
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Lever_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Lever_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_l
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_r
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_ml
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_mr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Bulldozer_01_Track_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Cherry_Picker_01
+    Mesh Name: SM_Veh_Cherry_Picker_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Top
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Arm_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Arm_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Arm_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Cage
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Cage_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Joystick_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Joystick_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Joystick_3
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Cherry_Picker_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Crane_01
+    Mesh Name: SM_Veh_Crane_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_HookLatch
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_fl_Shaft
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_fr_Shaft
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_rl_Shaft
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Leg_rr_Shaft
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Top
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Arm_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Arm_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Arm_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Arm_04
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Bld_Crane_Hook_Wire_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Top_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Crane_01_WreckingBall_01
+    Mesh Name: SM_Veh_Crane_01_WreckingBall_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_WreckingBall_01_Cable
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Crane_01_WreckingBall_02
+    Mesh Name: SM_Veh_Crane_01_WreckingBall_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Crane_01_WreckingBall_02_Cable
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Excavator_01
+    Mesh Name: SM_Veh_Excavator_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Top
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Arm_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Arm_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Bucket_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Bucket_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Lever_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Lever_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_l
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_r
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_01_Track_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Excavator_02
+    Mesh Name: SM_Veh_Excavator_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Top
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Arm_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Arm_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Auger_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Auger_01_Head
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Auger_01_Bit
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Breaker_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Breaker_01_Shaft
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Bucket_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Bucket_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Bucket_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Lever_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Lever_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_l
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_r
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Excavator_02_Track_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Loader_01
+    Mesh Name: SM_Veh_Loader_01
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Arm
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Bucket
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Claw_01
+        Slot: PolygonConstruction_02_A
+            Albedo: PolygonConstruction_Texture_02_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Claw_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Joystick
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Loader_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Mini_Loader_01
+    Mesh Name: SM_Veh_Mini_Loader_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Arm
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Bucket
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Mini_Loader_02
+    Mesh Name: SM_Veh_Mini_Loader_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Arm
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_01_Bucket
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Joystick_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Joystick_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_l
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_r
+        Slot: Track_01
+            Albedo: Track_Texture.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_ml
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_mr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Mini_Loader_02_Track_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Pickup_01
+    Mesh Name: SM_Veh_Pickup_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Pickup_01_Canopy
+    Mesh Name: SM_Veh_Pickup_01_Canopy
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Canopy_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Canopy_Door_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_Canopy_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Pickup_01_ToolBox
+    Mesh Name: SM_Veh_Pickup_01_ToolBox
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_ToolBox_Door_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_ToolBox_Door_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Pickup_01_ToolBox_Door_3
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Pickup_Light_01
+    Mesh Name: SM_Veh_Pickup_Light_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Roller_01
+    Mesh Name: SM_Veh_Roller_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Front
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Roller
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Joystick
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Roller_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Telehandler_01
+    Mesh Name: SM_Veh_Telehandler_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Arm_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Arm_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Arm_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Forks
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Joystick
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Telehandler_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: start_SM_Veh_Tractor_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Trailer_01
+    Mesh Name: SM_Veh_Trailer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Ramp_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Ramp_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Trailer_02
+    Mesh Name: SM_Veh_Trailer_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Ramp_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Ramp_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_ml
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_mr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Trailer_02_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01
+    Mesh Name: SM_Veh_Truck_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Glass
+        Slot: PolygonConstruction_01_Glass
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_SteeringW
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_fl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_fr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_ml
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_mr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_rl
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_Wheel_rr
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_ConcreteMixer
+    Mesh Name: SM_Veh_Truck_01_ConcreteMixer
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_ConcreteMixer_Chute
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_ConcreteMixer_Chute_Extension
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_ConcreteMixer_Mixer
+        Slot: PolygonConstruction_03_A
+            Albedo: PolygonConstruction_Texture_03_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_DumpsterTray
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray_Arms
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray_Cables
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray_Dumpster
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray_Leg_1
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpsterTray_Leg_2
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_DumpTray_01
+    Mesh Name: SM_Veh_Truck_01_DumpTray_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpTray_01_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Veh_Truck_01_DumpTray_02
+    Mesh Name: SM_Veh_Truck_01_DumpTray_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Veh_Truck_01_DumpTray_02_Door
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+-------------------
+Folder Name: Attachments
+-------------------
+Prefab Name: SM_Chr_Attach_Beard_01
+    Mesh Name: SM_Chr_Attach_Beard_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Beard_02
+    Mesh Name: SM_Chr_Attach_Beard_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Beard_03
+    Mesh Name: SM_Chr_Attach_Beard_03
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Beard_Grey_01
+    Mesh Name: SM_Chr_Attach_Beard_Grey_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Beard_Grey_02
+    Mesh Name: SM_Chr_Attach_Beard_Grey_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_BeltLoop_01
+    Mesh Name: SM_Chr_Attach_BeltLoop_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_BeltLoop_Chisel_01
+    Mesh Name: SM_Chr_Attach_BeltLoop_Chisel_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_BeltLoop_Hammer_01
+    Mesh Name: SM_Chr_Attach_BeltLoop_Hammer_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_BeltLoop_Screwdriver_01
+    Mesh Name: SM_Chr_Attach_BeltLoop_Screwdriver_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Cigarette_01
+    Mesh Name: SM_Chr_Attach_Cigarette_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Cigarette_02
+    Mesh Name: SM_Chr_Attach_Cigarette_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Earmuffs_01
+    Mesh Name: SM_Chr_Attach_Earmuffs_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_FaceShield_Mesh_01
+    Mesh Name: SM_Chr_Attach_FaceShield_Mesh_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Attach_FaceShield_Mesh_Screen_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_FaceShield_Plastic_01
+    Mesh Name: SM_Chr_Attach_FaceShield_Plastic_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Attach_FaceShield_Plastic_Glass_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_FilterMask_01
+    Mesh Name: SM_Chr_Attach_FilterMask_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Goatee_01
+    Mesh Name: SM_Chr_Attach_Goatee_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Goggles_01
+    Mesh Name: SM_Chr_Attach_Goggles_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Goggles_OnHead_01
+    Mesh Name: SM_Chr_Attach_Goggles_OnHead_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Hat_01
+    Mesh Name: SM_Chr_Attach_Hat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_01
+    Mesh Name: SM_Chr_Attach_Helmet_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_02
+    Mesh Name: SM_Chr_Attach_Helmet_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_Backwards_01
+    Mesh Name: SM_Chr_Attach_Helmet_Backwards_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_Earmuffs_01
+    Mesh Name: SM_Chr_Attach_Helmet_Earmuffs_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_Earmuffs_02
+    Mesh Name: SM_Chr_Attach_Helmet_Earmuffs_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_Goggles_01
+    Mesh Name: SM_Chr_Attach_Helmet_Goggles_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Helmet_Hat_01
+    Mesh Name: SM_Chr_Attach_Helmet_Hat_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_ID_01
+    Mesh Name: SM_Chr_Attach_ID_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Mustache_01
+    Mesh Name: SM_Chr_Attach_Mustache_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Pouch_01
+    Mesh Name: SM_Chr_Attach_Pouch_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_Pouch_02
+    Mesh Name: SM_Chr_Attach_Pouch_02
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_SafteyGlasses_01
+    Mesh Name: SM_Chr_Attach_SafteyGlasses_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_SunGlasses_01
+    Mesh Name: SM_Chr_Attach_SunGlasses_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Attach_WelderMask_01
+    Mesh Name: SM_Chr_Attach_WelderMask_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+    Mesh Name: SM_Chr_Attach_WelderMask_Shield_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Inspector_Female_Glasses_01
+    Mesh Name: SM_Chr_Inspector_Female_Glasses_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+
+Prefab Name: SM_Chr_Inspector_Male_Glasses_01
+    Mesh Name: SM_Chr_Inspector_Male_Glasses_01
+        Slot: PolygonConstruction_01_A
+            Albedo: PolygonConstruction_Texture_01_A.png (_Albedo_Map)
+

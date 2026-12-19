@@ -31,3 +31,19 @@ Same licence rules: private, never published. Extract only the clips a build nee
 | POLYGON_Particle_FX_SourceFiles_v2 | 56 low-poly effect meshes (FBX/OBJ) and 27 textures: bullet trail, shell, spark, smoke, fire, debris etc. No ready-made particle systems | Build Godot effects from these meshes and textures |
 
 No gun (rifle/pistol) or zombie animation pack here yet.
+
+## Added Dec 19 (from the owner's Google Drive "Ground Zero" folder; private, never published)
+
+| Folder | Pack | Notes |
+|---|---|---|
+| police-station-fbx | POLYGON Police Station | FBX + textures, interiors for loot/armory (I1/I2). |
+| nightclubs-fbx | POLYGON Nightclubs | FBX + textures, interiors/venues. |
+| office-fbx | POLYGON Office Pack | FBX + textures, office interiors. |
+| construction-fbx | POLYGON Construction | FBX + textures: scaffolds, cranes, barriers, base-building/barricade parts. |
+| particle-fx-fbx | POLYGON Particle FX Pack | FBX/textures for effects (rain, smoke, fire, sparks). Generic Godot 4.5.1 effects zip not yet received. |
+| prison-map-fbx | POLYGON Prison Map | A ready map (fortified base ideas). |
+| quad-bike-fbx | POLYGON Quad Bike | Vehicle. |
+| interface-apocalypse-hud | INTERFACE Apocalypse HUD | UI sprites: weapons, armor, ammo, resources icons, HUD frames, FX. Controller-prompt icons left out (Icons_Input). |
+| interface-military-combat-hud | INTERFACE Military Combat HUD | UI sprites: icons (inventory, status, stats, map, special, weapons, resources), HUD, FX. Badges, weapon mods, samples and controller prompts left out for size. |
+
+Left in Drive, not unpacked (not needed yet): Modern Menus, Sci-Fi/Pirate/Samurai/Viking/etc packs, Town v8, Nature, Tropical Jungle, Palm City, Cyber City, the two Animation packs (Base Locomotion, Idles). Ask HQ to pull any of them.
