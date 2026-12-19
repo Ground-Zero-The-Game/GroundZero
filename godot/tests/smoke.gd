@@ -204,6 +204,24 @@ func _spawn_queue(m: Node, p: Node3D) -> void:
 	for z: Node3D in fresh:
 		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
 
+# Idle variations: a standing zombie picks a variation from the Ambient pool when its timer runs out (today: the shuffle clip).
+func _idle_variation(m: Node, p: Node3D) -> void:
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	z.set("hp", 1e6); z.set("state", &"idle"); z.set("tgt", null); z.set("lod", 0); z.set("_stagger", 0.0)
+	(z.get("genes") as Dictionary)["sight"] = 0.05; (z.get("genes") as Dictionary)["hearing"] = 0.05     # near the player (a near tier) but blind and deaf: it must stay idle
+	z.global_position = p.global_position + Vector3(14.0, 0.3, 0.0)
+	var dir := z.get("_idle_dir") as RefCounted
+	dir.set("wait", 0.0); dir.set("until", 0.0); dir.set("last", "")
+	await _wait(1.0)
+	z.set("state", &"idle")
+	await _wait(0.6)
+	z.global_position = p.global_position + Vector3(70.0, 0.3, 0.0)
+	var pool := z.get("_idle_pool") as Array
+	if pool.is_empty(): fails.append("a zombie's idle-variation pool is empty (expected at least the shuffle clip)")
+	elif (z.get("anim") as AnimationPlayer).current_animation == "Sway_Drunk_Loop" and not (dir.call("playing") as bool) and (dir.get("last") as String) == "": fails.append("a standing zombie never started an idle variation")
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -1161,6 +1179,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _idle_variation(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)
