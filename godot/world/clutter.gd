@@ -7,7 +7,7 @@ extends Node3D
 const Batch := preload("res://world/batch.gd")
 const P := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
 const HALF := 220.0                  # scatter area: the town and its edge, in metres from the origin
-const KEEP_CLEAR := 10.0             # nothing within this distance of the player start
+const KEEP_CLEAR := 24.0            # nothing within this distance of the player start (the test walks and aims around it)
 const SEED := 20261219
 # cat: group name; dir: prefab folder; items: prefab names; n: how many to place; r: room it needs (m);
 # wall: "near" = only within `wall` metres of a wall and turned parallel to it, "any" = anywhere on the street.
