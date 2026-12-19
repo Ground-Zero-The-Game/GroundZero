@@ -5,9 +5,9 @@ Press **F3** in game for the overlay (FPS, frame ms, render cpu/gpu ms, draw cal
 | Effect | Low | Medium | High | Cost note |
 |---|---|---|---|---|
 | Street lamp glow (one MultiMesh) | on | on | on | 1 draw call, tiny |
-| Real lamp lights (nearest, no shadows) | 2 | 4 | 8 | per-light shading cost |
-| Volumetric fog, SSAO, SSIL | off (plain fog) | on | on | the heaviest post effects |
-| God rays (screen pass) | off | 10 taps | 20 taps | one fullscreen pass, 2 reads per tap |
+| Real lamp lights (nearest, no shadows) | 2 | 3 | 6 | per-light shading cost |
+| SSAO, SSIL (volumetric fog now off everywhere) | off | SSAO only | both | the heaviest post effects |
+| God rays (screen pass) | off | 8 taps | 14 taps | one fullscreen pass, 2 reads per tap |
 | Dust motes / ash / blown leaves | 0 | 120 / 70 / 23 | 260 / 150 / 50 | GPU particles |
 | Fires: firelights / embers | 1 / no | 2 / yes | 4 / yes | fires hidden beyond 90 m |
 | Rain drops | 350 | 900 | 1800 | GPU particles, only while raining |
@@ -29,3 +29,7 @@ Not measured yet: the cloud sandbox only has a software renderer.
 
 ## Calm atmosphere (A10)
 Settings > Graphics: *Calm atmosphere* slider (default 25%) scales how fast fog banks, dust, ash, blown leaves, smoke columns and star twinkle move; *Reduce motion* pins it to about 4%. Weather changes blend over 25 s (was 8 s) and the auto day cycle defaults to 20 real minutes per day (was 5).
+
+## Distance fog (A10 redo, Dec 19)
+Fog is now cheap depth fog: opaque from `fog_end` on, camera far clip = fog end x 1.15, volumetric fog is off in every preset (Settings > Graphics > Fog: Volumetric is an opt-in). Fog end at the player camera: Low 130 m, Medium 230 m, High 400 m (`fog_end_by_quality` in `atmosphere.tres`), times the *Fog distance* slider (50-150%), shorter in fog/rain, plus 8 m per metre of camera height above 4 m so the RTS camera is not fogged out. The shared value is `main.get_meta("fog_end")` (metres) for World's visibility ranges and LOD.
+Measured in the software renderer (same street view, golden hour, Medium; draw calls / triangles in the frame): fog end 1670 m (no effective cull): 2200 calls / 3.65 M; 225 m: 2325 / 3.64 M looking along the street; looking toward the sun over open ground: 1759 calls / 2.54 M at 225 m (about 24% fewer calls, 30% fewer triangles than unculled). Real GPU frame times still to be filled in with F3.

@@ -31,6 +31,7 @@ func _ready() -> void:
 	_play = Widgets.button("New game", func() -> void: _start(false)); _play.disabled = true; box.add_child(_play)
 	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
 	box.add_child(Widgets.button("Settings", _settings))
+	box.add_child(Widgets.button("Developer (map editor)", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true)))      # editor/editor.gd
 	box.add_child(Widgets.button("Quit", func() -> void: get_tree().quit()))
 	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(380, 330)) * 0.5
 	var up := get_parent().get("updater") as Node

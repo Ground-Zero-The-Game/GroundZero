@@ -20,8 +20,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo(); ed.cmds.undo()
 	if ed.map.count() != 0: f.append("editor: undo of place failed")
 	ed.cmds.redo()
-	ed.place("spawn.zombie", Vector3(-2, 0, 1)); ed.tool = "road"; ed.pts = [[0.0, 0.0], [10.0, 0.0]]; ed.finish_path()
-	ed.selected = [ed.map.objects.keys()[0] as int]; ed.duplicate_selected(); ed.move_selected(Vector3(1, 0, 0)); ed.rotate_selected(0.3)
+	var zid := ed.place("spawn.zombie", Vector3(-2, 0, 1)); ed.tool = "road"; ed.pts = [[0.0, 0.0], [10.0, 0.0]]; ed.finish_path()
+	ed.selected = [zid]; ed.duplicate_selected(); ed.move_selected(Vector3(1, 0, 0)); ed.rotate_selected(0.3); ed.scale_selected(2.0)
+	var sid: int = ed.selected[0]
+	if absf(float(ed.map.get_obj(sid)["scale"]) - 2.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"]) - 0.3) > 0.01: f.append("editor: rotate/scale did not apply")
+	ed.cmds.undo(); ed.cmds.undo()
+	if absf(float(ed.map.get_obj(sid)["scale"]) - 1.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"])) > 0.01: f.append("editor: undo of rotate/scale failed")
+	ed.cmds.redo(); ed.cmds.redo()
 	var gen := ed.map.add({"kind": "prop", "art": "prop.Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
@@ -36,6 +41,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.set_active(true); await tree.process_frame; ed.set_active(false); await tree.process_frame
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
+	var rq := ed.send_request()
+	if not FileAccess.file_exists(rq + "/request.json"): f.append("editor: Ask Claude did not write a request")
+	DirAccess.remove_absolute(rq + "/request.json"); DirAccess.remove_absolute(rq)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f
