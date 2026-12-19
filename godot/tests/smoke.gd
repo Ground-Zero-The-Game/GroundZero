@@ -479,6 +479,22 @@ func _init() -> void:
 		_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.2); sk.skeleton_updated.disconnect(_measure_hands)
 		if _hand_err > 0.08: fails.append("hands are %.2f m off %s" % [_hand_err, gs.get("display_name")])
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
+	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
+	var melee_i := -1
+	for gi in (lo.get("guns") as Array).size():
+		if str(((lo.get("guns") as Array)[gi] as Resource).get("weapon_class")) == "melee": melee_i = gi; break
+	if melee_i < 0: fails.append("no melee weapon in the loadout")
+	else:
+		w.call("switch_to", melee_i); await _wait(0.8)
+		var zm := (m.get("zombies") as Array)[(m.get("zombies") as Array).size() - 1] as Node3D
+		zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
+		_shots = 0; var melee_hits := [0]
+		var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
+		w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
+		p.call("fire"); await _wait(0.8)
+		if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing")
+		if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
+		w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
@@ -707,6 +723,7 @@ func _init() -> void:
 	for ads_g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", ads_g)
 		await _wait(1.0)
+		if str((carry_gun.get("stats") as Resource).get("weapon_class")) == "melee": continue      # no barrel to line up with the crosshair
 		var ads_worst := 0.0
 		for ads_try in 3:
 			p.set("fp", true); p.set("aim_override", true)
@@ -727,6 +744,7 @@ func _init() -> void:
 			await _wait(0.5)
 			if ads_worst <= 1.5: break      # a zombie crossing the crosshair moves the aim point for a moment: look again
 		if ads_worst > 1.5: fails.append("first-person ADS walking: gun moved %.1f deg off its standing place or the crosshair point, gun %d" % [ads_worst, ads_g])
+	carry_gun.call("switch_to", 0); await _wait(1.0)      # back to the rifle (the ADS loop ended on the last gun)
 	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
 	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
 		var pc_muzzle := {}

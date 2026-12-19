@@ -6,9 +6,11 @@ const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const Recoil := preload("res://weapons/recoil.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
+const Horde := preload("res://enemies/horde.gd")
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 signal switched(slot: int)
+signal melee_hit(collider: Object, killed: bool, head: bool)   # a swing landed (guns use `fired`; a swing is not a gunshot)
 
 var stats: WeaponStats
 var ammo: int = 0
@@ -47,6 +49,11 @@ var _vis: Node3D                        # the gun model
 var loadout: Loadout                    # the guns carried (number keys); loaded on the first switch
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
+var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
+var _swing_done: bool = false           # the blow of this swing has landed
+var _swing_dir: Vector3 = Vector3.FORWARD
+var _swing_ex: Array[RID] = []
+var _swing_mask: int = 3
 var _switch: float = 0.0                # seconds left of a weapon switch, 0 = not switching
 var _switch_to: int = -1
 var _since_pull: float = 99.0           # seconds since the trigger was last held (to tell a fresh pull)
@@ -139,6 +146,7 @@ func can_fire() -> bool: return _cool <= 0.0 and _switch <= 0.0 and ammo > 0 and
 
 # Hitscan from the camera (origin, dir); the tracer starts at the muzzle. Returns true if a shot left.
 func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> bool:
+	if stats.weapon_class == "melee": return _try_swing(dir, exclude, mask)
 	var fresh := _since_pull > 0.05          # the trigger was up a moment ago: this is a new pull
 	_since_pull = 0.0
 	if not stats.automatic and not fresh: return false
@@ -174,6 +182,54 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 		fired.emit(mpos, end, hit)
 	return true
 
+# --- melee ----------------------------------------------------------------------------------
+func _try_swing(dir: Vector3, exclude: Array[RID], mask: int) -> bool:
+	if _swing >= 0.0 or _cool > 0.0 or _switch > 0.0: return false
+	_cool = stats.fire_interval; _swing = 0.0; _swing_done = false
+	_swing_dir = dir; _swing_ex = exclude; _swing_mask = mask
+	var fx := _effects()
+	if fx != null: fx.call("swing_whoosh", stats.swing_pitch, positional_sound, global_position)
+	return true
+
+func _melee_strike() -> void:
+	var eye := (get_parent() as Node3D).global_position
+	var space := get_world_3d().direct_space_state
+	var shape := SphereShape3D.new(); shape.radius = stats.melee_radius
+	var q := PhysicsShapeQueryParameters3D.new(); q.shape = shape; q.collision_mask = _swing_mask; q.exclude = _swing_ex
+	q.transform = Transform3D(Basis(), eye + _swing_dir * stats.melee_reach * 0.65)
+	var found: Array = []
+	var raw := space.intersect_shape(q, 24)
+	if OS.has_environment("GZ_DEBUG_MELEE"): print("MELEE strike eye ", eye, " dir ", _swing_dir, " shapes ", raw.size())
+	for r: Dictionary in raw:
+		var c := r.collider as Node3D
+		if c == null or not c.has_method("hit"): continue
+		var to := c.global_position - eye
+		if to.length() < 0.05 or _swing_dir.angle_to(to) > deg_to_rad(stats.melee_arc): continue
+		found.append([to.length(), c])
+	found.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
+	var fx := _effects()
+	var struck: Array = []; var hit_any := false
+	for f: Array in found:
+		var c := f[1] as Node3D
+		if struck.has(c.get_parent()): continue            # one hit per enemy (its body has several hit areas)
+		if struck.size() >= stats.melee_targets: break
+		struck.append(c.get_parent()); hit_any = true
+		var pos := c.global_position
+		if c.get_method_argument_count("hit") >= 4: c.call("hit", stats.damage, false, pos, _swing_dir)
+		else: c.call("hit", stats.damage, false)
+		var dead := c.get("dead") as bool
+		if fx != null: fx.call("impact", pos, -_swing_dir, c); fx.call("melee_thud", dead, positional_sound, pos)
+		melee_hit.emit(c, dead, false)
+		recoil.jolt(1.2)
+	if not hit_any:                                          # nothing alive: did it strike a wall?
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + _swing_dir * stats.melee_reach, _swing_mask, _swing_ex))
+		if not hit.is_empty() and fx != null:
+			fx.call("impact", hit.position, hit.normal, hit.collider); fx.call("melee_thud", false, positional_sound, hit.position); recoil.jolt(0.6)
+	if stats.noise_id != "":
+		var holder: Node = self
+		while holder != null and not (holder is CharacterBody3D): holder = holder.get_parent()
+		Horde.of(self).call("noise", stats.noise_id, eye, holder)
+
 func _process(dt: float) -> void:
 	_cool -= dt; _since_pull += dt
 	recoil.update(dt)
@@ -188,6 +244,7 @@ func _process(dt: float) -> void:
 	flash.light_energy = maxf(0.0, flash.light_energy - dt * stats.flash_light * 13.0)
 	var p := hold
 	var rot := hold_rot
+	if stats.weapon_class == "melee": rot += stats.ready_rot
 	support.position = stats.support + (stats.support_fp_shift if fp_hands else Vector3.ZERO)
 	grip.position = stats.grip + (stats.grip_fp_shift if fp_hands else Vector3.ZERO)
 	if _dry_wait > 0.0:
@@ -215,24 +272,39 @@ func _process(dt: float) -> void:
 		var was := _switch; _switch -= dt
 		if was > half and _switch <= half:
 			_ammo_in[slot] = ammo; slot = _switch_to
-			equip(loadout.guns[slot]); ammo = _ammo_in[slot]; switched.emit(slot)
+			equip(loadout.guns[slot]); ammo = _ammo_in[slot]; switched.emit(slot); _sound(stats.draw_sound)
 		var down := 1.0 - absf(_switch - half) / half
 		p += Vector3(0, -0.35 * down, 0.05 * down); rot += Vector3(-0.9 * down, 0, 0)
 	_base = _base.lerp(p, clampf(dt * 16.0, 0.0, 1.0))
 	_rbase = _rbase.lerp(rot, clampf(dt * 16.0, 0.0, 1.0))
 	# recoil goes on top, unsmoothed: the gun swings with the view (so the sights stay on the aim), then kicks
 	var v := recoil.view()
-	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back))
+	var sw_pos := Vector3.ZERO; var sw_rot := Vector3.ZERO
+	if _swing >= 0.0:
+		_swing += dt
+		var u := _swing / stats.swing_time; var w := stats.swing_hit_at * 0.6
+		if not _swing_done and u >= stats.swing_hit_at: _swing_done = true; _melee_strike()
+		if u < w:
+			var k := sin(clampf(u / w, 0.0, 1.0) * PI * 0.5)              # wind up, easing out
+			sw_pos = stats.swing_wind_pos * k; sw_rot = stats.swing_wind_rot * k
+		elif u < stats.swing_hit_at:
+			var k := pow((u - w) / (stats.swing_hit_at - w), 2.0)         # strike, accelerating
+			sw_pos = stats.swing_wind_pos.lerp(stats.swing_hit_pos, k); sw_rot = stats.swing_wind_rot.lerp(stats.swing_hit_rot, k)
+		else:
+			var k := smoothstep(0.0, 1.0, (u - stats.swing_hit_at) / (1.0 - stats.swing_hit_at))   # recover
+			sw_pos = stats.swing_hit_pos * (1.0 - k); sw_rot = stats.swing_hit_rot * (1.0 - k)
+		if u >= 1.0: _swing = -1.0
+	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back) + sw_pos)
 	# Convergence: whatever the pose, the barrel points at the crosshair point (hold offsets only move where the
 	# gun is, never where it points). Poses that want the muzzle off the aim (sprint carry, reload tilt) lower aim_weight.
 	var conv := Vector3.ZERO
-	if aim_point.is_finite() and aim_weight > 0.0 and get_parent() is Node3D:
+	if aim_point.is_finite() and aim_weight > 0.0 and get_parent() is Node3D and stats.weapon_class != "melee":
 		var to_t: Vector3 = (get_parent() as Node3D).to_local(aim_point) - _base
 		if to_t.length() > 0.5:
 			var d := to_t.normalized()
 			conv = Vector3(asin(clampf(d.y, -1.0, 1.0)), atan2(-d.x, -d.z), 0.0) * aim_weight
 	_conv = _conv.lerp(conv, clampf(dt * 20.0, 0.0, 1.0))
-	rotation = _rbase + _conv + Vector3(v.x + recoil.tip, v.y, recoil.roll)
+	rotation = _rbase + _conv + Vector3(v.x + recoil.tip, v.y, recoil.roll) + sw_rot
 	if carry_weight > 0.001:      # carry poses: the muzzle's world pitch is set outright, so torso lean and clips cannot tip it up or down
 		var fwd: Vector3 = -global_basis.z
 		var ty := sin(deg_to_rad(carry_pitch_deg))

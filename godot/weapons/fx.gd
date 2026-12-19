@@ -53,6 +53,8 @@ var _scale: float = 1.0
 var _scale_t: float = 0.0
 var _q: int = 1
 var _hit_snd: Array = []
+var _whoosh: AudioStreamWAV
+var _thud: AudioStreamWAV
 var _holes: Array[MeshInstance3D] = []
 var _fades := {}
 var _solids := {}
@@ -337,6 +339,40 @@ func _hole(pos: Vector3, normal: Vector3, size: float) -> void:
 
 func _aim(b: Bit) -> void:
 	if b.vel.length() > 0.1 and absf(b.vel.normalized().y) < 0.99: b.node.look_at(b.node.global_position + b.vel, Vector3.UP)
+
+# --- melee sounds (synthesised: the pack has none) ------------------------------------------------
+func swing_whoosh(pitch: float, positional: bool, at: Vector3) -> void:
+	if _whoosh == null: _whoosh = _make_whoosh()
+	if positional: play_at(_whoosh, at, -6.0, pitch * randf_range(0.93, 1.07))
+	else: play(_whoosh, -6.0, pitch * randf_range(0.93, 1.07))
+
+func melee_thud(kill: bool, positional: bool, at: Vector3) -> void:
+	if _thud == null: _thud = _make_thud()
+	var pt := randf_range(0.9, 1.1) * (0.8 if kill else 1.0)
+	if positional: play_at(_thud, at, -2.0, pt)
+	else: play(_thud, -2.0, pt)
+	plays -= 1
+
+func _make_whoosh() -> AudioStreamWAV:      # band-passed noise rising and falling
+	var rate := 44100; var n := int(rate * 0.28); var data := PackedByteArray(); data.resize(n * 2)
+	var lp := 0.0; var bp := 0.0
+	for i in n:
+		var t := float(i) / n; var env := sin(t * PI) * sin(t * PI)
+		var f := 0.03 + 0.12 * t                 # the pitch of the swish climbs as the blade speeds up
+		var x := randf_range(-1.0, 1.0)
+		lp += f * (x - lp); bp += f * (lp - bp)
+		data.encode_s16(i * 2, int(clampf((lp - bp) * 9.0 * env, -1.0, 1.0) * 16000.0))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = rate; w.data = data
+	return w
+
+func _make_thud() -> AudioStreamWAV:        # a dull body blow: low sine drop plus a short noise slap
+	var rate := 44100; var n := int(rate * 0.22); var data := PackedByteArray(); data.resize(n * 2)
+	for i in n:
+		var t := float(i) / rate
+		var v := sin(TAU * (150.0 - 380.0 * t) * t) * exp(-t * 20.0) + randf_range(-1.0, 1.0) * exp(-t * 90.0) * 0.6
+		data.encode_s16(i * 2, int(clampf(v, -1.0, 1.0) * 24000.0))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.mix_rate = rate; w.data = data
+	return w
 
 # --- hit feedback ------------------------------------------------------------------------------
 # A crisp tick when a round lands on a zombie, a deeper two-tone thud on a kill. Headshot kills also freeze the

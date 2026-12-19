@@ -85,6 +85,7 @@ flash_light = 8.0
 smoke_heat_min = 1.5
 shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("tail"), SubResource("pump")])
 dry_sound = SubResource("dry")
+draw_sound = SubResource("pump")
 reload_sounds = Array[ExtResource("2")]([SubResource("load")])
 reload_sound_times = PackedFloat32Array(0.45)
 reload_rack_time = 2.0

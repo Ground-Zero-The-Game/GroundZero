@@ -101,6 +101,7 @@ flash_size = 1.1
 flash_light = 6.0
 shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("tail")])
 dry_sound = SubResource("dry")
+draw_sound = SubResource("rack")
 reload_sounds = Array[ExtResource("2")]([SubResource("magout"), SubResource("magin"), SubResource("rack")])
 reload_sound_times = PackedFloat32Array(0.15, 0.6, 0.85)
 reload_rack_time = 0.9

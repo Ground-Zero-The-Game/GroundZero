@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+display_name = "Knife"
+weapon_class = "melee"
+art_key = "melee.knife"
+automatic = true
+damage = 1.0
+fire_interval = 0.35
+swing_time = 0.3
+swing_hit_at = 0.55
+melee_reach = 1.1
+melee_radius = 0.4
+melee_targets = 1
+swing_pitch = 1.4
+mag_size = 1
+reload_time = 0.1
+flash_light = 0.0
+grip = Vector3(0, 0, 0)
+support = Vector3(-0.03, -0.04, 0.05)
+magazine = Vector3(-0.03, -0.04, 0.05)
+muzzle = Vector3(0, 0, -0.317)
+ready_rot = Vector3(0.25, 0, 0)
+swing_wind_pos = Vector3(0, 0, 0.18)
+swing_wind_rot = Vector3(0.15, 0, 0)
+swing_hit_pos = Vector3(0, 0, -0.45)
+swing_hit_rot = Vector3(-0.1, 0, 0)
+hold_hip = Vector3(0.195, -0.33, -0.17)
+hold_aim = Vector3(0.195, -0.33, -0.17)
+hold_fp_hip = Vector3(0.155, -0.160, -0.220)
+hold_fp_aim = Vector3(0.155, -0.160, -0.220)
