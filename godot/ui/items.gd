@@ -21,6 +21,9 @@ const TABLE := {
 const TIER_COLORS := [Color(0.8, 0.78, 0.7), Color(0.55, 0.8, 0.45), Color(0.4, 0.65, 0.95), Color(0.75, 0.5, 0.95), Color(0.95, 0.66, 0.26)]
 const SLOTS := ["weapon", "head", "body", "back"]
 
+# Icon file id for an item (ui/art/icons/<id>.png): its own id unless the entry has an "icon" field.
+static func icon_id(id: String) -> String: return def(id).get("icon", id) as String
+
 static func def(id: String) -> Dictionary:
 	return TABLE.get(id, {"name": id, "desc": "Unknown item.", "cat": "?", "weight": 0.0, "stack": 1, "equip": "", "tier": 0}) as Dictionary
 
