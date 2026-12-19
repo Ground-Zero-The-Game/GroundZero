@@ -147,5 +147,6 @@ muzzle = Vector3(0, 0.075, -1.115)
 sight_height = 0.12
 hold_hip = Vector3(0.16, -0.29, -0.2)
 hold_aim = Vector3(0.09, -0.2, -0.2)
+hold_fp_move_in = 0.05
 hold_fp_hip = Vector3(0.12, -0.2, -0.2)
 hold_fp_aim = Vector3(0.0, -0.125, -0.3)

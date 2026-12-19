@@ -269,14 +269,14 @@ func _aim_and_camera(dt: float) -> void:
 		mount.rotation.z += sin(_fp_phase) * 0.012 * amt
 	arms.spine_yaw = lerpf(arms.spine_yaw, -0.12 if sprinting else -0.5, k)
 	if sprinting and fp:      # first person sprint: the hip pose, lowered and angled a little, still in view
-		weapon.hold = ws.hold_fp_hip + Vector3(-0.02, -0.05, 0.04); weapon.hold_rot = ws.hold_fp_hip_rot + Vector3(0.12, 0.3, 0.0)
+		weapon.hold = ws.hold_fp_hip + Vector3(-0.02, -0.05, ws.hold_fp_move_in + 0.02); weapon.hold_rot = ws.hold_fp_hip_rot + Vector3(0.12, 0.3, 0.0)
 	elif sprinting:      # sprint carry: gun across the chest, both hands still on it
 		weapon.hold = ws.hold_sprint; weapon.hold_rot = ws.hold_sprint_rot
 	elif low_ready:    # low-ready: muzzle down, both hands on the gun, nothing aimed
 		weapon.hold = ws.hold_low; weapon.hold_rot = ws.hold_low_rot
 	else:
 		weapon.hold_rot = ws.hold_fp_hip_rot if (fp and not aiming) else Vector3.ZERO
-		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip
+		if fp: weapon.hold = ws.hold_fp_aim if aiming else ws.hold_fp_hip + Vector3(0.0, 0.0, ws.hold_fp_move_in if velocity.length() > 0.5 else 0.0)      # moving: the gun comes in a little, the body's lean moves the left shoulder away and the long handguard would be out of reach
 		else: weapon.hold = ws.hold_aim if aiming else ws.hold_hip
 	var base_fov := (main.get("pause_menu") as Node).get("fov") as float          # Settings > Gameplay (default 70)
 	cam.fov = lerpf(cam.fov, base_fov - (20.0 if aiming else 0.0) + (5.0 if fp else 0.0), k)

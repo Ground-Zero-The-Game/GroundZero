@@ -822,30 +822,35 @@ func _init() -> void:
 	# first person: in hip, walk and sprint both hands stay on the gun's grips and inside the screen
 	var fpv_sk := p.get("skeleton") as Skeleton3D
 	var fpv_gun := p.get("weapon") as Node3D
-	for fpv_s: Array in [["hip", -1, -1], ["walk", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
-		p.set("fp", true)
-		if fpv_s[1] != -1: _key(fpv_s[1], true)
-		if fpv_s[2] != -1: _key(fpv_s[2], true)
-		await _wait(1.0)
-		var fpv_err := [0.0, 0.0]
-		var fpv_in := [0, 0]
-		var fpv_rec := func() -> void:
-			var fpv_rect := p.get_viewport().get_visible_rect()
-			for fpv_i in 2:
-				var fpv_side := "R" if fpv_i == 0 else "L"
-				var fpv_hand: Vector3 = fpv_sk.global_transform * fpv_sk.get_bone_global_pose(fpv_sk.find_bone("Hand_" + fpv_side)).origin
-				var fpv_grip: Vector3 = (fpv_gun.get("grip") if fpv_i == 0 else fpv_gun.get("support")).global_position
-				fpv_err[fpv_i] = maxf(fpv_err[fpv_i], fpv_hand.distance_to(fpv_grip))
-				if not ads_cam.is_position_behind(fpv_hand) and fpv_rect.has_point(ads_cam.unproject_position(fpv_hand)): fpv_in[fpv_i] += 1
-		fpv_sk.skeleton_updated.connect(fpv_rec)
-		for i in 40: await process_frame
-		fpv_sk.skeleton_updated.disconnect(fpv_rec)
-		if fpv_s[1] != -1: _key(fpv_s[1], false)
-		if fpv_s[2] != -1: _key(fpv_s[2], false)
-		p.set("fp", false)
-		await _wait(0.5)
-		if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s: hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
-		print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
+	var fpv_loadout := load("res://weapons/loadout.tres") as Resource
+	for fpv_g in (fpv_loadout.get("guns") as Array).size():
+		if String(((fpv_loadout.get("guns") as Array)[fpv_g] as Resource).get("weapon_class")) == "melee": continue
+		fpv_gun.call("switch_to", fpv_g)
+		await _wait(1.2)
+		for fpv_s: Array in [["hip", -1, -1], ["walk", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
+			p.set("fp", true)
+			if fpv_s[1] != -1: _key(fpv_s[1], true)
+			if fpv_s[2] != -1: _key(fpv_s[2], true)
+			await _wait(1.0)
+			var fpv_err := [0.0, 0.0]
+			var fpv_in := [0, 0]
+			var fpv_rec := func() -> void:
+				var fpv_rect := p.get_viewport().get_visible_rect()
+				for fpv_i in 2:
+					var fpv_side := "R" if fpv_i == 0 else "L"
+					var fpv_hand: Vector3 = fpv_sk.global_transform * fpv_sk.get_bone_global_pose(fpv_sk.find_bone("Hand_" + fpv_side)).origin
+					var fpv_grip: Vector3 = (fpv_gun.get("grip") if fpv_i == 0 else fpv_gun.get("support")).global_position
+					fpv_err[fpv_i] = maxf(fpv_err[fpv_i], fpv_hand.distance_to(fpv_grip))
+					if not ads_cam.is_position_behind(fpv_hand) and fpv_rect.has_point(ads_cam.unproject_position(fpv_hand)): fpv_in[fpv_i] += 1
+			fpv_sk.skeleton_updated.connect(fpv_rec)
+			for i in 40: await process_frame
+			fpv_sk.skeleton_updated.disconnect(fpv_rec)
+			if fpv_s[1] != -1: _key(fpv_s[1], false)
+			if fpv_s[2] != -1: _key(fpv_s[2], false)
+			p.set("fp", false)
+			await _wait(0.5)
+			if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s (gun %d): hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_g, fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
+			print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
 	for ads_g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
