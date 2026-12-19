@@ -339,3 +339,14 @@ Owner: Map Editor thread, after the core editor works; base-building rules from 
 - **Build slots:** mark spots on a building or template as slots (window planks, door barricade, wall repair, sandbag line, turret mount) with the stage visuals: empty, planks half, planks full, broken. Editor can preview each stage with a slider. In play, a player/squad order (O3 barricade) fills the slots in that order.
 - **Test in place:** one key drops the user into the layout in play mode (spawn a few zombies at set points) to see whether the defence works, then back to edit.
 - Smoke checks: save and place a template, slot stage preview changes the model, a barricade order fills a slot.
+
+## L1 In-game Update button, builds on "Dev loop" above (user, Dec 19)
+Owner: UI thread (button, restart-and-resume), Godot tooling/CI (patch build and hosting). Priority: high; the user plays while threads push.
+User wants: threads push edits and he gets them live, with an Update button in the game that updates quickly and puts him back where he was.
+- **Patch file (.pck):** CI builds, on every green main, a small patch containing only changed game code and data (scripts, .tres, shaders, UI, tuning values, sounds we own) and **no Synty, Polyart or Sonniss files** (those are licensed and must never be public). Heavy art changes still need the full itch build.
+- **Hosting:** the patch plus a tiny `latest.json` (version number, file name, hash) go to the existing Cloudflare site under an unlisted path. The game holds no keys. The itch builds stay as they are.
+- **Game side:** at menu start and every few minutes, fetch `latest.json`; if newer than the running version show a toast "Update ready" and an **Update** button in the pause menu and main menu. Press it: auto-save, download the patch (checks the hash), place it where Godot loads extra packs at start (`load_resource_pack`), relaunch the game, skip the menu, load the save, unpause. Target: back in about 5-10 seconds, same position, health, inventory, time of day and weather.
+- **Gap to close:** the save does not hold zombies, squad or bases yet; after an update they respawn. Extend save.gd for squad and base state when feasible, else tell the user.
+- Fail safe: bad hash or failed download leaves the old game running with a toast; never replace the install in place.
+- Smoke checks: patch loads headless, version compare, resume-after-update path restores position/hp.
+- L2 (script/data hot reload without relaunch) stays later.
