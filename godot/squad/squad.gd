@@ -1,5 +1,6 @@
 extends "res://core/actor.gd"
 const Reactions := preload("res://animation/reactions.gd")
+const Ambient := preload("res://animation/ambient.gd")
 # Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
 # nearest visible zombie, walks where the RTS view orders it.
 const Weapon := preload("res://weapons/weapon.gd")
@@ -34,6 +35,14 @@ func setup(m: Node, art_key: String, w: WeaponStats, max_hp: float) -> void:
 func move_to(p: Vector3) -> void:
 	dest = p; moving = true
 
+var idle_state: String = "alert"       # relaxed / alert / wounded / tired / afraid / bored: which idle pool the variations come from
+var _idle_dir := Ambient.Director.new()
+var _names_cache: Array = []
+func _clip_names() -> Array:
+	if _names_cache.is_empty():
+		for n in anim.get_animation_list(): _names_cache.append(String(n))
+	return _names_cache
+
 func _physics_process(dt: float) -> void:
 	apply_gravity(dt)
 	if dead:
@@ -46,9 +55,15 @@ func _physics_process(dt: float) -> void:
 	velocity.x = v.x + avoid.x; velocity.z = v.z + avoid.z
 	step_up(dt)
 	move_and_slide()
-	if action_lock: pass
-	elif v.length() > 0.1: play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
-	else: play(idle_clip)
+	if action_lock: _idle_dir.cancel()
+	elif v.length() > 0.1:
+		_idle_dir.cancel(); play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
+	else:
+		# standing still a while: a random variation from the idle pool of the current state (relaxed / alert ...), never twice in a row;
+		# orders, movement, alerts and damage cut it at once
+		var pick := _idle_dir.tick(dt, true, Ambient.pool(_clip_names(), idle_state, "rifle", idle_clip) if _idle_dir.wait <= dt else [], func(c): return anim.get_animation(c as String).length)
+		if pick != "": play(pick, 1.0, Ambient.BLEND)
+		elif not _idle_dir.playing(): play(idle_clip, 1.0, Ambient.BLEND)
 	_think -= dt
 	if _think <= 0.0:
 		_think = 0.25
@@ -70,6 +85,7 @@ func _physics_process(dt: float) -> void:
 # dir/zone are optional (reactions.gd): where the blow came from and which body part took it.
 func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
+	_idle_dir.cancel()
 	hp -= n
 	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
 	if hp <= 0.0:

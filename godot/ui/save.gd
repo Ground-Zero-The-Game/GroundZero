@@ -1,7 +1,8 @@
 extends RefCounted
 # Save / load v1: one JSON file, user://save.json. Keeps the player (position, facing, health), inventory + equipment,
 # time of day and weather. Settings and key bindings have their own file (settings.cfg) and are always kept.
-# NOT saved yet: zombies, the squad, bases, world changes. Bump VERSION when the format changes; unknown versions are ignored.
+# Squad members (position, health) and living zombies (position, health, model) are saved too; their AI state is not (they resume idle).
+# NOT saved yet: bases, world changes (doors, loot taken). Bump VERSION when the format changes; unknown versions are ignored.
 const PATH := "user://save.json"
 const VERSION := 1
 
@@ -18,7 +19,8 @@ static func save(main: Node) -> bool:
 	if p == null or (p.get("dead") as bool): return false
 	var inv: RefCounted = main.get("player_inv")
 	var d := {"version": VERSION, "player": {"pos": [p.global_position.x, p.global_position.y, p.global_position.z], "yaw": p.get("yaw"), "pitch": p.get("pitch"), "hp": p.get("hp")},
-		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data()}
+		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data(),
+		"squad": _squad(main), "zombies": _zombies(main)}
 	var a := _atmosphere(main)
 	if a != null:
 		d["time"] = {"hour": a.get("hour"), "auto": a.get("auto_cycle"), "minutes": a.get("cycle_minutes")}
@@ -27,6 +29,21 @@ static func save(main: Node) -> bool:
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	if f == null: return false
 	f.store_string(JSON.stringify(d)); f.close(); return true
+
+static func _v(p: Vector3) -> Array: return [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01)]
+
+static func _squad(main: Node) -> Array:
+	var out: Array = []
+	for u: Node3D in (main.get("squad") as Array):
+		out.append({"pos": _v(u.global_position), "hp": u.get("hp")} if is_instance_valid(u) and not (u.get("dead") as bool) else {"dead": true})
+	return out
+
+static func _zombies(main: Node) -> Array:
+	var out: Array = []
+	for z: Node3D in (main.get("zombies") as Array):
+		if out.size() >= 400: break
+		if is_instance_valid(z) and not (z.get("dead") as bool): out.append({"pos": _v(z.global_position), "hp": z.get("hp"), "art": z.get("art")})
+	return out
 
 static func read() -> Dictionary:
 	if not exists(): return {}
@@ -61,4 +78,23 @@ static func apply(main: Node, d: Dictionary) -> bool:
 		var t: Dictionary = d["time"]
 		a.set("auto_cycle", bool(t.get("auto", false))); a.set("cycle_minutes", float(t.get("minutes", 5.0))); a.call("set_hour", float(t.get("hour", 18.0)))
 	if a != null and d.has("weather") and a.get("weather") != null: (a.get("weather") as Node).call("set_weather", str(d["weather"]))
+	_apply_squad_and_zombies(main, d)
 	return true
+
+static func _apply_squad_and_zombies(main: Node, d: Dictionary) -> void:
+	var sq: Array = d.get("squad", [])
+	var units: Array = main.get("squad")
+	for i in mini(sq.size(), units.size()):
+		var e: Dictionary = sq[i]; var u := units[i] as Node3D
+		if not is_instance_valid(u) or (u.get("dead") as bool) or e.has("dead"): continue
+		var q: Array = e.get("pos", [])
+		if q.size() == 3: u.global_position = Vector3(float(q[0]), float(q[1]) + 0.1, float(q[2])); u.set("velocity", Vector3.ZERO)
+		u.set("hp", float(e.get("hp", u.get("hp"))))
+	if not d.has("zombies"): return
+	for u: Node in (main.get("squad") as Array):                         # nobody may keep a target that is about to be freed
+		if is_instance_valid(u): u.set("tgt", null); u.set("forced_tgt", null)
+	for z: Node in (main.get("zombies") as Array).duplicate():
+		if is_instance_valid(z): z.queue_free()
+	for e: Variant in (d["zombies"] as Array):
+		var q: Array = (e as Dictionary).get("pos", [])
+		if q.size() == 3: main.call("spawn_zombie_at", Vector3(float(q[0]), float(q[1]) - 0.2, float(q[2])), str((e as Dictionary).get("art", "")), float((e as Dictionary).get("hp", -1.0)))
