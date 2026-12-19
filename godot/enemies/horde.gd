@@ -90,10 +90,13 @@ func alert(at: Vector3, radius: float) -> void:
 func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
 	noise("shot_suppressed" if (_wired != null and (_wired.get("suppressed") as bool)) else "shot", from)
 
-# The one way sound reaches zombies: a noise `id` (see sound_table.tres) at `pos`. Merged with others in the same tick.
-func noise(id: String, pos: Vector3) -> void:
+# The one way sound reaches zombies: a noise `id` (see sound_table.tres) at `pos`, optionally from a `source` (its noise_mult scales it). Merged with others in the same tick.
+func noise(id: String, pos: Vector3, source: Object = null) -> void:
 	if _table == null: _table = load("res://enemies/sound_table.tres") as Resource
 	var l := _table.call("loudness", id) as float
+	if source != null and is_instance_valid(source):                    # stealth stance: a sneaking source is quieter (noise_mult on squad / RTS units)
+		var nm: Variant = source.get("noise_mult")
+		if nm != null: l *= clampf(nm as float, 0.05, 3.0)
 	if l <= 0.0: return
 	_noise_n += 1
 	_recent.append([pos, Time.get_ticks_msec() * 0.001])

@@ -328,6 +328,8 @@ func _can_see(t: Node3D) -> bool:
 	var dk := horde.darkness() as float
 	var mult := lerpf(stats.sight_day, stats.sight_night * (genes["night"] as float), dk)    # the dark cuts sight; the night gene copes better
 	if dk > 0.0: mult = maxf(mult, lerpf(mult, stats.lit_sight, horde.light_at(t.global_position) as float))   # a lit target is seen from further
+	var vis: Variant = t.get("visibility_mult")                         # stealth stance: a sneaking target is harder to see (squad / RTS units expose this)
+	if vis != null: mult *= clampf(vis as float, 0.05, 3.0)
 	if dist > stats.sight_range * (genes["sight"] as float) * mult: return false
 	d.y = 0.0
 	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false
