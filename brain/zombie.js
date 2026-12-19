@@ -19,6 +19,7 @@ BRAIN.ZED={
  // how far this zombie sees this target now: base * sight gene, shrunk by darkness (night gene softens it), boosted if the target stands in light
  sightRange(w,z,t){const C=BRAIN.ZCFG,d=BRAIN.ZED.darkness(w);let r=C.sight*z.genes.sight*(1-d*(1-Math.pow(C.nightSight,1/z.genes.night)));
   if(d>.3&&BRAIN.WORLD.fireNear(w,t))r*=C.litBoost;
+  if(t.inCover)r*=BRAIN.STANCE.cover.sightMult;
   if(t.stance==='stealth'){const S=BRAIN.STANCE.stealth;r*=S.sightMult;if(t.inCover)r*=S.coverSightMult}return r},
  tick(w,dt){
   const C=BRAIN.ZCFG,S=BRAIN.SOUNDS,W=BRAIN.WORLD;if(!w.zeds)return;
@@ -33,7 +34,7 @@ BRAIN.ZED={
     if(best){z.target=best;z.state='chase';z.last={x:best.x,z:best.z};z.age=0}else if(z.state==='chase'){z.target=null;z.state='search';z.look=0}}
    let sp=0,tx=z.x,tz=z.z;
    if(z.state==='chase'){const t=z.target;if(!t||!t.alive){z.target=null;z.state='search';z.look=0}else{z.last={x:t.x,z:t.z};tx=t.x;tz=t.z;sp=C.chase*z.genes.speed;
-     if(Math.hypot(t.x-z.x,t.z-z.z)<=C.reach*z.genes.size){sp=0;if(w.t>=z.atkAt){z.atkAt=w.t+C.biteRate;const dmg=C.bite*z.genes.strength;t.hp-=dmg;t.lastHitBy='zed';t.emo&&(t.emo.fear=Math.min(1,t.emo.fear+.4));t.needs&&(t.needs.safety=1);W.noise(w,z.x,z.z,'melee',z);W.ev(w,'bite',z,t,{dmg:+dmg.toFixed(2)})}}}}
+     if(Math.hypot(t.x-z.x,t.z-z.z)<=C.reach*z.genes.size){sp=0;if(w.t>=z.atkAt){z.atkAt=w.t+C.biteRate;const dmg=C.bite*z.genes.strength*(t.inCover?BRAIN.STANCE.cover.damageMult:1);t.hp-=dmg;t.lastHitBy='zed';t.emo&&(t.emo.fear=Math.min(1,t.emo.fear+.4));t.needs&&(t.needs.safety=1);W.noise(w,z.x,z.z,'melee',z);W.ev(w,'bite',z,t,{dmg:+dmg.toFixed(2)})}}}}
    else if(z.state==='search'&&z.last){const d=Math.hypot(z.last.x-z.x,z.last.z-z.z);if(d>1.2){tx=z.last.x;tz=z.last.z;sp=C.walk*1.4*z.genes.speed;z.age+=dt;if(z.age>C.giveUp){z.state='wander';z.last=null}}else{z.look+=dt;if(z.look>C.lookTime){z.state='wander';z.last=null}}}
    else{ // wander: shuffle around a nearby point
     if(Math.hypot(z.wx-z.x,z.wz-z.z)<1||z.rng()<dt*.05){z.wx=z.x+(z.rng()-.5)*2*C.wanderRadius;z.wz=z.z+(z.rng()-.5)*2*C.wanderRadius;if(W.inLake(w,z.wx,z.wz)){z.wx=z.x;z.wz=z.z}}

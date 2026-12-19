@@ -47,4 +47,31 @@ const a=scenario(5),b=scenario(5);ok(JSON.stringify(a)===JSON.stringify(b),'same
 // 7. scenarios build and the goals can be judged
 for(const id of BRAIN.SCEN.list()){const w=BRAIN.SCEN.make(id,3);for(let i=0;i<300;i++)BRAIN.LAB.tick(w,.1);ok(w.scenario.state==='active'&&w.zeds.length>=40&&w.squad.length===4,'scenario '+id+' starts ('+w.zeds.length+' zombies) - '+BRAIN.SCEN.status(w))}
 {const w=BRAIN.SCEN.make('siege',3);ok(w.sceneBld.barr.every(v=>v>0),'siege: house boarded');w.squad.forEach(u=>u.alive=false);BRAIN.LAB.tick(w,.1);ok(w.scenario.state==='lost','siege lost when squad dead')}
+// 8. R6: BAR line move, cover by default, queue, silhouette ghosts
+function runTo(w,ms=4000){for(let i=0;i<ms&&w.squad.some(u=>u.order.type==='move');i++)BRAIN.LAB.tick(w,.1)}
+{const mkw=(n,seed)=>{const w=BRAIN.WORLD.make(seed,{people:0,zombies:0,squad:n,squadAt:{x:-100,z:-150},items:0,wells:0});w.zeds=[];return w};
+ // line move with noSnap: 3 units evenly spaced, ends at press and release
+ const w=mkw(3,31);BRAIN.SQUAD.order(w,w.squad,{type:'line',x0:-90,z0:-140,x1:-60,z1:-140,noSnap:true});runTo(w);
+ const xs=w.squad.map(u=>u.x).sort((a,b)=>a-b);ok(Math.abs(xs[0]+90)<.8&&Math.abs(xs[1]+75)<.8&&Math.abs(xs[2]+60)<.8,'line move: 3 units evenly on the line, ends at press/release ('+xs.map(v=>v.toFixed(1))+')');
+ const w2=mkw(2,32);BRAIN.SQUAD.order(w2,w2.squad,{type:'line',x0:-90,z0:-140,x1:-70,z1:-130,noSnap:true});runTo(w2);const p2=w2.squad.map(u=>[u.x,u.z]).sort((a,b)=>a[0]-b[0]);
+ ok(Math.hypot(p2[0][0]+90,p2[0][1]+140)<.8&&Math.hypot(p2[1][0]+70,p2[1][1]+130)<.8,'line move: 2 units, one at press point, one at release point');
+ // no crossing: unit order along the line matches order of spots
+ const w3=mkw(3,33);w3.squad[0].x=-95;w3.squad[1].x=-100;w3.squad[2].x=-105;const before=w3.squad.slice().sort((a,b)=>a.x-b.x).map(u=>u.id);BRAIN.SQUAD.order(w3,w3.squad,{type:'line',x0:-90,z0:-140,x1:-60,z1:-140,noSnap:true});runTo(w3);
+ ok(w3.squad.slice().sort((a,b)=>a.x-b.x).map(u=>u.id).join()===before.join(),'line move: units keep their order along the line (no crossing)');
+ // plain move is still a move (formation), Shift queues a second move
+ const w4=mkw(2,34);BRAIN.SQUAD.order(w4,w4.squad,{type:'move',x:-100,z:-120,noSnap:true});BRAIN.SQUAD.order(w4,w4.squad,{type:'move',x:-60,z:-120,queue:true,noSnap:true});
+ let sawA=false;for(let i=0;i<6000&&w4.squad.some(u=>u.order.type!=='hold'||u.queue.length);i++){BRAIN.LAB.tick(w4,.1);if(w4.squad.every(u=>Math.abs(u.x+100)<4&&Math.abs(u.z+120)<4))sawA=true}
+ ok(sawA&&w4.squad.every(u=>Math.abs(u.x+60)<6),'Shift queues: reached the first point, then the second (x='+w4.squad.map(u=>u.x.toFixed(0))+')');
+ // cover by default: move next to a building wall snaps units to cover points and they take cover; noSnap leaves them in the open
+ const b=BRAIN.MAP.bldgs.find(q=>q.kind==='house');
+ const wc=mkw(3,35);wc.squad.forEach((u,i)=>{u.x=b.x-30;u.z=b.z-30+i});BRAIN.SQUAD.order(wc,wc.squad,{type:'move',x:b.x-b.w/2-3,z:b.z});runTo(wc);for(let i=0;i<20;i++)BRAIN.LAB.tick(wc,.1);
+ const cov=BRAIN.WORLD.cover(wc),atCover=wc.squad.filter(u=>cov.some(c=>Math.hypot(c.x-u.x,c.z-u.z)<.9)).length;
+ ok(atCover===3&&wc.squad.every(u=>u.inCover),'cover by default: move beside a wall ends with all 3 units on cover spots and in cover ('+atCover+'/3)');
+ const wn=mkw(3,35);wn.squad.forEach((u,i)=>{u.x=b.x-30;u.z=b.z-30+i});BRAIN.SQUAD.order(wn,wn.squad,{type:'move',x:b.x-b.w/2-3,z:b.z,noSnap:true});runTo(wn);for(let i=0;i<20;i++)BRAIN.LAB.tick(wn,.1);
+ ok(wn.squad.filter(u=>BRAIN.WORLD.cover(wn).some(c=>Math.hypot(c.x-u.x,c.z-u.z)<.9)).length<3,'Alt (noSnap): precise move, not all units snapped to cover');
+ // cover helps: a zombie sees a unit in cover from less far; bite is weaker
+ const wz=mkw(1,36);BRAIN.ZED.spawn(wz,1);const zz=wz.zeds[0],uu=wz.squad[0];wz.t=.5*86400;uu.inCover=false;const open=BRAIN.ZED.sightRange(wz,zz,uu);uu.inCover=true;const cv=BRAIN.ZED.sightRange(wz,zz,uu);ok(cv<open*.8,`in cover seen from ${cv.toFixed(1)} vs ${open.toFixed(1)} m`)}
+// ghost preview is a person silhouette (data), not a circle/cylinder
+{const g=BRAIN.GHOST;const sh=g.stand.find(p=>p.t==='ellipse'),hd=g.stand.find(p=>p.t==='circle'),fc=g.stand.find(p=>p.t==='wedge');
+ ok(sh&&hd&&fc&&sh.rx>sh.ry*1.5,'ghost = shoulders ellipse (wider than deep) + head circle + facing wedge');ok(g.crouch&&g.crouch.length>=3&&g.crouch.find(p=>p.t==='ellipse').ry>sh.ry,'crouched ghost variant exists for cover spots')}
 console.log(fails?'FAILED '+fails:'ALL OK');process.exit(fails?1:0);
