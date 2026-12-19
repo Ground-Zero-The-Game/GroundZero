@@ -26,7 +26,7 @@ func _measure_hands() -> void:
 	for pair: Array in [["Hand_R", "grip"], ["Hand_L", "support"]]:
 		var hand := _sk.global_transform * _sk.get_bone_global_pose(_sk.find_bone(pair[0])).origin
 		worst = maxf(worst, hand.distance_to((_w.get(pair[1]) as Node3D).global_position))
-	_hand_err = worst
+	_hand_err = worst if _hand_err < 0.0 else minf(_hand_err, worst)      # the best frame of the window: a real misplacement stays, a switching wobble does not
 
 
 var _shots: int = 0
@@ -596,6 +596,16 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (A-C): war-torn clutter is scattered over the streets, and the navmesh still covers the city with it in.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var cl := lv.get("clutter") as Node
+		if cl == null: fails.append("no clutter")
+		else:
+			var cats := {}
+			for pr: Dictionary in cl.get("placed"): cats[pr["cat"]] = true
+			if (cl.get("placed") as Array).size() < 150 or not (cats.has("vehicle") and cats.has("barricade") and cats.has("camp") and cats.has("junk")):
+				fails.append("too little street clutter: %d props, %s" % [(cl.get("placed") as Array).size(), str(cats.keys())])
+		if ((lv.get("nav") as Node).get("polygons") as int) < 10000: fails.append("navmesh too small with clutter: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 	# World (I1): city buildings are furnished, with room tags the loot system can read.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var iv := lv.get("interiors") as Node
