@@ -1,0 +1,17 @@
+{
+ "_note": "Stances. stealth = crouch-walk: slower, much quieter, harder to see, ranged units hold fire. bound = cover-to-cover movement for stealth moves.",
+ "stealth": {
+  "speed": 0.5,
+  "sightMult": 0.35,
+  "coverSightMult": 0.7,
+  "engageChaseWithin": 10,
+  "takedownBehindAngle": 2.1
+ },
+ "footstepEvery": 1.2,
+ "bound": {
+  "min": 28,
+  "step": 14,
+  "gain": 4,
+  "coverRange": 16
+ }
+}

@@ -136,6 +136,8 @@ func _build_gameplay(b: VBoxContainer) -> void:
 	_slider(b, "Mouse sensitivity", "mouse_sens", 0.2, 3.0); _slider(b, "Field of view", "fov", 50.0, 100.0, "%d°", 1.0)
 	var xh := Widgets.option(["Crosshair: Cross", "Crosshair: Dot", "Crosshair: Off"], settings.v["crosshair"] as int, func(i: int) -> void: _put("crosshair", i))
 	b.add_child(xh); _syncers.append(func() -> void: xh.selected = settings.v["crosshair"] as int)
+	_slider(b, "UI scale", "ui_scale", 0.8, 1.6, "%d%%", 100.0)
+	_check(b, "Colour-blind safe markers", "colorblind"); _check(b, "Sound captions (subtitles)", "subtitles"); _check(b, "Minimap in RTS view", "minimap")
 	_check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
@@ -176,7 +178,7 @@ func _spawn_test_zombies() -> void:
 	var main := get_parent()
 	var p := main.get("player") as Node3D
 	if p == null: return
-	main.call("spawn_zombies", 10, p.global_position, 8.0, 18.0)
+	(load("res://enemies/horde.gd") as GDScript).call("of", main).call("spawn_over_frames", 10, p.global_position, 8.0, 18.0)       # spread over frames: no freeze
 	set_paused(false)
 
 # --- applying -------------------------------------------------------------------
@@ -194,6 +196,8 @@ func _apply_all() -> void:
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001)))
 		if k == "master": AudioServer.set_bus_mute(i, x <= 0.001)
 	Gfx.apply(self, quality)
+	get_window().content_scale_factor = clampf(settings.v["ui_scale"] as float, 0.8, 1.6)       # canvas_items stretch: scales every 2D UI
+	UITheme.colorblind = settings.v["colorblind"] as bool
 	var on := settings.v["shadows"] as bool
 	for l: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 		var dl := l as DirectionalLight3D

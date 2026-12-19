@@ -12,6 +12,7 @@ BRAIN.ACT=(()=>{
  const clamp=(v)=>Math.max(0,Math.min(1,v));
  const find=(list,id)=>list.find(x=>x.id===id);
  const bestWeapon=e=>{const WP=BRAIN.WEAPONS||{};let b='fist';for(const k in e.inv)if(WP[k]&&WP[k].dmg>WP[b].dmg)b=k;return Object.assign({kind:b},WP[b])};
+ const meleeOf=e=>{const WP=BRAIN.WEAPONS||{};let b=null;for(const k in e.inv)if(WP[k]&&WP[k].class==='melee'&&k!=='fist'&&(!b||WP[k].dmg>WP[b].dmg))b=k;return b?Object.assign({kind:b},WP[b]):null};
  const targetOf=(w,id)=>find(w.ents,id)||(w.zeds&&find(w.zeds,id));
  // tool table: pre(w,a,args)->null|reason ; done(w,a,args)->effects applied when the action finishes
  const T={
@@ -68,6 +69,11 @@ BRAIN.ACT=(()=>{
    done:(w,a,g)=>{const p=find(w.places,g.place);const rows=p.stock.filter(s=>s.c===g.c);p.stock=p.stock.filter(s=>s.c!==g.c);let n=0;for(const s of rows){give(a,s.kind,s.n);n+=s.n}w.metrics.sqLoot=(w.metrics.sqLoot||0)+n;W().noise(w,a.x,a.z,'search',a);W().ev(w,'loot_container',a,null,{place:p.kind,items:n})}},
   barricade:{pre:(w,a,g)=>{const p=find(w.places,g.place);if(!p||!p.rect)return'no_building';const o=W().openings(p)[g.i];if(!o)return'no_opening';if(!has(a,'wood'))return'no_wood';return Math.hypot(a.x-o.x,a.z-o.z)<=2.6?null:'too_far'},
    done:(w,a,g)=>{const p=find(w.places,g.place);if(!has(a,'wood'))return'no_wood';take(a,'wood');p.barr=p.barr||[];p.barr[g.i]=Math.min(D().barricade.max,(p.barr[g.i]||0)+D().barricade.hp);w.barrBld=w.barrBld||[];if(!w.barrBld.includes(p))w.barrBld.push(p);w.metrics.barricades=(w.metrics.barricades||0)+1;W().noise(w,a.x,a.z,'door',a);W().ev(w,'barricade',a,null,{place:p.kind,opening:g.i})}},
+  takedown:{pre:(w,a,g)=>{const z=w.zeds&&find(w.zeds,g.target);if(!z||!z.alive)return'no_target';if(!meleeOf(a))return'no_melee';return W().dist(a,z)<=2.3?null:'too_far'},
+   done:(w,a,g)=>{const z=find(w.zeds,g.target);if(!z||!z.alive)return'gone';const m=meleeOf(a);let d=Math.atan2(a.z-z.z,a.x-z.x)-(z.face||0);d=Math.abs(((d+Math.PI*3)%(Math.PI*2))-Math.PI);
+    const behind=d>BRAIN.STANCE.stealth.takedownBehindAngle&&z.state!=='chase';   // from behind and unaware: one quiet strike
+    if(behind){z.hp=0;z.alive=false;W().noise(w,a.x,a.z,'melee_quiet',a);w.metrics.takedowns=(w.metrics.takedowns||0)+1;w.metrics.zedKills=(w.metrics.zedKills||0)+1;W().ev(w,'takedown',a,z)}
+    else{z.hp-=m.dmg;W().noise(w,a.x,a.z,'melee',a);z.state='chase';z.target=a;z.last={x:a.x,z:a.z};W().ev(w,'takedown_struggle',a,z);if(z.hp<=0){z.alive=false;w.metrics.zedKills=(w.metrics.zedKills||0)+1}}}},
   // give: hand an item to someone nearby, free. Builds trust and a debt of gratitude (the seed of reciprocity and groups).
   give:{pre:(w,a,g)=>{const o=find(w.ents,g.target);if(!o||!o.alive)return'no_target';if(!has(a,g.kind))return'no_item';return W().dist(a,o)<=D().talkR?null:'too_far'},
    done:(w,a,g)=>{const o=find(w.ents,g.target);if(!has(a,g.kind))return'gone';take(a,g.kind);give(o,g.kind);
@@ -95,6 +101,6 @@ BRAIN.ACT=(()=>{
    a.act=null;const t=T[x.name];const r=t.pre(w,a,x.g);   // re-check: the world may have changed
    if(r){const k=x.name+':'+r;w.metrics.fails[k]=(w.metrics.fails[k]||0)+1;return}
    t.done(w,a,x.g)},
-  weapon:bestWeapon
+  weapon:bestWeapon,melee:meleeOf
  };
  return api})();

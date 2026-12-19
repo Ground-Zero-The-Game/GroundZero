@@ -18,7 +18,8 @@ BRAIN.ZED={
  darkness(w){const f=(w.t/86400)%1,sun=-Math.cos(6.283185*f);return BRAIN.ZED.clamp(.5-sun*.9,0,1)},
  // how far this zombie sees this target now: base * sight gene, shrunk by darkness (night gene softens it), boosted if the target stands in light
  sightRange(w,z,t){const C=BRAIN.ZCFG,d=BRAIN.ZED.darkness(w);let r=C.sight*z.genes.sight*(1-d*(1-Math.pow(C.nightSight,1/z.genes.night)));
-  if(d>.3&&BRAIN.WORLD.fireNear(w,t))r*=C.litBoost;return r},
+  if(d>.3&&BRAIN.WORLD.fireNear(w,t))r*=C.litBoost;
+  if(t.stance==='stealth'){const S=BRAIN.STANCE.stealth;r*=S.sightMult;if(t.inCover)r*=S.coverSightMult}return r},
  tick(w,dt){
   const C=BRAIN.ZCFG,S=BRAIN.SOUNDS,W=BRAIN.WORLD;if(!w.zeds)return;
   for(const z of w.zeds){if(!z.alive)continue;
@@ -26,7 +27,9 @@ BRAIN.ZED={
    for(const n of w.noise){if(n.id<=z.nid)continue;z.nid=n.id;if(n.src===z.id)continue;const d=Math.hypot(n.x-z.x,n.z-z.z);
     if(d<=n.r*z.genes.hearing&&z.state!=='chase'){z.last={x:n.x,z:n.z};z.state='search';z.age=0;z.look=0;z.heard=n.kind}}
    // sight, a few times a second
-   z.sT-=dt;if(z.sT<=0){z.sT=C.senseEvery;let best=null,bd=1e9;for(const e of w.ents){if(!e.alive)continue;const d=Math.hypot(e.x-z.x,e.z-z.z);if(d<bd&&d<=BRAIN.ZED.sightRange(w,z,e)){bd=d;best=e}}
+   z.sT-=dt;if(z.sT<=0){z.sT=C.senseEvery;let best=null,bd=1e9;z.inB=W.inBuilding(w,z.x,z.z);   // walls block sight: a zombie inside only sees people inside the same building or within a few metres
+    for(const e of w.ents){if(!e.alive)continue;const d=Math.hypot(e.x-z.x,e.z-z.z);if(d<bd&&d<=BRAIN.ZED.sightRange(w,z,e)){if(z.inB&&d>C.wallSight&&W.inBuilding(w,e.x,e.z)!==z.inB)continue;
+      if(z.state!=='chase'&&d>C.closeSense){let da=Math.atan2(e.z-z.z,e.x-z.x)-(z.face||0);da=Math.abs(((da+Math.PI*3)%(Math.PI*2))-Math.PI);if(da>C.fovHalf)continue}bd=d;best=e}}
     if(best){z.target=best;z.state='chase';z.last={x:best.x,z:best.z};z.age=0}else if(z.state==='chase'){z.target=null;z.state='search';z.look=0}}
    let sp=0,tx=z.x,tz=z.z;
    if(z.state==='chase'){const t=z.target;if(!t||!t.alive){z.target=null;z.state='search';z.look=0}else{z.last={x:t.x,z:t.z};tx=t.x;tz=t.z;sp=C.chase*z.genes.speed;
@@ -41,8 +44,8 @@ BRAIN.ZED={
     if(blocked){const op=W.openings(blocked);let bi=-1,bd=1e9;op.forEach((o,i)=>{if((blocked.barr[i]||0)>0){const dd=Math.hypot(o.x-z.x,o.z-z.z);if(dd<bd){bd=dd;bi=i}}});
      if(bi>=0){if(bd>1.8){const o=op[bi],ox=o.x-z.x,oz=o.z-z.z,od=Math.hypot(ox,oz)||1,os=Math.min(od,sp*dt);z.x+=ox/od*os;z.z+=oz/od*os}else{blocked.barr[bi]-=C.bash*z.genes.strength*dt;if(w.fx)w.fx.push({x1:z.x,z1:z.z,x2:z.x,z2:z.z,t:w.t,bash:1});
        if(blocked.barr[bi]<=0){blocked.barr[bi]=0;W.ev(w,'barricade_broken',z,null,{place:blocked.kind,opening:bi});W.noise(w,z.x,z.z,'door',z);w.barrBld.splice(w.barrBld.indexOf(blocked),1)}}}
-     else{z.x=nx;z.z=nz}}
-    else{z.x=nx;z.z=nz}}
+     else{z.x=nx;z.z=nz;if(d>.01)z.face=Math.atan2(dz,dx)}}
+    else{z.x=nx;z.z=nz;if(d>.01)z.face=Math.atan2(dz,dx)}}
   }
   for(const e of w.ents)if(!e.alive&&e.lastHitBy==='zed'&&!e.zlogged){e.zlogged=1}
  }

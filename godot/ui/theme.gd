@@ -28,6 +28,13 @@ const FS_TITLE := 28
 const BTN_H := 38
 
 static var _theme: Theme = null
+static var colorblind: bool = false        # Settings > Gameplay: swaps red/green for orange/blue everywhere markers use these
+
+# Status colours that stay readable for red-green colour blindness when `colorblind` is on.
+static func good() -> Color: return Color(0.35, 0.65, 0.95) if colorblind else C_GOOD
+static func bad() -> Color: return Color(0.95, 0.6, 0.15) if colorblind else C_BAD
+static func friend() -> Color: return Color(0.35, 0.65, 0.95) if colorblind else Color(0.45, 0.85, 0.45)
+static func enemy() -> Color: return Color(0.95, 0.6, 0.15) if colorblind else Color(0.9, 0.25, 0.2)
 
 static func get_theme() -> Theme:
 	if _theme == null: _theme = _build()

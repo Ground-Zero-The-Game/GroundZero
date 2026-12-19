@@ -23,3 +23,11 @@ extends Resource
 @export var loot_time: float = 3.0            # seconds spent searching a room
 @export var hammer_time: float = 2.5          # seconds spent boarding up a room
 @export var radial_hold: float = 0.35         # hold right-click this long on a building for the radial menu
+# What a room gives when searched, by room tag (world/interiors.gd TAGS): [item id (ui/items.gd), min, max]. Rolled 1-3 times.
+@export var loot_tables: Dictionary = {
+	"kitchen": [["beans", 1, 3], ["water", 1, 2]], "dining": [["beans", 1, 2], ["water", 1, 2]],
+	"bathroom": [["bandage", 1, 2], ["painkillers", 1, 1]], "medical": [["bandage", 1, 3], ["painkillers", 1, 2]],
+	"bedroom": [["bandage", 1, 1], ["scrap", 1, 1]], "workshop": [["scrap", 1, 4], ["ammo_762", 1, 1]],
+	"storage": [["scrap", 1, 3], ["beans", 1, 2]], "shop": [["water", 1, 2], ["beans", 1, 2], ["scrap", 1, 1]],
+	"default": [["scrap", 1, 2], ["beans", 1, 1]],
+}

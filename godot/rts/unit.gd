@@ -4,6 +4,8 @@ extends "res://squad/squad.gd"
 # Squad._physics_process does the walking toward `dest` while `moving`; this class feeds it waypoints.
 const Cmd := preload("res://rts/command.gd")
 const Walker := preload("res://rts/walker.gd")
+const Actions := preload("res://animation/actions.gd")
+const Vault := preload("res://player/vault.gd")
 const RING_COLOUR := Color(0.25, 0.9, 0.35)
 
 var unit_name: String = "Survivor"
@@ -21,6 +23,10 @@ var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
 var _delay: float = 0.0
+var _vault: Dictionary = {}         # a vault or climb in progress (player/vault.gd): {start, apex, land, dur, clip, speed}
+var _vt: float = 0.0
+var _blocked: float = 0.0           # seconds walking into something
+var _vault_cd: float = 0.0
 var _si: int = 0                    # building work: which room, which action, and the action timer
 var _ai: int = 0
 var _acting: bool = false
@@ -87,12 +93,19 @@ func _begin_leg() -> void:
 
 func _finish_sequence() -> void:
 	main.get("rts_ctl").call("sequence_done", self, cmd)
-	set_crouch(stance == &"stealth"); _next_order()
+	action_lock = false; set_crouch(stance == &"stealth"); _next_order()
 
-func _action_time(a: String) -> float:
-	return stats.get("clear_pause" if a == "clear" else ("loot_time" if a == "loot" else "hammer_time")) as float
+# Starts a work action: plays its clip (animation/actions.gd) and returns how long it lasts.
+func _start_action(a: String) -> float:
+	var loots: Array[String] = ["loot_low", "loot_mid", "loot_high"]
+	var key: String = "open_door" if a == "clear" else ("hammer" if a == "hammer" else loots[(_si + _ai) % 3])
+	var secs := Actions.play(self, key)
+	action_lock = secs > 0.0
+	set_crouch(key == "loot_low")
+	return secs if secs > 0.0 else 1.0
 
 func _next_order() -> void:
+	action_lock = false
 	if not cmd.is_empty() and cmd.type == Cmd.MOVE:                # arrived: take cover (crouch) and turn to face
 		if cmd.get("cover", false): _in_cover = true; set_crouch(true)
 		var f: Vector3 = cmd.get("face", Vector3.ZERO)
@@ -107,7 +120,36 @@ func busy() -> bool: return not cmd.is_empty()
 
 func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
 
+# Hop or climb a barrier that is in the way (a barricade, a low wall, a car) when the walk is blocked, or the route around is
+# much longer than going over. The probe and the arc come from player/vault.gd; this only decides when to use them.
+func _try_vault(dt: float) -> void:
+	_vault_cd -= dt
+	if not moving or _vault_cd > 0.0 or not _vault.is_empty(): return
+	if velocity.length() < 1.2: _blocked += dt
+	else: _blocked = 0.0
+	var d := dest - global_position; d.y = 0.0
+	if d.length() < 0.8: return
+	var detour := false
+	if cmd.has("pos") and _walk.path.size() > 1:
+		var rest := 0.0
+		for i in range(maxi(_walk.pi, 1), _walk.path.size()): rest += _walk.path[i].distance_to(_walk.path[i - 1])
+		var straight := Vector2(global_position.x - (cmd.pos as Vector3).x, global_position.z - (cmd.pos as Vector3).z).length()
+		detour = straight < 15.0 and rest > straight * 2.0 + 6.0
+	if _blocked < 0.35 and not detour: return
+	var dir := (((cmd.pos as Vector3) - global_position) if detour and cmd.has("pos") else d)
+	dir.y = 0.0
+	var o := Vault.probe(self, dir.normalized())
+	if o.is_empty(): _vault_cd = 0.4; return
+	_vault = o; _vt = 0.0; _blocked = 0.0
+	anim.play(o.clip as String, 0.1); anim.speed_scale = o.speed as float; action_lock = true
+
 func _physics_process(dt: float) -> void:
+	if not _vault.is_empty():                                       # mid-vault: the arc moves the body, nothing else
+		_vt += dt
+		global_position = Vault.point(_vault, _vt)
+		velocity = Vector3.ZERO
+		if _vt >= (_vault.dur as float): _vault = {}; action_lock = false; _vault_cd = 0.6
+		return
 	if not dead and not cmd.is_empty():
 		var nav: Node = main.get("level").get("nav")
 		match cmd.type:
@@ -144,11 +186,11 @@ func _physics_process(dt: float) -> void:
 					if _act_t <= 0.0:
 						main.get("rts_ctl").call("action_done", self, acts[_ai], (cmd.pts as Array)[_si], cmd.building)
 						_ai += 1
-						if _ai >= acts.size(): _acting = false; _si += 1; set_crouch(stance == &"stealth"); _begin_leg()
-						else: _act_t = _action_time(acts[_ai]); set_crouch(acts[_ai] == "loot")
+						if _ai >= acts.size(): _acting = false; action_lock = false; _si += 1; set_crouch(stance == &"stealth"); _begin_leg()
+						else: _act_t = _start_action(acts[_ai] as String)
 				elif _alive(tgt): moving = false                              # a zombie in sight: deal with it first
 				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
-				else: _acting = true; _ai = 0; _act_t = _action_time(acts[0]); set_crouch(acts[0] == "loot"); moving = false
+				else: _acting = true; _ai = 0; _act_t = _start_action(acts[0] as String); moving = false
 			Cmd.TAKEDOWN:
 				var t := cmd.tgt as Node3D
 				if not _alive(t): _next_order()
@@ -163,6 +205,7 @@ func _physics_process(dt: float) -> void:
 			Cmd.HOLD: moving = false
 	elif not dead and not (cmd.size() > 0): _idle(dt)
 	_separate()
+	if not dead: _try_vault(dt)
 	super(dt)
 
 # No order: an aggressive unit goes after what it sees; a unit drifted off its post walks back to it.
@@ -197,6 +240,6 @@ func _separate() -> void:
 	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO
 	if avoid.length() > 2.5: avoid = avoid.normalized() * 2.5
 
-func damage(n: float) -> void:
-	super(n)
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
+	super(n, dir, zone)
 	if dead: selected = false; cmd = {}; queue.clear()

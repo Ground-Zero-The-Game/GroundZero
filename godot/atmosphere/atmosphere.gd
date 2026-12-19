@@ -298,6 +298,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
 		KEY_APOSTROPHE: _cycle_weather()
 
+func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
+	for m: Dictionary in data.get("moods") as Array:
+		if m["name"] == mood:
+			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float); _save_settings()
+			_label.text = mood; return true
+	return false
+
 func _cycle_weather() -> void:
 	var n := weather.call("next_weather") as String
 	_label.text = "Weather: " + n; _label.visible = true; _label_t = 2.0; _sync_menu()
@@ -321,6 +328,10 @@ func build_menu(box: VBoxContainer) -> void:
 	var sp := HSlider.new(); sp.min_value = 0.5; sp.max_value = 30.0; sp.step = 0.5; sp.value = cycle_minutes
 	sp.custom_minimum_size = Vector2(400, 28); box.add_child(sp)
 	sp.value_changed.connect(func(v: float) -> void: cycle_minutes = v; _sync_menu(); _save_settings())
+	var mrow := HFlowContainer.new(); box.add_child(mrow)
+	for m: Dictionary in data.get("moods") as Array:
+		var mb := Button.new(); mb.text = m["name"] as String; mrow.add_child(mb)
+		mb.pressed.connect(func() -> void: apply_mood(m["name"] as String))
 	_wx_button = Button.new(); _wx_button.custom_minimum_size = Vector2(0, 40); box.add_child(_wx_button)
 	_wx_button.pressed.connect(_cycle_weather)
 	var ab := CheckButton.new(); ab.text = "Auto weather (random changes)"; ab.button_pressed = weather.get("auto") as bool; box.add_child(ab)
