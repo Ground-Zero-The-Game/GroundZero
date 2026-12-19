@@ -43,7 +43,7 @@ func _ready() -> void:
 	var box := Widgets.vbox(); panel.add_child(box)
 	var title := Widgets.label("PAUSED", UITheme.FS_TITLE, UITheme.C_ACCENT); title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
-	tabs = TabContainer.new(); tabs.custom_minimum_size = Vector2(0, 400); box.add_child(tabs)
+	tabs = TabContainer.new(); tabs.custom_minimum_size = Vector2(0, 460); box.add_child(tabs)
 	for t: String in TABS:
 		var sc := ScrollContainer.new(); sc.name = t; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; tabs.add_child(sc)
 		var b := Widgets.vbox(); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(b); _boxes[t] = b
@@ -55,7 +55,7 @@ func _ready() -> void:
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
 	var quit := Widgets.button("Quit game", func() -> void: Save.save(get_parent()); get_tree().quit(), "Saves, then quits"); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
 	_apply_all()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 540)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 600)) * 0.5
 
 func _apply_gfx() -> void: _apply_all()      # kept for tests/smoke.gd
 
@@ -142,14 +142,15 @@ func _build_gameplay(b: VBoxContainer) -> void:
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
 func _build_debug(b: VBoxContainer) -> void:
-	var perf := Widgets.toggle("Performance overlay  (F3)", false, func(on: bool) -> void: _perf_show(on)); b.add_child(perf)
-	_syncers.append(func() -> void: perf.set_pressed_no_signal(_perf_shown()))
-	for c: Node in get_parent().get_children():       # atmosphere/ adds its time-of-day controls here
-		if c.has_method("build_menu"): c.call("build_menu", b)
-	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
-	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
+	# The things people press most come first: Atmosphere's controls (time, weather) are long and used to push these below the fold.
 	b.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
 	b.add_child(Widgets.button("Open a test crate (inventory UI)", _test_crate))
+	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
+	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
+	var perf := Widgets.toggle("Performance overlay  (F3)", false, func(on: bool) -> void: _perf_show(on)); b.add_child(perf)
+	_syncers.append(func() -> void: perf.set_pressed_no_signal(_perf_shown()))
+	for c: Node in get_parent().get_children():       # atmosphere/ adds its time-of-day and weather controls here
+		if c.has_method("build_menu"): c.call("build_menu", b)
 
 func _perf() -> Node:
 	for c: Node in get_parent().get_children():
