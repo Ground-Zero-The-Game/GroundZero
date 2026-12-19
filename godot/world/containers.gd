@@ -32,6 +32,8 @@ const TIER_MAX := {"low": 1, "mid": 2, "high": 3}
 const EMPTY_CHANCE := 0.22
 
 var list: Array[Dictionary] = []                   # every container record
+var doors: Array[Dictionary] = []                  # barricaded doors: {id, node, pos, broken}; E breaks one open
+var _near_door := -1
 var _inv := {}                                     # id -> Inventory (made when first searched)
 var main: Node
 var _t := 0.0
@@ -52,6 +54,9 @@ func build(interiors: Node, city: Node, main_node: Node) -> int:
 				if hand == "": continue
 				list.append({"id": list.size(), "kind": "furniture", "name": _label(String(c.name)), "pos": (c as Node3D).global_position, "building": b["name"],
 					"tag": c.get_meta("room"), "tier": b["tier"], "hand": hand, "searched": false})
+	for d in city.get_node("Buildings").get_children():
+		if String(d.name).begins_with("SM_Bld_Door_Barricaded") and d is Node3D:
+			doors.append({"id": doors.size(), "node": d, "pos": (d as Node3D).global_position, "broken": false})
 	var bodies := city.get_node_or_null("DeadBodies")
 	if bodies != null:
 		for n in bodies.get_children():
@@ -123,6 +128,35 @@ func search_now(id: int, into: Inventory) -> int:
 		if left > 0: break
 	return moved
 
+# --- barricaded doors: breaking one removes its mesh and collider and asks the navmesh to bake again ---
+func nearest_door(from: Vector3, r: float = REACH + 0.4) -> int:
+	var best := -1; var bd := r
+	for d in doors:
+		if d["broken"] as bool: continue
+		var p := d["pos"] as Vector3
+		if absf(p.y - from.y) > MAX_DY: continue
+		var dd := Vector2(p.x - from.x, p.z - from.z).length()
+		if dd < bd: bd = dd; best = d["id"] as int
+	return best
+
+func break_door(id: int) -> void:
+	var d := doors[id]
+	if d["broken"] as bool: return
+	d["broken"] = true
+	var n := d["node"] as Node3D
+	n.visible = false
+	for c in n.find_children("*", "CollisionObject3D", true, false):
+		(c as CollisionObject3D).collision_layer = 0; (c as CollisionObject3D).collision_mask = 0
+	var nav: Node = main.get("level").get("nav")
+	if nav != null: nav.call("mark_dirty")
+
+func break_with(id: int, actor: Node) -> void:        # the player's version: the action first
+	if _busy: return
+	_busy = true
+	var secs := Actions.play(actor, "open_door")
+	await get_tree().create_timer(maxf(secs * 0.8, 0.5)).timeout
+	break_door(id); _busy = false
+
 # Player: the loot action, then the panel.
 func search(id: int, actor: Node) -> void:
 	if _busy: return
@@ -136,9 +170,12 @@ func search(id: int, actor: Node) -> void:
 	if ui != null: ui.call("open_container", String(c["name"]).capitalize(), inventory_of(id))
 
 func _unhandled_input(e: InputEvent) -> void:
-	if e.is_action_pressed("interact") and _near >= 0 and not _busy:
+	if e.is_action_pressed("interact") and (_near >= 0 or _near_door >= 0) and not _busy:
 		var pl := main.get("player") as Node
-		if pl != null: search(_near, pl); get_viewport().set_input_as_handled()
+		if pl == null: return
+		if _near_door >= 0: break_with(_near_door, pl)
+		else: search(_near, pl)
+		get_viewport().set_input_as_handled()
 
 func _process(dt: float) -> void:
 	_t -= dt
@@ -150,7 +187,16 @@ func _process(dt: float) -> void:
 	var ui := main.get("inv_ui") as Node
 	var can := not (pl.get("dead") as bool) and not (main.get("rts") as bool) and not _busy and (ui == null or not (ui.call("is_open") as bool))
 	_near = nearest(pl.global_position) if can else -1
-	if _near >= 0:
+	_near_door = nearest_door(pl.global_position) if can else -1
+	if _near_door >= 0 and _near >= 0:          # both in reach: the closer one wins
+		var pp := pl.global_position
+		var dc := Vector2((list[_near]["pos"] as Vector3).x - pp.x, (list[_near]["pos"] as Vector3).z - pp.z).length()
+		var dd := Vector2((doors[_near_door]["pos"] as Vector3).x - pp.x, (doors[_near_door]["pos"] as Vector3).z - pp.z).length()
+		if dd < dc: _near = -1
+		else: _near_door = -1
+	if _near_door >= 0:
+		hud.call("prompt", "[E] Break the barricaded door"); _prompting = true
+	elif _near >= 0:
 		var c := list[_near]
 		var empty := (c["searched"] as bool) and inventory_of(_near).slots.is_empty()
 		hud.call("prompt", "[E] Search %s%s" % [c["name"], " (empty)" if empty else (" (searched)" if c["searched"] else "")])
