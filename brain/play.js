@@ -3,7 +3,11 @@
 const cv=document.getElementById('c'),cx=cv.getContext('2d'),$=id=>document.getElementById(id);
 let bgKey='',lastHud='',lastDom=0,lastLog='',w=null,speed=1,paused=false,sel=new Set(),view={s:2,x:60,z:10},form='line',amode=false,drag=null,mouse={x:0,z:0,sx:0,sy:0},keys={},logLines=[],seenEv=0;
 const FORMS=['line','column','wedge'],SPEEDS={1:1,2:4,3:16};
-async function start(seed){await BRAIN.loadData();w=BRAIN.WORLD.make(seed,{people:30,zombies:true,squad:4,wells:4});w.fx=[];w.t=.3*86400;sel=new Set(w.squad.map(u=>u.id));seenEv=0;logLines=[];view.x=24;view.z=6;view.s=3}
+let scenId='';
+async function start(seed){await BRAIN.loadData();
+ if(scenId){w=BRAIN.SCEN.make(scenId,seed);view.x=w.squad[0].x;view.z=w.squad[0].z}else{w=BRAIN.WORLD.make(seed,{people:30,zombies:true,squad:4,wells:4});w.fx=[];w.t=.3*86400;view.x=24;view.z=6}
+ sel=new Set(w.squad.map(u=>u.id));seenEv=0;logLines=[];view.s=3;bgKey='';if(w.scenario){logLines.unshift(w.scenario.name+': '+w.scenario.desc)}$('goal').textContent=w.scenario?BRAIN.SCEN.status(w):''
+ const dd=$('scn');if(!dd.options.length){dd.add(new Option('Free play',''));for(const id of BRAIN.SCEN.list())dd.add(new Option(BRAIN.SCENARIOS[id].name,id))}dd.value=scenId;$('bst').textContent=w.squad[0].stance==='stealth'?'STEALTH':'normal'}
 const sx=x=>(x-view.x)*view.s+cv.width/2,sz=z=>(z-view.z)*view.s+cv.height/2,wx=x=>(x-cv.width/2)/view.s+view.x,wz=y=>(y-cv.height/2)/view.s+view.z;
 // internal resolution is capped (stretched by CSS) so big/4K screens do not cost 4x the fill work
 let RS=1;function resize(){RS=Math.min(1,1280/innerWidth);cv.width=Math.round(innerWidth*RS);cv.height=Math.round(innerHeight*RS);bgKey=''}onresize=resize;resize();
@@ -37,7 +41,7 @@ function draw(){const m=w.map,dark=darkness();drawBG(m);
  // squad: orders, bodies, selection, hp
  for(const u of w.squad){if(!u.alive)continue;const s=sel.has(u.id);
   if(s&&u.order&&u.order.x!==undefined&&u.order.type!=='hold'){cx.strokeStyle=u.order.type==='attackmove'?'#f93':'#4af';cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(sx(u.x),sz(u.z));cx.lineTo(sx(u.order.x),sz(u.order.z));cx.stroke();cx.setLineDash([])}
-  cx.fillStyle='#4af';cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(3,1.1*view.s),0,7);cx.fill();if(s){cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(5,1.8*view.s),0,7);cx.stroke()}
+  cx.fillStyle=u.stance==='stealth'?'#79c':'#4af';cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(3,1.1*view.s),0,7);cx.fill();if(u.stance==='stealth'){cx.strokeStyle='#bdf';cx.setLineDash([2,2]);cx.lineWidth=1;cx.stroke();cx.setLineDash([])}if(s){cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(5,1.8*view.s),0,7);cx.stroke()}
   cx.fillStyle='#000';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18,3);cx.fillStyle=u.hp>.5?'#4d4':u.hp>.25?'#fd4':'#f44';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18*Math.max(0,u.hp),3)}
  // tracers
  w.fx=w.fx.filter(f=>w.t-f.t<.4);for(const f of w.fx){cx.strokeStyle='#ff9';cx.lineWidth=1;cx.beginPath();cx.moveTo(sx(f.x1),sz(f.z1));cx.lineTo(sx(f.x2),sz(f.z2));cx.stroke()}
@@ -45,12 +49,13 @@ function draw(){const m=w.map,dark=darkness();drawBG(m);
  if(dark>.02){cx.fillStyle='rgba(5,8,30,'+(.6*dark)+')';cx.fillRect(0,0,cv.width,cv.height)}
  if(drag){cx.strokeStyle='#8f8';cx.lineWidth=1;cx.strokeRect(drag.sx,drag.sy,mouse.sx-drag.sx,mouse.sy-drag.sy)}
  const alive=w.ents.filter(e=>e.alive&&e.ctrl!=='player').length,za=w.zeds.filter(z=>z.alive).length,f=(w.t/86400)%1,hh=Math.floor(f*24),mm=Math.floor((f*24-hh)*60);
+ if(w.scenario){const g=BRAIN.SCEN.status(w);if($('goal').textContent!==g)$('goal').textContent=g}
  const hudTxt=`Day ${Math.floor(w.t/86400)+1} ${String(hh).padStart(2,'0')}:${String(mm).padStart(2,'0')} ${dark>.5?'(night)':''} | squad ${w.squad.filter(u=>u.alive).length}/4 | NPCs ${alive} | zombies ${za} | zombie kills ${w.metrics.zedKills||0} | speed <b class=on>x${speed}</b>${paused?' PAUSED':''} | ${amode?'<b class=on>ATTACK-MOVE: click target</b>':''}`;
  if(hudTxt!==lastHud&&performance.now()-lastDom>250){lastHud=hudTxt;lastDom=performance.now();$('hud').innerHTML=hudTxt}
  logEvents()}
 function logEvents(){for(;seenEv<w.events.length;seenEv++){const e=w.events[seenEv];let t=null;
   if(e.type==='zed_killed')t=`#${e.a} killed a zombie`;else if(e.type==='death')t=`#${e.a} died (${e.cause})`;else if(e.type==='say'&&(e.a<w.squad[0].id+4&&e.a>=w.squad[0].id||Math.hypot(0,0)===0&&false))t=null;
-  else if(e.type==='bite'&&w.squad.some(u=>u.id===e.b))t=`squad member bitten (-${e.dmg})`;else if(e.type==='building_cleared')t=`${e.place} cleared`;else if(e.type==='barricade_broken')t=`barricade broken (${e.place})`;else if(e.type==='loot_container')t=`#${e.a} looted a ${e.place}: ${e.items} items`;
+  else if(e.type==='bite'&&w.squad.some(u=>u.id===e.b))t=`squad member bitten (-${e.dmg})`;else if(e.type==='takedown')t=`#${e.a} silent takedown`;else if(e.type==='takedown_struggle')t=`#${e.a} takedown failed (noisy)`;else if(e.type==='scenario_won'||e.type==='scenario_lost')t=e.type==='scenario_won'?'SCENARIO WON':'SCENARIO LOST';else if(e.type==='building_cleared')t=`${e.place} cleared`;else if(e.type==='barricade_broken')t=`barricade broken (${e.place})`;else if(e.type==='loot_container')t=`#${e.a} looted a ${e.place}: ${e.items} items`;
   if(t){logLines.unshift(`${(e.t/3600).toFixed(1)}h ${t}`);if(logLines.length>9)logLines.pop()}}
  const lt=logLines.join('<br>');if(lt!==lastLog){lastLog=lt;$('log').innerHTML=lt}}
 // ---- input ----
@@ -66,7 +71,7 @@ let rd=null;const buildingAt=(x,z)=>w.places.find(p=>p.rect&&x>=p.rect.x0&&x<=p.
 function rightUp(e){if(!rd)return;const r=rd;rd=null;const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);if(!us.length)return;
  const b=buildingAt(r.x,r.z),z=zedAt(r.x,r.z);
  if(b&&!z){if(performance.now()-r.t>350)showMenu(r.cx,r.cy,b,us);else BRAIN.SQUAD.order(w,us,{type:'clear',place:b.id})}   // quick right-click = clear it; hold = Loot / Barricade menu
- else if(z)BRAIN.SQUAD.order(w,us,{type:'attack',target:z.id,run:r.shift});else BRAIN.SQUAD.order(w,us,{type:'move',x:r.x,z:r.z,formation:form,run:r.shift})}
+ else if(z)BRAIN.SQUAD.order(w,us,{type:us.some(u=>u.stance==='stealth')?'takedown':'attack',target:z.id,run:r.shift});else BRAIN.SQUAD.order(w,us,{type:'move',x:r.x,z:r.z,formation:form,run:r.shift})}
 function showMenu(x,y,b,us){const m=$('menu');m.style.left=x+'px';m.style.top=y+'px';m.style.display='block';m.innerHTML='';
  for(const[t,l]of[['clear','Clear (O1)'],['loot','Loot (clear + rummage)'],['barricade','Barricade (clear, loot, board up)']]){const bt=document.createElement('button');bt.textContent=l;bt.onclick=ev=>{BRAIN.SQUAD.order(w,us,{type:t,place:b.id});m.style.display='none';ev.stopPropagation()};m.appendChild(bt);m.appendChild(document.createElement('br'))}}
 window.addEventListener('mousedown',e=>{if(!e.target.closest('#menu'))$('menu').style.display='none'},true);
@@ -80,7 +85,7 @@ cv.onwheel=e=>{view.s=Math.max(.6,Math.min(14,view.s*(e.deltaY<0?1.15:1/1.15)));
 onkeydown=e=>{keys[e.key]=true;const k=e.key.toLowerCase();if(!w)return;
  if(k===' '){paused=!paused;e.preventDefault()}else if(k in SPEEDS)setSpeed(SPEEDS[k]);else if(k==='r')reset();else if(k==='f')cycleForm();
  else if(k==='h')BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'hold'});else if(k==='s')BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'stop'});
- else if(k==='+'||k==='=')feedback(1);else if(k==='-')feedback(-1);else if(k==='a')amode=true;else if(k==='escape')amode=false};
+ else if(k==='+'||k==='=')feedback(1);else if(k==='-')feedback(-1);else if(k==='c')toggleStealth();else if(k==='a')amode=true;else if(k==='escape')amode=false};
 onkeyup=e=>{keys[e.key]=false};
 // ---- feedback: thumbs up/down on what the selected squad members are doing right now; logged for the tuner ----
 function feedback(v){if(!w)return;const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);w.feedback=w.feedback||[];
@@ -90,9 +95,10 @@ function feedback(v){if(!w)return;const us=w.squad.filter(u=>sel.has(u.id)&&u.al
  const all=JSON.parse(localStorage.getItem('gzsim.feedback')||'[]').concat(w.feedback.slice(-us.length));try{localStorage.setItem('gzsim.feedback',JSON.stringify(all.slice(-2000)))}catch(e){}
  logLines.unshift((v>0?'\u{1F44D}':'\u{1F44E}')+' feedback logged ('+us.length+' unit'+(us.length==1?'':'s')+', '+all.length+' total)');if(logLines.length>9)logLines.pop()}
 function saveFeedback(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([localStorage.getItem('gzsim.feedback')||'[]'],{type:'application/json'}));a.download='feedback.json';a.click()}
+function toggleStealth(){const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);if(!us.length)return;const on=!us.every(u=>u.stance==='stealth');for(const u of us)u.stance=on?'stealth':'normal';$('bst').textContent=on?'STEALTH':'normal'}
 function setSpeed(s){speed=s;paused=false}
 function cycleForm(){form=FORMS[(FORMS.indexOf(form)+1)%3];$('bf').textContent=form}
 function reset(){start(+$('seed').value||1)}
-$('bgood').onclick=()=>feedback(1);$('bbad').onclick=()=>feedback(-1);$('bsave').onclick=saveFeedback;$('bp').onclick=()=>paused=!paused;$('b1').onclick=()=>setSpeed(1);$('b4').onclick=()=>setSpeed(4);$('b16').onclick=()=>setSpeed(16);$('br').onclick=reset;$('bf').onclick=cycleForm;
+$('bst').onclick=toggleStealth;$('bgo').onclick=()=>{scenId=$('scn').value;reset()};$('bgood').onclick=()=>feedback(1);$('bbad').onclick=()=>feedback(-1);$('bsave').onclick=saveFeedback;$('bp').onclick=()=>paused=!paused;$('b1').onclick=()=>setSpeed(1);$('b4').onclick=()=>setSpeed(4);$('b16').onclick=()=>setSpeed(16);$('br').onclick=reset;$('bf').onclick=cycleForm;
 window.PLAY={get w(){return w},sel:()=>sel,setSpeed,order:(o)=>BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),o)};
 start(1).then(()=>requestAnimationFrame(frame));
