@@ -644,6 +644,26 @@ func _init() -> void:
 	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
 	_key(KEY_W, false)
 	await _wait(0.5)
+	# hit/death reaction tables (animation/reactions.gd): every clip they can name exists; the player reacts by side
+	var rx := load("res://animation/reactions.gd") as GDScript
+	var rx_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	for rx_side: String in ["F", "B", "L", "R"]:
+		for rx_zone: String in ["head", "torso", "arm_l", "arm_r", "leg_l", "leg_r"]:
+			for rx_dmg: float in [4.0, 20.0]:
+				var rx_c: String = rx.call("hit_clip", rx_zone, rx_side, rx_dmg)
+				if not rx_lib.has_animation(rx_c): fails.append("hit clip %s (zone %s, side %s) does not exist" % [rx_c, rx_zone, rx_side])
+			for rx_roll: float in [0.0, 0.5, 0.99]:
+				var rx_d: String = rx.call("death_clip", rx_side, rx_zone, rx_roll)
+				if not rx_lib.has_animation(rx_d): fails.append("death clip %s (zone %s, side %s) does not exist" % [rx_d, rx_zone, rx_side])
+	var rx_pb: Basis = (p as Node3D).global_basis
+	if rx.call("side_of", rx_pb, -rx_pb.z) != "B" or rx.call("side_of", rx_pb, rx_pb.z) != "F" or rx.call("side_of", rx_pb, rx_pb.x) != "L": fails.append("reactions side_of is wrong")
+	_key(KEY_W, false)
+	await _wait(1.0)
+	p.call("damage", 6.0, rx_pb.z * 1.0, "torso")      # a blow travelling toward us from the front... along +Z = toward our back side? checked below
+	await _wait(0.2)
+	var rx_expect: String = rx.call("hit_clip", "torso", rx.call("side_of", rx_pb, rx_pb.z), 6.0)
+	if (p.get("anim") as AnimationPlayer).current_animation != rx_expect: fails.append("player hit reaction: wanted %s, playing %s" % [rx_expect, (p.get("anim") as AnimationPlayer).current_animation])
+	await _wait(1.6)
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary

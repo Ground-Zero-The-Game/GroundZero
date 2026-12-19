@@ -197,6 +197,6 @@ func _separate() -> void:
 	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO
 	if avoid.length() > 2.5: avoid = avoid.normalized() * 2.5
 
-func damage(n: float) -> void:
-	super(n)
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
+	super(n, dir, zone)
 	if dead: selected = false; cmd = {}; queue.clear()
