@@ -17,6 +17,7 @@ var bank: float = 0.0                # 0..1 drifting fog bank thickness right no
 var _auto_in: float = 120.0
 var _roof_in: float = 0.0
 var _t: float = 0.0
+var _last_wet: float = -1.0
 var _rain: GPUParticles3D
 var _quality: int = -1
 var _strike_in: float = 6.0
@@ -130,7 +131,9 @@ func _update_lightning(dt: float) -> void:
 				(atmo.get("ambient") as Node).call("play_global", th["files"], th["db"])
 
 func _update_wet() -> void:
-	var w := cur["wet"] as float
+	var w := snappedf(cur["wet"] as float, 0.01)
+	if w == _last_wet: return            # material writes are costly: only when the wetness actually changed
+	_last_wet = w
 	var rough := data.get("wet_roughness") as float; var dark := data.get("wet_darken") as float
 	for e in _mats:
 		var m := e["m"] as StandardMaterial3D
