@@ -43,6 +43,10 @@ var _mesh := {}
 var _mat := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next: int = 0
+var _bit_pool: Array[MeshInstance3D] = []
+var _flashes: Array = []                 # live muzzle flash parts: [node, age, life, scale]
+var _players3d: Array[AudioStreamPlayer3D] = []
+var _next3: int = 0
 var _streak_mesh: ArrayMesh
 var _streak_mat: ShaderMaterial
 var _streak_dim: ShaderMaterial
@@ -118,19 +122,25 @@ func _make_tink() -> AudioStreamWAV:
 
 func _bit(mesh_key: String, mat_key: String, pos: Vector3, vel: Vector3, life: float, scale: float) -> Bit:
 	if _bits.size() >= int(MAX_BITS * _scale):
-		var old: Bit = _bits.pop_front(); old.node.queue_free()
+		var old: Bit = _bits.pop_front(); _release(old.node)
 	var b := Bit.new()
-	b.node = MeshInstance3D.new(); b.node.mesh = _mesh[mesh_key]
-	if mat_key != "": b.node.material_override = _mat[mat_key]
-	b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(b.node); b.node.global_position = pos
+	if _bit_pool.is_empty():            # nodes are made once and reused: no per-shot allocation after warm-up
+		b.node = MeshInstance3D.new(); b.node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(b.node)
+	else: b.node = _bit_pool.pop_back()
+	b.node.visible = true; b.node.rotation = Vector3.ZERO; b.node.mesh = _mesh[mesh_key]
+	b.node.material_override = _mat[mat_key] if mat_key != "" else null
+	b.node.global_position = pos
 	b.base = Vector3.ONE * scale; b.node.scale = b.base
 	b.vel = vel; b.life = life
 	_bits.append(b)
 	return b
 
+func _release(n: MeshInstance3D) -> void:
+	n.visible = false; _bit_pool.append(n)
+
 func _process(dt: float) -> void:
 	_move_streaks(dt)
+	_tick_flashes(dt)
 	for l: Array in _lights:
 		if (l[1] as float) > 0.0:
 			l[1] = maxf(0.0, (l[1] as float) - dt * 60.0); (l[0] as OmniLight3D).light_energy = l[1]
@@ -139,7 +149,7 @@ func _process(dt: float) -> void:
 		var b := _bits[i]
 		b.age += dt
 		if b.age >= b.life:
-			b.node.queue_free(); _bits.remove_at(i); continue
+			_release(b.node); _bits.remove_at(i); continue
 		b.vel.y -= b.gravity * dt
 		var p := b.node.global_position + b.vel * dt
 		if b.drag > 0.0: b.vel *= maxf(0.0, 1.0 - b.drag * dt)
@@ -177,13 +187,28 @@ func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks:
 		b.grow = 2.5; b.drag = 6.0; b.fade = _smoke_mats(Color(0.85, 0.83, 0.8), 0.22); b.spin = _rand_dir(1.0)
 
 func _flash_part(muzzle: Node3D, mesh_key: String, mat_key: String, scale: Vector3, life: float) -> void:
-	var mi := MeshInstance3D.new(); mi.mesh = _mesh[mesh_key]; mi.material_override = _mat[mat_key]
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	muzzle.add_child(mi)
-	mi.scale = scale; mi.rotation.z = randf() * TAU; mi.position = Vector3(0, 0, -0.03)
-	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", scale * 0.35, life).set_ease(Tween.EASE_IN)
-	tw.tween_callback(mi.queue_free)
+	var key := "fx_" + mat_key          # one node per muzzle and kind, kept and reused
+	var mi: MeshInstance3D = muzzle.get_meta(key) if muzzle.has_meta(key) else null
+	if mi == null or not is_instance_valid(mi):
+		mi = MeshInstance3D.new(); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		muzzle.add_child(mi); muzzle.set_meta(key, mi)
+	mi.mesh = _mesh[mesh_key]; mi.material_override = _mat[mat_key]
+	mi.scale = scale; mi.rotation = Vector3(0, 0, randf() * TAU); mi.position = Vector3(0, 0, -0.03); mi.visible = true
+	for f: Array in _flashes:
+		if f[0] == mi: f[1] = 0.0; f[2] = life; f[3] = scale; return
+	_flashes.append([mi, 0.0, life, scale])
+
+func _tick_flashes(dt: float) -> void:
+	var i := 0
+	while i < _flashes.size():
+		var f: Array = _flashes[i]
+		f[1] = (f[1] as float) + dt
+		var mi := f[0] as MeshInstance3D
+		if not is_instance_valid(mi) or (f[1] as float) >= (f[2] as float):
+			if is_instance_valid(mi): mi.visible = false
+			_flashes.remove_at(i); continue
+		mi.scale = (f[3] as Vector3) * lerpf(1.0, 0.35, (f[1] as float) / (f[2] as float))
+		i += 1
 
 # A thin wisp off a hot barrel; the weapon calls this for a moment after a long burst.
 func barrel_smoke(muzzle: Node3D) -> void:
@@ -209,23 +234,21 @@ func _build_streaks() -> void:
 	var sh := Shader.new(); sh.code = STREAK_SHADER
 	_streak_mat = ShaderMaterial.new(); _streak_mat.shader = sh
 	_streak_dim = ShaderMaterial.new(); _streak_dim.shader = sh; _streak_dim.set_shader_parameter("bright", 0.3)
+	_streak_mat.set_shader_parameter("bright", 0.4)
 	for i in POOL:
 		var mi := MeshInstance3D.new(); mi.mesh = _streak_mesh; mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); _free_streaks.append(mi)
-	for i in 3:
-		var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.8, 0.5); l.omni_range = 4.0; l.light_energy = 0.0; l.shadow_enabled = false
-		add_child(l); _lights.append([l, 0.0])
 
 # `chance` = the share of rounds that are tracers.
 func tracer(from: Vector3, to: Vector3, chance: float = 0.25) -> void:
 	var d := to - from; var dist := d.length()
 	if dist < 2.0 or _free_streaks.is_empty(): return
 	var lit := randf() < chance
-	if not lit and _quality() == 0: return          # Low: tracers only
+	if not lit: return                               # untraced rounds are invisible, like real life
 	var mi: MeshInstance3D = _free_streaks.pop_back()
-	var width := randf_range(0.22, 0.32) if lit else 0.1
-	var length := randf_range(3.0, 6.5) if lit else randf_range(1.2, 2.4)
+	var width := randf_range(0.07, 0.1) if lit else 0.05
+	var length := randf_range(1.5, 3.0) if lit else 1.0
 	mi.material_override = _streak_mat if lit else _streak_dim
 	mi.visible = true
 	var dir := d / dist
@@ -261,6 +284,7 @@ func _quality() -> int:
 
 # A hot spark of light where a round lands (pooled lights, a frame or two).
 func _impact_light(pos: Vector3, normal: Vector3, energy: float) -> void:
+	return          # no light pops at impacts (user: looks weird, costs frames); kept as a hook
 	if _quality() == 0: return
 	var best: Array = _lights[0]
 	for l: Array in _lights:
@@ -293,12 +317,9 @@ func _casing_land(b: Bit, p: Vector3) -> void:
 # The bright 'you hit it' pop on flesh: a white flash and a burst of sparks (the blood and gore are the Zombies thread's gore.gd).
 func _flesh_pop(pos: Vector3, normal: Vector3) -> void:
 	_quality()
-	var fl := _bit("FX_Sphere_Spikes_01", "flash_core", pos + normal * 0.05, Vector3.ZERO, 0.07, 0.07 * randf_range(0.9, 1.3))
-	fl.node.rotation.z = randf() * TAU
 	for k in maxi(2, int(round(7 * _scale))):
 		var sp := _bit("FX_Spark_01", "spark", pos, normal * randf_range(3.0, 8.0) + _rand_dir(3.5), randf_range(0.12, 0.28), randf_range(0.08, 0.16))
 		sp.gravity = 9.0; _aim(sp)
-	_impact_light(pos, normal, 1.6)
 
 # What flies off depends on what was hit (surfaces.gd). `collider` is the body the bullet struck.
 func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
@@ -307,10 +328,6 @@ func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
 	if kind == "flesh": _flesh_pop(pos, normal)
 	last_impact = kind
 	_quality()
-	if r["sparks"] as int > 0 or r.has("glint") or kind == "concrete":
-		var fl := _bit("FX_Sphere_Spikes_01", "flash_core", pos + normal * 0.03, Vector3.ZERO, 0.05, 0.03 * randf_range(0.8, 1.4))
-		if absf(normal.y) < 0.99: fl.node.look_at(pos + normal, Vector3.UP)
-		_impact_light(pos, normal, 2.5 if r.has("glint") else 1.4)
 	for k in maxi(1 if (r["sparks"] as int) > 0 else 0, int(round((r["sparks"] as int) * _scale * 1.3))):
 		var s := _bit("FX_Spark_01", "spark", pos, normal * randf_range(3.0, 8.0) + _rand_dir(3.5), randf_range(0.12, 0.3), randf_range(0.1, 0.2))
 		s.gravity = 9.0; _aim(s)
@@ -323,9 +340,6 @@ func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
 		for k in 2:
 			var d := _bit("SM_Particle_Smoke_01", "", pos + normal * 0.05, normal * randf_range(0.5, 1.6) + _rand_dir(0.4) + Vector3(0, 0.25, 0), randf_range(0.6, 1.0), (dust[0] as float) * randf_range(0.7, 1.1))
 			d.grow = 3.2; d.drag = 2.5; d.fade = _smoke_mats(dust[1], 0.5); d.spin = _rand_dir(1.0)
-	if r.has("glint"):                                      # a hard white pop where the round struck metal
-		var g := _bit("FX_Sphere_Spikes_01", "flash_core", pos + normal * 0.02, Vector3.ZERO, 0.04, 0.035)
-		if absf(normal.y) < 0.99: g.node.look_at(pos + normal, Vector3.UP)
 	if (r["hole"] as float) > 0.0: _hole(pos, normal, r["hole"])
 
 func _hole(pos: Vector3, normal: Vector3, size: float) -> void:
@@ -427,7 +441,13 @@ func play(stream: AudioStream, volume_db: float, pitch: float, bus: String = "SF
 
 func play_at(stream: AudioStream, pos: Vector3, volume_db: float, pitch: float, unit_size: float = 14.0) -> void:
 	if stream == null: return
-	var p := AudioStreamPlayer3D.new(); p.stream = stream; p.unit_size = unit_size; p.max_distance = 150.0
-	p.volume_db = volume_db; p.pitch_scale = pitch; p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
-	add_child(p); p.global_position = pos; p.play(); p.finished.connect(p.queue_free)
+	var p: AudioStreamPlayer3D = null
+	for c in _players3d:
+		if not c.playing: p = c; break
+	if p == null:
+		if _players3d.size() >= 24: p = _players3d[_next3]; _next3 = (_next3 + 1) % _players3d.size()
+		else: p = AudioStreamPlayer3D.new(); p.max_distance = 150.0; add_child(p); _players3d.append(p)
+	p.stream = stream; p.unit_size = unit_size; p.volume_db = volume_db; p.pitch_scale = pitch
+	p.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
+	p.global_position = pos; p.play()
 	plays += 1
