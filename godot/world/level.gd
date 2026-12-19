@@ -6,6 +6,7 @@ const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
 const Interiors := preload("res://world/interiors.gd")
 const Clutter := preload("res://world/clutter.gd")
+const NavLinks := preload("res://world/nav_links.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
@@ -51,11 +52,23 @@ func _finish_city() -> void:
 		print("GZ level: ", n, " clutter props placed in ", Time.get_ticks_msec() - t, " ms")
 		extra.append(clutter)
 		await get_tree().physics_frame       # the new colliders must be in the physics world before the bake reads them
+	nav.baked.connect(_make_links, CONNECT_ONE_SHOT)
 	nav.start(city, extra)
+
+# Vault/climb links across the city's and the clutter's low barriers (world/nav_links.gd), once the mesh is ready.
+func _make_links() -> void:
+	var t := Time.get_ticks_msec()
+	var holder := Node3D.new(); holder.name = "NavLinks"; add_child(holder)
+	var groups: Array[Node] = [city.get_node("Props")]
+	if clutter != null and clutter.get_node_or_null("Props") != null: groups.append(clutter.get_node("Props"))
+	nav.links = NavLinks.build(nav, holder, groups)
+	var cls := {}
+	for l in nav.links: cls[l["cls"]] = int(cls.get(l["cls"], 0)) + 1
+	print("GZ level: ", nav.links.size(), " vault/climb links ", cls, " in ", Time.get_ticks_msec() - t, " ms")
 
 # Points to walk from one spot to another around buildings and cars; the straight line until the
 # navigation mesh is baked (a second or so after load) and in the flat test level.
-func path(from: Vector3, to: Vector3) -> PackedVector3Array: return nav.path(from, to)
+func path(from: Vector3, to: Vector3, mask: int = 3) -> PackedVector3Array: return nav.path(from, to, mask)
 func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3: return nav.next_point(from, to, reach)
 
 func player_start() -> Vector3: return START

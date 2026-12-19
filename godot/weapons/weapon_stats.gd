@@ -91,4 +91,5 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var hold_sprint_rot: Vector3 = Vector3(-0.2, 0.7, 0.0)    # muzzle up and to the left
 @export var hold_fp_hip: Vector3 = Vector3(0.04, -0.2, -0.43)
 @export var hold_fp_hip_rot: Vector3 = Vector3.ZERO     # extra turn on top of the automatic aim convergence
+@export var hold_fp_move_in: float = 0.14        # first person, walking/sprinting: how far the gun comes in toward the body (the lean moves the left shoulder away; too far in and the right hand cannot reach)
 @export var hold_fp_aim: Vector3 = Vector3(0.0, -0.15, -0.38)

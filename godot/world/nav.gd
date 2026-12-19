@@ -56,11 +56,22 @@ func _process(_dt: float) -> void:
 	print("GZ nav: ", polygons, " polygons, baked in ", bake_ms, " ms, ready after ", Time.get_ticks_msec() - _t0, " ms")
 	baked.emit()
 
+# Vault/climb links across low barriers (world/nav_links.gd): [{a, b, cls}], filled a moment after the mesh is ready.
+var links: Array[Dictionary] = []
+
+# The link class ("vault" / "climb") if `p` is within `r` metres of a link end, else "": lets a unit that reaches
+# a path point know it has to hop (RTS) instead of walking.
+func link_at(p: Vector3, r: float = 0.9) -> Dictionary:
+	for l in links:
+		if (l["a"] as Vector3).distance_to(p) < r: return {"cls": l["cls"], "from": l["a"], "to": l["b"]}
+		if (l["b"] as Vector3).distance_to(p) < r: return {"cls": l["cls"], "from": l["b"], "to": l["a"]}
+	return {}
+
 # Points to walk from `from` to `to` (first point is near `from`). Straight line when there is no mesh.
-func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+func path(from: Vector3, to: Vector3, mask: int = 3) -> PackedVector3Array:     # mask: 1 walk, 2 vault links, 4 climb links
 	if not ready_to_use: return PackedVector3Array([from, to])
 	var map := _region.get_navigation_map()
-	var p := NavigationServer3D.map_get_path(map, from, to, true)
+	var p := NavigationServer3D.map_get_path(map, from, to, true, mask)
 	return p if p.size() > 0 else PackedVector3Array([from, to])
 
 # The next spot to head for on the way to `to`: the first path point further than `reach` away.
