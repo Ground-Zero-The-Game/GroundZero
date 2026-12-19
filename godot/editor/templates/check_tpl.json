@@ -1,0 +1,35 @@
+{
+	"name": "check_tpl",
+	"objects": [
+		{
+			"art": "spawn.zombie",
+			"extra": {
+
+			},
+			"kind": "spawn",
+			"off": [
+				-1.0,
+				0.0,
+				-0.5
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "spawn.zombie",
+			"extra": {
+
+			},
+			"kind": "spawn",
+			"off": [
+				1.0,
+				0.0,
+				0.5
+			],
+			"pinned": true,
+			"scale": 2.0,
+			"yaw": 0.3
+		}
+	]
+}

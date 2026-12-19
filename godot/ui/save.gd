@@ -4,6 +4,7 @@ extends RefCounted
 # Squad members (position, health) and living zombies (position, health, model) are saved too; their AI state is not (they resume idle).
 # NOT saved yet: bases, world changes (doors, loot taken). Bump VERSION when the format changes; unknown versions are ignored.
 const PATH := "user://save.json"
+const GameMode := preload("res://ui/game_mode.gd")
 const VERSION := 1
 
 static func exists() -> bool:
@@ -20,7 +21,7 @@ static func save(main: Node) -> bool:
 	var inv: RefCounted = main.get("player_inv")
 	var d := {"version": VERSION, "player": {"pos": [p.global_position.x, p.global_position.y, p.global_position.z], "yaw": p.get("yaw"), "pitch": p.get("pitch"), "hp": p.get("hp")},
 		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data(),
-		"squad": _squad(main), "zombies": _zombies(main)}
+		"squad": _squad(main), "zombies": _zombies(main), "creative": GameMode.creative}
 	var a := _atmosphere(main)
 	if a != null:
 		d["time"] = {"hour": a.get("hour"), "auto": a.get("auto_cycle"), "minutes": a.get("cycle_minutes")}
@@ -78,6 +79,7 @@ static func apply(main: Node, d: Dictionary) -> bool:
 		var t: Dictionary = d["time"]
 		a.set("auto_cycle", bool(t.get("auto", false))); a.set("cycle_minutes", float(t.get("minutes", 5.0))); a.call("set_hour", float(t.get("hour", 18.0)))
 	if a != null and d.has("weather") and a.get("weather") != null: (a.get("weather") as Node).call("set_weather", str(d["weather"]))
+	GameMode.creative = bool(d.get("creative", false))
 	_apply_squad_and_zombies(main, d)
 	return true
 

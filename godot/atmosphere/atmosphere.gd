@@ -11,6 +11,7 @@ const Godrays := preload("res://atmosphere/godrays.gd")
 const Skyfx := preload("res://atmosphere/skyfx.gd")
 const Windows := preload("res://atmosphere/windows.gd")
 const AmbientFx := preload("res://atmosphere/fx.gd")
+const Ufo := preload("res://atmosphere/ufo.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -49,6 +50,7 @@ var weather: Node
 var godrays: Node
 var skyfx: Node
 var fx: Node
+var ufo: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
@@ -58,6 +60,9 @@ var reduce_motion: bool = false
 var fog_mode: int = 0                # 0 auto (by preset), 1 off, 2 simple, 3 volumetric
 var _gfx_menu_done: bool = false
 var sky_radius: float = 900.0         # sky objects (dome, sun/moon sphere) are drawn inside this radius so the camera far clip (fog end) never cuts them
+var _weird: bool = true
+var _fog_sig: int = 0
+var _env_sig: int = 0
 var _far_in: float = 0.0
 var _halo_mm: MultiMesh
 var _vignette: ColorRect
@@ -94,6 +99,7 @@ func _ready() -> void:
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
+	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
@@ -159,7 +165,9 @@ func _sample(t: float) -> Dictionary:
 func _apply() -> void:
 	var s := _sample(hour)
 	lamp_level = s.get("lamp", 0.0) as float
-	if _halo_mat != null: _halo_mat.set_shader_parameter("lamps_on", lamp_level)
+	if _halo_mat != null:
+		_halo_mat.set_shader_parameter("lamps_on", lamp_level)
+		_halo_mat.set_shader_parameter("size_mult", 1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0))
 	var wx: Dictionary = weather.get("cur") as Dictionary if weather != null else {}
 	if weather != null:
 		var em := 1.0 + clampf((lamp_level - 0.4) / 0.6, 0.0, 1.0) * ((data.get("emission_night") as float) - 1.0)   # golden hour stays 1
@@ -170,6 +178,9 @@ func _apply() -> void:
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	_fog_colour(s)
 	if not wx.is_empty(): _weather_mod(s, wx)
+	var esig := hash([s, snappedf(skyfx.get("dome_weight") as float, 0.01) if skyfx != null else 1.0, _quality])
+	if esig == _env_sig: return                     # same look as last frame: skip every environment, light and material write
+	_env_sig = esig
 	if _dome != null and s.has("dome"):
 		var dw := skyfx.get("dome_weight") as float if skyfx != null else 1.0
 		_dome.albedo_color = (s["dome"] as Color) * dw
@@ -378,6 +389,7 @@ const CFG := "user://settings.cfg"
 func _hhmm(h: float) -> String: return "%02d:%02d" % [int(h) % 24, int((h - floorf(h)) * 60.0)]
 
 func build_menu(box: VBoxContainer) -> void:
+	if ufo != null: ufo.call("build_menu", box)
 	_hour_label = Label.new(); box.add_child(_hour_label)
 	_slider = HSlider.new(); _slider.min_value = 0.0; _slider.max_value = 24.0; _slider.step = 0.05
 	_slider.custom_minimum_size = Vector2(400, 28); box.add_child(_slider)
@@ -425,12 +437,13 @@ func _load_settings() -> void:
 	fog_mode = cf.get_value("atmosphere", "fog_mode", 0) as int
 	fog_look = cf.get_value("atmosphere", "fog_look", 0) as int
 	fog_dist = cf.get_value("atmosphere", "fog_dist", 1.0) as float
+	_weird = cf.get_value("atmosphere", "weird", true) as bool
 	lamp_look = cf.get_value("atmosphere", "lamp_look", 0) as int
 	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
-	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "fog_dist", fog_dist); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
+	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "fog_dist", fog_dist); cf.set_value("atmosphere", "weird", ufo.get("enabled") if ufo != null else true); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
 	cf.save(CFG)
 
 # Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
@@ -450,6 +463,9 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if cam != null: end += maxf(cam.global_position.y - 4.0, 0.0) * (data.get("fog_height_scale") as float)
 	if not wx.is_empty(): end /= sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
 	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
+	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(m, 0.02), fog_mode, _quality, touched])
+	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
+	_fog_sig = fsig
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
@@ -488,6 +504,7 @@ func _apply_quality_env() -> void:
 
 # Graphics tab (hook: pause_menu.add_section): calm motion, reduce motion, fog type.
 func _build_graphics_menu(box: VBoxContainer) -> void:
+	if ufo != null: pass
 	var l := Label.new(); box.add_child(l)
 	var sl := HSlider.new(); sl.min_value = 0.0; sl.max_value = 1.0; sl.step = 0.01; sl.value = motion; sl.custom_minimum_size = Vector2(300, 24); box.add_child(sl)
 	var upd := func() -> void: l.text = "Calm atmosphere: fog, cloud and particle motion %d%%%s" % [int(round(motion * 100.0)), "  (Reduce motion is on)" if reduce_motion else ""]

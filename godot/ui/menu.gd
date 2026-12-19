@@ -5,10 +5,14 @@ extends CanvasLayer
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Save := preload("res://ui/save.gd")
+const GameMode := preload("res://ui/game_mode.gd")
 var _root: Control
 var _play: Button
 var _cont: Button
 var _upd: Button
+var _main_box: VBoxContainer
+var _creative_box: VBoxContainer
+var _squads: int = 1
 var _status: Label
 var _open: bool = true
 var _ready_to_play: bool = false
@@ -24,16 +28,24 @@ func _ready() -> void:
 	_root = Control.new(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.theme = UITheme.get_theme(); add_child(_root)
 	var dim := ColorRect.new(); dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.color = Color(0.05, 0.04, 0.03, 0.82); _root.add_child(dim)
 	var panel := Widgets.panel(Vector2(380, 0)); panel.set_anchors_preset(Control.PRESET_CENTER); _root.add_child(panel)
-	var box := Widgets.vbox(); panel.add_child(box)
+	var both := Widgets.vbox(); panel.add_child(both)
+	var box := Widgets.vbox(); both.add_child(box); _main_box = box
 	var t := Widgets.label("GROUND ZERO", 44, UITheme.C_ACCENT); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(t)
 	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
 	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
 	_play = Widgets.button("New game", func() -> void: _start(false)); _play.disabled = true; box.add_child(_play)
 	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
+	box.add_child(Widgets.button("Creative mode", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
 	box.add_child(Widgets.button("Settings", _settings))
 	box.add_child(Widgets.button("Developer (map editor)", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true)))      # editor/editor.gd
 	box.add_child(Widgets.button("Quit", func() -> void: get_tree().quit()))
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(380, 330)) * 0.5
+	_creative_box = Widgets.vbox(); _creative_box.visible = false; both.add_child(_creative_box)         # the creative-mode start screen
+	var ct := Widgets.label("CREATIVE MODE", 30, UITheme.C_ACCENT); ct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _creative_box.add_child(ct)
+	_creative_box.add_child(Widgets.label("Unlimited ammo, every gun in your pack, and teams that fight beside you.", UITheme.FS_SMALL, UITheme.C_MUTED))
+	_creative_box.add_child(Widgets.slider("Extra squads (4 each)", 0.0, 5.0, 1.0, func(v: float) -> void: _squads = int(round(v)), "%d", 1.0))
+	_creative_box.add_child(Widgets.button("Start creative", func() -> void: GameMode.creative = true; GameMode.extra_squads = _squads; _start(false)))
+	_creative_box.add_child(Widgets.button("Back", func() -> void: _creative_box.visible = false; _main_box.visible = true))
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(380, 420)) * 0.5
 	var up := get_parent().get("updater") as Node
 	if up != null: up.connect("changed", _sync_update); _sync_update()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -58,6 +70,7 @@ func _sync_update() -> void:
 func _start(load_save: bool = false) -> void:
 	if not _ready_to_play: return
 	if load_save: Save.apply(get_parent(), Save.read())
+	elif GameMode.creative: GameMode.apply(get_parent())
 	_open = false; _root.visible = false; get_tree().paused = false
 	var main := get_parent()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (main.get("rts") as bool) else Input.MOUSE_MODE_CAPTURED

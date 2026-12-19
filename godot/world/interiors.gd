@@ -7,7 +7,7 @@ extends Node3D
 # and pieces are grouped into rooms: `rooms` is the data the loot system (I2) reads.
 const Art := preload("res://core/art.gd")
 const Batch := preload("res://world/batch.gd")
-const RANGE := [40.0, 60.0, 90.0]          # draw interiors within this many metres of the player: Low, Medium, High
+const RANGE := [14.0, 22.0, 35.0]          # draw interiors within this many metres of the player (plus the building radius): Low, Medium, High
 const ROOM_CELL := 6.0                     # furniture of the same type within this grid cell makes one room
 # First match wins: [room tag, name fragments of the furniture].
 const TAGS := [
@@ -75,6 +75,8 @@ func build(city: Node, main_node: Node) -> int:
 		holder.add_child(g); g.global_transform = (b as Node3D).global_transform      # holder stays at the origin: the multimeshes use world transforms
 		_collect(String(b.name), key, g, holder)
 		Batch.run(holder, holder)
+		for gi in holder.find_children("*", "GeometryInstance3D", true, false):      # furniture indoors needs no shadow of its own: it halves the cost of a lit interior
+			(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	d.free()
 	return buildings.size()
 

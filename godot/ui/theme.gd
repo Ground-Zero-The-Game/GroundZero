@@ -27,6 +27,8 @@ const FS_SMALL := 13
 const FS_TITLE := 28
 const BTN_H := 38
 
+const ART_PANELS := true                   # Synty torn-edge grunge tile for big panels (pause, inventory, menu); false = flat code-drawn boxes
+const FRAME_PANEL := "res://ui/art/frames/grunge_panel.png"
 static var _theme: Theme = null
 static var colorblind: bool = false        # Settings > Gameplay: swaps red/green for orange/blue everywhere markers use these
 
@@ -46,6 +48,25 @@ static func box(bg: Color, border: Color = C_BORDER, bw: int = 1, pad: int = PAD
 	s.content_margin_left = pad; s.content_margin_right = pad; s.content_margin_top = pad * 0.6; s.content_margin_bottom = pad * 0.6
 	return s
 
+# Big-panel look: the Synty grunge tile (white mask) tinted dark, nine-sliced so the torn edge stays at the border.
+static func art_panel() -> StyleBox:
+	if not ART_PANELS or not ResourceLoader.exists(FRAME_PANEL): return box(C_PANEL, C_BORDER, 1, PAD * 2)
+	var sb := StyleBoxTexture.new(); sb.texture = load(FRAME_PANEL) as Texture2D
+	sb.texture_margin_left = 40; sb.texture_margin_right = 40; sb.texture_margin_top = 40; sb.texture_margin_bottom = 40
+	sb.content_margin_left = 36; sb.content_margin_right = 36; sb.content_margin_top = 30; sb.content_margin_bottom = 30
+	sb.modulate_color = Color(0.12, 0.10, 0.085, 0.95)
+	return sb
+
+# HUD box from a Synty frame shape (ui/art/frames/<name>.png, white mask): tinted dark, nine-sliced so the cut corners stay crisp.
+static func frame_box(name: String, tint: Color = Color(0.09, 0.08, 0.07, 0.8), margin: int = 64, pad: int = 14) -> StyleBox:
+	var path := "res://ui/art/frames/%s.png" % name
+	if not ResourceLoader.exists(path): return box(Color(tint.r, tint.g, tint.b, 0.8), C_BORDER, 1, pad)
+	var sb := StyleBoxTexture.new(); sb.texture = load(path) as Texture2D
+	sb.texture_margin_left = margin; sb.texture_margin_right = margin; sb.texture_margin_top = margin; sb.texture_margin_bottom = margin
+	sb.content_margin_left = pad + 8; sb.content_margin_right = pad + 8; sb.content_margin_top = pad; sb.content_margin_bottom = pad
+	sb.modulate_color = tint
+	return sb
+
 static func _build() -> Theme:
 	var t := Theme.new()
 	var f := FontFile.new(); f.load_dynamic_font(FONT_REGULAR)
@@ -57,7 +78,7 @@ static func _build() -> Theme:
 	t.set_color("font_color", "Label", C_TEXT)
 	t.set_color("font_outline_color", "Label", Color(0, 0, 0, 0.9)); t.set_constant("outline_size", "Label", 4)
 	# Panels
-	t.set_stylebox("panel", "PanelContainer", box(C_PANEL, C_BORDER, 1, PAD * 2))
+	t.set_stylebox("panel", "PanelContainer", art_panel())
 	t.set_stylebox("panel", "Panel", box(C_PANEL))
 	# Buttons
 	for ty: String in ["Button", "OptionButton"]:
