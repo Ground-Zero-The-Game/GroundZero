@@ -53,3 +53,11 @@ extends Resource
 @export var window_flicker_share: float = 0.2
 @export var window_strength: float = 0.8
 @export var vignette: float = 0.35            # screen-edge darkening (0 = off); Low preset skips it
+# Effects (fx.gd)
+@export var fx_fire_props: Array = []          # mesh names that become fire sites (firepits always, others by fx_barrel_share)
+@export var fx_barrel_share: float = 0.35
+@export var fx_fire_max: int = 8
+@export var fx_range: float = 90.0             # fires farther than this are hidden
+@export var fx_light_energy: float = 2.6
+@export var fx_columns: Array = []             # far smoke column positions (Vector3)
+@export var fx_by_quality: Array[Dictionary] = []   # per preset: lights (real firelights), embers, flame (particles), ash
