@@ -62,3 +62,4 @@ extends Resource
 @export var fx_columns: Array = []             # far smoke column positions (Vector3)
 @export var fx_by_quality: Array[Dictionary] = []   # per preset: lights (real firelights), embers, flame (particles), ash
 @export var moods: Array = []                # one-click presets {name, hour, weather} for the menu
+@export var dome_fade: float = 1.0           # hours over which the painted dome (and its big baked sun disc) fades out after dome_hold

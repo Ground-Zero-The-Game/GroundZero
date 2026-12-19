@@ -8,6 +8,8 @@ uniform float sun_amount = 0.0;
 uniform vec3 moon_dir = vec3(0.0, 0.6, -1.0);
 uniform float moon_amount = 0.0;
 uniform float star_amount = 0.0;
+uniform vec3 horizon_color : source_color = vec3(0.8, 0.4, 0.3);
+uniform float horizon_amount = 0.0;
 varying vec3 dir;
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 void vertex() { dir = normalize(VERTEX); }
@@ -29,6 +31,8 @@ void fragment() {
 	float star = step(0.975, h) * smoothstep(0.16, 0.0, length(f - jit * 0.5));
 	star *= 0.6 + 0.4 * sin(TIME * (1.5 + h * 6.0) + h * 40.0);
 	col += vec3(0.9, 0.95, 1.0) * star * star_amount * smoothstep(0.02, 0.25, d.y);
+	// a warm glow band along the horizon and a faint lift overhead: the painted dome gave the sky its gradient, away from golden hour this does
+	col += horizon_color * (pow(1.0 - clamp(abs(d.y), 0.0, 1.0), 5.0) * 0.9 + 0.12) * horizon_amount;
 	ALBEDO = col;
 	ALPHA = 1.0;
 }
