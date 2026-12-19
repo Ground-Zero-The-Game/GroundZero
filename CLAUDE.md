@@ -67,6 +67,7 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 - Running totals from earlier tasks don't count; only the current task does.
 - **User approval, Dec 18 18:50 UTC (the user's own words in HQ chat: "approve it. Let it keep on working"):** keep working at `allowed_warning` until the status is no longer `allowed` or `allowed_warning` (a real limit), or one task adds about $5. The 5-hour window resets at 20:20 UTC. This approval applies to this window only; after the reset, the rule above applies as written.
 - **User answer, Dec 19 ~01:40 UTC (the user's own typed word in HQ chat: "contineu"), to the Animation thread's "$5 reached, Continue?":** yes, continue that one task (vault/climb, clip table, grip check). It does not lift the $5 rule for later tasks, and the rate-limit stop still applies.
+- **User instruction, Dec 19 ~02:20 UTC (the user's own words in HQ chat: "let's just fucking push what we need to push and start working on what we need to start working on. Let's get all the threads working."):** every thread takes the next item HQ assigned it at that time (see its HQ message and docs/backlog.md); the $5 per-task checkpoint still applies to each task, and the rate-limit stop still applies.
 
 ## Engine: moving to Godot 4 (decided Dec 18)
 
