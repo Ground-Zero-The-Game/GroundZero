@@ -312,16 +312,19 @@ func _init() -> void:
 	var sk := p.get("skeleton") as Skeleton3D
 	var w := p.get("weapon") as Node3D
 	_sk = sk; _w = w
+	# zombies out of the way first (one bumping or biting the player made the hand measurement jump: that was the flaky part)
+	var away := {}
+	for zz in (m.get("zombies") as Array):
+		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
+	_key(KEY_W, false); p.set("_hot", 0.0)
+	await _wait(0.8)
+	_hand_err = -1.0
 	sk.skeleton_updated.connect(_measure_hands)
 	await _wait(0.3)
 	sk.skeleton_updated.disconnect(_measure_hands)
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
 	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
-	# zombies out of the way first (one crossing the crosshair line made the aim point jump: that was the flaky part)
-	var away := {}
-	for zz in (m.get("zombies") as Array):
-		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
 	p.set("_hot", 2.5); p.set("pitch", 0.3)
 	await _wait(1.2)
 	p.set("_hot", 2.5)
