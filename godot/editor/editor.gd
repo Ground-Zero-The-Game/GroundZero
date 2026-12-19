@@ -1,0 +1,436 @@
+extends Node
+# In-game map editor (developer mode). F10 (action edit_mode) toggles, F9 (edit_play) plays from the cursor and returns.
+# Talks to the map only through map_stub.gd's interface (docs/map-editor.md). Every edit goes through commands.gd (undo/redo).
+# Sibling-hook: has build_menu(box), so Pause > Debug shows a "Map editor" button without touching pause.gd.
+const MapData := preload("res://editor/map_stub.gd")
+const Commands := preload("res://editor/commands.gd")
+const Palette := preload("res://editor/palette.gd")
+const Widgets := preload("res://ui/widgets.gd")
+const UITheme := preload("res://ui/theme.gd")
+const MAPS := "res://editor/maps/"
+const SNAPS := [0.0, 0.25, 0.5, 1.0, 2.0]
+signal mode_changed(on: bool)
+
+var main: Node                         # main.gd (level, player); null in unit tests
+var map: MapData = MapData.new()
+var cmds: Commands = Commands.new(map)
+var active: bool = false
+var tool: String = "select"            # select, place, road, region
+var art: String = ""                   # palette entry being placed
+var selected: Array[int] = []
+var snap_i: int = 3                    # index in SNAPS
+var topdown: bool = false
+var with_art: bool = true              # false in tests: coloured boxes instead of Synty scenes
+var cam: Camera3D
+var root: Node3D                       # holds one node per map object
+var nodes: Dictionary = {}             # id -> Node3D
+var ghost: Node3D
+var pts: Array = []                    # points of the road / region being drawn
+var cursor: Vector3 = Vector3.ZERO     # ground point under the mouse
+var _prev_cam: Camera3D
+var _was_paused: bool = false
+var _gizmo: MeshInstance3D
+var _lines: MeshInstance3D
+var _drag: Dictionary = {}             # active drag: {axis, start, from:{id:pos}}
+var _ui: CanvasLayer
+var _status: Label
+var _info: Label
+var _list: ItemList
+var _cat: OptionButton
+var _search: LineEdit
+var _yaw: float = 0.0
+var _pitch: float = -0.5
+var _region_biome: String = "forest"
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	root = Node3D.new(); root.name = "EditorMap"; add_child(root)
+	cam = Camera3D.new(); cam.far = 3000.0; cam.fov = 70.0; add_child(cam)
+	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
+	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
+	map.changed.connect(_on_changed)
+	_build_ui(); _ui.visible = false
+
+static func _flat(c: Color, nodepth: bool = false, vcol: bool = false) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = c; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.no_depth_test = nodepth; m.vertex_color_use_as_albedo = vcol; return m
+
+# ---------- mode ----------
+func toggle() -> void: set_active(not active)
+
+func set_active(on: bool) -> void:
+	if on == active: return
+	active = on
+	if on:
+		_prev_cam = get_viewport().get_camera_3d()
+		var t := get_tree()
+		_was_paused = t.paused; t.paused = true
+		var at := Vector3.ZERO
+		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
+		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_rebuild_all()
+	else:
+		get_tree().paused = _was_paused
+		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
+		_clear_ghost(); pts.clear(); _draw_lines()
+	_ui.visible = on; _gizmo.visible = on; _lines.visible = on
+	mode_changed.emit(on)
+
+# F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
+func play_from_cursor() -> void:
+	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
+	set_active(false)
+
+func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Debug
+	box.add_child(Widgets.button("Map editor  (F10)", func() -> void:
+		var pm: Node = main.get("pause_menu") if main else null
+		if pm: pm.call("set_paused", false)
+		set_active(true)))
+
+# ---------- editing API (also what the smoke checks call) ----------
+func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int:
+	return cmds.add({"kind": Palette.kind_of(a), "art": a, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "scale": scl, "pinned": true})
+
+func delete_selected() -> void:
+	var grp: Array = []
+	for id in selected:
+		var o: Dictionary = map.get_obj(id)
+		if o.is_empty(): continue
+		map.remove(id); grp.append(["remove", o])
+	if not grp.is_empty(): cmds.group(grp)
+	selected.clear(); _refresh()
+
+func duplicate_selected() -> void:
+	var grp: Array = []; var ids: Array[int] = []
+	for id in selected:
+		var o: Dictionary = map.get_obj(id).duplicate(true)
+		if o.is_empty(): continue
+		o.erase("id"); var p := o["pos"] as Array; o["pos"] = [p[0] + 1.0, p[1], p[2] + 1.0]
+		var nid := map.add(o); ids.append(nid); grp.append(["add", map.get_obj(nid).duplicate(true)])
+	if not grp.is_empty(): cmds.group(grp)
+	selected = ids; _refresh()
+
+func move_selected(delta: Vector3) -> void:
+	var grp: Array = []
+	for id in selected:
+		var old := (map.get_obj(id)["pos"] as Array).duplicate(); var p := map.pos_of(id) + delta
+		map.set_field(id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
+	if not grp.is_empty(): cmds.group(grp)
+	_refresh()
+
+func rotate_selected(rad: float) -> void:
+	for id in selected: cmds.set_field(id, "yaw", float(map.get_obj(id)["yaw"]) + rad)
+func scale_selected(f: float) -> void:
+	for id in selected: cmds.set_field(id, "scale", clampf(float(map.get_obj(id)["scale"]) * f, 0.1, 20.0))
+func toggle_pin() -> void:
+	for id in selected: cmds.set_field(id, "pinned", not (map.get_obj(id)["pinned"] as bool))
+
+func finish_path() -> void:       # road / region: Enter
+	if pts.size() < 2 or (tool == "region" and pts.size() < 3): pts.clear(); _draw_lines(); return
+	var extra := {"pts": pts.duplicate()}
+	if tool == "road": extra["width"] = 6.0
+	else: extra["biome"] = _region_biome
+	cmds.add({"kind": tool, "art": tool + "." + (_region_biome if tool == "region" else "road"), "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
+	pts.clear(); _draw_lines()
+
+func snapv(v: Vector3) -> Vector3:
+	var s: float = SNAPS[snap_i]
+	if s <= 0.0: return v
+	return Vector3(snappedf(v.x, s), v.y, snappedf(v.z, s))
+
+func save_map(name: String = "") -> bool:
+	if name != "": map.path = MAPS + name + ".json"
+	if map.path == "": map.path = MAPS + "map.json"
+	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
+
+func load_map(p: String) -> bool:
+	var ok := map.load_file(p); selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear(); _rebuild_all(); return ok
+
+func reload_if_changed() -> void:        # HQ item: auto-reload when the file changes on disk
+	if map.path != "" and FileAccess.file_exists(map.path):
+		var t := FileAccess.get_modified_time(map.path)
+		if t != _mtime: _mtime = t; if _mtime_seen: load_map(map.path)
+		_mtime_seen = true
+var _mtime: int = 0
+var _mtime_seen: bool = false
+
+# ---------- scene nodes for objects ----------
+func _on_changed(id: int, op: String) -> void:
+	if op == "load": _rebuild_all(); return
+	_sync_node(id)
+	_refresh()
+
+func _rebuild_all() -> void:
+	for c in root.get_children(): c.queue_free()
+	nodes.clear()
+	for id: int in map.objects: _sync_node(id)
+	_refresh()
+
+func _sync_node(id: int) -> void:
+	var o: Dictionary = map.get_obj(id)
+	if o.is_empty():
+		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
+		return
+	var k := o["kind"] as String
+	if k == "road" or k == "region":
+		_draw_all_paths(); return
+	var n: Node3D = nodes.get(id)
+	if n == null:
+		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
+		n.set_meta("id", id)
+	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
+
+var _path_mi: MeshInstance3D
+func _draw_all_paths() -> void:
+	if _path_mi == null:
+		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); root.add_child(_path_mi)
+	var im := _path_mi.mesh as ImmediateMesh; im.clear_surfaces()
+	var any := false
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] != "road" and o["kind"] != "region": continue
+		var ps := (o["extra"] as Dictionary)["pts"] as Array
+		if ps.size() < 2: continue
+		if not any: im.surface_begin(Mesh.PRIMITIVE_LINES); any = true
+		for i in ps.size() - (0 if o["kind"] == "road" else -1):
+			if o["kind"] == "road" and i == ps.size() - 1: break
+			var a := ps[i] as Array; var b := ps[(i + 1) % ps.size()] as Array
+			im.surface_add_vertex(Vector3(a[0], 0.3, a[1])); im.surface_add_vertex(Vector3(b[0], 0.3, b[1]))
+	if any: im.surface_end()
+
+func _refresh() -> void:
+	selected = selected.filter(func(i: int) -> bool: return map.objects.has(i))
+	if _info: _info.text = _describe()
+	if _status: _status.text = "%s | snap %s | %d objects | %s%s" % [tool, "off" if SNAPS[snap_i] == 0.0 else str(SNAPS[snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else ""]
+	_draw_gizmo()
+
+func _describe() -> String:
+	if selected.is_empty(): return "Nothing selected"
+	if selected.size() > 1: return "%d selected" % selected.size()
+	var o: Dictionary = map.get_obj(selected[0]); var p := map.pos_of(selected[0])
+	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated"]
+
+# ---------- camera ----------
+func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
+
+func _process(dt: float) -> void:
+	if not active: return
+	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
+	var up := (1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0) - (1.0 if Input.is_key_pressed(KEY_CTRL) else 0.0)
+	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * (cam.global_position.y / 14.0 if topdown else 1.0)
+	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
+	var right := cam.global_basis.x
+	cam.global_position += (fwd * f.y + right * f.x + Vector3.UP * up) * spd * dt
+	cursor = _ground_hit(get_viewport().get_mouse_position())
+	if ghost: ghost.position = snapv(cursor)
+	if tool == "road" or tool == "region": _draw_lines()
+	if Engine.get_process_frames() % 60 == 0: reload_if_changed()
+
+func _ground_hit(sp: Vector2) -> Vector3:
+	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
+	if cam.get_world_3d():
+		var q := PhysicsRayQueryParameters3D.create(o, o + d * 2000.0)
+		var h := cam.get_world_3d().direct_space_state.intersect_ray(q)
+		if not h.is_empty(): return h["position"]
+	if absf(d.y) > 0.001:
+		var t := -o.y / d.y
+		if t > 0.0: return o + d * t
+	return cursor
+
+# ---------- input ----------
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("edit_mode"): toggle(); get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("edit_play"):
+		if active: play_from_cursor()
+		else: set_active(true)
+		get_viewport().set_input_as_handled(); return
+	if not active: return
+	if e is InputEventMouseMotion:
+		var m := e as InputEventMouseMotion
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):
+			_yaw -= m.relative.x * 0.004; _pitch = clampf(_pitch - m.relative.y * 0.004, -1.55, 1.2); _apply_cam()
+		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and topdown:
+			cam.global_position += (-cam.global_basis.x * m.relative.x + cam.global_basis.y * m.relative.y) * 0.05 * cam.global_position.y / 14.0
+		elif not _drag.is_empty(): _drag_to(m.position)
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
+		var b := e as InputEventMouseButton
+		if b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
+		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
+		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
+	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_end_drag()
+	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
+		var k := e as InputEventKey
+		if k.ctrl_pressed and k.keycode == KEY_Z: (cmds.redo() if k.shift_pressed else cmds.undo()); _refresh()
+		elif k.ctrl_pressed and k.keycode == KEY_Y: cmds.redo(); _refresh()
+		elif k.ctrl_pressed and k.keycode == KEY_S: save_map()
+		elif k.ctrl_pressed and k.keycode == KEY_D: duplicate_selected()
+		elif k.keycode == KEY_DELETE or k.keycode == KEY_BACKSPACE: delete_selected()
+		elif k.keycode == KEY_ENTER: finish_path()
+		elif k.keycode == KEY_ESCAPE: pts.clear(); _clear_ghost(); tool = "select"; _draw_lines(); _refresh()
+		elif k.keycode == KEY_Q: rotate_selected(-deg_to_rad(15.0))
+		elif k.keycode == KEY_E: rotate_selected(deg_to_rad(15.0))
+		elif k.keycode == KEY_PAGEUP: scale_selected(1.1)
+		elif k.keycode == KEY_PAGEDOWN: scale_selected(1.0 / 1.1)
+		elif k.keycode == KEY_G: snap_i = (snap_i + 1) % SNAPS.size(); _refresh()
+		elif k.keycode == KEY_T: set_topdown(not topdown)
+		elif k.keycode == KEY_P: toggle_pin()
+		elif k.keycode == KEY_1: set_tool("select")
+		elif k.keycode == KEY_2: set_tool("place")
+		elif k.keycode == KEY_3: set_tool("road")
+		elif k.keycode == KEY_4: set_tool("region")
+		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
+			var s: float = maxf(SNAPS[snap_i], 0.25)
+			move_selected(Vector3((1 if k.keycode == KEY_RIGHT else 0) - (1 if k.keycode == KEY_LEFT else 0), 0, (1 if k.keycode == KEY_DOWN else 0) - (1 if k.keycode == KEY_UP else 0)) * s)
+
+func set_topdown(on: bool) -> void:
+	topdown = on
+	if on: _pitch = -1.5; cam.global_position.y = maxf(cam.global_position.y, 60.0)
+	else: _pitch = -0.7
+	_apply_cam()
+
+func set_tool(t: String) -> void:
+	tool = t; pts.clear(); _draw_lines(); _clear_ghost()
+	if t == "place" and art != "": _make_ghost()
+	_refresh()
+
+func set_art(a: String) -> void: art = a; set_tool("place")
+
+func _make_ghost() -> void:
+	_clear_ghost(); ghost = Palette.make_node(art, with_art); add_child(ghost)
+func _clear_ghost() -> void:
+	if ghost: ghost.queue_free(); ghost = null
+
+func _click(sp: Vector2, add: bool) -> void:
+	var g := _ground_hit(sp); var at := snapv(g)
+	match tool:
+		"place": if art != "": place(art, at, _yaw if false else 0.0)
+		"road", "region": pts.append([at.x, at.z]); _draw_lines()
+		_:
+			var ax := _pick_handle(sp)
+			if ax >= 0 and not selected.is_empty(): _begin_drag(ax, sp); return
+			var id := _pick_object(sp)
+			if id > 0:
+				if add: (selected.erase(id) if selected.has(id) else selected.append(id))
+				else: selected = [id]
+				_begin_drag(-1, sp)
+			elif not add: selected.clear()
+			_refresh()
+
+# nearest object along the mouse ray (sphere test, radius from the node's size)
+func _pick_object(sp: Vector2) -> int:
+	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp); var best := 0; var bt := 1e9
+	for id: int in nodes:
+		var n := nodes[id] as Node3D; var r := maxf(_radius(n), 0.6)
+		var c := n.global_position + Vector3(0, r * 0.5, 0); var t := (c - o).dot(d)
+		if t > 0.0 and (o + d * t).distance_to(c) < r and t < bt: bt = t; best = id
+	return best
+func _radius(n: Node3D) -> float:
+	if n.has_meta("r"): return n.get_meta("r")
+	var r := 1.0
+	for c in n.find_children("*", "MeshInstance3D", true, false):
+		var a := (c as MeshInstance3D).get_aabb(); r = maxf(r, a.size.length() * 0.5 * n.scale.x)
+	n.set_meta("r", r); return r
+
+# ---------- gizmo: three axis arrows on the selection ----------
+const AXES := [Vector3.RIGHT, Vector3.UP, Vector3.BACK]
+func _gizmo_center() -> Vector3:
+	var c := Vector3.ZERO
+	for id in selected: c += map.pos_of(id)
+	return c / maxf(selected.size(), 1)
+func _gizmo_len() -> float: return clampf(cam.global_position.distance_to(_gizmo_center()) * 0.15, 1.0, 40.0)
+func _draw_gizmo() -> void:
+	var im := _gizmo.mesh as ImmediateMesh; im.clear_surfaces()
+	if selected.is_empty() or not cam: return
+	var c := _gizmo_center(); var l := _gizmo_len()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	for i in 3:
+		var col := [Color.RED, Color.GREEN, Color.BLUE][i] as Color
+		im.surface_set_color(col); im.surface_add_vertex(c); im.surface_set_color(col); im.surface_add_vertex(c + (AXES[i] as Vector3) * l)
+	im.surface_end()
+func _pick_handle(sp: Vector2) -> int:
+	if selected.is_empty(): return -1
+	var c := _gizmo_center(); var l := _gizmo_len()
+	for i in 3:
+		var tip := c + (AXES[i] as Vector3) * l
+		if not cam.is_position_behind(tip) and cam.unproject_position(tip).distance_to(sp) < 22.0: return i
+	return -1
+func _begin_drag(axis: int, sp: Vector2) -> void:
+	var from := {}
+	for id in selected: from[id] = map.pos_of(id)
+	_drag = {"axis": axis, "start": _drag_point(axis, sp, _gizmo_center()), "from": from, "c": _gizmo_center()}
+func _drag_point(axis: int, sp: Vector2, c: Vector3) -> Vector3:
+	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
+	if axis < 0:
+		if absf(d.y) < 0.001: return c
+		return o + d * ((c.y - o.y) / d.y)
+	var a: Vector3 = AXES[axis]                     # closest point on the axis line to the mouse ray
+	var w := c - o; var b := a.dot(d); var den := 1.0 - b * b
+	if den < 0.0001: return c
+	return c + a * ((b * d.dot(w) - a.dot(w)) / den)
+func _drag_to(sp: Vector2) -> void:
+	var ax: int = _drag["axis"]; var cur := _drag_point(ax, sp, _drag["c"])
+	var delta := cur - (_drag["start"] as Vector3)
+	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
+	for id: int in _drag["from"]:
+		var p := (_drag["from"][id] as Vector3) + delta
+		if ax != 1: p = snapv(p)
+		map.set_field(id, "pos", [p.x, p.y, p.z])
+	_draw_gizmo()
+func _end_drag() -> void:
+	if _drag.is_empty(): return
+	var grp: Array = []
+	for id: int in _drag["from"]:
+		var o := _drag["from"][id] as Vector3; var n := map.pos_of(id)
+		if o != n: grp.append(["set", id, "pos", [o.x, o.y, o.z], [n.x, n.y, n.z]])
+	if not grp.is_empty(): cmds.group(grp)
+	_drag.clear(); _refresh()
+
+func _draw_lines() -> void:
+	var im := _lines.mesh as ImmediateMesh; im.clear_surfaces()
+	if pts.is_empty(): return
+	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for p: Array in pts: im.surface_add_vertex(Vector3(p[0], 0.4, p[1]))
+	im.surface_add_vertex(Vector3(cursor.x, 0.4, cursor.z)); im.surface_end()
+
+# ---------- UI ----------
+func _toast(t: String) -> void:
+	if _status: _status.text = t
+	var h: Variant = main.get("hud_ui") if main else null
+	if h: (h as Node).call("toast", t, 2.0)
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
+	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
+	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
+	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"]]:
+		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
+	top.add_child(Widgets.button("Snap (G)", func() -> void: snap_i = (snap_i + 1) % SNAPS.size(); _refresh()))
+	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
+	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
+	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
+	top.add_child(Widgets.button("Save", func() -> void: save_map()))
+	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
+	top.add_child(Widgets.button("Play here (F9)", play_from_cursor))
+	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
+	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var v := VBoxContainer.new(); left.add_child(v)
+	_cat = OptionButton.new()
+	for c in ["Props", "Buildings", "Markers"]: _cat.add_item(c)
+	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
+	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
+	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	var right := Widgets.panel(Vector2(220, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
+	var rv := VBoxContainer.new(); right.add_child(rv)
+	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
+	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
+	rv.add_child(Widgets.label("Q/E rotate 15°  PgUp/PgDn scale\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
+	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
+	_fill_list()
+
+func _fill_list() -> void:
+	_list.clear(); var q := _search.text.to_lower()
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else Palette.MARKERS.keys())
+	for k: String in src:
+		if q == "" or q in k.to_lower(): _list.add_item(k)

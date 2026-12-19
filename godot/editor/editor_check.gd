@@ -1,0 +1,41 @@
+extends RefCounted
+# Smoke checks for the map editor (docs/map-editor.md): place/delete through editor code, undo/redo, save+reload identical,
+# pinned survives a regenerate, edit mode toggles headless.
+const MapEditor := preload("res://editor/editor.gd")
+const TMP := "user://editor_check.json"
+
+func run(tree: SceneTree, m: Node) -> Array[String]:
+	var f: Array[String] = []
+	var ed := MapEditor.new(); ed.with_art = false; m.add_child(ed)
+	await tree.process_frame
+	var p0 := (m.get("player") as Node3D).global_position if m.get("player") else Vector3.ZERO
+	var id := ed.place("prop.Crate_01", Vector3(3, 0, 4), 0.5)
+	if ed.map.count() != 1 or not ed.nodes.has(id): f.append("editor: place did not add the object and its node")
+	ed.selected = [id]; ed.delete_selected()
+	if ed.map.count() != 0 or ed.nodes.has(id): f.append("editor: delete did not remove the object")
+	ed.cmds.undo()
+	if ed.map.count() != 1: f.append("editor: undo of delete failed")
+	ed.cmds.redo()
+	if ed.map.count() != 0: f.append("editor: redo of delete failed")
+	ed.cmds.undo(); ed.cmds.undo()
+	if ed.map.count() != 0: f.append("editor: undo of place failed")
+	ed.cmds.redo()
+	ed.place("spawn.zombie", Vector3(-2, 0, 1)); ed.tool = "road"; ed.pts = [[0.0, 0.0], [10.0, 0.0]]; ed.finish_path()
+	ed.selected = [ed.map.objects.keys()[0] as int]; ed.duplicate_selected(); ed.move_selected(Vector3(1, 0, 0)); ed.rotate_selected(0.3)
+	var gen := ed.map.add({"kind": "prop", "art": "prop.Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
+	ed.map.path = TMP
+	if not ed.map.save(): f.append("editor: save failed")
+	var t1 := ed.map.to_text()
+	var ed2 := MapEditor.new(); ed2.with_art = false; m.add_child(ed2)
+	if not ed2.load_map(TMP): f.append("editor: load failed")
+	if ed2.map.to_text() != t1: f.append("editor: save then reload changed the map")
+	ed2.map.save()
+	if FileAccess.get_file_as_string(TMP) != t1: f.append("editor: second save is not byte-identical")
+	ed2.map.regenerate_keep_pinned()
+	if ed2.map.objects.has(gen) or ed2.map.count() != ed.map.count() - 1: f.append("editor: regenerate should drop only unpinned objects")
+	ed.set_active(true); await tree.process_frame; ed.set_active(false); await tree.process_frame
+	if tree.paused: f.append("editor: leaving edit mode left the game paused")
+	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
+	ed.queue_free(); ed2.queue_free()
+	return f
