@@ -30,6 +30,12 @@ func _measure_hands() -> void:
 
 
 var _shots: int = 0
+# The last gun in the loadout that is not melee (the checks that follow the all-guns loops used to end on it).
+func _last_ranged() -> int:
+	var guns := (load("res://weapons/loadout.tres") as Resource).get("guns") as Array
+	for i in range(guns.size() - 1, -1, -1):
+		if str((guns[i] as Resource).get("weapon_class")) != "melee": return i
+	return 0
 func _count_shot(_a: Vector3, _b: Vector3, _h: Dictionary) -> void:
 	_shots += 1
 
@@ -498,6 +504,33 @@ func _init() -> void:
 		_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.2); sk.skeleton_updated.disconnect(_measure_hands)
 		if _hand_err > 0.08: fails.append("hands are %.2f m off %s" % [_hand_err, gs.get("display_name")])
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
+	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
+	var melee_i := -1
+	for gi in (lo.get("guns") as Array).size():
+		if str(((lo.get("guns") as Array)[gi] as Resource).get("weapon_class")) == "melee": melee_i = gi; break
+	if melee_i < 0: fails.append("no melee weapon in the loadout")
+	else:
+		w.call("switch_to", melee_i); await _wait(0.8)
+		var zm: Node3D = null
+		for zc in (m.get("zombies") as Array):      # the nearest living zombie: stand it 1 m ahead and freeze it (the test is about the swing, not zombie AI)
+			if is_instance_valid(zc) and not (zc.get("dead") as bool) and (zm == null or (zc as Node3D).global_position.distance_to(p.global_position) < zm.global_position.distance_to(p.global_position)): zm = zc
+		if zm == null: fails.append("no living zombie to swing at")
+		else:
+			var zm_hp = zm.get("hp"); zm.set("hp", 1000.0)
+			zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
+			await _wait(1.0)       # its hit zones follow its distance tier, which only updates while it runs: let that settle, then freeze it
+			zm.set_physics_process(false)
+			_shots = 0; var melee_hits := [0]
+			var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
+			w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
+			for attempt in 3:
+				if melee_hits[0] > 0: break
+				zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
+				p.call("fire"); await _wait(0.9)
+			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s, bodies overlapped %s, pitch %.2f)" % [zm.global_position.distance_to(p.global_position), zm.get("dead"), w.get("strike_shapes"), p.get("pitch")])
+			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
+			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
+			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
@@ -615,6 +648,7 @@ func _init() -> void:
 			for r: Dictionary in rooms: tg[r["tag"]] = true
 			if (iv.get("buildings") as Array).size() < 30 or rooms.size() < 200: fails.append("too few furnished buildings/rooms: %d/%d" % [(iv.get("buildings") as Array).size(), rooms.size()])
 			if tg.size() < 6 or not tg.has("kitchen") or not tg.has("bedroom") or not tg.has("shop"): fails.append("missing room types: %s" % str(tg.keys()))
+			if not tg.has("warehouse") or not tg.has("armory"): fails.append("warehouses should have warehouse and armory rooms: %s" % str(tg.keys()))
 			if rooms.size() > 0 and (iv.call("room_at", (rooms[0] as Dictionary)["center"]) as Dictionary).is_empty(): fails.append("room_at finds no room at a room's own centre")
 	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
 	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
@@ -703,6 +737,7 @@ func _init() -> void:
 	var ak_anim := p.get("anim") as AnimationPlayer
 	var ak_lib := ak_anim.get_animation_library("")
 	var ak_arms = p.get("arms")
+	(p.get("weapon") as Node3D).call("switch_to", _last_ranged()); await _wait(1.0)      # the carry loop above ended on the last gun (a melee one now): the last gun that has a magazine
 	var ak_gun = p.get("weapon")
 	p.set("fp", false); _key(KEY_W, false)
 	await _wait(1.0)
@@ -742,7 +777,7 @@ func _init() -> void:
 		await _wait(0.2)
 	ak_gun.call("reload")
 	await _wait(0.4)
-	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s)" % ak_anim.current_animation)
+	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s) [gun %s ammo %s reloading %s fp %s crouch %s]" % [ak_anim.current_animation, (ak_gun.get("stats") as Resource).get("display_name"), ak_gun.get("ammo"), ak_gun.call("is_reloading"), p.get("fp"), p.get("crouch")])
 	await _wait(3.5)
 	if (ak_gun.get("reload_by_clip") as bool): fails.append("reload_by_clip stayed on after the reload")
 	# authored recoil: starts on every shot
@@ -809,13 +844,14 @@ func _init() -> void:
 		if fpv_s[2] != -1: _key(fpv_s[2], false)
 		p.set("fp", false)
 		await _wait(0.5)
-		if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s: hands off the grips (right %.1f cm, left %.1f cm)" % [fpv_s[0], fpv_err[0] * 100.0, fpv_err[1] * 100.0])
+		if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s: hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
 		print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
 	for ads_g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", ads_g)
 		await _wait(1.0)
+		if str((carry_gun.get("stats") as Resource).get("weapon_class")) == "melee": continue      # no barrel to line up with the crosshair
 		var ads_worst := 0.0
 		for ads_try in 3:
 			p.set("fp", true); p.set("aim_override", true)
@@ -836,6 +872,7 @@ func _init() -> void:
 			await _wait(0.5)
 			if ads_worst <= 1.5: break      # a zombie crossing the crosshair moves the aim point for a moment: look again
 		if ads_worst > 1.5: fails.append("first-person ADS walking: gun moved %.1f deg off its standing place or the crosshair point, gun %d" % [ads_worst, ads_g])
+	carry_gun.call("switch_to", _last_ranged()); await _wait(1.0)      # the ADS loop ended on the last gun (melee): back to the last ranged one
 	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
 	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
 		var pc_muzzle := {}

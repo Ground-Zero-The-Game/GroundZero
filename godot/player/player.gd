@@ -57,6 +57,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	mount = Node3D.new(); mount.position.y = EYE; add_child(mount)
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
+	weapon.melee_hit.connect(_on_melee_hit)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
@@ -95,7 +96,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("reload"): weapon.reload()
 		elif e.is_action_pressed("suppressor"): weapon.set_suppressed(not weapon.suppressed)
 		else:
-			for i in 5:
+			for i in 10:
 				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.switch_to(i)   # the guns are weapons/loadout.tres
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -300,6 +301,12 @@ func fire() -> void:
 	var dir := -cam.global_basis.z
 	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
 		cam.fov += 1.2
+
+# A melee blow landed (the weapon already did the damage): same feedback as a bullet hit.
+func _on_melee_hit(c: Object, killed: bool, _head: bool) -> void:
+	main.call("hit_marker", killed)
+	var fxn := get_tree().get_first_node_in_group("fx")
+	if fxn != null: fxn.call("hit_feedback", killed, str(c.get("last_zone")) == "head")
 
 func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 	if anim.has_animation(ClipTable.RECOIL_CLIP):      # an authored recoil (from Blender) is added on top of the arms

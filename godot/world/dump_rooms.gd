@@ -9,11 +9,11 @@ func _init() -> void:
 	var out := {"tags": [], "buildings": [], "rooms": []}
 	for b: Dictionary in iv.buildings:
 		var c := b["center"] as Vector3
-		(out["buildings"] as Array).append({"name": b["name"], "kind": b["kind"], "center": [snappedf(c.x, 0.01), snappedf(c.y, 0.01), snappedf(c.z, 0.01)], "radius": snappedf(b["radius"] as float, 0.1)})
+		(out["buildings"] as Array).append({"name": b["name"], "kind": b["kind"], "tier": b["tier"], "center": [snappedf(c.x, 0.01), snappedf(c.y, 0.01), snappedf(c.z, 0.01)], "radius": snappedf(b["radius"] as float, 0.1)})
 	var tags := {}
 	for r: Dictionary in iv.rooms:
 		var c := r["center"] as Vector3; tags[r["tag"]] = true
-		(out["rooms"] as Array).append({"building": r["building"], "tag": r["tag"], "center": [snappedf(c.x, 0.01), snappedf(c.y, 0.01), snappedf(c.z, 0.01)], "radius": snappedf(r["radius"] as float, 0.1), "items": (r["items"] as Array).size()})
+		(out["rooms"] as Array).append({"building": r["building"], "tag": r["tag"], "tier": r["tier"], "center": [snappedf(c.x, 0.01), snappedf(c.y, 0.01), snappedf(c.z, 0.01)], "radius": snappedf(r["radius"] as float, 0.1), "items": (r["items"] as Array).size()})
 	out["tags"] = tags.keys()
 	var f := FileAccess.open("res://world/rooms.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "\t")); f.close()

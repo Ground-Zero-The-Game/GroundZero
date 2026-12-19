@@ -122,6 +122,7 @@ suppressor = ExtResource("3")
 shot_layers = Array[ExtResource("2")]([SubResource("body"), SubResource("thump"), SubResource("tail"), SubResource("bolt1"), SubResource("bolt2")])
 suppressed_layers = Array[ExtResource("2")]([SubResource("sup")])
 dry_sound = SubResource("dry")
+draw_sound = SubResource("rack")
 reload_sounds = Array[ExtResource("2")]([SubResource("magout"), SubResource("magin"), SubResource("rack")])
 reload_sound_times = PackedFloat32Array(0.3, 0.6, 0.82)
 reload_rack_time = 0.86

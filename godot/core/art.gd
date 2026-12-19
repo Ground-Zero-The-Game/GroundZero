@@ -26,6 +26,10 @@ const KEYS := {
 	"gun.rifle.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Rifle_01.tscn",
 	"gun.pistol.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Pistol_01.tscn",
 	"gun.shotgun.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Shotgun_01.tscn",
+	"melee.knife": P + "Weapons/Melee/SM_Wep_Melee_HuntingKnife_01.tscn",
+	"melee.machete": P + "Weapons/Melee/SM_Wep_Melee_Machete_01.tscn",
+	"melee.bat": P + "Weapons/Melee/SM_Wep_Bat_Wood_01.tscn",
+	"melee.axe": P + "Weapons/Melee/SM_Wep_FireAxe_01.tscn",
 	"att.suppressor": P + "Weapons/Modular/SM_Wep_Mod_Attach_Silencer_01.tscn",
 }
 # POLYGON Military soldiers and other people (same 50-bone rig as the Apocalypse characters, so every baked clip and the arm IK work on them).
