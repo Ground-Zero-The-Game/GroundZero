@@ -855,6 +855,30 @@ func _init() -> void:
 	ct_pl.remove_animation("Pistol_Idle")
 	ct_gun.call("switch_to", _last_ranged())
 	await _wait(1.0)
+	# idle pool + ambient actions (animation/ambient.gd): random 8-30 s delay, never the same twice in a row, cut at once, pools by state, ambient clips by name
+	var am := load("res://animation/ambient.gd") as GDScript
+	var am_dir = am.get_script_constant_map()["Director"].new(12345)
+	var am_pool := ["Relaxed_A", "Relaxed_B", "Relaxed_C"]
+	var am_len := func(_c): return 3.0
+	var am_t := 0.0; var am_last_t := 0.0; var am_prev := ""; var am_starts := 0; var am_bad := ""
+	while am_t < 1200.0:
+		var am_pick: String = am_dir.tick(0.1, true, am_pool, am_len)
+		am_t += 0.1
+		if am_pick != "":
+			var am_gap := am_t - am_last_t
+			if am_starts > 0 and (am_gap < 8.0 + 3.0 - 0.2 or am_gap > 30.0 + 3.0 + 0.3): am_bad = "gap %.1f s" % am_gap
+			if am_pick == am_prev: am_bad = "same clip twice (%s)" % am_pick
+			am_prev = am_pick; am_last_t = am_t; am_starts += 1
+	if am_bad != "" or am_starts < 30: fails.append("idle director: %s, %d variations in 1200 s" % [am_bad, am_starts])
+	am_dir.tick(0.1, true, am_pool, am_len); am_dir.until = 2.0
+	am_dir.cancel()
+	if am_dir.playing(): fails.append("idle director: cancel() did not cut the variation")
+	var am_names := ["Idle_Standing", "Rifle_Idle", "Rifle_Idle_1", "Tired_Yawn", "Scared_Idle", "Sit_Idle", "Drinking", "Leaning_Wall", "Zombie_Idle_Shamble"]
+	if not (am.call("pool", am_names, "tired", "unarmed", "Idle_Standing") as Array).has("Tired_Yawn"): fails.append("idle pool: Tired_Yawn should be in the tired pool")
+	if not (am.call("pool", am_names, "afraid", "unarmed", "Idle_Standing") as Array).has("Scared_Idle"): fails.append("idle pool: Scared_Idle should be in the afraid pool")
+	if (am.call("pool", am_names, "alert", "rifle", "Rifle_Idle") as Array).has("Rifle_Idle"): fails.append("idle pool: the base idle must not be its own variation")
+	if am.call("ambient_clip", am_names, "sit") != "Sit_Idle" or am.call("ambient_clip", am_names, "drink") != "Drinking" or am.call("ambient_clip", am_names, "lean") != "Leaning_Wall": fails.append("ambient clips are not found by name")
+	if am.call("ambient_clip", am_names, "dance") != "": fails.append("ambient: no dance clip uploaded, must return empty")
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
@@ -1009,13 +1033,31 @@ func _init() -> void:
 		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun")
 		(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.0)
 	var SV := load("res://ui/save.gd")                        # save/load round trip: position, hp, inventory, time
+	var alive_before := 0
+	for zz: Node in (m.get("zombies") as Array): if is_instance_valid(zz) and not (zz.get("dead") as bool): alive_before += 1
 	var pl0 := m.get("player") as Node3D; var pos0 := pl0.global_position; var inv0: RefCounted = m.get("player_inv")
 	var n_before: int = (inv0.get("slots") as Array).size()
 	if not (SV.call("save", m) as bool): fails.append("save failed")
 	pl0.global_position = pos0 + Vector3(5, 0, 5); inv0.call("add", "scrap", 3); pl0.set("hp", 10.0)
 	if not (SV.call("apply", m, SV.call("read")) as bool): fails.append("load failed")
 	if pl0.global_position.distance_to(pos0 + Vector3(0, 0.2, 0)) > 0.5 or (inv0.get("slots") as Array).size() != n_before or (pl0.get("hp") as float) < 11.0: fails.append("load did not restore position/inventory/hp")
+	var alive_after := 0
+	for zz: Node in (m.get("zombies") as Array): if is_instance_valid(zz) and not zz.is_queued_for_deletion() and not (zz.get("dead") as bool): alive_after += 1
+	if alive_after != alive_before: fails.append("load changed the zombie count (%d -> %d)" % [alive_before, alive_after])
 	DirAccess.remove_absolute(SV.get("PATH") as String)
+	var PT := load("res://ui/patch.gd")                       # updates (L1): version compare, hash-checked staging, mounting a pack, resume flag
+	if (PT.call("cmp", "0.3.250", "0.3.249") as int) != 1 or (PT.call("cmp", "0.3", "0.3.0") as int) != 0 or (PT.call("cmp", "dev", "0.3.1") as int) != -1: fails.append("patch version compare wrong")
+	var tmpf := FileAccess.open("user://patch_test.tmp", FileAccess.WRITE); tmpf.store_string("not a real pack, only bytes to hash"); tmpf.close()
+	var good_sha := FileAccess.get_sha256("user://patch_test.tmp")
+	if (PT.call("stage", "user://patch_test.tmp", "9.9.9", "00" + good_sha.substr(2)) as bool): fails.append("a file with a wrong hash was staged")
+	if not (PT.call("stage", "user://patch_test.tmp", "9.9.9", good_sha) as bool) or (PT.call("meta") as Dictionary).get("version", "") != "9.9.9": fails.append("a file with the right hash was not staged")
+	PT.call("discard", "")
+	var pk := PCKPacker.new(); pk.pck_start("user://zz_test.pck")                 # a pack mounts over res:// and replaces a file
+	var mk := FileAccess.open("user://zz_marker.txt", FileAccess.WRITE); mk.store_string("patched"); mk.close()
+	pk.add_file("res://zz_patch_marker.txt", "user://zz_marker.txt"); pk.flush()
+	if not ProjectSettings.load_resource_pack("user://zz_test.pck", true) or FileAccess.get_file_as_string("res://zz_patch_marker.txt") != "patched": fails.append("a .pck did not mount")
+	PT.call("set_resume")
+	if not (PT.call("take_resume") as bool) or (PT.call("take_resume") as bool): fails.append("resume flag should be taken exactly once")
 	var por := (load("res://ui/portrait.gd") as GDScript).call("make", p) as TextureRect     # face portrait helper for squad cards
 	m.add_child(por); await _wait(0.3)
 	if por.texture == null: fails.append("portrait has no texture")

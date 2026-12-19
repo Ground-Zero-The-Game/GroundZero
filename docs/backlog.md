@@ -374,3 +374,39 @@ Goal: every building the player or squad can see is usable inside, not just a sh
 - **Indoor feel:** interior lights (lit rooms vs dark, flashlight), dust, sound inside vs outside, rain muffled (Atmosphere already handles roofs), zombies hiding inside (horde tiers) so buildings are risky to clear.
 - **Tools to finish it:** a debug overlay (key) showing per-building status: door ok, stairs ok, nav ok, container count, loot tier; and a smoke check that walks a unit into 5 sample buildings and loots one container each.
 - Order: audit all buildings with the overlay (list what is broken), fix doors/nav/stairs first, then I2 containers and loot tables, then indoor lights/sound.
+
+## I4 Animated squad building orders: clear room by room, loot, barricade (user, Dec 19)
+Owners: RTS thread (order logic, O1-O4 in godot/rts/), World (rooms, containers, window/door slots), Animation (clips via Actions.play and the A9 intake). Builds on O1-O4, I2/I3 and M3 slots.
+User picture: select a squad, order "loot this building": they enter and clear it **room by room**, and it is all visibly animated.
+- **Clear:** the squad stacks at the door, enters, and sweeps one room at a time (weapons up, units cover corners and angles, one checks closets), calls the room clear, then moves to the next. Zombies inside are fought as they appear; the order pauses for combat and resumes. Rooms come from the I1 room tags.
+- **Loot:** once a room is clear, a unit is assigned to its containers: **runs to the drawer/cabinet/fridge, plays the open animation, shuffles through it (loot_low/mid/high clips), takes items, closes it**, then the next container. Others hold watch (guard doorways and windows). Loot goes into the shared inventory with the toasts already in place. Containers show opened/searched.
+- **Barricade:** units walk to each window and door slot (M3 build slots), face it, **hammer planks on stage by stage** (hammer clip, planks appear step by step: empty, half, full), then move to the next opening.
+- Rooms are done in a sensible order (near to far), the squad stays together enough to cover each other, nobody walks through walls, nobody loots while enemies are in the room.
+- Every uploaded Mixamo clip that fits (open drawer, search, crouch-walk, door kick, hammering, room clearing, rifle sweep, kneel) must be used here via the A9 role table; missing clips fall back to the current Actions.play placeholders.
+- Needs smoke checks: ordered squad clears a 3-room test building room by room (rooms marked clear in order), one unit loots a container (container flagged searched, items in inventory), barricade order raises a window slot to full.
+
+## I5 Roofs fade away when your units are inside (user, Dec 19)
+Owner: World thread (building roof parts and materials), RTS thread for the trigger and camera rule. No roof hiding exists in the Godot game yet (the old browser game had it).
+- In the RTS view, when any of your units (squad, player) is inside a building, that building's **roof (and upper floors above them) turn transparent or fade out**, so you see the units and the rooms. When nobody is inside, the roof is back, fully solid. Smooth fade (about 0.3 s), per building, not global.
+- Same for the player walking inside in third person from above; in first person the roof stays (you are under it).
+- Needs the roof as a separable part of each building (split by height/material or a roof node list per building); use a dither/alpha fade shader on that part only, instanced and cheap (potato rules). Interiors must not render when seen from outside with the roof on.
+- Optional later: setting "always hide roofs in RTS" and "see through walls toward selected unit".
+- Smoke check: put a unit in a building, roof alpha goes to hidden within 1 s; remove it, roof returns.
+
+## A10 Atmosphere pass 2: better fog and depth (user, Dec 19: "not sure I like it, we could do a lot better with the fog")
+Owner: Atmosphere thread (godot/atmosphere/). Same art direction: artistic, moody, beautiful, not super realistic.
+- **Fog first:** real depth and layers. Volumetric fog (Godot 4 volumetric fog, with a Low/Med/High setting and an off switch for potatoes), a low ground mist that pools in streets and around the canal/lake, light shafts through it, and tinted distance haze per time of day (cool blue-grey at dawn, warm gold at golden hour, teal-purple at night). Fog thicker in low areas and between buildings, thinner on roofs. Fog that reacts to weather (light fog banks in clear, heavy in the fog preset, rain mist).
+- **Depth cues:** aerial perspective (far buildings fade to haze colour), silhouettes of far blocks, soft horizon.
+- **Whole look check:** look at the real game from the player view and the RTS view at several times of day, list what feels flat or ugly (colour, contrast, grading, sky, ground) and fix the biggest ones. Take screenshots before and after, send them to HQ.
+- Keep the frame cost low (potato rules): measure and report the cost per quality setting in docs/atmosphere-perf.md.
+
+## A11 Easter egg: the rare tiny UFO (user, Dec 19)
+Owner: Atmosphere thread, low priority, after A10. Very rarely (about once per few real-time hours of play, random, never twice in a row) a tiny UFO crosses the sky and is seen in RTS view (high camera). Subtle on purpose: small, fast, far away, a faint glow or a quick flicker of coloured lights, no sound or just the faintest hum, gone in 2-3 seconds, so the player doubts what they saw. Mostly at dusk and night; never in front of the camera's centre for long, never during combat popups. Debug-tab button to trigger it for testing, and a "Weird sky events" toggle (default on). Cost: one tiny mesh, nothing per frame when idle. Smoke check: the trigger runs without errors headless.
+
+## I6 Roofs you can stand on, and doors that actually open (user, Dec 19)
+Owner: World thread (buildings, nav), RTS thread (orders and the "send to roof" command), Animation (open door, climb clips). Part of I3.
+- **Doors do nothing today:** the user tested the game: none of the doors open; there is no open/closed door. Fix first: every door is a real door object with open/closed (and locked, broken) state, player key + squad order (Actions.play open_door), collision and nav update when it opens, zombies open or break them, barricade slot (M3) on top. Check all building types in the packs, including double doors, garage doors and gates.
+- **Units on roofs:** user wants to put people (squad snipers, guards, the player) on accessible roofs. Where the asset packs give a way up (stairs inside, exterior stairs, fire escapes, ladders, roof hatches, flat roofs reachable from a neighbour or a vault/climb link) mark it as a roof route, and make the roof walkable and in the navmesh. Today nav is only street level (nav.gd BOX stops at 3.5 m, "no roofs"), so this needs multi-level nav: a roof layer per building, linked to the ground by the stairs/ladder routes (use the nav_links vault/climb links for ladders and ledges).
+- **Buildings that cannot take it get fixed:** audit which buildings have a flat or walkable roof, no parapet, no access, or colliders that block; add roof colliders, parapets/cover edges, access (a ladder or exterior stairs prop) where the pack building has none. The audit overlay (I3) shows per building: roof walkable yes/no, access yes/no, fixed yes/no.
+- **RTS command:** select units, right-click a roof (or a "go to roof" button on the building menu): they path inside and up, or climb, and settle at roof edge cover spots; units on a roof get a height bonus to sight and shooting (data), zombies can't reach unless a ladder/pile exists (ties to Z17 corpse piles). Roofs fade when units are inside (I5) must also work for people standing on top (do not fade the roof they stand on).
+- Smoke checks: a unit opens a door, the nav path changes; a unit ordered to a reachable roof gets there; unreachable roofs refuse with a message.
