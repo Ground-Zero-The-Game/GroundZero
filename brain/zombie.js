@@ -10,7 +10,9 @@ BRAIN.ZED={
   g.mutant='';const M=C.mutant;if(r()<M.chance&&(w.zeds||[]).filter(z=>z.alive&&z.genes.mutant).length<M.max){const t=r.pick(Object.keys(M.types));g.mutant=t;for(const k in M.types[t])g[k]=Z.clamp(M.types[t][k],C.genes[k].min,C.genes[k].max)}
   return g},
  spawn(w,n){const W=BRAIN.WORLD,C=BRAIN.ZCFG,rng=w.rng.fork(777);w.zeds=w.zeds||[];
-  for(let i=0;i<n;i++){const p=W.spawnPt(w,rng,C.townShare),g=BRAIN.ZED.rollGenes(w,rng);
+  const blds=w.places.filter(p=>p.rect);
+  for(let i=0;i<n;i++){let p=W.spawnPt(w,rng,C.townShare);if(blds.length&&i<n*C.indoorShare){const b=rng.pick(blds);p={x:rng.range(b.rect.x0+1,b.rect.x1-1),z:rng.range(b.rect.z0+1,b.rect.z1-1)}}
+   const g=BRAIN.ZED.rollGenes(w,rng);
    w.zeds.push({id:w.nextId++,zed:true,x:p.x,z:p.z,alive:true,genes:g,hp:C.hp*g.size,max:C.hp*g.size,state:'wander',last:null,age:0,look:0,wx:p.x,wz:p.z,sT:rng.range(0,C.senseEvery),atkAt:0,nid:0,rng:rng.fork(i)})}},
  // 0 = full daylight, 1 = deep night (noon at day fraction .5)
  darkness(w){const f=(w.t/86400)%1,sun=-Math.cos(6.283185*f);return BRAIN.ZED.clamp(.5-sun*.9,0,1)},
@@ -33,7 +35,14 @@ BRAIN.ZED={
    else{ // wander: shuffle around a nearby point
     if(Math.hypot(z.wx-z.x,z.wz-z.z)<1||z.rng()<dt*.05){z.wx=z.x+(z.rng()-.5)*2*C.wanderRadius;z.wz=z.z+(z.rng()-.5)*2*C.wanderRadius;if(W.inLake(w,z.wx,z.wz)){z.wx=z.x;z.wz=z.z}}
     tx=z.wx;tz=z.wz;sp=C.walk*.4*z.genes.speed}
-   if(sp>0){const dx=tx-z.x,dz=tz-z.z,d=Math.hypot(dx,dz)||1,s=Math.min(d,sp*dt);z.x+=dx/d*s;z.z+=dz/d*s}
+   if(sp>0){const dx=tx-z.x,dz=tz-z.z,d=Math.hypot(dx,dz)||1,s=Math.min(d,sp*dt),nx=z.x+dx/d*s,nz=z.z+dz/d*s;
+    // barricaded buildings: a zombie outside cannot walk in; it stands at the wall and bashes the nearest boarded opening
+    let blocked=null;if(w.barrBld)for(const p of w.barrBld){if(!W.openings(p).every(o=>(p.barr[o.i]||0)>0))continue;const r=p.rect,inN=nx>=r.x0&&nx<=r.x1&&nz>=r.z0&&nz<=r.z1,inO=z.x>=r.x0&&z.x<=r.x1&&z.z>=r.z0&&z.z<=r.z1;if(inN&&!inO){blocked=p;break}}
+    if(blocked){const op=W.openings(blocked);let bi=-1,bd=1e9;op.forEach((o,i)=>{if((blocked.barr[i]||0)>0){const dd=Math.hypot(o.x-z.x,o.z-z.z);if(dd<bd){bd=dd;bi=i}}});
+     if(bi>=0){if(bd>1.8){const o=op[bi],ox=o.x-z.x,oz=o.z-z.z,od=Math.hypot(ox,oz)||1,os=Math.min(od,sp*dt);z.x+=ox/od*os;z.z+=oz/od*os}else{blocked.barr[bi]-=C.bash*z.genes.strength*dt;if(w.fx)w.fx.push({x1:z.x,z1:z.z,x2:z.x,z2:z.z,t:w.t,bash:1});
+       if(blocked.barr[bi]<=0){blocked.barr[bi]=0;W.ev(w,'barricade_broken',z,null,{place:blocked.kind,opening:bi});W.noise(w,z.x,z.z,'door',z);w.barrBld.splice(w.barrBld.indexOf(blocked),1)}}}
+     else{z.x=nx;z.z=nz}}
+    else{z.x=nx;z.z=nz}}
   }
   for(const e of w.ents)if(!e.alive&&e.lastHitBy==='zed'&&!e.zlogged){e.zlogged=1}
  }

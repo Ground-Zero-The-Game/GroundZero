@@ -1,0 +1,9 @@
+{
+ "note": "A good squad scenario: dangerous but doable. The tuner (--mode squad) moves zombie, barricade and doctrine numbers toward these.",
+ "survival": {"min": 0.5, "max": 0.85, "weight": 6},
+ "wipeoutMax": 0.15, "wipeoutWeight": 4,
+ "cleared": {"min": 2, "max": 8, "weight": 2},
+ "zedKillsPerUnit": {"min": 6, "max": 30, "weight": 1.5},
+ "lootItems": {"min": 12, "max": 120, "weight": 1.5},
+ "barricades": {"min": 1, "max": 16, "weight": 1}
+}

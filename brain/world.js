@@ -30,6 +30,13 @@ BRAIN.WORLD={
   return w},
  // put loot into a building: each table row is rolled; loot.scale scales chance and amount; frac < 1 is a partial refill
  fill(w,p,kind,frac){const S=BRAIN.DATA.loot.scale,rng=w.rng;for(const[k,c,n]of BRAIN.WORLD.lootTable[kind]||BRAIN.WORLD.lootTable.house)if(rng()<Math.min(1,c*S)*frac){const have=p.stock.find(x=>x.kind===k);const amt=Math.max(1,Math.round(rng.int(1,n)*Math.min(S,2)));if(have)have.n=Math.min(have.n+amt,n*2);else p.stock.push({kind:k,n:amt})}},
+ // building geometry for room-by-room clearing, containers to rummage and openings (door + windows) to board up
+ rooms(p){if(p._rooms)return p._rooms;const r=p.rect,cols=(r.x1-r.x0)>9?2:1,rows=(r.z1-r.z0)>9?2:1,out=[];for(let i=0;i<cols;i++)for(let j=0;j<rows;j++)out.push({x:r.x0+(r.x1-r.x0)*(i+.5)/cols,z:r.z0+(r.z1-r.z0)*(j+.5)/rows});
+  out.sort((a,b)=>Math.hypot(a.x-p.door.x,a.z-p.door.z)-Math.hypot(b.x-p.door.x,b.z-p.door.z));return p._rooms=out},
+ containers(p){const rooms=BRAIN.WORLD.rooms(p),n=Math.min(3,rooms.length+1);if(!p._cont){p._cont=[];for(let i=0;i<n;i++){const rm=rooms[i%rooms.length];p._cont.push({i,x:rm.x+(i>=rooms.length?1.5:-1.2),z:rm.z+(i%2?1.2:-1.2)})}}
+  if(p.stock)p.stock.forEach((s,k)=>{if(s.c===undefined)s.c=k%p._cont.length});return p._cont},
+ openings(p){if(p._open)return p._open;const r=p.rect,cx=(r.x0+r.x1)/2,cz=(r.z0+r.z1)/2;return p._open=[{i:0,kind:'door',x:p.door.x,z:p.door.z},{i:1,kind:'window',x:cx-3,z:r.z0-1},{i:2,kind:'window',x:cx+3,z:r.z1+1},{i:3,kind:'window',x:r.x0-1,z:cz}]},
+ zedInside(w,p){const r=p.rect;return(w.zeds||[]).filter(z=>z.alive&&z.x>=r.x0-.5&&z.x<=r.x1+.5&&z.z>=r.z0-.5&&z.z<=r.z1+.5)},
  inLake(w,x,z){const L=w.map&&w.map.lake;return L?Math.hypot((x-L.x)/L.rx,(z-L.z)/L.rz)<1.05:false},
  // random outdoor point, not in the lake; bias=chance to land in the town area
  spawnPt(w,rng,bias=.5){for(let i=0;i<30;i++){const town=rng()<bias,x=town?rng.range(0,160):rng.range(-220,220),z=town?rng.range(-70,100):rng.range(-220,220);
