@@ -152,7 +152,7 @@ func _physics_process(dt: float) -> void:
 			Cmd.TAKEDOWN:
 				var t := cmd.tgt as Node3D
 				if not _alive(t): _next_order()
-				elif global_position.distance_to(t.global_position) <= 1.5:
+				elif global_position.distance_to(t.global_position) <= 1.5 or (_walk.done and global_position.distance_to(t.global_position) <= 3.5):      # or it walked as close as the mesh allows (the target stands by a car or wall)
 					var behind := (global_position - t.global_position).dot(-t.global_basis.z) < 0.0      # the zombie's forward is -Z
 					t.call("hit", 9999.0 if behind else 60.0, true)                                    # quiet: no gunshot, so no gunshot noise
 					_next_order()
