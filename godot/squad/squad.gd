@@ -14,6 +14,7 @@ var speed_mult: float = 1.0          # RTS stance (stealth walks slower)
 var move_clip: String = "Run_F"      # RTS stealth uses the crouch walk
 var noise_mult: float = 1.0          # read by the zombie side: how loud this unit is (stance data)
 var visibility_mult: float = 1.0     # ... and how easily seen
+var action_lock: bool = false          # an RTS action clip (animation/actions.gd) is playing: do not overwrite it with idle or run
 var avoid: Vector3 = Vector3.ZERO     # sideways push from rts/unit.gd so squad mates do not stack
 var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
 var _think: float = 0.0
@@ -45,7 +46,8 @@ func _physics_process(dt: float) -> void:
 	velocity.x = v.x + avoid.x; velocity.z = v.z + avoid.z
 	step_up(dt)
 	move_and_slide()
-	if v.length() > 0.1: play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
+	if action_lock: pass
+	elif v.length() > 0.1: play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
 	else: play(idle_clip)
 	_think -= dt
 	if _think <= 0.0:
