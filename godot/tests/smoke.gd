@@ -644,6 +644,18 @@ func _init() -> void:
 	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
 	_key(KEY_W, false)
 	await _wait(0.5)
+	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
+	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
+	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	for act_k: String in act_t.keys():
+		if not act_lib.has_animation((act_t[act_k] as Dictionary).clip as String): fails.append("action '%s' names missing clip %s" % [act_k, (act_t[act_k] as Dictionary).clip])
+	var act_gs := GDScript.new(); act_gs.source_code = "extends Node\nvar anim: AnimationPlayer"; act_gs.reload()
+	var act_dummy := Node.new(); act_dummy.set_script(act_gs)
+	var act_ap := AnimationPlayer.new(); act_dummy.add_child(act_ap); act_ap.add_animation_library("", act_lib); act_dummy.set("anim", act_ap)
+	m.add_child(act_dummy)
+	var act_secs: float = (load("res://animation/actions.gd") as GDScript).call("play", act_dummy, "loot_low")
+	if act_secs <= 0.0 or act_ap.current_animation != "Idle_Crouching": fails.append("action table: loot_low did not play (%s)" % act_ap.current_animation)
+	act_dummy.queue_free()
 	# vault and climb: a low barrier is hopped over, a tall wall climbed, and we land on the far side on the floor
 	if OS.has_environment("GZ_NOCITY"):
 		for vc: Array in [["vault", 0.9], ["climb", 1.7]]:
