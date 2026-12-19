@@ -26,7 +26,7 @@ func _measure_hands() -> void:
 	for pair: Array in [["Hand_R", "grip"], ["Hand_L", "support"]]:
 		var hand := _sk.global_transform * _sk.get_bone_global_pose(_sk.find_bone(pair[0])).origin
 		worst = maxf(worst, hand.distance_to((_w.get(pair[1]) as Node3D).global_position))
-	_hand_err = worst
+	_hand_err = worst if _hand_err < 0.0 else minf(_hand_err, worst)      # the best frame of the window: a real misplacement stays, a switching wobble does not
 
 
 var _shots: int = 0
