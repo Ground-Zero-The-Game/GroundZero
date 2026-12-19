@@ -374,3 +374,13 @@ Goal: every building the player or squad can see is usable inside, not just a sh
 - **Indoor feel:** interior lights (lit rooms vs dark, flashlight), dust, sound inside vs outside, rain muffled (Atmosphere already handles roofs), zombies hiding inside (horde tiers) so buildings are risky to clear.
 - **Tools to finish it:** a debug overlay (key) showing per-building status: door ok, stairs ok, nav ok, container count, loot tier; and a smoke check that walks a unit into 5 sample buildings and loots one container each.
 - Order: audit all buildings with the overlay (list what is broken), fix doors/nav/stairs first, then I2 containers and loot tables, then indoor lights/sound.
+
+## I4 Animated squad building orders: clear room by room, loot, barricade (user, Dec 19)
+Owners: RTS thread (order logic, O1-O4 in godot/rts/), World (rooms, containers, window/door slots), Animation (clips via Actions.play and the A9 intake). Builds on O1-O4, I2/I3 and M3 slots.
+User picture: select a squad, order "loot this building": they enter and clear it **room by room**, and it is all visibly animated.
+- **Clear:** the squad stacks at the door, enters, and sweeps one room at a time (weapons up, units cover corners and angles, one checks closets), calls the room clear, then moves to the next. Zombies inside are fought as they appear; the order pauses for combat and resumes. Rooms come from the I1 room tags.
+- **Loot:** once a room is clear, a unit is assigned to its containers: **runs to the drawer/cabinet/fridge, plays the open animation, shuffles through it (loot_low/mid/high clips), takes items, closes it**, then the next container. Others hold watch (guard doorways and windows). Loot goes into the shared inventory with the toasts already in place. Containers show opened/searched.
+- **Barricade:** units walk to each window and door slot (M3 build slots), face it, **hammer planks on stage by stage** (hammer clip, planks appear step by step: empty, half, full), then move to the next opening.
+- Rooms are done in a sensible order (near to far), the squad stays together enough to cover each other, nobody walks through walls, nobody loots while enemies are in the room.
+- Every uploaded Mixamo clip that fits (open drawer, search, crouch-walk, door kick, hammering, room clearing, rifle sweep, kneel) must be used here via the A9 role table; missing clips fall back to the current Actions.play placeholders.
+- Needs smoke checks: ordered squad clears a 3-room test building room by room (rooms marked clear in order), one unit loots a container (container flagged searched, items in inventory), barricade order raises a window slot to full.
