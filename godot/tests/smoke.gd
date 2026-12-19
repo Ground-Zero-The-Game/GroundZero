@@ -30,6 +30,12 @@ func _measure_hands() -> void:
 
 
 var _shots: int = 0
+# The last gun in the loadout that is not melee (the checks that follow the all-guns loops used to end on it).
+func _last_ranged() -> int:
+	var guns := (load("res://weapons/loadout.tres") as Resource).get("guns") as Array
+	for i in range(guns.size() - 1, -1, -1):
+		if str((guns[i] as Resource).get("weapon_class")) != "melee": return i
+	return 0
 func _count_shot(_a: Vector3, _b: Vector3, _h: Dictionary) -> void:
 	_shots += 1
 
@@ -718,6 +724,7 @@ func _init() -> void:
 	var ak_anim := p.get("anim") as AnimationPlayer
 	var ak_lib := ak_anim.get_animation_library("")
 	var ak_arms = p.get("arms")
+	(p.get("weapon") as Node3D).call("switch_to", _last_ranged()); await _wait(1.0)      # the carry loop above ended on the last gun (a melee one now): the last gun that has a magazine
 	var ak_gun = p.get("weapon")
 	p.set("fp", false); _key(KEY_W, false)
 	await _wait(1.0)
@@ -757,7 +764,7 @@ func _init() -> void:
 		await _wait(0.2)
 	ak_gun.call("reload")
 	await _wait(0.4)
-	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s)" % ak_anim.current_animation)
+	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s) [gun %s ammo %s reloading %s fp %s crouch %s]" % [ak_anim.current_animation, (ak_gun.get("stats") as Resource).get("display_name"), ak_gun.get("ammo"), ak_gun.call("is_reloading"), p.get("fp"), p.get("crouch")])
 	await _wait(3.5)
 	if (ak_gun.get("reload_by_clip") as bool): fails.append("reload_by_clip stayed on after the reload")
 	# authored recoil: starts on every shot
@@ -824,7 +831,7 @@ func _init() -> void:
 		if fpv_s[2] != -1: _key(fpv_s[2], false)
 		p.set("fp", false)
 		await _wait(0.5)
-		if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s: hands off the grips (right %.1f cm, left %.1f cm)" % [fpv_s[0], fpv_err[0] * 100.0, fpv_err[1] * 100.0])
+		if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s: hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
 		print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
@@ -852,7 +859,7 @@ func _init() -> void:
 			await _wait(0.5)
 			if ads_worst <= 1.5: break      # a zombie crossing the crosshair moves the aim point for a moment: look again
 		if ads_worst > 1.5: fails.append("first-person ADS walking: gun moved %.1f deg off its standing place or the crosshair point, gun %d" % [ads_worst, ads_g])
-	carry_gun.call("switch_to", 0); await _wait(1.0)      # back to the rifle (the ADS loop ended on the last gun)
+	carry_gun.call("switch_to", _last_ranged()); await _wait(1.0)      # the ADS loop ended on the last gun (melee): back to the last ranged one
 	# signed pitch: looking up/down must move the muzzle the same way (the torso-follow once had the sign wrong)
 	for pc_state: Array in [["idle", -1, -1, false], ["hip", -1, -1, true], ["walk", KEY_W, KEY_ALT, false], ["sprint", KEY_W, KEY_SHIFT, false]]:
 		var pc_muzzle := {}
