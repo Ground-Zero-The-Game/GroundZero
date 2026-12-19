@@ -82,6 +82,7 @@ func _begin(c: Dictionary) -> void:
 		Cmd.PATROL: cmd.i = 1; _walk.plan(main.get("level").get("nav"), global_position, (c.pts as Array)[1])
 		Cmd.AMBUSH: _walk.stop(); moving = false; post = global_position; _ambushing = true; hold_fire = true
 		Cmd.ATTACK: forced_tgt = c.tgt as Node3D
+		Cmd.WORK: _walk.stop(); moving = false; _act_t = Actions.play(self, c.action as String); action_lock = _act_t > 0.0; _act_t = maxf(_act_t, 0.4)
 		Cmd.SEQUENCE: _si = 0; _acting = false; _begin_leg()
 		Cmd.TAKEDOWN: _walk.plan(main.get("level").get("nav"), global_position, (c.tgt as Node3D).global_position); hold_fire = true
 		_: cmd = {}; _walk.stop(); moving = false
@@ -179,6 +180,9 @@ func _physics_process(dt: float) -> void:
 			Cmd.AMBUSH:
 				moving = false
 				if _alive(tgt) and global_position.distance_to(tgt.global_position) <= (cmd.range as float): main.get("rts_ctl").call("ambush_fire", cmd.group)
+			Cmd.WORK:
+				moving = false; _act_t -= dt
+				if _act_t <= 0.0: action_lock = false; _next_order()
 			Cmd.SEQUENCE:
 				var acts := cmd.actions as Array
 				if _acting:

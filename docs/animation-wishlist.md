@@ -61,3 +61,7 @@ After each intake: cross off what arrived and is used (delete the line), and mov
 - [P2] Revolver reload (open cylinder, eject, load six). Weapons, 2026-12-19
 - [P3] Draw / holster per gun class (rifle sling raise, pistol from hip), played when switching guns. Today the gun just dips and rises. Weapons, 2026-12-19
 - [P3] Throw grenade / molotov (underhand and overhand). Not built yet; needed when throwables arrive. Weapons, 2026-12-19
+- [P1] rifle room-clear sweep (weapon up, slice the corner, step-and-aim loop) and stack-at-door (crouched wait with hand on the shoulder), why: I4 building clear uses a plain reach clip for "clear!", RTS, 2026-12-19
+- [P1] open drawer/cabinet (crouch, pull, rummage, push shut) in low/mid/high versions, why: I4 loot walks to a container and plays loot_low/mid/high from Actions.play placeholders, RTS, 2026-12-19
+- [P2] door kick open (rifle), why: clearing rooms should open doors with a kick, RTS, 2026-12-19
+- [P2] hammer a plank onto a window frame (standing, two-handed swing loop), why: I4 barricade stages use the sword swing placeholder, RTS, 2026-12-19
