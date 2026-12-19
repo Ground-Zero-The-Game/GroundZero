@@ -7,14 +7,14 @@ script = ExtResource("1")
 default_time = 18.0
 day_seconds = 0.0
 keys = Array[Dictionary]([
-{"t": 0.0, "mist": 0.9, "sat": 0.85, "contrast": 1.12, "sky_fog": 0.4, "dome": Color(0.03, 0.05, 0.08, 1), "sun_color": Color(0.5, 0.6, 1.0, 1), "sun_energy": 0.0, "fill_color": Color(0.35, 0.45, 0.95, 1), "fill_energy": 0.4, "elev": 40.0, "fog_color": Color(0.06, 0.13, 0.13, 1), "fog_density": 0.004, "vfog_albedo": Color(0.16, 0.12, 0.26, 1), "vfog_density": 0.006, "ambient_color": Color(0.22, 0.26, 0.42, 1), "ambient_energy": 0.5, "exposure": 1.35, "sky": Color(0.02, 0.05, 0.06, 1), "lamp": 1.0, "glow": 0.6},
-{"t": 5.5, "sat": 1.0, "contrast": 1.12, "sky_fog": 0.4, "dome": Color(0.9, 0.62, 0.58, 1), "sun_color": Color(1.0, 0.6, 0.42, 1), "sun_energy": 1.2, "fill_color": Color(0.5, 0.5, 0.95, 1), "fill_energy": 0.9, "elev": 6.0, "az": 180.0, "fog_color": Color(0.58, 0.64, 0.78, 1), "mist": 1.6, "vfog_albedo": Color(0.85, 0.78, 0.9, 1), "ambient_color": Color(0.7, 0.6, 0.85, 1), "ambient_energy": 0.9, "exposure": 1.25, "sky": Color(0.55, 0.5, 0.62, 1), "lamp": 0.7},
+{"t": 0.0, "mist": 0.9, "sat": 1.0, "contrast": 1.14, "sky_fog": 0.4, "dome": Color(0.03, 0.05, 0.08, 1), "sun_color": Color(0.5, 0.6, 1.0, 1), "sun_energy": 0.0, "fill_color": Color(0.35, 0.45, 0.95, 1), "fill_energy": 0.4, "elev": 40.0, "fog_color": Color(0.06, 0.13, 0.13, 1), "fog_density": 0.004, "vfog_albedo": Color(0.16, 0.12, 0.26, 1), "vfog_density": 0.006, "ambient_color": Color(0.22, 0.26, 0.42, 1), "ambient_energy": 0.5, "exposure": 1.35, "sky": Color(0.02, 0.05, 0.06, 1), "lamp": 1.0, "glow": 0.6},
+{"t": 5.5, "sat": 1.15, "contrast": 1.12, "sky_fog": 0.4, "dome": Color(0.9, 0.62, 0.58, 1), "sun_color": Color(1.0, 0.6, 0.42, 1), "sun_energy": 1.2, "fill_color": Color(0.5, 0.5, 0.95, 1), "fill_energy": 0.9, "elev": 6.0, "az": 180.0, "fog_color": Color(0.58, 0.64, 0.78, 1), "mist": 1.6, "vfog_albedo": Color(0.85, 0.78, 0.9, 1), "ambient_color": Color(0.7, 0.6, 0.85, 1), "ambient_energy": 0.9, "exposure": 1.25, "sky": Color(0.55, 0.5, 0.62, 1), "lamp": 0.7},
 {"t": 8.0, "mist": 0.9, "sky_fog": 0.4, "dome": Color(0.75, 0.85, 1.0, 1), "sun_color": Color(1.0, 0.86, 0.7, 1), "sun_energy": 1.9, "elev": 30.0, "az": 150.0, "fog_color": Color(0.8, 0.82, 0.86, 1), "vfog_albedo": Color(0.92, 0.92, 0.96, 1), "ambient_color": Color(0.8, 0.8, 0.95, 1), "sky": Color(0.55, 0.65, 0.78, 1), "lamp": 0.0},
-{"t": 12.0, "mist": 0.3, "sat": 0.95, "contrast": 1.08, "sky_fog": 0.4, "dome": Color(0.6, 0.8, 1.0, 1), "sun_color": Color(1.0, 0.97, 0.9, 1), "sun_energy": 2.1, "elev": 65.0, "az": 90.0, "fog_color": Color(0.78, 0.82, 0.88, 1), "vfog_albedo": Color(0.9, 0.92, 0.96, 1), "ambient_color": Color(0.8, 0.82, 0.95, 1), "sky": Color(0.5, 0.68, 0.88, 1), "lamp": 0.0},
+{"t": 12.0, "mist": 0.3, "sat": 1.12, "contrast": 1.1, "sky_fog": 0.4, "dome": Color(0.6, 0.8, 1.0, 1), "sun_color": Color(1.0, 0.97, 0.9, 1), "sun_energy": 2.1, "elev": 65.0, "az": 90.0, "fog_color": Color(0.78, 0.82, 0.88, 1), "vfog_albedo": Color(0.9, 0.92, 0.96, 1), "ambient_color": Color(0.8, 0.82, 0.95, 1), "sky": Color(0.5, 0.68, 0.88, 1), "lamp": 0.0},
 {"t": 16.0, "sky_fog": 0.4, "dome": Color(1.0, 0.9, 0.78, 1), "sun_color": Color(1.0, 0.88, 0.65, 1), "sun_energy": 2.0, "elev": 45.0, "az": 20.0, "fog_color": Color(0.95, 0.8, 0.62, 1), "sky": Color(0.55, 0.62, 0.75, 1), "lamp": 0.0},
 {"t": 18.0, "mist": 0.6, "lamp": 0.4},
-{"t": 19.5, "mist": 0.8, "sat": 1.08, "contrast": 1.22, "sky_fog": 0.4, "dome": Color(0.75, 0.42, 0.5, 1), "sun_color": Color(1.0, 0.45, 0.25, 1), "sun_energy": 1.0, "elev": 4.0, "az": -10.0, "fog_color": Color(0.6, 0.32, 0.36, 1), "vfog_albedo": Color(0.65, 0.36, 0.46, 1), "ambient_color": Color(0.55, 0.42, 0.72, 1), "ambient_energy": 0.9, "sky": Color(0.3, 0.2, 0.35, 1), "lamp": 1.0, "glow": 0.45},
-{"t": 21.5, "mist": 0.9, "sat": 0.85, "contrast": 1.12, "sky_fog": 0.4, "dome": Color(0.03, 0.05, 0.08, 1), "sun_color": Color(0.5, 0.6, 1.0, 1), "sun_energy": 0.0, "fill_color": Color(0.35, 0.45, 0.95, 1), "fill_energy": 0.4, "elev": 40.0, "fog_color": Color(0.06, 0.13, 0.13, 1), "fog_density": 0.004, "vfog_albedo": Color(0.16, 0.12, 0.26, 1), "vfog_density": 0.006, "ambient_color": Color(0.22, 0.26, 0.42, 1), "ambient_energy": 0.5, "exposure": 1.35, "sky": Color(0.02, 0.05, 0.06, 1), "lamp": 1.0, "glow": 0.6}
+{"t": 19.5, "mist": 0.8, "sat": 1.2, "contrast": 1.22, "sky_fog": 0.4, "dome": Color(0.75, 0.42, 0.5, 1), "sun_color": Color(1.0, 0.45, 0.25, 1), "sun_energy": 1.0, "elev": 4.0, "az": -10.0, "fog_color": Color(0.6, 0.32, 0.36, 1), "vfog_albedo": Color(0.65, 0.36, 0.46, 1), "ambient_color": Color(0.55, 0.42, 0.72, 1), "ambient_energy": 0.9, "sky": Color(0.3, 0.2, 0.35, 1), "lamp": 1.0, "glow": 0.45},
+{"t": 21.5, "mist": 0.9, "sat": 1.0, "contrast": 1.14, "sky_fog": 0.4, "dome": Color(0.03, 0.05, 0.08, 1), "sun_color": Color(0.5, 0.6, 1.0, 1), "sun_energy": 0.0, "fill_color": Color(0.35, 0.45, 0.95, 1), "fill_energy": 0.4, "elev": 40.0, "fog_color": Color(0.06, 0.13, 0.13, 1), "fog_density": 0.004, "vfog_albedo": Color(0.16, 0.12, 0.26, 1), "vfog_density": 0.006, "ambient_color": Color(0.22, 0.26, 0.42, 1), "ambient_energy": 0.5, "exposure": 1.35, "sky": Color(0.02, 0.05, 0.06, 1), "lamp": 1.0, "glow": 0.6}
 ])
 lamp_heads = {
 "SM_Prop_LightPole_Base_01": Vector3(0, 6.2, 2.1),
@@ -89,3 +89,9 @@ fog_aerial = 0.0
 mist_height = 6.0
 mist_density = 0.02
 vfog_volume_by_quality = [Vector2i(0, 0), Vector2i(40, 48), Vector2i(64, 64)]
+lamp_blue = [Color(0.62, 0.78, 1.0, 1), Color(0.88, 0.94, 1.0, 1)]
+lamp_warm = [Color(1.0, 0.62, 0.25, 1), Color(0.78, 0.9, 1.0, 1)]
+window_blue = Color(0.55, 0.75, 1.0, 1)
+fog_blue_hue = 0.6
+fog_blue_sat = 0.62
+golden_window = 1.5

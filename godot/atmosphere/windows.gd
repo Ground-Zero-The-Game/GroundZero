@@ -31,7 +31,7 @@ func setup(d: Resource, a: Node, city: Node) -> void:
 func _process(_dt: float) -> void:
 	var lamp := atmo.get("lamp_level") as float
 	var on := clampf((lamp - 0.55) / 0.4, 0.0, 1.0)         # windows light at dusk, a little after the lamps
-	var base := data.get("window_color") as Color; var k := data.get("window_strength") as float
+	var base := (data.get("window_color") if (atmo.get("lamp_look") as int) == 1 else data.get("window_blue")) as Color; var k := data.get("window_strength") as float
 	var t := Time.get_ticks_msec() * 0.001
 	for g in _glows:
 		var node := g["node"] as MeshInstance3D
@@ -40,5 +40,5 @@ func _process(_dt: float) -> void:
 		var f := 1.0
 		var fl := g["flicker"] as float
 		if fl > 0.0: f = 1.0 - fl * (0.5 + 0.5 * sin(t * (9.0 + (g["phase"] as float) * 20.0) + (g["phase"] as float) * 40.0)) * (1.0 if fposmod(t * 0.3 + (g["phase"] as float), 1.0) > 0.5 else 0.15)
-		var c := base.lerp(Color(1.0, 0.85, 0.6), g["tint"] as float * 0.6)
+		var c := base.lerp(Color(1.0, 0.85, 0.6) if (atmo.get("lamp_look") as int) == 1 else Color(0.85, 0.92, 1.0), g["tint"] as float * 0.6)
 		(g["mat"] as StandardMaterial3D).albedo_color = Color(c.r, c.g, c.b, on * k * f)
