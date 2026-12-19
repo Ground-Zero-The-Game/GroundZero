@@ -23,6 +23,11 @@ var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
 var _delay: float = 0.0
+var _tier: int = 0                  # animation level of detail by distance to the camera: 0 full rate, 1 about 20 Hz, 2 about 8 Hz
+var _tier_t: float = 0.0
+var _anim_acc: float = 0.0
+const TIER_DIST := [45.0, 100.0]    # metres from the camera where tier 1 and tier 2 start
+const TIER_HZ := [60.0, 20.0, 8.0]
 var _vault: Dictionary = {}         # a vault or climb in progress (player/vault.gd): {start, apex, land, dur, clip, speed}
 var _vt: float = 0.0
 var _blocked: float = 0.0           # seconds walking into something
@@ -95,6 +100,25 @@ func _begin_leg() -> void:
 func _finish_sequence() -> void:
 	main.get("rts_ctl").call("sequence_done", self, cmd)
 	action_lock = false; set_crouch(stance == &"stealth"); _next_order()
+
+# Distant squad members animate at a lower rate (same idea as the zombie horde tiers): skeleton and clip are stepped by hand.
+func _process(dt: float) -> void:
+	_tier_t -= dt
+	if _tier_t <= 0.0:
+		_tier_t = 0.5
+		var cam := get_viewport().get_camera_3d()
+		var d := cam.global_position.distance_to(global_position) if cam != null else 0.0
+		var t := 0 if d < (TIER_DIST[0] as float) else (1 if d < (TIER_DIST[1] as float) else 2)
+		if t != _tier:
+			_tier = t
+			var manual := t > 0
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if manual else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if manual else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+			_anim_acc = 0.0
+	if _tier == 0: return
+	_anim_acc += dt
+	if _anim_acc >= 1.0 / (TIER_HZ[_tier] as float):
+		anim.advance(_anim_acc); skeleton.advance(_anim_acc); _anim_acc = 0.0
 
 # Starts a work action: plays its clip (animation/actions.gd) and returns how long it lasts.
 func _start_action(a: String) -> float:

@@ -44,6 +44,9 @@ var buildings := Buildings.new()
 var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}: what the squad has done there
 var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
+var _ui_t: float = 0.0
+var _live_cache: Array[Node3D] = []
+var _live_frame: int = -1
 var _job: Job
 var _job_id: int = 0
 var _rmb_building: String = ""           # right button went down on a building: tap = clear, hold = radial menu
@@ -84,9 +87,12 @@ func spawn_squad(start: Vector3, weapon: Resource) -> void:
 	pilot = pl; units.append(pl)
 
 func live_units() -> Array[Node3D]:
+	var fr := Engine.get_process_frames()
+	if fr == _live_frame: return _live_cache                          # several callers per frame share one scan
 	var out: Array[Node3D] = []
 	for u in units:
 		if is_instance_valid(u) and not (u.get("dead") as bool): out.append(u)
+	_live_cache = out; _live_frame = fr
 	return out
 
 func selected_units() -> Array[Node3D]:
@@ -336,7 +342,10 @@ func _process(dt: float) -> void:
 		var gp: Variant = ground_under(get_viewport().get_mouse_position())
 		if gp != null: preview.update(dt, gp as Vector3)
 	_overlay.queue_redraw()
-	_panel.text = _panel_text(); _bar.refresh()
+	_ui_t -= dt
+	if _ui_t <= 0.0:                                   # the bar and hint text change slowly: 5 times a second is plenty
+		_ui_t = 0.2
+		_panel.text = _panel_text(); _bar.refresh()
 
 func _panel_text() -> String:
 	if _mode == &"amove": return "ATTACK-MOVE: left-click the destination (Esc cancels)"

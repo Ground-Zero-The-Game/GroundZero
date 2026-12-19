@@ -55,7 +55,7 @@ func _make_card(u: Node3D) -> Dictionary:
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(112, 96); p.mouse_filter = Control.MOUSE_FILTER_STOP
 	var v := VBoxContainer.new(); v.mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(v)
 	var top := HBoxContainer.new(); top.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(top)
-	var face := (load("res://ui/portrait.gd") as GDScript).call("make", u, 56, 1.62, 3.0) as Control    # a live head render (ui/portrait.gd)
+	var face := (load("res://ui/portrait.gd") as GDScript).call("make", u, 56, 1.62, 12.0 + randf() * 6.0) as Control    # a live head render (ui/portrait.gd)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(face)
 	var info := VBoxContainer.new(); info.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(info)
 	var nm := Label.new(); nm.text = u.get("unit_name") as String; nm.add_theme_font_size_override("font_size", 13); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.add_child(nm)

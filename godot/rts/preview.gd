@@ -25,6 +25,8 @@ var line_b: Vector3 = Vector3.ZERO
 const LINE_MIN := 2.5               # metres of drag before a press becomes a line (less is a click)
 var _t: float = 0.0
 var _cands_for: Vector3 = Vector3(1e9, 0, 0)
+var _last_g: Vector3 = Vector3(1e9, 0, 0)
+var _path_for: Dictionary = {}      # unit -> the spot its route was last planned to (routes are re-planned only when the spot moves)
 static var _sil: Dictionary = {}    # silhouette textures: &"stand" and &"crouch"
 var _ghosts: Array[MeshInstance3D] = []
 var _gmat: StandardMaterial3D
@@ -87,6 +89,8 @@ func compute(dest: Vector3, face: Vector3, with_cover: bool) -> Array[Dictionary
 func _walkable(centre: Vector3, spot: Vector3, placed: Array[Dictionary]) -> Vector3:
 	var nav: Node = main.get("level").get("nav")
 	if nav == null or not nav.get("ready_to_use"): return spot
+	var sp: PhysicsDirectSpaceState3D = main.get_world_3d().direct_space_state                         # a clear straight line needs no path query (snap and path cost ~1-2 ms each)
+	if sp.intersect_ray(PhysicsRayQueryParameters3D.create(centre + Vector3(0, 0.5, 0), spot + Vector3(0, 0.5, 0), 1)).is_empty() and absf(spot.y - centre.y) < 0.3: return spot
 	var c: Vector3 = nav.call("snap", centre)
 	if _direct(nav, c, spot): return spot
 	var cands: Array[Vector3] = []
@@ -149,18 +153,19 @@ func update(dt: float, g: Vector3) -> void:
 	if not active: return
 	_t -= dt
 	if _t > 0.0: return
-	_t = 0.12
+	_t = 0.2
+	if g.distance_to(_last_g) < 0.4 and not plan.is_empty() and dt < 0.9: return                      # the mouse has not moved: nothing to recompute
+	_last_g = g
 	var sel_n: int = (ctl.call("selected_units") as Array).size()
 	line_mode = not _slide and sel_n >= 2 and Vector2(g.x - _g0.x, g.z - _g0.z).length() > LINE_MIN
 	if line_mode:
 		line_a = _g0; line_b = g
 		if use_cover and g.distance_to(_cands_for) > 1.5:                                          # cover along the whole line, refreshed when the end moves
 			_cands_for = g
-			cands = Cover.find(main.get_world_3d(), main.get("level").get("nav"), (_g0 + g) * 0.5, _threat_dir((_g0 + g) * 0.5, _travel_from_squad(g)), minf(10.0, _g0.distance_to(g) * 0.5 + 3.0))
+			cands = Cover.find(main.get_world_3d(), main.get("level").get("nav"), (_g0 + g) * 0.5, _threat_dir((_g0 + g) * 0.5, _travel_from_squad(g)), minf(8.0, _g0.distance_to(g) * 0.5 + 3.0))
 		plan = compute_line(_g0, g)
 		var lnav: Node = main.get("level").get("nav")
-		paths.clear()
-		for e in plan: paths[e.unit] = lnav.call("path", (e.unit as Node3D).global_position, e.pos)
+		_plan_paths(lnav)
 		_ghosts_update()
 		return
 	var dest := g if _slide else _g0
@@ -171,9 +176,18 @@ func update(dt: float, g: Vector3) -> void:
 		if not sel.is_empty() and use_cover: cands = Cover.find(main.get_world_3d(), main.get("level").get("nav"), dest, _threat_dir(dest, face if face.length() > 0.01 else _travel_from_squad(dest)), 7.0)
 	plan = compute(dest, face, use_cover)
 	var nav: Node = main.get("level").get("nav")
-	paths.clear()
-	for e in plan: paths[e.unit] = nav.call("path", (e.unit as Node3D).global_position, e.pos)
+	_plan_paths(nav)
 	_ghosts_update()
+
+func _plan_paths(nav: Node) -> void:
+	var budget := 2                                                  # a route query costs ~1.5 ms: at most two per update, the rest next time
+	for e in plan:
+		var spot: Vector3 = e.pos
+		var prev: Variant = _path_for.get(e.unit)
+		if prev == null or (prev as Vector3).distance_to(spot) > 0.5 or not paths.has(e.unit):
+			if budget <= 0: _t = 0.0; continue                       # leftover units are routed on the next tick
+			budget -= 1
+			paths[e.unit] = nav.call("path", (e.unit as Node3D).global_position, spot); _path_for[e.unit] = spot
 
 func commit(queued: bool) -> void:
 	if not active: return
@@ -186,6 +200,7 @@ func commit(queued: bool) -> void:
 
 func cancel() -> void:
 	line_mode = false
+	_last_g = Vector3(1e9, 0, 0); _path_for.clear()
 	active = false; plan.clear(); cands.clear(); paths.clear()
 	for gh in _ghosts: gh.visible = false
 

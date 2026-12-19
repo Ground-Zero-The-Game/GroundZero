@@ -27,7 +27,7 @@ func setup(c: Node, m: Node) -> void:
 	cell = ctl.get("stats").get("fog_cell") as float
 	w = int(MAP_SIZE / cell)
 	vis.resize(w * w); expl.resize(w * w)
-	_img = Image.create_empty(w, w, false, Image.FORMAT_RG8)
+	_img = Image.create_empty(w, w, false, Image.FORMAT_RGB8)
 	_tex = ImageTexture.create_from_image(_img)
 	_mat = ShaderMaterial.new(); _mat.shader = SHADER
 	_mat.set_shader_parameter("mask", _tex); _mat.set_shader_parameter("map_size", MAP_SIZE); _mat.set_shader_parameter("map_origin", MAP_ORIGIN)
@@ -63,11 +63,19 @@ func _process(dt: float) -> void:
 func _cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(int(floorf((p.x - MAP_ORIGIN.x) / cell)), int(floorf((p.z - MAP_ORIGIN.y) / cell)))
 
+# Incremental: only the cells that were lit last time are cleared and only the cells in sight now are stamped, and only those
+# pixels are rewritten (a full 330x330 rebuild cost ~5 ms per call in GDScript).
+var _lit: PackedInt32Array = PackedInt32Array()      # cell indices stamped as visible by the last update
+
 func update_mask() -> void:
-	vis.fill(0)
+	for i in _lit:                                   # clear last time's sight (explored memory stays)
+		vis[i] = 0
+		_img.set_pixel(i % w, i / w, Color8(0, expl[i], 0, 0))
+	_lit.clear()
 	var r: float = ctl.get("stats").get("sight_radius") as float
 	var f: float = ctl.get("stats").get("sight_feather") as float
 	var rc := int(ceilf(r / cell))
+	var cell_vis := {}                               # cell index -> strongest sight value this update
 	for u: Node3D in ctl.call("live_units"):
 		var c := _cell_of(u.global_position)
 		for dz in range(-rc, rc + 1):
@@ -80,12 +88,13 @@ func update_mask() -> void:
 				if d > r: continue
 				var v := int(clampf((r - d) / f, 0.0, 1.0) * 255.0)
 				var i := z * w + x
-				if v > vis[i]: vis[i] = v
-	var data := PackedByteArray(); data.resize(w * w * 2)
-	for i in w * w:
-		if vis[i] > 128: expl[i] = 255
-		data[i * 2] = vis[i]; data[i * 2 + 1] = expl[i]
-	_img.set_data(w, w, false, Image.FORMAT_RG8, data)
+				if v > (cell_vis.get(i, 0) as int): cell_vis[i] = v
+	for i: int in cell_vis:
+		var v: int = cell_vis[i]
+		vis[i] = v
+		if v > 128: expl[i] = 255
+		_lit.append(i)
+		_img.set_pixel(i % w, i / w, Color8(v, expl[i], 0, 0))
 	_tex.update(_img)
 
 # 0..1: how much of this spot is in sight right now; and whether it has ever been seen.
