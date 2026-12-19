@@ -54,10 +54,11 @@ jobs:
       - name: Zip
         run: cd godot/build && zip -r ../../GroundZero-windows.zip .
       - uses: actions/upload-artifact@v4
+        continue-on-error: true   # storage quota must never block the itch push below
         with:
           name: GroundZero-windows
           path: GroundZero-windows.zip
-          retention-days: 14
+          retention-days: 1
       - name: Push to itch.io (private draft; main only; skipped if no key)
         if: github.ref == 'refs/heads/main'
         env:

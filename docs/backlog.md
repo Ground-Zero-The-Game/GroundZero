@@ -322,3 +322,45 @@ User wants: Claude generates a giant map (eventually), and the user can go in an
 - **Potato rules still apply:** edits go through the same instancing and visibility ranges.
 - Needs smoke checks: generate a map from a seed, load it, place and delete a prop through the editor code, save and reload gives the same map.
 - First deliverable: World thread writes a short design note (map format, how the current city maps to it, what chunking looks like) in docs/ and tells HQ before building.
+
+### M2 additions (user, Dec 19): Developer entry and "talk to Claude" while editing
+Owner: Map Editor thread (session GZ · Godot · Map Editor), with UI for the menu button and Debugger for the Worker.
+- **Main menu button "Developer"** opens the map editor directly (and pause menu / key too). No separate tool.
+- **Talk to Claude while in the editor.** The user wants to build and adjust and ask Claude for changes as he is in it. Rules: the game must never hold a Claude/API key or GitHub token (same rule as bug reports). Plan, cheapest first:
+  1. **"Ask Claude" box in the editor** (type, or Windows voice dictation Win+H): sends the request plus context (map file name, camera position, selected objects and their ids, a screenshot) through the same Cloudflare Worker route as bug reports into a request file/issue the Editor thread (and World) read. Claude edits the map data (add/move/regenerate region, pinned items untouched) and pushes; the editor has a **Reload map** button (and auto-reload when the file changes) so the change shows without restarting.
+  2. **Notes pinned in the world:** the user drops a note marker at a spot ("make this a market street"); notes are saved with the map and listed for Claude.
+  3. Live back-and-forth chat inside the game would need a paid API key and a Worker proxy (costs money outside the flat plan, the < $500 budget); only if the user asks for it later. Meanwhile the user can keep talking to HQ by voice while he edits.
+- Smoke checks: Developer opens the editor headless, an Ask box submit writes a request with the selection ids.
+
+### M3 Base templates and hand-built layouts in the editor (user, Dec 19)
+Owner: Map Editor thread, after the core editor works; base-building rules from the Bases design (docs/colony-design.md).
+- User wants to build the real bases and templates by hand in the editor: for example drop sandbags next to a watchtower, test how it looks and plays, adjust it. Also place things the way the player will build them in play: "this is where the planks go on this window when the player barricades it".
+- **Templates (prefabs):** select a group of objects, save as a named template (watchtower with sandbag ring, barricaded house, camp, checkpoint). Place a template as one unit; edit it afterwards; templates are data files in the repo. The game's base building and the generator use the same templates, so what the user builds by hand is what the colony builder and the generated map use.
+- **Build slots:** mark spots on a building or template as slots (window planks, door barricade, wall repair, sandbag line, turret mount) with the stage visuals: empty, planks half, planks full, broken. Editor can preview each stage with a slider. In play, a player/squad order (O3 barricade) fills the slots in that order.
+- **Test in place:** one key drops the user into the layout in play mode (spawn a few zombies at set points) to see whether the defence works, then back to edit.
+- Smoke checks: save and place a template, slot stage preview changes the model, a barricade order fills a slot.
+
+## L1 In-game Update button, builds on "Dev loop" above (user, Dec 19)
+Owner: UI thread (button, restart-and-resume), Godot tooling/CI (patch build and hosting). Priority: high; the user plays while threads push.
+User wants: threads push edits and he gets them live, with an Update button in the game that updates quickly and puts him back where he was.
+- **Patch file (.pck):** CI builds, on every green main, a small patch containing only changed game code and data (scripts, .tres, shaders, UI, tuning values, sounds we own) and **no Synty, Polyart or Sonniss files** (those are licensed and must never be public). Heavy art changes still need the full itch build.
+- **Hosting:** the patch plus a tiny `latest.json` (version number, file name, hash) go to the existing Cloudflare site under an unlisted path. The game holds no keys. The itch builds stay as they are.
+- **Game side:** at menu start and every few minutes, fetch `latest.json`; if newer than the running version show a toast "Update ready" and an **Update** button in the pause menu and main menu. Press it: auto-save, download the patch (checks the hash), place it where Godot loads extra packs at start (`load_resource_pack`), relaunch the game, skip the menu, load the save, unpause. Target: back in about 5-10 seconds, same position, health, inventory, time of day and weather.
+- **Gap to close:** the save does not hold zombies, squad or bases yet; after an update they respawn. Extend save.gd for squad and base state when feasible, else tell the user.
+- Fail safe: bad hash or failed download leaves the old game running with a toast; never replace the install in place.
+- Smoke checks: patch loads headless, version compare, resume-after-update path restores position/hp.
+- L2 (script/data hot reload without relaunch) stays later.
+
+## A9 Animation intake: user uploads free Mixamo clips, we use every one (user, Dec 19)
+Owner: Animation thread (godot/animation/). User downloads many free clips from Mixamo (never "Mocap Online") and uploads them; the goal is to use **every uploaded clip wherever it fits**, not leave clips unused.
+- **How the user hands them over:** one folder of FBX files in Google Drive set to "Anyone with the link" (the same way as the Sonniss audio); HQ downloads with gdown into `godot/animation/src_mixamo/` (private repo; raw Mixamo files must not be redistributed or served on the public site; `.assetsignore` already hides the folder). Mixamo settings for the user: Format FBX Binary (.fbx), Skin "Without Skin", 30 fps, keep "In place" on for walking/running clips.
+- **Intake tool:** one command runs bake_anims on every new FBX, names the clip from the file name, and writes a report: clip name, length, loops or not, root motion, and **which game role it was matched to** (see below) or "unused".
+- **Role matching ("use everywhere"):** a table in clip_table.gd maps clip name patterns to roles per weapon class. Roles: idle, walk, run, sprint, crouch idle/walk, strafe L/R/back, turn, jump, aim, fire, recoil, reload (per class), draw/holster, melee swing/combo/takedown, hit reactions, deaths, knockdown, get up, vault/climb, loot/search/open door/hammer, carry, wounded walk, panic/flee, salute and command gestures (RTS squad barks), zombie-side moves. Weapon classes: rifle, pistol, shotgun, SMG, bolt rifle, revolver, melee, unarmed. A clip that fits several roles is used in all of them; a class with no clip falls back to rifle then code. Report anything uploaded that matches no role and propose a use.
+- **Guns first:** per-class sets for pistol, shotgun, SMG, bolt/sniper, unarmed and melee: idle, walk, run, sprint, aim, fire, reload, draw, crouch, strafe, turn, death. Respect the per-clip "keep clip hands" flag so authored hand poses are not overridden by arm_ik.
+- Smoke check: every clip in polygon_anims.res is either mapped to a role or listed in an explicit "unused" list with a reason.
+
+### A9 additions (user, Dec 19): any movement animation, and idle behaviours for NPCs
+- **Not only guns:** every kind of animation the user uploads (idles, sitting, leaning, talking, looking around, stretching, injured, drinking, working, dancing, fear, celebrations, crowd and zombie moves, anything) must get a use in the game.
+- **Idle pool for NPCs:** a character who has been standing still for a while (squad members, colonists, guards, civilians) plays idle variations: random pick from the idle pool of their current state (relaxed, alert/armed, wounded, tired, afraid, bored, cold), with a random delay (about 8-30 s), no repeat twice in a row, blend in and out, interrupted instantly by orders, alerts or damage. Each uploaded idle is added to the pool of the states it fits (Animation decides from the clip name and look; report the choice).
+- **General rule:** a new clip is never just stored. The intake report must say where the game now uses it; when no role exists yet (sitting, leaning, drinking, dancing), Animation adds the small behaviour that uses it (an "ambient action" table: state -> allowed clips -> trigger -> duration), keeping logic data-driven so the colony thread can later drive it from NPC needs (rest, boredom, social).
+- Zombies get the same idea (idle shamble variants, look around, stagger) via the Zombies thread's tier rules; Animation provides the pool, Zombies decides use.
