@@ -1,0 +1,378 @@
+-------------------
+Folder Name: Building
+-------------------
+Prefab Name: SM_Bld_Prison_Fence_01
+    Mesh Name: SM_Bld_Prison_Fence_01
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+        Slot: Wire_Mesh_01 (Prison_Wire_01.png)
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Fence_02
+    Mesh Name: SM_Bld_Prison_Fence_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+        Slot: Wire_Mesh_01 (Prison_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_03
+    Mesh Name: SM_Bld_Prison_Fence_03
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+        Slot: Wire_Mesh_01 (Prison_Wire_01.png)
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Fence_04
+    Mesh Name: SM_Bld_Prison_Fence_04
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_05
+    Mesh Name: SM_Bld_Prison_Fence_05
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_06
+    Mesh Name: SM_Bld_Prison_Fence_06
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Doorway_01
+    Mesh Name: SM_Bld_Prison_Fence_Doorway_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Wire_Mesh_01 (Prison_Wire_01.png)
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Doorway_02
+    Mesh Name: SM_Bld_Prison_Fence_Doorway_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+        Slot: Barb_Wire_01 (Prison_Barb_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Door_01
+    Mesh Name: SM_Bld_Prison_Fence_Door_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Wire_Mesh_01 (Prison_Wire_01.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Door_02
+    Mesh Name: SM_Bld_Prison_Fence_Door_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Pillar_01
+    Mesh Name: SM_Bld_Prison_Fence_Pillar_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Fence_Pillar_02
+    Mesh Name: SM_Bld_Prison_Fence_Pillar_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Railing_01
+    Mesh Name: SM_Bld_Prison_Railing_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Railing_45_01
+    Mesh Name: SM_Bld_Prison_Railing_45_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Railing_Half_01
+    Mesh Name: SM_Bld_Prison_Railing_Half_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Railing_Pillar_01
+    Mesh Name: SM_Bld_Prison_Railing_Pillar_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Railing_Stairs_01
+    Mesh Name: SM_Bld_Prison_Railing_Stairs_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Tower_Bottom_01
+    Mesh Name: SM_Bld_Prison_Tower_Bottom_01
+        Slot: Prison_01_Emissive (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+
+Prefab Name: SM_Bld_Prison_Tower_Frame_01
+    Mesh Name: SM_Bld_Prison_Tower_Frame_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Prison_Tower_Middle_01
+    Mesh Name: SM_Bld_Prison_Tower_Middle_01
+        Slot: Prison_01_Emissive (PolygonPoliceStation_01_A.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+
+Prefab Name: SM_Bld_Prison_Tower_Top_01
+    Mesh Name: SM_Bld_Prison_Tower_Top_01
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+        Slot: Prison_01_Emissive (PolygonPoliceStation_01_A.png)
+        Slot: Floor_Carpet_04 (Carpet_04.png)
+    Mesh Name: SM_Bld_Prison_Tower_Top_01_Glass_01
+        Slot: Prison_Glass_01 (No texture)
+    Mesh Name: SM_Bld_Prison_Tower_Top_01_Guardrails_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Bld_Prison_Tower_Top_01_Hatch_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_01
+    Mesh Name: SM_Bld_Roof_Corrugated_01
+        Slot: Ceiling_01 (Carpet_04.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Corner_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Corner_01
+        Slot: Ceiling_01 (Carpet_04.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Corner_02
+    Mesh Name: SM_Bld_Roof_Corrugated_Corner_02
+        Slot: Ceiling_01 (Carpet_04.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Edge_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Edge_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Edge_Corner_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Edge_Corner_01
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Edge_Corner_02
+    Mesh Name: SM_Bld_Roof_Corrugated_Edge_Corner_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Edge_End_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Edge_End_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Edge_Half_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Edge_Half_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Roof_Corrugated_Slope_01
+    Mesh Name: SM_Bld_Roof_Corrugated_Slope_01
+        Slot: Ceiling_01 (Carpet_04.png)
+        Slot: Prison_Corrugated_02 (Prison_Corrugated_02.png)
+
+Prefab Name: SM_Bld_Wall_Cell_Half_01
+    Mesh Name: SM_Bld_Wall_Cell_Half_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Bld_Wall_Half_Window_Cell_01
+    Mesh Name: SM_Bld_Wall_Half_Window_Cell_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Wall_Brick_02 (Brick_02.png)
+        Slot: Wall_03 (Wall_03.png)
+
+Prefab Name: SM_Bld_Wall_Half_Window_Cell_02
+    Mesh Name: SM_Bld_Wall_Half_Window_Cell_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Wall_Brick_02 (Brick_02.png)
+        Slot: Wall_05 (Wall_05.png)
+    Mesh Name: SM_Bld_Wall_Half_Window_Cell_01_Glass_01
+        Slot: Glass_02 (No texture)
+
+Prefab Name: SM_Bld_Wall_Prison_Hole_01
+    Mesh Name: SM_Bld_Wall_Prison_Hole_01
+        Slot: Concrete_Dark_01 (Generic_Concrete.png)
+        Slot: Brick_Large_01 (Brick_Large_01.png)
+        Slot: Wall_Brick_02 (Brick_02.png)
+
+-------------------
+Folder Name: Props
+-------------------
+Prefab Name: SM_Prop_Book_Stash_01
+    Mesh Name: SM_Prop_Book_Stash_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Book_Stash_01_Front
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Dummy_Head_01
+    Mesh Name: SM_Prop_Dummy_Head_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Guard_Bulletin_01
+    Mesh Name: SM_Prop_Guard_Bulletin_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_License_Machine_01
+    Mesh Name: SM_Prop_License_Machine_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+        Slot: Screen_01 (Screen_01.png)
+    Mesh Name: SM_Prop_License_Machine_01_Lid_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_License_Plate_Large_01
+    Mesh Name: SM_Prop_License_Plate_Large_01
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_License_Plate_Large_02
+    Mesh Name: SM_Prop_License_Plate_Large_02
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_License_Plate_Medium_01
+    Mesh Name: SM_Prop_License_Plate_Medium_01
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_License_Plate_Medium_02
+    Mesh Name: SM_Prop_License_Plate_Medium_02
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_License_Plate_Small_01
+    Mesh Name: SM_Prop_License_Plate_Small_01
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_License_Plate_Small_02
+    Mesh Name: SM_Prop_License_Plate_Small_02
+        Slot: Police_Vehicle_01 (Police_Vehicle_01.png)
+
+Prefab Name: SM_Prop_Prison_Bed_01
+    Mesh Name: SM_Prop_Prison_Bed_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Bed_01_Mattress
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Bed_02
+    Mesh Name: SM_Prop_Prison_Bed_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Bed_02_Wheels_F
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Bed_02_Wheels_R
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Bunkbed_01
+    Mesh Name: SM_Prop_Prison_Bunkbed_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Bunkbed_01_Mattress_Bottom
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Bunkbed_01_Mattress_Top
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Gurney_01
+    Mesh Name: SM_Prop_Prison_Gurney_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Gurney_01_Wheel_F
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Gurney_01_Wheel_R
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Mattress_01
+    Mesh Name: SM_Prop_Prison_Mattress_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Mattress_02
+    Mesh Name: SM_Prop_Prison_Mattress_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Mattress_02_Head_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Pillow_01
+    Mesh Name: SM_Prop_Prison_Pillow_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Postbox_01
+    Mesh Name: SM_Prop_Prison_Postbox_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Postbox_Lid_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Postbox_02
+    Mesh Name: SM_Prop_Prison_Postbox_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Postbox_Lid_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Postbox_03
+    Mesh Name: SM_Prop_Prison_Postbox_03
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Postbox_Lid_03
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Poster_01
+    Mesh Name: SM_Prop_Prison_Poster_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Poster_02
+    Mesh Name: SM_Prop_Prison_Poster_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Powerbox_01
+    Mesh Name: SM_Prop_Prison_Powerbox_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Powerbox_Door_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shank_01
+    Mesh Name: SM_Prop_Prison_Shank_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shank_02
+    Mesh Name: SM_Prop_Prison_Shank_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shank_03
+    Mesh Name: SM_Prop_Prison_Shank_03
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shank_04
+    Mesh Name: SM_Prop_Prison_Shank_04
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shower_01
+    Mesh Name: SM_Prop_Prison_Shower_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Shower_Head_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Shower_Taps_01
+    Mesh Name: SM_Prop_Prison_Shower_Taps_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Shower_Taps_L_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Prison_Shower_Taps_R_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Soap_01
+    Mesh Name: SM_Prop_Prison_Soap_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Soap_Holder_01
+    Mesh Name: SM_Prop_Prison_Soap_Holder_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Speaker_Port_01
+    Mesh Name: SM_Prop_Prison_Speaker_Port_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Table_01
+    Mesh Name: SM_Prop_Prison_Table_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Telebooth_01
+    Mesh Name: SM_Prop_Prison_Telebooth_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Telebooth_Insert_01
+    Mesh Name: SM_Prop_Prison_Telebooth_Insert_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Telebooth_Insert_02
+    Mesh Name: SM_Prop_Prison_Telebooth_Insert_02
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Telebooth_Insert_03
+    Mesh Name: SM_Prop_Prison_Telebooth_Insert_03
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Prison_Telebooth_Insert_04
+    Mesh Name: SM_Prop_Prison_Telebooth_Insert_04
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
+Prefab Name: SM_Prop_Rope_Sheet_01
+    Mesh Name: SM_Prop_Rope_Sheet_01
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+    Mesh Name: SM_Prop_Rope_Sheet_01_Bottom
+        Slot: PolygonPoliceStation_01_A (PolygonPoliceStation_01_A.png)
+
