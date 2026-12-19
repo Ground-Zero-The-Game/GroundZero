@@ -84,3 +84,4 @@ extends Resource
 @export var fog_curve: float = 1.6
 @export var fog_height_scale: float = 8.0      # extra metres of fog end per metre of camera height above 4 m (RTS camera is high)
 @export var far_margin: float = 1.15           # camera far = fog end * this
+@export var ufo_every: Vector2 = Vector2(900.0, 2700.0)   # seconds between weird sky events (only fire at dusk/night in clear sky)
