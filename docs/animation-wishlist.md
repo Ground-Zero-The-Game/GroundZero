@@ -40,7 +40,7 @@ shamble idle variants, "zombie walk" variants (limp, drag leg), "zombie run", "c
 
 ## Arrived but not wired (Animation keeps this current; see `godot/animation/intake_report.md`, column "used where now")
 As of the Dec 19 intake: all 59 clips we have are played somewhere (player roles, hit/death tables, zombie reactions, squad actions). No uploaded clip is waiting unused.
-Roles that have a place in the game but no clip yet (so they fall back to code or a stand-in): turn left/right, vault/climb (stand-in: jump clip, procedural arc), carry, wounded walk (stand-in: Sway_Drunk_Loop), flee, command gestures, sit/lean/drink/eat/talk/dance/cheer/cry/cold/wave ambient actions, and aim/reload/recoil for every gun class except the rifle (the rifle path takes an authored `Rifle_Aim`/`Rifle_Reload`/`Rifle_Recoil`; the other classes need the same hook when their clips arrive).
+Wired and waiting for clips (they fall back to code or a stand-in until a file with the right name arrives): aim / reload / recoil for every gun class (`Pistol_Aim.fbx`, `Shotgun_Reload.fbx`...), strafe clips per gun class, turn on the spot, jump, vault and climb (stand-in: the jump clip and a procedural arc). Mapped but the game cannot play them yet (needs a game feature): carry, wounded walk (stand-in: Sway_Drunk_Loop), flee, command gestures, and the sit/lean/drink/eat/talk/dance/cheer/cry/cold/wave ambient actions (they wait for colony needs).
 After each intake: cross off what arrived and is used (delete the line), and move anything the report shows as UNUSED or "not played yet" up here.
 
 ## Requests from threads (append below)

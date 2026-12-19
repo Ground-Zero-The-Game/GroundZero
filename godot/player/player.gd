@@ -43,6 +43,7 @@ var _idle_clip_t: float = 0.0
 var _was_still: bool = true
 var _sw_phase: int = 0              # weapon switch: 0 none, 1 holstered, 2 drawn
 var _keep_out: float = 0.15         # blend-out time of the last keep-hands clip
+var _yaw_prev: float = 0.0
 var _vault: Dictionary = {}        # a vault/climb in progress (player/vault.gd)
 var _vault_t: float = 0.0
 var _vault_mask: int = 1
@@ -142,7 +143,10 @@ func _physics_process(dt: float) -> void:
 	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch:
 		var vdir := (global_basis * v).normalized() if v != Vector3.ZERO else -global_basis.z
 		var vo2 := Vault.probe(self, vdir)
-		if not vo2.is_empty(): _vault = vo2; _vault_t = 0.0; _vault_mask = collision_mask; collision_mask = 0
+		if not vo2.is_empty():
+			var vcl := _role(vo2.cls as String, vo2.clip as String)      # an uploaded vault/climb clip replaces the stand-in; the move lasts as long as the clip
+			if vcl != vo2.clip: vo2.clip = vcl; vo2.dur = clampf(anim.get_animation(vcl).length, 0.5, 3.0); vo2.speed = 1.0
+			_vault = vo2; _vault_t = 0.0; _vault_mask = collision_mask; collision_mask = 0
 		else: velocity.y = stats.jump_speed
 	step_up(dt)
 	move_and_slide()
@@ -160,17 +164,27 @@ func _physics_process(dt: float) -> void:
 # (ClipTable ROLE rules read the clip names), else the rifle's, else the old fixed one. Cached per class.
 var _role_cache := {}
 var _role_cls := ""
+var _role_cnt := 0
+var _keep_cache := {}
+func _keep(clip: String) -> Dictionary:
+	if not _keep_cache.has(clip): _keep_cache[clip] = ClipTable.keep_hands(clip)
+	return _keep_cache[clip]
 func _wclass() -> String:
 	return ClipTable.class_of_weapon(String(weapon.stats.display_name), String(weapon.stats.weapon_class))
-func _roles(role: String, fallback: Array) -> Array:
+func _roles(role: String, fallback: Array, generic: bool = true) -> Array:
 	var c := _wclass()
-	if c != _role_cls: _role_cls = c; _role_cache.clear()
-	if not _role_cache.has(role):
+	var cnt := anim.get_animation_list().size()
+	if c != _role_cls or cnt != _role_cnt: _role_cls = c; _role_cnt = cnt; _role_cache.clear(); _keep_cache.clear()      # a new weapon class or newly loaded clips: look again
+	var ck := role if generic else role + "!"
+	if not _role_cache.has(ck):
 		var names: Array = []
 		for n in anim.get_animation_list(): names.append(String(n))
-		var l := ClipTable.role_clips(names, role, c)
-		_role_cache[role] = l if not l.is_empty() else fallback
-	return _role_cache[role]
+		var l := ClipTable.role_clips(names, role, c, generic)
+		_role_cache[ck] = l if not l.is_empty() else fallback
+	return _role_cache[ck]
+func _cls_clip(role: String) -> String:      # a clip made for this gun class (or the rifle); "" = none, use the code / generic version
+	var l := _roles(role, [], false)
+	return "" if l.is_empty() else l[0] as String
 func _role(role: String, fallback: String) -> String:
 	return _roles(role, [fallback])[0] as String
 func _ref(clip: String, default: float) -> float:       # the ground speed a locomotion clip was captured at (stored on the clip when baked)
@@ -184,6 +198,7 @@ func _one_shot(key: String) -> void:
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
 	var still := v.length() < 0.1
+	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading()): _os_t = 0.0      # aiming or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
 		if _os_t > 0.0 and not (not still and _os_clip != "start_run") and not (_os_clip == "start_run" and (sprint or crouch or aiming)): return
@@ -194,17 +209,24 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		if _sw_phase == 0: _sw_phase = 1; _one_shot("holster"); return
 		if _sw_phase == 1 and left <= half: _sw_phase = 2; _one_shot("draw"); return
 	elif not weapon.is_switching(): _sw_phase = 0
-	if _air > 0.2: play("InAir_FallShort"); _was_still = false; return
+	if _air > 0.2:
+		var ac := _role("jump", "") if velocity.y > 0.2 else ""
+		if ac == "": ac = _role("fall", "InAir_FallShort")
+		play(ac); _was_still = false; return
 	# authored Rifle_Reload / Rifle_Aim clips (from Blender) replace the code versions when they exist; third person, standing still
 	var authored := ""
 	if still and not fp and not crouch:
-		if weapon.is_reloading() and anim.has_animation(ClipTable.RELOAD_CLIP): authored = ClipTable.RELOAD_CLIP
-		elif aiming and anim.has_animation(ClipTable.AIM_CLIP): authored = ClipTable.AIM_CLIP
-	weapon.reload_by_clip = authored == ClipTable.RELOAD_CLIP
+		if weapon.is_reloading(): authored = _cls_clip("reload")
+		elif aiming: authored = _cls_clip("aim")
+	weapon.reload_by_clip = authored != "" and weapon.is_reloading()
 	if authored != "":
 		_was_still = true
-		play(authored, anim.get_animation(authored).length / maxf(weapon.stats.reload_time, 0.1) if authored == ClipTable.RELOAD_CLIP else 1.0)
+		play(authored, anim.get_animation(authored).length / maxf(weapon.stats.reload_time, 0.1) if weapon.is_reloading() else 1.0)
 		return
+	var yaw_rate := absf(angle_difference(_yaw_prev, yaw)) / maxf(dt, 0.001); _yaw_prev = yaw
+	if still and yaw_rate > 1.5 and not aiming and not crouch:      # turning on the spot: a turn clip if one was uploaded
+		var tc := _role("turn", "")
+		if tc != "": play(tc); _was_still = true; return
 	if still:
 		_was_still = true
 		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
@@ -237,6 +259,10 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; var ctc := _role("crouch_walk", ct.clip as String); play(ctc, minf(sp / _ref(ctc, ct.ref as float), ct.max_scale as float)); return
 		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
 		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; var lcc := _role("walk" if gait == "Walk" else "run", lc.clip as String); play(lcc, sp / _ref(lcc, lc.ref as float)); return
+	var sk := {"L": "strafe_l", "R": "strafe_r", "B": "strafe_back"}.get(d, "") as String      # a strafe clip made for this gun class beats the generic Synty ones
+	if sk != "":
+		var scl := _cls_clip(sk)
+		if scl != "": play(scl, sp / _ref(scl, ref)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
@@ -264,7 +290,7 @@ func _aim_and_camera(dt: float) -> void:
 	var base_pitch := ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
 	weapon.carry_pitch_deg = clampf(base_pitch + rad_to_deg(pitch) * 0.6, -60.0, 0.0)
 	arms.follow_hand = lerpf(arms.follow_hand, 0.6 if (low_ready and v_moving) else 0.0, clampf(dt * 8.0, 0.0, 1.0))      # Mixamo walk/run arms carry the gun (not fully: the left hand must still reach the handguard)
-	var keep: Dictionary = ClipTable.KEEP_HANDS.get(anim.current_animation, {})      # a clip flagged "keep hands": its authored arms win
+	var keep: Dictionary = _keep(anim.current_animation)      # a clip flagged "keep hands": its authored arms win
 	var keep_now := not keep.is_empty() and not fp
 	if keep_now: _keep_out = keep.out as float
 	arms.hands_weight = move_toward(arms.hands_weight, 0.0 if keep_now else 1.0, dt / maxf((keep.in as float) if keep_now else _keep_out, 0.02))
@@ -329,8 +355,8 @@ func _on_melee_hit(c: Object, killed: bool, _head: bool) -> void:
 	if fxn != null: fxn.call("hit_feedback", killed, str(c.get("last_zone")) == "head")
 
 func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
-	if anim.has_animation(ClipTable.RECOIL_CLIP):      # an authored recoil (from Blender) is added on top of the arms
-		arms.recoil_clip = anim.get_animation(ClipTable.RECOIL_CLIP); arms.recoil_t = 0.0
+	var rc := _cls_clip("recoil")      # an authored recoil clip for this gun class (from Blender/Mixamo) is added on top of the arms
+	if rc != "": arms.recoil_clip = anim.get_animation(rc); arms.recoil_t = 0.0
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
 		var c := hit.collider as Node3D
 		if c.get_method_argument_count("hit") >= 4:      # zombie hit zones: the zone decides head/limb; it wants where and from which way
