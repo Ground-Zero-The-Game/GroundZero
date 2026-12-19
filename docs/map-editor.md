@@ -1,0 +1,79 @@
+# Map editor (developer mode) - design note
+
+Thread: GZ · Godot · Map Editor. Branch `gz-editor`, folder `godot/editor/`. Status: design, Dec 19.
+The map format and generator belong to the World thread (M2 in `docs/backlog.md`). The editor does not define a format. It talks to the map only through the small interface below, so a different format only changes one adapter file.
+
+## Interface the editor needs (`MapData`, owned by World)
+
+The editor holds one `MapData` and never reads the file itself.
+
+| Call | Meaning |
+|---|---|
+| `MapData.load(path) -> MapData`, `save(path)` | Text file in the repo (JSON or .tres). Saving twice in a row gives identical bytes (sorted keys, stable object order) so diffs stay small. |
+| `objects: Array[Dictionary]` | Every placed thing. Fields the editor reads and writes: `id` (int, stable), `kind` (`prop`, `building`, `spawn`, `loot`, `road`, `region`), `art` (art key from `core/art.gd`, e.g. `prop.crate`), `pos` (Vector3), `yaw` (radians), `scale` (float), `pinned` (bool), plus free `extra: Dictionary` the editor passes through untouched. |
+| `add(obj) -> id`, `remove(id)`, `get(id)`, `set(id, field, value)` | The only mutations. Each returns what is needed to undo. |
+| `roads: Array` | Polylines `{id, width, pts: Array[Vector2], pinned}`. |
+| `regions: Array` | Biome regions `{id, biome, pts: Array[Vector2] polygon, pinned}`. Painting = adding or editing a polygon. |
+| `changed` signal | Fired after any mutation, so the world rebuilds just that object. |
+| `world.spawn_object(obj) / free_object(id) / refresh_region(id)` | World-side hooks: build or free the node for one object through the normal instancing and visibility-range path (no per-edit full rebuild). |
+
+Rules the editor follows:
+- **Anything the user adds or changes by hand gets `pinned = true`.** A regenerate keeps pinned objects and replaces only unpinned ones. The editor shows pinned objects with a small amber marker and has a "pin / unpin" toggle.
+- Ids never get reused, so undo and references (for example a spawn point pointing at a building) stay valid.
+- Chunking: the editor only asks for objects near the camera (`objects_in(rect)`), so giant maps work later. Until World has chunks, it returns everything.
+
+Until the World note is pushed, the editor ships with `editor/map_stub.gd`, a plain in-memory `MapData` with this exact interface and JSON save/load, so the tools and the smoke checks work today. When World's real `MapData` lands, the stub is deleted or becomes the adapter.
+
+## UI plan
+
+Enter/leave: action `edit_mode` (default **F10**, rebindable in `ui/keys.gd`) and a button in Pause > Debug ("Map editor"). The game is paused for the player and zombies while editing; the world keeps rendering.
+
+Layout (all with `ui/theme.gd`):
+- **Left:** palette. Tabs Props, Buildings, Spawns/Loot, Terrain. Each entry shows a thumbnail (a SubViewport render of the art key, cached) and a name; search box on top.
+- **Top bar:** tool buttons (Select, Place, Road, Region), snap toggle and grid size (0.25 / 0.5 / 1 / 2 m), view toggle (free / top-down), Undo, Redo, Save, Load, Play from cursor.
+- **Right:** inspector for the selection: position, yaw, scale, pinned, art key, extras.
+- **Status line:** tool hint, cursor world position, object count, unsaved marker.
+
+Camera: free fly (WASD, hold RMB to look, Shift fast, wheel = speed), top-down toggle (orthographic-like high camera, wheel zoom, MMB pan). Ground cursor comes from a ray against the world (`level.ground_at`).
+
+Tools:
+1. **Select:** click, shift-click add, drag a box. Gizmo handles on the selection: three coloured arrows (move on axis), a yaw ring (rotate), a small cube (scale). Plain drag on ground = move on the ground plane. Delete key deletes. Ctrl+D duplicates. Arrow keys nudge by the grid size.
+2. **Place:** the chosen palette entry follows the cursor as a ghost; click places, the entry stays active; R rotates 15°, Esc leaves.
+3. **Road:** click points, Enter finishes; width from the inspector; snaps to the end of another road.
+4. **Region:** click a polygon, pick a biome in the palette, Enter finishes.
+5. **Spawn / loot:** palette entries of kind `spawn` (player, zombie group, survivor) and `loot` (container type); shown as coloured markers (boxes, no art).
+- **Grid snap** applies to position (and to yaw at 15° when Ctrl is held).
+- **Undo / redo:** a command stack (`add`, `remove`, `set`, grouped moves). Ctrl+Z / Ctrl+Y. Every edit is a command, so tools stay tiny and tests can drive them.
+- **Save / load:** Ctrl+S saves to the open map path, "Save as" and "Load" take a path in `res://maps/` (a file list, no OS dialog, so it works headless).
+- **Play from cursor:** key **F9**: puts the player at the cursor, closes the editor, unpauses; F9 again (or F10) returns to the editor at the same camera. Edits are kept in memory in between; nothing is saved by playing.
+
+Potato rules: edits spawn objects through the World hook (instanced, visibility ranges as in normal play). Gizmos and markers are a handful of primitive meshes. Thumbnails render once and cache to `user://editor_thumbs/`. Nothing runs when edit mode is off (the node is not in the tree).
+
+## Files (godot/editor/)
+
+| File | Job |
+|---|---|
+| `editor.gd` | Entry: toggles edit mode, owns camera, tools, UI. Added to `main.gd` with a one-line hook. |
+| `commands.gd` | Undo/redo stack and command types. |
+| `tools.gd` | Select, place, road, region tools (input to commands). |
+| `gizmo.gd` | Move / rotate / scale handles. |
+| `palette.gd` | Palette data (art keys by category) and thumbnails. |
+| `map_stub.gd` | Temporary `MapData` until World's lands. |
+| `editor_check.gd` | Smoke checks, called from `tests/smoke.gd`. |
+
+## Smoke checks
+
+1. Place a prop and delete it through editor code (command stack): count goes 0 → 1 → 0; undo/redo restores it.
+2. Save and reload gives the same map (same objects, byte-identical second save).
+3. Edit mode toggles on and off headless without errors, and the player state is the same after.
+4. Pinned flag survives save/load and a stub "regenerate" keeps pinned objects.
+
+## Shared-file changes (will be listed in the merge)
+
+`ui/keys.gd`: actions `edit_mode`, `edit_play`. `ui/pause.gd`: Debug tab button (via the existing `add_section` hook, no edit needed). `main.gd`: one line to add the editor node. `tests/smoke.gd`: one call to `editor_check.gd`.
+
+## Open questions for World
+
+1. Format and path of the map file; whether `MapData` is a class I can call (and its name).
+2. Object kinds list and the exact `art` key vocabulary (the palette is generated from it).
+3. How the world builds one object at runtime (`spawn_object`), and whether Synty city buildings can be moved/deleted individually (today they are one scene).
