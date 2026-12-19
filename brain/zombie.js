@@ -29,7 +29,8 @@ BRAIN.ZED={
     if(d<=n.r*z.genes.hearing&&z.state!=='chase'){z.last={x:n.x,z:n.z};z.state='search';z.age=0;z.look=0;z.heard=n.kind}}
    // sight, a few times a second
    z.sT-=dt;if(z.sT<=0){z.sT=C.senseEvery;let best=null,bd=1e9;z.inB=W.inBuilding(w,z.x,z.z);   // walls block sight: a zombie inside only sees people inside the same building or within a few metres
-    for(const e of w.ents){if(!e.alive)continue;const d=Math.hypot(e.x-z.x,e.z-z.z);if(d<bd&&d<=BRAIN.ZED.sightRange(w,z,e)){if(z.inB&&d>C.wallSight&&W.inBuilding(w,e.x,e.z)!==z.inB)continue;
+    const maxR=C.sight*z.genes.sight*C.litBoost;   // nobody is seen beyond this, so skip the expensive checks for far targets
+    for(const e of w.ents){if(!e.alive)continue;const dx=e.x-z.x,dz=e.z-z.z;if(dx>maxR||dx<-maxR||dz>maxR||dz<-maxR)continue;const d=Math.hypot(dx,dz);if(d<bd&&d<=BRAIN.ZED.sightRange(w,z,e)){if(z.inB&&d>C.wallSight&&W.inBuilding(w,e.x,e.z)!==z.inB)continue;
       if(z.state!=='chase'&&d>C.closeSense){let da=Math.atan2(e.z-z.z,e.x-z.x)-(z.face||0);da=Math.abs(((da+Math.PI*3)%(Math.PI*2))-Math.PI);if(da>C.fovHalf)continue}bd=d;best=e}}
     if(best){z.target=best;z.state='chase';z.last={x:best.x,z:best.z};z.age=0}else if(z.state==='chase'){z.target=null;z.state='search';z.look=0}}
    let sp=0,tx=z.x,tz=z.z;
