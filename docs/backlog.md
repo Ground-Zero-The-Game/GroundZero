@@ -429,3 +429,12 @@ User idea: Synty sells ready-made maps per biome. Launch with **one massive map 
 - **Scale and performance (potato rules):** a giant world must stream: region chunks load/unload by distance (scene per chunk, visibility ranges, LOD, far impostors), navmesh baked per chunk with links between chunks, fog hides the draw distance (the user's fog-as-performance rule). Decide chunk size and world size in the design note (target: playable on low-end PCs; start with 3-4 regions joined, then grow).
 - **Needs from earlier items:** map data format and chunking note from World (M2 design note), editor placement tools, region nav links, doors/interiors (I3), per-region spawns and loot tiers.
 - **Order:** (1) World reports which pack maps we own and their sizes/scales/lighting (a table with a top-down screenshot each), (2) pick the first 3-4 regions and a world layout sketch (docs/world-layout.md) for the user to approve, (3) stitch + connectors + chunk streaming, (4) generator fills and variation. No code before the layout is approved.
+
+## S1. Survival mode: lonely start, hard recruiting (DIRECTION ONLY, do not build yet)
+User's words (Dec 19, relayed on call, confirmed "Yeah" in chat): finished-state survival mode where you spawn **alone**. Streets are mostly zombies, an NPC here and there, and **recruiting is hard**: every recruit should feel earned. It is lonely at the start. Factions stay in and around their own bases/neighbourhoods (not roaming the whole map); you may see small scouting or looting groups. Factions themselves are still shelved until base building matures.
+Direction per thread (no work now, just design for it):
+- Zombies: street density is high, few living people; hordes/zones matter more than NPC traffic.
+- RTS: squad starts at one unit; recruiting is a trust/convince/rescue step (not a menu click); keep squad code fine with 1 unit.
+- World: map data should carry faction turf zones (base + neighbourhood), scouting routes, rare lone-NPC spawn spots.
+- Animation/UI: lone-survivor and wary-NPC idles, a recruit interaction prompt later.
+- Loot/economy and Weapons: scarcity at the start.

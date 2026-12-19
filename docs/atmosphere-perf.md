@@ -5,9 +5,9 @@ Press **F3** in game for the overlay (FPS, frame ms, render cpu/gpu ms, draw cal
 | Effect | Low | Medium | High | Cost note |
 |---|---|---|---|---|
 | Street lamp glow (one MultiMesh) | on | on | on | 1 draw call, tiny |
-| Real lamp lights (nearest, no shadows) | 2 | 4 | 8 | per-light shading cost |
-| Volumetric fog, SSAO, SSIL | off (plain fog) | on | on | the heaviest post effects |
-| God rays (screen pass) | off | 10 taps | 20 taps | one fullscreen pass, 2 reads per tap |
+| Real lamp lights (nearest, no shadows) | 2 | 3 | 6 | per-light shading cost |
+| SSAO, SSIL (volumetric fog now off everywhere) | off | SSAO only | both | the heaviest post effects |
+| God rays (screen pass) | off | 8 taps | 14 taps | one fullscreen pass, 2 reads per tap |
 | Dust motes / ash / blown leaves | 0 | 120 / 70 / 23 | 260 / 150 / 50 | GPU particles |
 | Fires: firelights / embers | 1 / no | 2 / yes | 4 / yes | fires hidden beyond 90 m |
 | Rain drops | 350 | 900 | 1800 | GPU particles, only while raining |

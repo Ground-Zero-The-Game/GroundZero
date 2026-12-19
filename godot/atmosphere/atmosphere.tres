@@ -23,7 +23,7 @@ lamp_heads = {
 }
 quality_env = Array[Dictionary]([
 {"volumetric_fog": false, "ssao": false, "ssil": false, "fog_mult": 2.5},
-{"volumetric_fog": false, "ssao": true, "ssil": true, "fog_mult": 1.0},
+{"volumetric_fog": false, "ssao": true, "ssil": false, "fog_mult": 1.0},
 {"volumetric_fog": false, "ssao": true, "ssil": true, "fog_mult": 1.0}
 ])
 beds = {
@@ -49,8 +49,8 @@ weathers = {
 thunder = {"files": ["res://atmosphere/audio/sonniss/sfx_thunder_rumble.ogg", "res://atmosphere/audio/thunder_1.ogg", "res://atmosphere/audio/thunder_2.ogg"], "db": -2.0}
 godray_by_quality = Array[Dictionary]([
 {"samples": 0, "dust": 0},
-{"samples": 10, "dust": 120},
-{"samples": 20, "dust": 260}
+{"samples": 8, "dust": 60},
+{"samples": 14, "dust": 160}
 ])
 godray_strength = 1.3
 dust_alpha = 0.9
