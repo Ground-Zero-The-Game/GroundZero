@@ -134,6 +134,29 @@ func _city_zombies() -> void:
 			v2.free()
 		v.free()
 
+# Stealth: a target with visibility_mult 0.3 is not seen at 18 m by day; a source with noise_mult 0.3 is not heard at 8 m for a door slam.
+func _stealth(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	var sc := GDScript.new(); sc.source_code = "extends Node3D\nvar visibility_mult := 0.3\nvar noise_mult := 0.3\n"; sc.reload()
+	var t := Node3D.new(); t.set_script(sc); m.add_child(t)
+	t.global_position = p.global_position + Vector3(0, 0, 60.0)
+	z.set("state", &"idle"); z.global_position = t.global_position + Vector3(18.0, 0.3, 0.0); z.look_at(t.global_position, Vector3.UP)
+	(z.get("genes") as Dictionary)["sight"] = 1.0; (z.get("genes") as Dictionary)["hearing"] = 1.0
+	H.call("set_darkness", 0.0)
+	if z.call("_can_see", t) as bool: fails.append("a stealthy target (visibility 0.3) was seen at 18 m")
+	t.set("visibility_mult", 1.0)
+	if not (z.call("_can_see", t) as bool): fails.append("a normal target was not seen at 18 m by day")
+	z.look_at(z.global_position + Vector3(1, 0, 0), Vector3.UP)
+	z.set("state", &"idle"); z.set("last_known_age", 1e9); z.set("_heard_loud", 0.0)
+	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0), t)       # 10 m door x 0.3 = 3 m: 6 m away is out of range
+	await _wait(0.6)
+	if (z.get("state") as StringName) == &"search": fails.append("a stealthy source's noise was heard beyond its quieter radius")
+	t.free()
+	z.global_position = p.global_position + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -722,6 +745,7 @@ func _init() -> void:
 	_city_zombies()
 	_genes(m)
 	await _night(m, p)
+	await _stealth(m, p)
 	await _perf(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	if fails.is_empty(): print("SMOKE OK")
