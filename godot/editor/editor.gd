@@ -104,6 +104,8 @@ func _render_lite(on: bool) -> void:
 		if env == null: continue
 		for prop: String in ["fog_enabled", "volumetric_fog_enabled", "ssao_enabled", "ssr_enabled", "ssil_enabled", "sdfgi_enabled", "glow_enabled"]:
 			_lite_saved.append([env, prop, env.get(prop)]); env.set(prop, false)
+	for n in main.find_children("*", "GPUParticles3D", true, false):
+		if (n as Node3D).visible: _lite_saved.append([n, "visible", true]); (n as Node3D).visible = false
 	for n in main.find_children("*", "Light3D", true, false):
 		var l := n as Light3D
 		if l.shadow_enabled: _lite_saved.append([l, "shadow_enabled", true]); l.shadow_enabled = false
