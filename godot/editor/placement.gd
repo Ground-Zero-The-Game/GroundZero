@@ -55,3 +55,56 @@ func path_object(tool: String, pts: Array, biome: String = "forest") -> int:
 	if tool == "road": extra["width"] = 6.0
 	else: extra["biome"] = biome
 	return cmds.add({"kind": tool, "art": tool + "." + (biome if tool == "region" else "road"), "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
+
+# ---- templates: a named group of objects with offsets (bases, sandbags beside a tower...). Also reused by the map generator and colony builder.
+const TPL_DIR := "res://editor/templates/"
+func template_of(ids: Array, tname: String) -> Dictionary:
+	if ids.is_empty(): return {}
+	var c := Vector3.ZERO
+	for id: int in ids: c += map.call("pos_of", id)
+	c /= ids.size(); c.y = (map.call("pos_of", ids[0]) as Vector3).y
+	var objs: Array = []
+	for id: int in ids:
+		var o: Dictionary = (map.call("get_obj", id) as Dictionary).duplicate(true); var p: Vector3 = (map.call("pos_of", id) as Vector3) - c
+		for k: String in ["id", "pos"]: o.erase(k)
+		o["off"] = [p.x, p.y, p.z]; objs.append(o)
+	return {"name": tname, "objects": objs}
+
+func save_template(ids: Array, tname: String) -> bool:
+	var t := template_of(ids, tname)
+	if t.is_empty(): return false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TPL_DIR))
+	var f := FileAccess.open(TPL_DIR + tname + ".json", FileAccess.WRITE)
+	if f == null: return false
+	f.store_string(JSON.stringify(t, "\t", true)); return true
+
+func load_template(tname: String) -> Dictionary:
+	var p := TPL_DIR + tname + ".json"
+	if not FileAccess.file_exists(p): return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(p))
+	return d if d is Dictionary else {}
+
+func template_names() -> Array:
+	var out: Array = []
+	for f in DirAccess.get_files_at(TPL_DIR): if f.ends_with(".json"): out.append(f.get_basename())
+	out.sort(); return out
+
+# Places a template as one unit (one undo step): offsets rotate with yaw. Returns the new ids.
+func place_template(t: Dictionary, pos: Vector3, yaw: float = 0.0) -> Array[int]:
+	var grp: Array = []; var out: Array[int] = []
+	for src: Dictionary in (t.get("objects", []) as Array):
+		var o := src.duplicate(true); var off := o["off"] as Array; o.erase("off")
+		var r := Vector3(off[0], off[1], off[2]).rotated(Vector3.UP, yaw) + pos
+		o["pos"] = [r.x, r.y, r.z]; o["yaw"] = float(o.get("yaw", 0.0)) + yaw; o["pinned"] = true
+		var nid: int = map.call("add", o); out.append(nid); grp.append(["add", (map.call("get_obj", nid) as Dictionary).duplicate(true)])
+	if not grp.is_empty(): cmds.group(grp)
+	return out
+
+# ---- build slots: an object with stages (empty, half, full, broken); extra.stage is the one shown.
+const STAGES := ["empty", "half", "full", "broken"]
+func set_stage(ids: Array, stage: int) -> void:
+	for id: int in ids:
+		var o: Dictionary = map.call("get_obj", id)
+		if o.get("kind") != "slot": continue
+		var ex := (o["extra"] as Dictionary).duplicate(true); ex["stage"] = clampi(stage, 0, STAGES.size() - 1)
+		cmds.set_field(id, "extra", ex)
