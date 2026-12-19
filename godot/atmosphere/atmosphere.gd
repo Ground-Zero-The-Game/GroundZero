@@ -163,7 +163,9 @@ func _sample(t: float) -> Dictionary:
 func _apply() -> void:
 	var s := _sample(hour)
 	lamp_level = s.get("lamp", 0.0) as float
-	if _halo_mat != null: _halo_mat.set_shader_parameter("lamps_on", lamp_level)
+	if _halo_mat != null:
+		_halo_mat.set_shader_parameter("lamps_on", lamp_level)
+		_halo_mat.set_shader_parameter("size_mult", 1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0))
 	var wx: Dictionary = weather.get("cur") as Dictionary if weather != null else {}
 	if weather != null:
 		var em := 1.0 + clampf((lamp_level - 0.4) / 0.6, 0.0, 1.0) * ((data.get("emission_night") as float) - 1.0)   # golden hour stays 1

@@ -53,6 +53,14 @@ static func confirm() -> void: _rm(TRY)
 static func sha256_ok(path: String, want: String) -> bool:
 	return FileAccess.file_exists(path) and FileAccess.get_sha256(path).to_lower() == want.strip_edges().to_lower()
 
+# Same, when the caller already checked the hash (the updater hashes on a worker thread so a big file never stalls a frame).
+static func stage_verified(tmp: String, version: String, sha: String) -> bool:
+	_rm(PATCH)
+	if DirAccess.rename_absolute(tmp, PATCH) != OK: return false
+	var f := FileAccess.open(META, FileAccess.WRITE)
+	if f == null: return false
+	f.store_string(JSON.stringify({"version": version, "sha256": sha})); f.close(); return true
+
 # Moves a downloaded, hash-checked file into place. Never touches the installed game.
 static func stage(tmp: String, version: String, sha: String) -> bool:
 	if not sha256_ok(tmp, sha): return false
