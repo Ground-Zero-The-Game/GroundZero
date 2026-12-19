@@ -4,10 +4,10 @@ extends Node
 # path queries. Until the bake finishes, path() just returns the straight line, so callers need no
 # special case. Shared numbers (agent size, bake box) are the constants below.
 const CELL := 0.25                # fine enough that a 1 m doorway stays open after the agent radius is taken off
-const CELL_H := 0.25
+const CELL_H := 0.2                # vertical cell: a 0.4 m climb is exactly 2 cells (0.25 would round it down to one)
 const AGENT_RADIUS := 0.25        # a person is 0.35: corners are cut by 10 cm, doorways stay passable
 const AGENT_HEIGHT := 1.75
-const MAX_CLIMB := 0.5            # same as actor.STEP_HEIGHT
+const MAX_CLIMB := 0.4            # exactly what actors step up (core/actor.gd STEP_HEIGHT): the mesh must not promise a ledge they cannot climb
 const MAX_SLOPE := 45.0
 const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 5.0, 660))   # the city; up to 3.5 m: no roofs
 
