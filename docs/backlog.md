@@ -296,3 +296,12 @@ All in `synty/` (private). Placeholders first, stable art keys in `godot/core/ar
 - **A-A Animals:** SIMPLE Forest/Farm Animals zips: deer/boar/bear/fox/rabbit wildlife + farm animals; hunting (E7/E9). Owner: future Wildlife thread.
 - **A-C More Town/Apocalypse props:** everything in the apocalypse-godot and town-godot packs not yet placed (cars, barricades, camps, signs) to make blocks varied and war-torn. Owner: World.
 Rule: every added model runs through the potato rules (instancing, visibility ranges, tier LOD) and shows a screenshot.
+
+## R6 Line move, Beyond All Reason style (user, Dec 19)
+Owner: RTS thread (godot/rts/, order preview in rts/preview.gd).
+- **Right-click drag draws a line.** Press RMB = line start, drag, release = line end. The selected units spread **evenly along that line**: with 2 units, one stands at the press point and one at the release point; with more, evenly spaced in between, ends included. User wants it exactly like this.
+- Plain right-click with no drag stays a normal move (formation as now). Short drags under the existing click threshold count as a click.
+- Order units along the line sensibly (each takes the nearest spot, no crossing paths). Facing: perpendicular to the line, toward the side the drag was made from (or enemy side if known). Keep G-cycle formations for the plain click.
+- Show the line live while dragging, with ghost outlines at each spot (reuse R2 preview). Shift = queue. Works with attack-move (F + drag) and patrol points if simple.
+- Conflict with R2: R2 already uses press-and-drag near cover = slide between cover spots, in the open = turn facing. Line move wins in the open when 2+ units are selected; with one unit selected keep the facing turn. Cover-slide when pressed near cover stays. RTS thread decides details and tells HQ.
+- Needs a smoke check: 3 units, simulated drag, spots evenly spaced on the line and ends at press and release.
