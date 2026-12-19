@@ -46,3 +46,13 @@ shamble idle variants, "zombie walk" variants (limp, drag leg), "zombie run", "c
 - [P2] zombie idle variants (head twitch, swaying, scratching, looking around, 3-4 loops), why: idle zombies all play Sway_Drunk_Loop, Zombies, 2026-12-19
 - [P2] zombie bite/feeding on a corpse (crouched loop), why: zombies that reach prey should feed, Zombies, 2026-12-19
 - [P3] zombie climb over a pile / pull up a wall (Z9/Z17), and a stagger-and-fall backwards from a shotgun blast, why: horde piles and heavy hits, Zombies, 2026-12-19
+- (threads add: `- [P?] clip, why, thread, date`)
+- [P1] Melee swing, one-handed overhead/slash (machete, bat): the body twists and steps, not only the arms. Today the swing is a procedural gun-pose move (weapons/weapon.gd) and the body stays still. Weapons, 2026-12-19
+- [P1] Melee stab, one-handed forward thrust (knife); also the stealth takedown from behind. Weapons, 2026-12-19
+- [P2] Melee swing, two-handed overhead chop (fire axe, heavy tools). Weapons, 2026-12-19
+- [P1] Reload, pistol (mag out, mag in, slide release), standing and crouched. Pistol, SMG and revolver all use the rifle reload clip today. Weapons, 2026-12-19
+- [P2] Reload, pump shotgun, one shell at a time (shell load loop plus a pump). Weapons, 2026-12-19
+- [P2] Bolt-action cycle (after each shot: lift, pull back, push, lock) and a bolt rifle reload (rounds into the open action). Weapons, 2026-12-19
+- [P2] Revolver reload (open cylinder, eject, load six). Weapons, 2026-12-19
+- [P3] Draw / holster per gun class (rifle sling raise, pistol from hip), played when switching guns. Today the gun just dips and rises. Weapons, 2026-12-19
+- [P3] Throw grenade / molotov (underhand and overhand). Not built yet; needed when throwables arrive. Weapons, 2026-12-19
