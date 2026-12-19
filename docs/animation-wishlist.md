@@ -29,6 +29,12 @@ shamble idle variants, "zombie walk" variants (limp, drag leg), "zombie run", "c
 ## P2: NPC and colony life (idle pool and ambient actions, A9)
 "sitting" idle (chair, ground, bench), "sit down" / "stand up", "sleeping" / "lying down", "eating", "drinking", "smoking", "talking" (2-3 variants), "arguing", "laughing", "crying", "pray", "lean on wall", "warming hands", "stretching", "looking around", "waiting", "bored idle", "tired idle", "afraid" / "cowering", "hands up" / "surrender", "cheering", "clapping", "waving", "pointing", "come here" gestures, "salute", "binoculars" / "scanning", "cooking" / "stir", "farming" / "digging" / "hoe", "chopping wood", "mining", "carrying" / "hauling", "trading" / "handshake", "injured walk" / "limping", "wounded" idle, "drag body", "treat wounded" / "bandage", "panic run".
 
+## P2: survival mode (S1: lonely start, wary NPCs, hard recruiting)
+Lone survivor (the player and early NPCs alone): "nervous look around" / "checking behind", "listening" (hand to ear, head turn), "hiding" crouch-peek idle, "exhausted" / "catching breath" (hands on knees), "shivering" / "cold", "sit down and rest", "eating from a can" and "drinking" while watching, "holding a weapon at the ready, scanning".
+Wary or afraid NPCs (strangers who do not trust you yet): "arms crossed" idle, "hand on holstered gun" / "guarding", "backing away" (walk back, gun half raised), "hands up" / "surrender", "scared idle" / "cowering", "suspicious look" (head tilt, step back), "nervous fidget" (shifting weight, rubbing hands), "stand ground" with a weapon pointed low.
+Recruit / convince pair (two people, one persuades the other; each clip is one side): "talking persuasively" (open hands, leaning in) and "listening, thinking" (nod, hand on chin, hesitant), "beckon / come with me" and "follow nod", "refuse" (shaking head, waving away) and "accept" (nod, handshake), "handshake" (both sides), "give item" (hand over food or ammo) and "take item".
+Each of these also feeds the NPC idle pools by name: use the words "wary", "scared", "tired", "relaxed", "bored" in the file name and the clip joins that state's pool automatically.
+
 ## P2: RTS squad barks (command gestures)
 "hand signal" halt / move up / enemy spotted / follow me / hold / clear; "radio" talking; "point at target".
 

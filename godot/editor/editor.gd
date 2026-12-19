@@ -5,20 +5,21 @@ extends Node
 const MapData := preload("res://editor/map_stub.gd")
 const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
+const Placement := preload("res://editor/placement.gd")
+const Thumbs := preload("res://editor/thumbs.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
-const SNAPS := [0.0, 0.25, 0.5, 1.0, 2.0]
 signal mode_changed(on: bool)
 
 var main: Node                         # main.gd (level, player); null in unit tests
 var map: MapData = MapData.new()
 var cmds: Commands = Commands.new(map)
+var pl: Placement = Placement.new(map, cmds)
 var active: bool = false
 var tool: String = "select"            # select, place, road, region
 var art: String = ""                   # palette entry being placed
 var selected: Array[int] = []
-var snap_i: int = 3                    # index in SNAPS
 var topdown: bool = false
 var with_art: bool = true              # false in tests: coloured boxes instead of Synty scenes
 var cam: Camera3D
@@ -36,6 +37,10 @@ var _ui: CanvasLayer
 var _status: Label
 var _info: Label
 var _list: ItemList
+var _thumbs: Thumbs
+var _file_pick: OptionButton
+var _ask: TextEdit
+var _file_name: LineEdit
 var _cat: OptionButton
 var _search: LineEdit
 var _yaw: float = 0.0
@@ -49,6 +54,7 @@ func _ready() -> void:
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed)
+	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
 static func _flat(c: Color, nodepth: bool = false, vcol: bool = false) -> StandardMaterial3D:
@@ -88,60 +94,21 @@ func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Deb
 		if pm: pm.call("set_paused", false)
 		set_active(true)))
 
-# ---------- editing API (also what the smoke checks call) ----------
-func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int:
-	return cmds.add({"kind": Palette.kind_of(a), "art": a, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "scale": scl, "pinned": true})
-
-func delete_selected() -> void:
-	var grp: Array = []
-	for id in selected:
-		var o: Dictionary = map.get_obj(id)
-		if o.is_empty(): continue
-		map.remove(id); grp.append(["remove", o])
-	if not grp.is_empty(): cmds.group(grp)
-	selected.clear(); _refresh()
-
-func duplicate_selected() -> void:
-	var grp: Array = []; var ids: Array[int] = []
-	for id in selected:
-		var o: Dictionary = map.get_obj(id).duplicate(true)
-		if o.is_empty(): continue
-		o.erase("id"); var p := o["pos"] as Array; o["pos"] = [p[0] + 1.0, p[1], p[2] + 1.0]
-		var nid := map.add(o); ids.append(nid); grp.append(["add", map.get_obj(nid).duplicate(true)])
-	if not grp.is_empty(): cmds.group(grp)
-	selected = ids; _refresh()
-
-func move_selected(delta: Vector3) -> void:
-	var grp: Array = []
-	for id in selected:
-		var old := (map.get_obj(id)["pos"] as Array).duplicate(); var p := map.pos_of(id) + delta
-		map.set_field(id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
-	if not grp.is_empty(): cmds.group(grp)
-	_refresh()
-
-func rotate_selected(rad: float) -> void:
-	for id in selected: cmds.set_field(id, "yaw", float(map.get_obj(id)["yaw"]) + rad)
-func scale_selected(f: float) -> void:
-	for id in selected: cmds.set_field(id, "scale", clampf(float(map.get_obj(id)["scale"]) * f, 0.1, 20.0))
-func toggle_pin() -> void:
-	for id in selected: cmds.set_field(id, "pinned", not (map.get_obj(id)["pinned"] as bool))
-
-func finish_path() -> void:       # road / region: Enter
-	if pts.size() < 2 or (tool == "region" and pts.size() < 3): pts.clear(); _draw_lines(); return
-	var extra := {"pts": pts.duplicate()}
-	if tool == "road": extra["width"] = 6.0
-	else: extra["biome"] = _region_biome
-	cmds.add({"kind": tool, "art": tool + "." + (_region_biome if tool == "region" else "road"), "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
-	pts.clear(); _draw_lines()
-
-func snapv(v: Vector3) -> Vector3:
-	var s: float = SNAPS[snap_i]
-	if s <= 0.0: return v
-	return Vector3(snappedf(v.x, s), v.y, snappedf(v.z, s))
+# ---------- editing API (thin wrappers over placement.gd, which the base builder shares) ----------
+func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int: return pl.place(a, Palette.kind_of(a), pos, yaw, scl)
+func delete_selected() -> void: pl.delete(selected); selected.clear(); _refresh()
+func duplicate_selected() -> void: selected = pl.duplicate(selected); _refresh()
+func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
+func rotate_selected(rad: float) -> void: pl.rotate(selected, rad)
+func scale_selected(f: float) -> void: pl.scale_by(selected, f)
+func toggle_pin() -> void: pl.toggle_pin(selected)
+func finish_path() -> void: pl.path_object(tool, pts, _region_biome); pts.clear(); _draw_lines()
+func snapv(v: Vector3) -> Vector3: return pl.snapv(v)
 
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
 	if map.path == "": map.path = MAPS + "map.json"
+	DirAccess.make_dir_recursive_absolute(map.path.get_base_dir())
 	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
 
 func load_map(p: String) -> bool:
@@ -202,7 +169,7 @@ func _draw_all_paths() -> void:
 func _refresh() -> void:
 	selected = selected.filter(func(i: int) -> bool: return map.objects.has(i))
 	if _info: _info.text = _describe()
-	if _status: _status.text = "%s | snap %s | %d objects | %s%s" % [tool, "off" if SNAPS[snap_i] == 0.0 else str(SNAPS[snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else ""]
+	if _status: _status.text = "%s | snap %s | %d objects | %s%s" % [tool, "off" if Placement.SNAPS[pl.snap_i] == 0.0 else str(Placement.SNAPS[pl.snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else ""]
 	_draw_gizmo()
 
 func _describe() -> String:
@@ -216,6 +183,8 @@ func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 func _process(dt: float) -> void:
 	if not active: return
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
 	var up := (1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0) - (1.0 if Input.is_key_pressed(KEY_CTRL) else 0.0)
 	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * (cam.global_position.y / 14.0 if topdown else 1.0)
@@ -273,7 +242,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_E: rotate_selected(deg_to_rad(15.0))
 		elif k.keycode == KEY_PAGEUP: scale_selected(1.1)
 		elif k.keycode == KEY_PAGEDOWN: scale_selected(1.0 / 1.1)
-		elif k.keycode == KEY_G: snap_i = (snap_i + 1) % SNAPS.size(); _refresh()
+		elif k.keycode == KEY_G: pl.cycle_snap(); _refresh()
 		elif k.keycode == KEY_T: set_topdown(not topdown)
 		elif k.keycode == KEY_P: toggle_pin()
 		elif k.keycode == KEY_1: set_tool("select")
@@ -281,7 +250,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_3: set_tool("road")
 		elif k.keycode == KEY_4: set_tool("region")
 		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
-			var s: float = maxf(SNAPS[snap_i], 0.25)
+			var s: float = pl.snap_step()
 			move_selected(Vector3((1 if k.keycode == KEY_RIGHT else 0) - (1 if k.keycode == KEY_LEFT else 0), 0, (1 if k.keycode == KEY_DOWN else 0) - (1 if k.keycode == KEY_UP else 0)) * s)
 
 func set_topdown(on: bool) -> void:
@@ -305,7 +274,9 @@ func _clear_ghost() -> void:
 func _click(sp: Vector2, add: bool) -> void:
 	var g := _ground_hit(sp); var at := snapv(g)
 	match tool:
-		"place": if art != "": place(art, at, _yaw if false else 0.0)
+		"place":
+			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
+			elif art != "": place(art, at)
 		"road", "region": pts.append([at.x, at.z]); _draw_lines()
 		_:
 			var ax := _pick_handle(sp)
@@ -348,18 +319,29 @@ func _draw_gizmo() -> void:
 	for i in 3:
 		var col := [Color.RED, Color.GREEN, Color.BLUE][i] as Color
 		im.surface_set_color(col); im.surface_add_vertex(c); im.surface_set_color(col); im.surface_add_vertex(c + (AXES[i] as Vector3) * l)
+	for i in RING_N:                                   # yaw ring (handle 3)
+		for j in [i, i + 1]:
+			im.surface_set_color(Color.YELLOW); im.surface_add_vertex(c + _ring_pt(j, l))
+	im.surface_set_color(Color.ORANGE); im.surface_add_vertex(c); im.surface_set_color(Color.ORANGE); im.surface_add_vertex(c + SCALE_DIR * l)     # scale handle (4)
 	im.surface_end()
+const RING_N := 40
+const SCALE_DIR := Vector3(-0.7, 0.0, -0.7)
+func _ring_pt(i: int, l: float) -> Vector3: return Vector3(cos(TAU * i / RING_N), 0.0, sin(TAU * i / RING_N)) * l * 0.8
+func _near(p: Vector3, sp: Vector2, r: float) -> bool: return not cam.is_position_behind(p) and cam.unproject_position(p).distance_to(sp) < r
 func _pick_handle(sp: Vector2) -> int:
 	if selected.is_empty(): return -1
 	var c := _gizmo_center(); var l := _gizmo_len()
 	for i in 3:
-		var tip := c + (AXES[i] as Vector3) * l
-		if not cam.is_position_behind(tip) and cam.unproject_position(tip).distance_to(sp) < 22.0: return i
+		if _near(c + (AXES[i] as Vector3) * l, sp, 22.0): return i
+	if _near(c + SCALE_DIR * l, sp, 22.0): return 4
+	for i in RING_N:
+		if _near(c + _ring_pt(i, l), sp, 12.0): return 3
 	return -1
 func _begin_drag(axis: int, sp: Vector2) -> void:
-	var from := {}
-	for id in selected: from[id] = map.pos_of(id)
-	_drag = {"axis": axis, "start": _drag_point(axis, sp, _gizmo_center()), "from": from, "c": _gizmo_center()}
+	var from := {}; var yaws := {}; var scls := {}
+	for id in selected: from[id] = map.pos_of(id); yaws[id] = float(map.get_obj(id)["yaw"]); scls[id] = float(map.get_obj(id)["scale"])
+	var c := _gizmo_center()
+	_drag = {"axis": axis, "start": _drag_point(axis if axis < 3 else -1, sp, c), "from": from, "yaws": yaws, "scls": scls, "c": c}
 func _drag_point(axis: int, sp: Vector2, c: Vector3) -> Vector3:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
 	if axis < 0:
@@ -370,7 +352,13 @@ func _drag_point(axis: int, sp: Vector2, c: Vector3) -> Vector3:
 	if den < 0.0001: return c
 	return c + a * ((b * d.dot(w) - a.dot(w)) / den)
 func _drag_to(sp: Vector2) -> void:
-	var ax: int = _drag["axis"]; var cur := _drag_point(ax, sp, _drag["c"])
+	var ax: int = _drag["axis"]; var cur := _drag_point(ax if ax < 3 else -1, sp, _drag["c"])
+	if ax >= 3:
+		var c: Vector3 = _drag["c"]; var s0: Vector3 = (_drag["start"] as Vector3) - c; var s1 := cur - c
+		for id: int in _drag["from"]:
+			if ax == 3: map.set_field(id, "yaw", float(_drag["yaws"][id]) - s0.signed_angle_to(s1, Vector3.UP) * -1.0)
+			else: map.set_field(id, "scale", clampf(float(_drag["scls"][id]) * s1.length() / maxf(s0.length(), 0.1), 0.1, 20.0))
+		return
 	var delta := cur - (_drag["start"] as Vector3)
 	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
 	for id: int in _drag["from"]:
@@ -384,6 +372,10 @@ func _end_drag() -> void:
 	for id: int in _drag["from"]:
 		var o := _drag["from"][id] as Vector3; var n := map.pos_of(id)
 		if o != n: grp.append(["set", id, "pos", [o.x, o.y, o.z], [n.x, n.y, n.z]])
+	for id: int in _drag["from"]:
+		var o: Dictionary = map.get_obj(id)
+		if is_equal_approx(float(o["yaw"]), float(_drag["yaws"][id])) == false: grp.append(["set", id, "yaw", _drag["yaws"][id], o["yaw"]])
+		if is_equal_approx(float(o["scale"]), float(_drag["scls"][id])) == false: grp.append(["set", id, "scale", _drag["scls"][id], o["scale"]])
 	if not grp.is_empty(): cmds.group(grp)
 	_drag.clear(); _refresh()
 
@@ -406,7 +398,7 @@ func _build_ui() -> void:
 	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
 	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
-	top.add_child(Widgets.button("Snap (G)", func() -> void: snap_i = (snap_i + 1) % SNAPS.size(); _refresh()))
+	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
 	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
 	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
@@ -421,16 +413,54 @@ func _build_ui() -> void:
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	var fr := HBoxContainer.new(); v.add_child(fr)
+	_file_name = LineEdit.new(); _file_name.placeholder_text = "map name"; _file_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fr.add_child(_file_name)
+	fr.add_child(Widgets.button("Save as", func() -> void: if _file_name.text.strip_edges() != "": save_map(_file_name.text.strip_edges()); _fill_files()))
+	var lr := HBoxContainer.new(); v.add_child(lr)
+	_file_pick = OptionButton.new(); _file_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lr.add_child(_file_pick)
+	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0: load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
+	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -150; bot.offset_bottom = -30; bot.offset_left = 270; bot.offset_right = -230; rootc.add_child(bot)
+	var bv := HBoxContainer.new(); bot.add_child(bv)
+	_ask = TextEdit.new(); _ask.placeholder_text = "Ask Claude / note text (type, or Windows voice typing: Win+H)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
+	var bb := VBoxContainer.new(); bv.add_child(bb)
+	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
+	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
+	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "": load_map(map.path)))
 	var right := Widgets.panel(Vector2(220, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
 	rv.add_child(Widgets.label("Q/E rotate 15°  PgUp/PgDn scale\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
-	_fill_list()
+	_fill_list(); _fill_files()
+
+func _fill_files() -> void:
+	_file_pick.clear()
+	for f in DirAccess.get_files_at(MAPS): if f.ends_with(".json"): _file_pick.add_item(f.get_basename())
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
 	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else Palette.MARKERS.keys())
 	for k: String in src:
-		if q == "" or q in k.to_lower(): _list.add_item(k)
+		if q == "" or q in k.to_lower():
+			var i := _list.add_item(k)
+			if _list.item_count <= 80 and not Palette.MARKERS.has(k): _thumbs.request(k)
+			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
+
+func _on_thumb(key: String, tex: Texture2D) -> void:
+	for i in _list.item_count:
+		if _list.get_item_text(i) == key: _list.set_item_icon(i, tex); return
+
+# "Ask Claude": writes one request folder. The game holds no Claude or GitHub key; a later step sends these through the bug-report Worker route.
+func send_request() -> String:
+	var dir := "user://claude_requests/req_" + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
+	DirAccess.make_dir_recursive_absolute(dir)
+	var sel: Array = []
+	for id in selected: sel.append(map.get_obj(id))
+	var req := {"text": _ask.text if _ask else "", "map": map.path, "camera": {"pos": [cam.global_position.x, cam.global_position.y, cam.global_position.z], "yaw": _yaw, "pitch": _pitch, "topdown": topdown}, "cursor": [cursor.x, cursor.y, cursor.z], "selected": sel}
+	var f := FileAccess.open(dir + "/request.json", FileAccess.WRITE)
+	if f: f.store_string(JSON.stringify(req, "\t", true))
+	if DisplayServer.get_name() != "headless":
+		var img := get_viewport().get_texture().get_image()
+		if img: img.save_png(dir + "/screen.png")
+	_toast("Request saved: " + ProjectSettings.globalize_path(dir)); return dir

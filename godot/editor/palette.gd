@@ -2,7 +2,7 @@ extends RefCounted
 # Palette data and art keys for the editor. Art key "prop.<name>" -> Apocalypse Props/SM_Prop_<name>.tscn, "bld.<name>" -> Buildings/SM_Bld_<name>.tscn.
 # (Moves into core/art.gd when World's note fixes the key vocabulary.) Markers (spawn, loot) are plain coloured boxes, no art.
 const BASE := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
-const MARKERS := {"spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2)}
+const MARKERS := {"spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2), "note.pin": Color(1.0, 0.25, 0.85)}      # note.pin: a note for Claude, text in extra.text
 static var _cache: Dictionary = {}
 
 static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" or "bld"
