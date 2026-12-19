@@ -5,15 +5,15 @@ extends RefCounted
 const T := {
 	"idle":      {"clips": ["Rifle_Idle", "Rifle_Idle_1"], "loops": [3, 1]},        # variants alternate: 3 loops of the first, 1 of the second
 	"crouch_idle": {"clip": "Idle_Crouching"},
-	"fidget":    {"clip": "Rifle_Rubbing_Eyes", "after_s": 10.0, "after_s_hurt": 4.0, "hurt_below": 0.35, "speed": 1.0, "max_s": 1.8, "from": 0.0},
+	"fidget":    {"role": "search", "clip": "Rifle_Rubbing_Eyes", "after_s": 10.0, "after_s_hurt": 4.0, "hurt_below": 0.35, "speed": 1.0, "max_s": 1.8, "from": 0.0},
 	"walk":      {"clip": "Walk_With_Rifle", "ref": 2.14},
 	"run":       {"clip": "Rifle_Run", "ref": 3.64},
 	"crouch_walk": {"clip": "Rifle_Crouch_Walk", "ref": 0.51, "max_scale": 2.0},
 	"aim_walk":  {"clip": "Shoot_Rifle", "ref": 1.76},
-	"start_run": {"clip": "Rifle_Start_Run", "speed": 1.0, "max_s": 0.9, "from": 0.0},
-	"hit":       {"clip": "Rifle_Shielding_Face", "speed": 2.0, "max_s": 1.2, "from": 0.0},
-	"holster":   {"clip": "Put_Back_Rifle", "speed": 3.0, "max_s": 0.25, "from": 0.0},     # first half of a weapon switch
-	"draw":      {"clip": "Grab_Rifle_From_Back", "speed": 3.0, "max_s": 0.25, "from": 2.0},  # second half of a weapon switch
+	"start_run": {"role": "start_run", "clip": "Rifle_Start_Run", "speed": 1.0, "max_s": 0.9, "from": 0.0},
+	"hit":       {"role": "hit", "clip": "Rifle_Shielding_Face", "speed": 2.0, "max_s": 1.2, "from": 0.0},
+	"holster":   {"role": "holster", "clip": "Put_Back_Rifle", "speed": 3.0, "max_s": 0.25, "from": 0.0},     # first half of a weapon switch
+	"draw":      {"role": "draw", "clip": "Grab_Rifle_From_Back", "speed": 3.0, "max_s": 0.25, "from": 2.0},  # second half of a weapon switch
 	"death":     {"clip": "Rifle_Death"},
 }
 
@@ -29,3 +29,120 @@ const AIM_CLIP := "Rifle_Aim"
 const RELOAD_CLIP := "Rifle_Reload"
 const RECOIL_CLIP := "Rifle_Recoil"
 
+
+# ---- ROLES: every clip is matched to the jobs it can do, by its NAME (A9 intake) -------------------------------------------------
+# Name -> roles per weapon class. A clip that fits several roles is used in all of them. A weapon class with no clip for a role falls
+# back to the rifle clip, then to the code version. Rules: "a+b" = both words appear, a "-x" word must NOT appear (names are lower case,
+# spaces and dashes count as "_").
+const CLASSES := ["rifle", "pistol", "shotgun", "smg", "bolt", "revolver", "melee", "unarmed"]
+const CLASS_WORDS := {
+	"smg": ["smg", "submachine"], "bolt": ["sniper", "bolt"], "revolver": ["revolver"], "pistol": ["pistol", "handgun"], "shotgun": ["shotgun"],
+	"rifle": ["rifle", "carbine"],
+	"melee": ["sword", "knife", "axe", "bat_", "machete", "melee", "punch", "kick", "slash", "stab", "club", "hammer", "attack", "combo", "takedown"],
+}
+const ROLE_RULES := {
+	"idle": ["idle-crouch-crouching-jump-land-shuffle-hit", "breathing", "standing-walk-run-idle-shuffle-hit-crouch"],
+	"walk": ["walk-crouch-strafe-start-stop-turn"],
+	"run": ["run-start-stop-sprint-turn-strafe-jump-drunk", "jog-start-stop"],
+	"start_run": ["start+run", "start+jog", "run+start"],
+	"sprint": ["sprint"],
+	"crouch_idle": ["crouch+idle", "crouching"],
+	"crouch_walk": ["crouch+walk", "crouch+run", "sneak", "crouch+strafef"],
+	"strafe_l": ["strafe+left", "strafe+_l", "strafel", "left+strafe"],
+	"strafe_r": ["strafe+right", "strafe+_r", "strafer", "right+strafe"],
+	"strafe_back": ["back+strafe", "backward", "bckstrafe", "walk+back"],
+	"turn": ["turn", "pivot"],
+	"jump": ["jump", "inair", "fall+short", "land"],
+	"aim": ["aim", "aiming", "ready", "stance"],
+	"fire": ["fire", "shoot", "firing", "shot"],
+	"recoil": ["recoil"],
+	"reload": ["reload"],
+	"draw": ["draw", "grab", "equip", "unholster", "pull_out", "take_out"],
+	"holster": ["holster", "put_back", "putback", "stow"],
+	"melee": ["attack", "combo", "slash", "stab", "punch", "kick", "swing", "takedown", "stealth_kill"],
+	"hit": ["hit", "react", "flinch", "impact", "shielding", "stagger"],
+	"death": ["death", "dying", "die_", "dead"],
+	"knockdown": ["knockdown", "knocked", "fall_back", "falling_back"],
+	"getup": ["get_up", "getup", "stand_up", "standing_up", "stand_to"],
+	"vault": ["vault", "over_obstacle", "jump_over", "hurdle"],
+	"climb": ["climb", "ladder", "mantle", "ledge"],
+	"loot": ["loot", "pick_up", "pickup", "rummag", "grab_item", "taking"],
+	"search": ["search", "looking", "rubbing", "check", "inspect"],
+	"open_door": ["open_door", "opening", "door", "push_button", "button"],
+	"hammer": ["hammer", "nail", "repair", "chop", "build"],
+	"carry": ["carry", "carrying", "hold_heavy"],
+	"wounded": ["wounded", "injured", "limp", "hurt", "drunk", "sway", "shuffle", "stumble", "tired"],
+	"flee": ["flee", "panic", "scared", "terrified", "run_away", "cower"],
+	"salute": ["salute", "wave", "point", "come_here", "gesture", "command", "thumbs", "cheer", "talk", "clap", "nod"],
+}
+# Clips that are deliberately not mapped to a role, with the reason (the smoke test requires every clip to be mapped or listed here).
+const UNUSED := {
+	"Sway_Drunk_Loop": "stand-in for the wounded look; kept for the zombie side",
+}
+
+static func _norm(s: String) -> String:
+	return s.to_lower().replace(" ", "_").replace("-", "_")
+
+# Which weapon class a clip is for, from its name (no class word = "unarmed").
+static func clip_class(clip: String) -> String:
+	var n := _norm(clip)
+	for c: String in ["smg", "bolt", "revolver", "pistol", "shotgun", "rifle", "melee"]:      # most specific first
+		for w: String in CLASS_WORDS[c]:
+			if n.contains(w): return c
+	return "unarmed"
+
+# True if one rule ("a+b-c-d") fits the name.
+static func _rule(n: String, rule: String) -> bool:
+	var parts := rule.split("-")
+	var pos := (parts[0] as String).split("+")
+	for w: String in pos: if not n.contains(w): return false
+	for i in range(1, parts.size()):
+		if n.contains(parts[i] as String): return false
+	return true
+
+# Every role a clip name fits ([] = none).
+static func clip_roles(clip: String) -> Array:
+	var n := _norm(clip)
+	var out: Array = []
+	for role: String in ROLE_RULES.keys():
+		for rule: String in ROLE_RULES[role]:
+			if _rule(n, rule): out.append(role); break
+	return out
+
+# The clip for (role, weapon class): the class's own clip, else the rifle's, else "" (the code version). `names` = the library's clip names.
+static func role_clip(names: Array, role: String, wclass: String) -> String:
+	var l := role_clips(names, role, wclass)
+	return "" if l.is_empty() else l[0] as String
+
+# All the clips for (role, class), best class first (the class's own, else rifle's, else the generic/unarmed ones), sorted by name.
+static func role_clips(names: Array, role: String, wclass: String) -> Array:
+	for c: String in [wclass, "rifle", "unarmed"]:
+		var found: Array = []
+		for n: String in names:
+			if clip_class(n) == c and clip_roles(n).has(role): found.append(n)
+		if not found.is_empty():
+			found.sort()
+			return found
+	return []
+
+# The weapon class key for a weapon's stats (weapon_class says "sniper"/"pistol"/"rifle"..., display names tell the SMG and revolver apart).
+static func class_of_weapon(display_name: String, weapon_class: String) -> String:
+	var d := display_name.to_lower()
+	if d.contains("smg"): return "smg"
+	if d.contains("revolver"): return "revolver"
+	if d.contains("bolt") or weapon_class == "sniper": return "bolt"
+	return weapon_class if CLASSES.has(weapon_class) else "rifle"
+
+# Intake helpers (bake_anims.gd): decide from the file name how a new clip is baked.
+const LOOP_ROLES := ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "strafe_l", "strafe_r", "strafe_back", "wounded", "carry", "flee"]
+const MOVE_ROLES := ["walk", "run", "sprint", "crouch_walk", "strafe_l", "strafe_r", "strafe_back", "wounded", "carry", "flee"]
+static func is_loop(clip: String) -> bool:
+	if _norm(clip).contains("loop"): return true
+	for r: String in clip_roles(clip):
+		if LOOP_ROLES.has(r): return true
+	return false
+# Moving clips are baked "in place": the forward drift is removed (the game moves the body), the speed it was captured at is stored on the clip.
+static func is_locomotion(clip: String) -> bool:
+	for r: String in clip_roles(clip):
+		if MOVE_ROLES.has(r): return true
+	return false
