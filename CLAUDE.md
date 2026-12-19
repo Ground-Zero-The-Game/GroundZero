@@ -69,6 +69,7 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 - **User answer, Dec 19 ~01:40 UTC (the user's own typed word in HQ chat: "contineu"), to the Animation thread's "$5 reached, Continue?":** yes, continue that one task (vault/climb, clip table, grip check). It does not lift the $5 rule for later tasks, and the rate-limit stop still applies.
 - **User instruction, Dec 19 ~02:20 UTC (the user's own words in HQ chat: "let's just fucking push what we need to push and start working on what we need to start working on. Let's get all the threads working."):** every thread takes the next item HQ assigned it at that time (see its HQ message and docs/backlog.md); the $5 per-task checkpoint still applies to each task, and the rate-limit stop still applies.
 - **User answer, Dec 19 ~21:40 UTC (the user's own typed words in HQ chat: "Yeah. Keep on going."), to the Animation thread's "$5 reached, continue?":** yes, continue that one task (wire the gun-class aim/reload/recoil clips and the strafe, turn, jump, vault, climb clip playback). Narrow to that task; the rate-limit stop still applies.
+- **User answer, Dec 19 ~22:25 UTC (the user's own typed word in HQ chat: "Yeah."), to HQ's "Should Atmosphere keep going with the UFO and the flat RTS view?" after the $5 stop:** yes, Atmosphere continues that one task (A11 tiny UFO, RTS flat view/far ridges/water mist). Narrow to that task; the rate-limit stop still applies.
 
 ## Engine: moving to Godot 4 (decided Dec 18)
 

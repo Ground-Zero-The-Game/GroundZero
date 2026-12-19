@@ -35,6 +35,7 @@ func _process(_dt: float) -> void:
 	var night := clampf((lamp - 0.6) / 0.4, 0.0, 1.0) * (1.0 - day) if touched else 0.0
 	_sphere.visible = touched and (sun_amount > 0.01 or night > 0.01 or dome_weight < 0.99)
 	_sphere.global_position = cam.global_position
+	_sphere.scale = Vector3.ONE * ((atmo.get("sky_radius") as float) * 0.95 / 1100.0)
 	var fog := (atmo.get("_env") as Environment).fog_light_color if atmo.get("_env") != null else Color(0.6, 0.4, 0.4)
 	_mat.set_shader_parameter("horizon_color", fog.lerp(key.light_color, 0.35))
 	_mat.set_shader_parameter("horizon_amount", (1.0 - dome_weight) * 0.55 * (1.0 - 0.6 * grey) if touched else 0.0)
