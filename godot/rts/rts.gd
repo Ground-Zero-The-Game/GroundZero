@@ -400,7 +400,7 @@ func handle_input(e: InputEvent) -> void:
 					elif g != null and not selected_units().is_empty():
 						var bn := building_at(g as Vector3)
 						if bn != "": _rmb_building = bn; _rmb_t = 0.0; _radial = false; _radial_at = mb.position
-						else: _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3)
+						else: _rmb = true; _rmb_queued = mb.shift_pressed; preview.begin(g as Vector3, not Input.is_key_pressed(KEY_ALT))
 				elif _rmb_building != "":                   # released on a building: the radial menu's pick, or clear on a quick tap
 					var bn := _rmb_building; _rmb_building = ""
 					if _radial:

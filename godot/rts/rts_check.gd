@@ -8,6 +8,12 @@ func _flat(a: Vector3, b: Vector3) -> float: return Vector2(a.x - b.x, a.z - b.z
 func run(tree: SceneTree, m: Node) -> Array[String]:
 	var fails: Array[String] = []
 	var ctl: Node = m.get("rts_ctl")
+	# Earlier tests in smoke.gd give the player normal hp again (and the save/load test sets it to 10), so by now zombies may have killed
+	# the player. RTS mode needs a living player (and counts the pilot): bring them back before checking anything.
+	var plr: Node3D = m.get("player")
+	if plr.get("dead") as bool:
+		plr.set("dead", false); (plr.get("arms") as Node).set("active", true); (plr.get("weapon") as Node3D).visible = true
+	plr.set("hp", 1.0e9)
 	var units: Array = ctl.call("live_units")
 	if units.size() != 5:
 		var who := ""
@@ -207,7 +213,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		ctl.call("select", [units[0], units[1], units[2]])
 		var pv: Node = ctl.get("preview")
-		pv.call("begin", vstart)
+		pv.call("begin", vstart, false)                                  # cover snapping off: the ends must land exactly
 		pv.call("update", 1.0, vdest)
 		var lp: Array = pv.get("plan")
 		if not (pv.get("line_mode") as bool) or lp.size() != 3: fails.append("rts: a drag with 3 units selected did not make a line plan (%d spots)" % lp.size())
@@ -227,6 +233,35 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		pv.call("begin", vstart); pv.call("update", 1.0, vstart + (vdest - vstart).normalized() * 1.0)
 		if pv.get("line_mode") as bool: fails.append("rts: a 1 m drag became a line")
 		pv.call("cancel")
+	# cover by default: a 1.2 m wall in the way of a move order. A click beside it puts a unit hugging the wall, crouched, the ghost is a
+	# flat silhouette (not a cylinder) and a shorter one for the crouch; with cover off (Alt) the spot stays where it was.
+	if vstart != Vector3.INF:
+		var cw := StaticBody3D.new(); var ccs := CollisionShape3D.new(); var cbx := BoxShape3D.new(); cbx.size = Vector3(10.0, 1.2, 0.4)
+		ccs.shape = cbx; cw.add_child(ccs); m.add_child(cw); cw.collision_layer = 1
+		var cwp := vdest + Vector3(0, 0.6, 0)
+		cw.global_position = cwp
+		cw.look_at(Vector3(vstart.x, cwp.y, vstart.z))                             # the wall's long side faces the squad's side
+		await tree.process_frame
+		(units[0] as Node3D).global_position = vstart + Vector3(0, 0.2, 0)         # the squad comes from the near side, so the wall lies ahead of it
+		await tree.process_frame
+		ctl.call("select", [units[0]])
+		var pv2: Node = ctl.get("preview")
+		var click := vdest + (vstart - vdest).normalized() * 1.5                 # 1.5 m on the near side of the wall; the squad comes from vstart's side
+		pv2.call("begin", click, true)
+		var pl2: Array = pv2.get("plan")
+		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
+		else:
+			var cd := (pl2[0].pos as Vector3).distance_to(vdest)
+			if cd > 1.6: fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
+			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
+			if not ((gh0 as MeshInstance3D).mesh is QuadMesh): fails.append("rts: the ghost is not a flat silhouette")
+			elif ((gh0 as MeshInstance3D).mesh as QuadMesh).size.y > 1.1: fails.append("rts: the ghost in cover is not the crouched silhouette")
+		pv2.call("cancel")
+		pv2.call("begin", click, false)
+		var pl3: Array = pv2.get("plan")
+		if not pl3.is_empty() and (pl3[0].cover as bool): fails.append("rts: cover snapping stays on with it switched off")
+		pv2.call("cancel")
+		cw.queue_free()
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")
