@@ -17,6 +17,10 @@ var cands: Array[Dictionary] = []   # cover spots shown as shields
 var paths: Dictionary = {}          # unit -> PackedVector3Array of the route to its ghost
 var _g0: Vector3 = Vector3.ZERO     # where the button went down
 var _slide: bool = false
+var line_mode: bool = false         # R6: dragging in the open with 2+ units: they spread evenly along the dragged line
+var line_a: Vector3 = Vector3.ZERO
+var line_b: Vector3 = Vector3.ZERO
+const LINE_MIN := 2.5               # metres of drag before a press becomes a line (less is a click)
 var _t: float = 0.0
 var _ghosts: Array[MeshInstance3D] = []
 var _gmat: StandardMaterial3D
@@ -89,6 +93,31 @@ func _direct(nav: Node, from: Vector3, to: Vector3) -> bool:
 	for i in range(1, pth.size()): length += pth[i].distance_to(pth[i - 1])
 	return length <= Vector2(on.x - from.x, on.z - from.z).length() * 1.8 + 3.0
 
+# R6 line move: the selected units spread evenly along the line a -> b, both ends included (2 units: one at each end).
+# Spots are handed out in order along the line to the units sorted by where they stand along it, so paths do not cross.
+# They face across the line, away from the side the squad comes from (toward the threat when one is near).
+func compute_line(a: Vector3, b: Vector3) -> Array[Dictionary]:
+	var sel: Array[Node3D] = ctl.call("selected_units")
+	var out: Array[Dictionary] = []
+	var n := sel.size()
+	if n == 0: return out
+	var dir := Vector3(b.x - a.x, 0.0, b.z - a.z)
+	var along := dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
+	var normal := Vector3(-along.z, 0.0, along.x)
+	var mid := Vector3.ZERO
+	for u in sel: mid += u.global_position
+	mid /= n
+	var face := normal if (mid - (a + b) * 0.5).dot(normal) < 0.0 else -normal              # away from the side the squad stands on
+	var threat := _threat_dir((a + b) * 0.5, Vector3.ZERO)
+	if threat.length() > 0.01: face = normal if threat.dot(normal) > 0.0 else -normal
+	var order: Array = sel.duplicate()
+	order.sort_custom(func(p: Node3D, q: Node3D) -> bool: return (p.global_position - a).dot(along) < (q.global_position - a).dot(along))
+	for i in n:
+		var t := 0.5 if n == 1 else float(i) / float(n - 1)
+		var spot: Vector3 = a.lerp(b, t)                                          # exact: the user draws where they want them
+		out.append({"unit": order[i], "pos": spot, "face": face, "cover": false, "kind": &""})
+	return out
+
 func begin(g0: Vector3) -> void:
 	active = true; _g0 = g0; _t = 0.0
 	var sel: Array[Node3D] = ctl.call("selected_units")
@@ -102,6 +131,16 @@ func update(dt: float, g: Vector3) -> void:
 	_t -= dt
 	if _t > 0.0: return
 	_t = 0.12
+	var sel_n: int = (ctl.call("selected_units") as Array).size()
+	line_mode = not _slide and sel_n >= 2 and Vector2(g.x - _g0.x, g.z - _g0.z).length() > LINE_MIN
+	if line_mode:
+		line_a = _g0; line_b = g
+		plan = compute_line(_g0, g)
+		var lnav: Node = main.get("level").get("nav")
+		paths.clear()
+		for e in plan: paths[e.unit] = lnav.call("path", (e.unit as Node3D).global_position, e.pos)
+		_ghosts_update()
+		return
 	var dest := g if _slide else _g0
 	var face := Vector3.ZERO
 	if not _slide and Vector2(g.x - _g0.x, g.z - _g0.z).length() > 2.0: face = g - _g0       # drag in the open: turn the squad
@@ -124,6 +163,7 @@ func commit(queued: bool) -> void:
 	cancel()
 
 func cancel() -> void:
+	line_mode = false
 	active = false; plan.clear(); cands.clear(); paths.clear()
 	for gh in _ghosts: gh.visible = false
 
@@ -146,11 +186,14 @@ func _ghosts_update() -> void:
 
 # Screen-space part: route lines and cover shields, drawn by the controller's overlay.
 func draw(c: Control, cam: Camera3D) -> void:
-	if active:
+	if active and line_mode and not cam.is_position_behind(line_a) and not cam.is_position_behind(line_b):
+		c.draw_line(cam.unproject_position(line_a + Vector3(0, 0.1, 0)), cam.unproject_position(line_b + Vector3(0, 0.1, 0)), Color(1.0, 0.95, 0.4, 0.9), 2.0)
+	if active and not line_mode:
 		for cv in cands:
 			var p := cam.unproject_position((cv.pos as Vector3) + Vector3(0, 0.8, 0))
 			var col := Color(0.4, 0.85, 1.0, 0.9) if cv.kind == &"high" else Color(0.95, 0.85, 0.35, 0.9)
 			c.draw_colored_polygon(PackedVector2Array([p + Vector2(-6, -7), p + Vector2(6, -7), p + Vector2(6, 1), p + Vector2(0, 8), p + Vector2(-6, 1)]), col)
+	if active:
 		for u in paths:
 			_line(c, cam, paths[u] as PackedVector3Array, Color(0.4, 0.9, 1.0, 0.8))
 	for u: Node3D in ctl.call("selected_units"):                             # routes of orders already given

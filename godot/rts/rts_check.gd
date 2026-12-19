@@ -202,6 +202,31 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if not saw_vault: fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s)" % [vu.global_position, vdest])
 		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
 		wallbody.queue_free()
+	# line move (R6): 3 units, a simulated drag press -> release; spots evenly spaced on the line, ends at press and release
+	if vstart != Vector3.INF:
+		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+		ctl.call("select", [units[0], units[1], units[2]])
+		var pv: Node = ctl.get("preview")
+		pv.call("begin", vstart)
+		pv.call("update", 1.0, vdest)
+		var lp: Array = pv.get("plan")
+		if not (pv.get("line_mode") as bool) or lp.size() != 3: fails.append("rts: a drag with 3 units selected did not make a line plan (%d spots)" % lp.size())
+		else:
+			var spots_l: Array[Vector3] = []
+			for e: Dictionary in lp: spots_l.append(e.pos as Vector3)
+			spots_l.sort_custom(func(a: Vector3, b: Vector3) -> bool: return (a - vstart).dot(vdest - vstart) < (b - vstart).dot(vdest - vstart))
+			if spots_l[0].distance_to(vstart) > 0.05 or spots_l[2].distance_to(vdest) > 0.05: fails.append("rts: line ends are not at the press and release points")
+			if absf(spots_l[0].distance_to(spots_l[1]) - spots_l[1].distance_to(spots_l[2])) > 0.05: fails.append("rts: line spots are not evenly spaced")
+			if spots_l[1].distance_to(vstart.lerp(vdest, 0.5)) > 0.05: fails.append("rts: the middle unit is not midway along the line")
+			pv.call("commit", false)
+			for i in 3:
+				var cm: Dictionary = (([units[0], units[1], units[2]][i] as Node).get("cmd") as Dictionary)
+				if cm.get("type", &"") != &"move": fails.append("rts: a line order did not give a move order"); break
+		pv.call("cancel")
+		# a short drag is still a plain click: no line
+		pv.call("begin", vstart); pv.call("update", 1.0, vstart + (vdest - vstart).normalized() * 1.0)
+		if pv.get("line_mode") as bool: fails.append("rts: a 1 m drag became a line")
+		pv.call("cancel")
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")
