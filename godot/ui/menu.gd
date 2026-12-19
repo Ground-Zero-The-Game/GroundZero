@@ -4,6 +4,7 @@ extends CanvasLayer
 # main.gd creates it (`menu_ui`) and calls `loaded()` when the player and zombies are spawned.
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
+const Save := preload("res://ui/save.gd")
 var _root: Control
 var _play: Button
 var _cont: Button
@@ -25,8 +26,8 @@ func _ready() -> void:
 	var box := Widgets.vbox(); panel.add_child(box)
 	var t := Widgets.label("GROUND ZERO", 44, UITheme.C_ACCENT); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(t)
 	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
-	_cont = Widgets.button("Continue", func() -> void: _start(), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
-	_play = Widgets.button("New game", func() -> void: _start()); _play.disabled = true; box.add_child(_play)
+	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
+	_play = Widgets.button("New game", func() -> void: _start(false)); _play.disabled = true; box.add_child(_play)
 	box.add_child(Widgets.button("Settings", _settings))
 	box.add_child(Widgets.button("Quit", func() -> void: get_tree().quit()))
 	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(380, 330)) * 0.5
@@ -36,10 +37,12 @@ func _ready() -> void:
 func loaded() -> void:
 	_ready_to_play = true; _status.text = "v%s" % (get_parent().get("version") as String)
 	_play.disabled = false; _play.grab_focus()
+	if Save.exists() and not Save.read().is_empty(): _cont.disabled = false; _cont.tooltip_text = "Load your last save"; _cont.grab_focus()
 	if _open: get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
-func _start() -> void:
+func _start(load_save: bool = false) -> void:
 	if not _ready_to_play: return
+	if load_save: Save.apply(get_parent(), Save.read())
 	_open = false; _root.visible = false; get_tree().paused = false
 	var main := get_parent()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (main.get("rts") as bool) else Input.MOUSE_MODE_CAPTURED
