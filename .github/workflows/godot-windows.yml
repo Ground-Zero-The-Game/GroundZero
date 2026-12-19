@@ -58,6 +58,35 @@ jobs:
           name: GroundZero-windows
           path: GroundZero-windows.zip
           retention-days: 14
+      - name: Build the update patch (code and data only, no licensed art)
+        run: |
+          cd godot && mkdir -p ../patchout
+          VER="$(cat VERSION).${GITHUB_RUN_NUMBER}"
+          echo "$VER" > version.txt
+          godot --headless --export-pack "Patch" ../patchout/patch-$VER.pck
+          # the patch is published on a public unlisted site: prove it holds none of the licensed files
+          cd ../patchout && timeout 120 godot --headless --main-pack patch-$VER.pck -s res://tests/patch_check.gd 2>&1 | tee patchcheck.log | grep -E "PATCH|SCRIPT ERROR" || true
+          grep -q "PATCH OK" patchcheck.log
+          SHA=$(sha256sum patch-$VER.pck | cut -d' ' -f1)
+          printf '{"version":"%s","file":"patch-%s.pck","sha256":"%s"}\n' "$VER" "$VER" "$SHA" > latest.json
+          cat latest.json; ls -la
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GroundZero-patch
+          path: |
+            patchout/*.pck
+            patchout/latest.json
+          retention-days: 14
+      - name: Publish the patch (main only; skipped until PATCH_UPLOAD_URL and PATCH_UPLOAD_TOKEN exist)
+        if: github.ref == 'refs/heads/main'
+        env:
+          PATCH_UPLOAD_URL: ${{ vars.PATCH_UPLOAD_URL }}
+          PATCH_UPLOAD_TOKEN: ${{ secrets.PATCH_UPLOAD_TOKEN }}
+        run: |
+          if [ -z "$PATCH_UPLOAD_URL" ] || [ -z "$PATCH_UPLOAD_TOKEN" ]; then echo "No PATCH_UPLOAD_URL / PATCH_UPLOAD_TOKEN: skipping patch publish"; exit 0; fi
+          cd patchout
+          # upload the .pck first, latest.json last, so a client never sees a version whose file is missing
+          for f in patch-*.pck latest.json; do curl -fsS -X PUT -H "Authorization: Bearer $PATCH_UPLOAD_TOKEN" --data-binary @"$f" "$PATCH_UPLOAD_URL/$f"; done
       - name: Push to itch.io (private draft; main only; skipped if no key)
         if: github.ref == 'refs/heads/main'
         env:
