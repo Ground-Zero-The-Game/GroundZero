@@ -124,16 +124,24 @@ const RADIAL := [["Clear", &"clear"], ["Loot", &"loot"], ["Barricade", &"barrica
 func order_building(bname: String, kind: StringName) -> void:
 	var sel: Array[Node3D] = []
 	for u in selected_units(): if u != pilot: sel.append(u)
-	if sel.is_empty() or not buildings.ready(main.get("level")): return
+	if sel.is_empty(): _say("Select squad members first (the player cannot clear buildings)."); return
+	if not buildings.ready(main.get("level")): _say("The map is still loading: try again in a moment."); return
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
 	var route: Array[Vector3] = []
 	route.assign(buildings.routes(bname, mid / sel.size(), 1)[0] as Array)
-	if route.is_empty(): return
+	if route.is_empty(): _say("No rooms the squad can walk to in that building."); return
+	var verb := {&"clear": "Clearing", &"loot": "Looting", &"barricade": "Barricading"}.get(kind, "Working on") as String
+	_say("%s the building: %d rooms, %d units." % [verb, route.size(), sel.size()])
 	_job_id += 1
 	var j := Job.new()
 	j.start(self, main, _job_id, bname, kind, sel, route)
 	_job = j
+
+# A line on the HUD (toast), so an order never feels like nothing happened.
+func _say(text: String) -> void:
+	var ui: Object = main.get("hud_ui")
+	if ui != null: ui.call("toast", text, 3.0)
 
 func job_active() -> bool: return _job != null and not _job.done
 
@@ -319,7 +327,9 @@ func leave() -> void:
 
 # --- per frame: camera, HUD -----------------------------------------------------------
 func _process(dt: float) -> void:
-	if _job != null and _job.tick(dt): _job = null
+	if _job != null and _job.tick(dt):
+		_say("%s done: %d rooms %s." % ["Building", _job.room_order.size(), {&"clear": "cleared", &"loot": "cleared and searched", &"barricade": "cleared, searched and boarded up"}.get(_job.kind, "worked")])
+		_job = null
 	if not active: return
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): v.y -= 1.0
@@ -348,6 +358,7 @@ func _process(dt: float) -> void:
 		_panel.text = _panel_text(); _bar.refresh()
 
 func _panel_text() -> String:
+	if _job != null and not _job.done: return "JOB (%s): room %d of %d, %s" % [_job.kind, mini(_job._i + 1, _job.rooms.size()), _job.rooms.size(), _job._phase]
 	if _mode == &"amove": return "ATTACK-MOVE: left-click the destination (Esc cancels)"
 	if _mode == &"patrol": return "PATROL: left-click waypoints (%d set), Enter or right-click to start, Esc cancels" % _patrol_pts.size()
 	return "LMB select  RMB move/attack  drag box  Shift add/queue  WASD pan  Q/E rotate  wheel zoom  Tab back"
