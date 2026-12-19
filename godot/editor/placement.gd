@@ -1,0 +1,57 @@
+extends RefCounted
+# Placement tools with NO UI or camera dependencies: the map editor and the future in-game base builder both call this.
+# Everything is a command on the map (undo/redo through commands.gd). `sel` is the caller's selected-id array.
+const SNAPS := [0.0, 0.25, 0.5, 1.0, 2.0]
+var map: RefCounted
+var cmds: RefCounted
+var snap_i: int = 3
+
+func _init(m: RefCounted, c: RefCounted) -> void: map = m; cmds = c
+
+func snapv(v: Vector3) -> Vector3:
+	var s: float = SNAPS[snap_i]
+	return v if s <= 0.0 else Vector3(snappedf(v.x, s), v.y, snappedf(v.z, s))
+func snap_step() -> float: return maxf(SNAPS[snap_i], 0.25)
+func cycle_snap() -> void: snap_i = (snap_i + 1) % SNAPS.size()
+
+func place(art: String, kind: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0, extra: Dictionary = {}) -> int:
+	return cmds.add({"kind": kind, "art": art, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "scale": scl, "pinned": true, "extra": extra})
+
+func delete(ids: Array) -> void:
+	var grp: Array = []
+	for id: int in ids:
+		var o: Dictionary = map.call("remove", id)
+		if not o.is_empty(): grp.append(["remove", o])
+	if not grp.is_empty(): cmds.group(grp)
+
+func duplicate(ids: Array, offset: Vector3 = Vector3(1, 0, 1)) -> Array[int]:
+	var grp: Array = []; var out: Array[int] = []
+	for id: int in ids:
+		var o: Dictionary = (map.call("get_obj", id) as Dictionary).duplicate(true)
+		if o.is_empty(): continue
+		o.erase("id"); var p := o["pos"] as Array; o["pos"] = [p[0] + offset.x, p[1] + offset.y, p[2] + offset.z]
+		var nid: int = map.call("add", o); out.append(nid); grp.append(["add", (map.call("get_obj", nid) as Dictionary).duplicate(true)])
+	if not grp.is_empty(): cmds.group(grp)
+	return out
+
+func move(ids: Array, delta: Vector3) -> void:
+	var grp: Array = []
+	for id: int in ids:
+		var old := ((map.call("get_obj", id) as Dictionary)["pos"] as Array).duplicate(); var p: Vector3 = (map.call("pos_of", id) as Vector3) + delta
+		map.call("set_field", id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
+	if not grp.is_empty(): cmds.group(grp)
+
+func rotate(ids: Array, rad: float) -> void:
+	for id: int in ids: cmds.set_field(id, "yaw", float((map.call("get_obj", id) as Dictionary)["yaw"]) + rad)
+func scale_by(ids: Array, f: float) -> void:
+	for id: int in ids: cmds.set_field(id, "scale", clampf(float((map.call("get_obj", id) as Dictionary)["scale"]) * f, 0.1, 20.0))
+func toggle_pin(ids: Array) -> void:
+	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
+
+# A road or region from clicked [x,z] points. Returns the new id, or 0 if there are too few points.
+func path_object(tool: String, pts: Array, biome: String = "forest") -> int:
+	if pts.size() < (3 if tool == "region" else 2): return 0
+	var extra := {"pts": pts.duplicate()}
+	if tool == "road": extra["width"] = 6.0
+	else: extra["biome"] = biome
+	return cmds.add({"kind": tool, "art": tool + "." + (biome if tool == "region" else "road"), "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
