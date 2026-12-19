@@ -1,0 +1,88 @@
+extends RefCounted
+# Idle pools and ambient actions for NPCs (squad, colonists, guards, civilians; backlog A9 additions). All data-driven: a new clip joins a
+# pool or an ambient action by the WORDS in its file name, so uploading "Bored_Look_Around.fbx" is enough.
+const ClipTable := preload("res://animation/clip_table.gd")
+
+# The idle pool of each state: clips whose name holds one of these words (any gun class; armed idles also join "alert").
+const STATE_WORDS := {
+	"relaxed": ["relaxed", "lean", "stretch", "talk", "look_around", "idle_1", "idle_2", "idle_3", "breathing", "casual", "happy"],
+	"alert":   ["alert", "scan", "ready", "watch", "guard", "look_around", "rifle_idle_1", "pistol_idle_1"],
+	"wounded": ["wounded", "injured", "limp", "hurt", "shuffle", "sway", "drunk", "pain"],
+	"tired":   ["tired", "yawn", "exhaust", "rubbing", "sway", "drunk", "weary"],
+	"afraid":  ["scared", "afraid", "fear", "cower", "panic", "shielding", "terrified"],
+	"bored":   ["bored", "impatient", "look_around", "check", "rubbing", "kick", "waiting", "fidget"],
+}
+const DELAY_MIN := 8.0       # seconds standing still before a variation, random between these
+const DELAY_MAX := 30.0
+const BLEND := 0.3
+
+# Ambient actions: any clip can get a behaviour even when no role exists for it. A caller (colony needs, a seat, a wall...) names the trigger
+# when it asks `ambient_clip(names, key)`; the clip plays for dur seconds (or its own length if dur = 0) and blends back to the idle.
+#   state: whose pool it belongs to   trigger: what makes it start (data for the caller)   words: clip name words   dur: [min, max] seconds
+const AMBIENT := {
+	"sit":      {"words": ["sit", "seated", "chair"],            "state": "tired",   "trigger": "near_seat_when_tired",  "dur": [20.0, 60.0], "loop": true},
+	"lean":     {"words": ["lean", "leaning"],                   "state": "relaxed", "trigger": "near_wall_idle_long",   "dur": [15.0, 45.0], "loop": true},
+	"drink":    {"words": ["drink", "drinking", "bottle"],       "state": "relaxed", "trigger": "thirst_need",           "dur": [0.0, 0.0],   "loop": false},
+	"eat":      {"words": ["eat", "eating"],                     "state": "relaxed", "trigger": "hunger_need",           "dur": [0.0, 0.0],   "loop": false},
+	"talk":     {"words": ["talk", "talking", "conversation"],   "state": "relaxed", "trigger": "near_other_npc",        "dur": [8.0, 25.0],  "loop": true},
+	"look":     {"words": ["look_around", "looking", "scan"],    "state": "alert",   "trigger": "idle_long",             "dur": [0.0, 0.0],   "loop": false},
+	"work":     {"words": ["work", "repair", "hammer", "craft"], "state": "relaxed", "trigger": "work_order",            "dur": [10.0, 30.0], "loop": true},
+	"dance":    {"words": ["dance", "dancing"],                  "state": "relaxed", "trigger": "celebration",           "dur": [10.0, 40.0], "loop": true},
+	"cheer":    {"words": ["cheer", "celebrat", "victory"],      "state": "relaxed", "trigger": "win_or_kill",           "dur": [0.0, 0.0],   "loop": false},
+	"cry":      {"words": ["cry", "sob", "grief"],               "state": "afraid",  "trigger": "friend_died",           "dur": [10.0, 30.0], "loop": true},
+	"cold":     {"words": ["cold", "shiver", "freez"],           "state": "tired",   "trigger": "cold_weather",          "dur": [10.0, 40.0], "loop": true},
+	"wave":     {"words": ["wave", "waving", "salute"],          "state": "relaxed", "trigger": "meet_friend",           "dur": [0.0, 0.0],   "loop": false},
+}
+
+static func _has(name: String, words: Array) -> bool:
+	var n := ClipTable._norm(name)
+	for w: String in words: if n.contains(w): return true
+	return false
+
+# The idle variations for a state: named clips + (for "alert") every armed idle of the gun class. The plain idle itself is not a variation.
+static func pool(names: Array, state: String, wclass: String, base: String = "") -> Array:
+	var out: Array = []
+	for n: String in names:
+		if n == base or not ClipTable.clip_roles(n).has("idle") and not _has(n, STATE_WORDS.get(state, [])): continue
+		var cls := ClipTable.clip_class(n)
+		if _has(n, STATE_WORDS.get(state, [])) or (state == "alert" and cls == wclass and wclass != "unarmed"): out.append(n)
+	out.sort()
+	return out
+
+# The clip for an ambient action key (or "" when none was uploaded): the first clip whose name holds one of the action's words.
+static func ambient_clip(names: Array, key: String) -> String:
+	if not AMBIENT.has(key): return ""
+	var sorted := names.duplicate(); sorted.sort()
+	for n: String in sorted:
+		if _has(n, AMBIENT[key].words as Array): return n
+	return ""
+
+# One per character. tick() says when to start a variation; cancel() cuts it at once (orders, alerts, damage, moving).
+class Director extends RefCounted:
+	var rng := RandomNumberGenerator.new()
+	var wait := 0.0
+	var last := ""
+	var until := 0.0           # seconds left of the variation being played (0 = none)
+	func _init(seed_value: int = 0) -> void:
+		if seed_value != 0: rng.seed = seed_value
+		else: rng.randomize()
+		_new_wait()
+	func _new_wait() -> void: wait = rng.randf_range(DELAY_MIN, DELAY_MAX)
+	func playing() -> bool: return until > 0.0
+	func cancel() -> void:
+		until = 0.0; _new_wait()
+	# still: standing still right now. pool: the clips of the character's current state. length_of: seconds a clip lasts.
+	# Returns the clip to start now, or "" (nothing to do, or one is still playing).
+	func tick(dt: float, still: bool, pool_clips: Array, length_of: Callable) -> String:
+		if not still: cancel(); return ""
+		if until > 0.0:
+			until -= dt
+			if until <= 0.0: until = 0.0; _new_wait()
+			return ""
+		wait -= dt
+		if wait > 0.0 or pool_clips.is_empty(): return ""
+		var choices := pool_clips.filter(func(c): return c != last)
+		if choices.is_empty(): choices = pool_clips
+		last = choices[rng.randi() % choices.size()] as String
+		until = maxf(length_of.call(last) as float, 0.5)
+		return last

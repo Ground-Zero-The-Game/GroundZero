@@ -8,6 +8,7 @@ const Save := preload("res://ui/save.gd")
 var _root: Control
 var _play: Button
 var _cont: Button
+var _upd: Button
 var _status: Label
 var _open: bool = true
 var _ready_to_play: bool = false
@@ -28,9 +29,12 @@ func _ready() -> void:
 	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
 	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
 	_play = Widgets.button("New game", func() -> void: _start(false)); _play.disabled = true; box.add_child(_play)
+	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
 	box.add_child(Widgets.button("Settings", _settings))
 	box.add_child(Widgets.button("Quit", func() -> void: get_tree().quit()))
 	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(380, 330)) * 0.5
+	var up := get_parent().get("updater") as Node
+	if up != null: up.connect("changed", _sync_update); _sync_update()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # Called by main.gd once the world is ready: hold the game and let the player start.
@@ -39,6 +43,16 @@ func loaded() -> void:
 	_play.disabled = false; _play.grab_focus()
 	if Save.exists() and not Save.read().is_empty(): _cont.disabled = false; _cont.tooltip_text = "Load your last save"; _cont.grab_focus()
 	if _open: get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+# An update relaunched the game: save already applied by main.gd, go straight in.
+func resume_now() -> void:
+	_start(false)
+
+func _sync_update() -> void:
+	var u := get_parent().get("updater") as Node
+	var av := (u.get("available") as Dictionary) if u != null else {}
+	_upd.visible = not av.is_empty()
+	if not av.is_empty(): _upd.text = ("Updating..." if (u.get("busy") as bool) else "Update to v%s" % av["version"]); _upd.disabled = u.get("busy") as bool
 
 func _start(load_save: bool = false) -> void:
 	if not _ready_to_play: return

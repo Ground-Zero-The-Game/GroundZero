@@ -14,6 +14,7 @@ const ACTIONS := [
 	["rts_hold", "RTS: hold position", ["k:H"]], ["rts_stop", "RTS: stop", ["k:X"]], ["rts_amove", "RTS: attack-move", ["k:F"]],
 	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
 	["rts_select_all", "RTS: select whole squad", ["k:BACKSPACE"]],
+	["edit_mode", "Map editor on / off", ["k:F10"]], ["edit_play", "Map editor: play from cursor", ["k:F9"]],
 ]
 const FIXED := [["Pause / settings", "Esc"], ["Mute", "M"], ["Controls hint on / off", "F1"], ["Performance overlay", "F3"], ["Bug report", "F8"]]
 const PATH := "user://settings.cfg"

@@ -6,12 +6,16 @@ const Art := preload("res://core/art.gd")
 const Rts := preload("res://rts/rts.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
+const MapEditor := preload("res://editor/editor.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
 const Keys := preload("res://ui/keys.gd")
+const Updater := preload("res://ui/updater.gd")
+const Patch := preload("res://ui/patch.gd")
+const Save := preload("res://ui/save.gd")
 const InvUI := preload("res://ui/inv_ui.gd")
 const Inventory := preload("res://ui/inventory.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
@@ -24,6 +28,7 @@ var rts: bool = false
 var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
 var menu_ui: Menu          # main menu + loading screen (ui/menu.gd), null in headless runs
+var updater: Updater       # in-game updates (ui/updater.gd)
 var inv_ui: InvUI          # inventory + container search panel (ui/inv_ui.gd)
 var player_inv: Inventory  # the player's items (ui/inventory.gd; item defs in ui/items.gd)
 var hud_ui: Hud            # HUD, toasts, prompts, damage direction (ui/hud.gd); reach it from any thread as main.hud_ui
@@ -31,6 +36,7 @@ var level: Level           # the world: ask it for ground, spawn spots and (late
 var version: String = "dev"
 var pause_menu: Pause
 var bug_report: BugReport
+var map_editor: Node
 
 func _ready() -> void:
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
@@ -38,6 +44,7 @@ func _ready() -> void:
 	add_child(Fx.new())
 	add_child(Atmosphere.new())                # time of day + street lamps (atmosphere/)
 	_hud()
+	updater = Updater.new(); add_child(updater)                          # before the menus: they show its Update button
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
 	player_inv = Inventory.new()
@@ -45,6 +52,7 @@ func _ready() -> void:
 	inv_ui = InvUI.new(); add_child(inv_ui); inv_ui.setup(player_inv)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
+	map_editor = MapEditor.new(); map_editor.main = self; add_child(map_editor)      # F10: developer map editor (editor/)
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -65,12 +73,16 @@ func _spawn_all() -> void:
 	spawn_zombies(ZOMBIES, start, 12.0, 35.0)
 	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
 	print("GZ spawn ok: zombies=", zombies.size())
+	var resumed := Patch.take_resume()                                   # an update just relaunched us: back to where you were
 	if menu_ui: menu_ui.loaded()
+	if resumed:
+		Save.apply(self, Save.read()); hud_ui.toast("Updated to v%s" % version, 4.0)
+		if menu_ui: menu_ui.resume_now()
+	Patch.confirm()                                                      # the (patched) game reached its world: keep the patch
 
 # Spawns up to `count` zombies on open ground in a ring around `around`. Returns how many appeared.
 # Also used by the pause menu's test button.
 func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int:
-	var zs: Resource = load("res://enemies/zombie.tres")
 	var made := 0
 	var spots := level.spawn_spots(around, count, rmin, rmax)            # street spots reachable on the navmesh...
 	var tries := 0
@@ -80,11 +92,18 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 		var o: Variant = level.open_spot(around.x + cos(a) * r, around.z + sin(a) * r, 1.0)
 		if o != null and (o as Vector3).y > -0.5: spots.append(o as Vector3)
 	for s in spots:
-		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
-		z.setup(self, zs, Art.random_zombie_key())
-		zombies.append(z); made += 1
-		z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)
+		spawn_zombie_at(s); made += 1
 	return made
+
+# One zombie at `pos` (feet). `art_key` and `hp` restore a saved one; defaults roll a new one.
+func spawn_zombie_at(pos: Vector3, art_key: String = "", hp: float = -1.0) -> Node3D:
+	var zs: Resource = load("res://enemies/zombie.tres")
+	var z := Zombie.new(); add_child(z); z.global_position = pos + Vector3(0, 0.2, 0)
+	z.setup(self, zs, art_key if art_key != "" else Art.random_zombie_key())
+	if hp > 0.0: z.hp = hp
+	zombies.append(z)
+	z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)
+	return z
 
 # --- who is near whom ---------------------------------------------------------
 func nearest_target(from: Vector3) -> Node3D:

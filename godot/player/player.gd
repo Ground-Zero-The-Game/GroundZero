@@ -156,10 +156,30 @@ func _physics_process(dt: float) -> void:
 	_regen += dt
 	if _regen > 6.0 and hp < stats.max_hp: hp = minf(stats.max_hp, hp + dt * 4.0)
 
+# The clip for a role (idle, walk, run, ...) for the weapon in hand: an uploaded/authored clip for that gun class if one exists
+# (ClipTable ROLE rules read the clip names), else the rifle's, else the old fixed one. Cached per class.
+var _role_cache := {}
+var _role_cls := ""
+func _wclass() -> String:
+	return ClipTable.class_of_weapon(String(weapon.stats.display_name), String(weapon.stats.weapon_class))
+func _roles(role: String, fallback: Array) -> Array:
+	var c := _wclass()
+	if c != _role_cls: _role_cls = c; _role_cache.clear()
+	if not _role_cache.has(role):
+		var names: Array = []
+		for n in anim.get_animation_list(): names.append(String(n))
+		var l := ClipTable.role_clips(names, role, c)
+		_role_cache[role] = l if not l.is_empty() else fallback
+	return _role_cache[role]
+func _role(role: String, fallback: String) -> String:
+	return _roles(role, [fallback])[0] as String
+func _ref(clip: String, default: float) -> float:       # the ground speed a locomotion clip was captured at (stored on the clip when baked)
+	return anim.get_animation(clip).get_meta("speed", default) as float if anim.has_animation(clip) else default
+
 func _one_shot(key: String) -> void:
 	var r: Dictionary = ClipTable.T[key]
 	_os_clip = key; _os_t = r.max_s as float
-	anim.play(r.clip as String, 0.12); anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
+	anim.play(_role(r.get("role", "") as String, r.clip as String) if r.has("role") else r.clip as String, 0.12); anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
 
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
@@ -187,14 +207,14 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		return
 	if still:
 		_was_still = true
-		if crouch: play(ClipTable.T.crouch_idle.clip as String); return
+		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
 		_idle_t += dt; _idle_clip_t += dt
 		var fid: Dictionary = ClipTable.T.fidget
 		var limit: float = fid.after_s_hurt if hp < stats.max_hp * (fid.hurt_below as float) else fid.after_s
 		if _idle_t > limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
 			_idle_t = 0.0; _one_shot("fidget"); return
 		var idle: Dictionary = ClipTable.T.idle
-		var names: Array = idle.clips; var loops: Array = idle.loops
+		var names: Array = _roles("idle", idle.clips as Array); var loops: Array = idle.loops if names == (idle.clips as Array) else (names.map(func(_n): return 2))
 		var cur := names.find(anim.current_animation)
 		if cur < 0: cur = 0; play(names[0] as String); _idle_clip_t = 0.0
 		elif _idle_clip_t > (loops[cur] as int) * anim.current_animation_length:
@@ -206,7 +226,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if _was_still and d0 == "F" and not sprint and not crouch and not aiming and _hot <= 0.0 and sp > stats.walk_speed * 1.2:
 		_was_still = false; _one_shot("start_run"); return
 	_was_still = false
-	if sprint: play("Sprint_F", sp / 6.2); return
+	if sprint: var spc := _role("sprint", "Sprint_F"); play(spc, sp / _ref(spc, 6.2)); return
 	var gait := "Crouch" if crouch else ("Walk" if sp <= stats.walk_speed * 1.2 else "Run")
 	var ref := 1.4 if crouch else (1.5 if gait == "Walk" else 4.0)
 	var d := "F"
@@ -214,9 +234,9 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	else: d = "L" if v.x < 0.0 else "R"
 	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
 	if d == "F":
-		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; play(ct.clip as String, minf(sp / (ct.ref as float), ct.max_scale as float)); return
-		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; play(aw.clip as String, sp / (aw.ref as float)); return      # walking with the gun up
-		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; play(lc.clip as String, sp / (lc.ref as float)); return
+		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; var ctc := _role("crouch_walk", ct.clip as String); play(ctc, minf(sp / _ref(ctc, ct.ref as float), ct.max_scale as float)); return
+		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
+		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; var lcc := _role("walk" if gait == "Walk" else "run", lc.clip as String); play(lcc, sp / _ref(lcc, lc.ref as float)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
@@ -335,5 +355,5 @@ func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> vo
 			_os_clip = "hit"; _os_t = row.max_s as float
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		var dclip: String = ClipTable.T.death.clip as String if dir == Vector3.ZERO else Reactions.death_clip(side, zone, randf())
+		var dclip: String = _role("death", ClipTable.T.death.clip as String) if dir == Vector3.ZERO else Reactions.death_clip(side, zone, randf())
 		play(dclip, 1.0, 0.1)
