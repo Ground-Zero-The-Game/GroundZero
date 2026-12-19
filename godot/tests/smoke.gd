@@ -829,6 +829,14 @@ func _init() -> void:
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
 	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
 	ust.call("reset"); pm.call("_apply_all")
+	var dbg := (pm.get("_boxes") as Dictionary)["Debug"] as Control          # Debug-tab buttons work, and sit above the fold (a long tab once hid the spawn button)
+	var zb := (m.get("zombies") as Array).size()
+	for c in dbg.get_children():
+		if c is Button and (c as Button).text.begins_with("Spawn 10 zombies"):
+			if (c as Control).position.y > 330.0: fails.append("Debug tab: the spawn button is too far down (y=%d), it would sit below the scroll fold" % int((c as Control).position.y))
+			(c as Button).pressed.emit()
+	await _wait(0.3)
+	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d)" % [zb, (m.get("zombies") as Array).size()])
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
