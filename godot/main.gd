@@ -52,6 +52,7 @@ func _ready() -> void:
 
 func _hud() -> void:
 	hud_ui = Hud.new(); add_child(hud_ui)
+	hud_ui.objectives.add("scav", "Search houses for supplies", "Loot containers with E", 3); hud_ui.objectives.add("squad", "Keep your squad alive")      # stub objectives (backlog Q-items)
 
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
 
@@ -71,7 +72,14 @@ func _spawn_all() -> void:
 func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int:
 	var zs: Resource = load("res://enemies/zombie.tres")
 	var made := 0
-	for s in level.spawn_spots(around, count, rmin, rmax):
+	var spots := level.spawn_spots(around, count, rmin, rmax)            # street spots reachable on the navmesh...
+	var tries := 0
+	while spots.size() < count and tries < 300:                          # ...but away from the streets (fields, woods, indoors) there are none: plain open ground then
+		tries += 1
+		var a := randf() * TAU; var r := sqrt(randf_range(rmin * rmin, rmax * rmax))
+		var o: Variant = level.open_spot(around.x + cos(a) * r, around.z + sin(a) * r, 1.0)
+		if o != null and (o as Vector3).y > -0.5: spots.append(o as Vector3)
+	for s in spots:
 		var z := Zombie.new(); add_child(z); z.global_position = s + Vector3(0, 0.2, 0)
 		z.setup(self, zs, Art.random_zombie_key())
 		zombies.append(z); made += 1

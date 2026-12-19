@@ -5,6 +5,7 @@ const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
+const Reactions := preload("res://animation/reactions.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -41,6 +42,7 @@ var _idle_t: float = 0.0            # how long we have stood still
 var _idle_clip_t: float = 0.0
 var _was_still: bool = true
 var _sw_phase: int = 0              # weapon switch: 0 none, 1 holstered, 2 drawn
+var _keep_out: float = 0.15         # blend-out time of the last keep-hands clip
 var _vault: Dictionary = {}        # a vault/climb in progress (player/vault.gd)
 var _vault_t: float = 0.0
 var _vault_mask: int = 1
@@ -172,6 +174,16 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		if _sw_phase == 1 and left <= half: _sw_phase = 2; _one_shot("draw"); return
 	elif not weapon.is_switching(): _sw_phase = 0
 	if _air > 0.2: play("InAir_FallShort"); _was_still = false; return
+	# authored Rifle_Reload / Rifle_Aim clips (from Blender) replace the code versions when they exist; third person, standing still
+	var authored := ""
+	if still and not fp and not crouch:
+		if weapon.is_reloading() and anim.has_animation(ClipTable.RELOAD_CLIP): authored = ClipTable.RELOAD_CLIP
+		elif aiming and anim.has_animation(ClipTable.AIM_CLIP): authored = ClipTable.AIM_CLIP
+	weapon.reload_by_clip = authored == ClipTable.RELOAD_CLIP
+	if authored != "":
+		_was_still = true
+		play(authored, anim.get_animation(authored).length / maxf(weapon.stats.reload_time, 0.1) if authored == ClipTable.RELOAD_CLIP else 1.0)
+		return
 	if still:
 		_was_still = true
 		if crouch: play(ClipTable.T.crouch_idle.clip as String); return
@@ -231,6 +243,11 @@ func _aim_and_camera(dt: float) -> void:
 	var base_pitch := ws.carry_pitch_sprint if sprinting else ws.carry_pitch_low
 	weapon.carry_pitch_deg = clampf(base_pitch + rad_to_deg(pitch) * 0.6, -60.0, 0.0)
 	arms.follow_hand = lerpf(arms.follow_hand, 0.6 if (low_ready and v_moving) else 0.0, clampf(dt * 8.0, 0.0, 1.0))      # Mixamo walk/run arms carry the gun (not fully: the left hand must still reach the handguard)
+	var keep: Dictionary = ClipTable.KEEP_HANDS.get(anim.current_animation, {})      # a clip flagged "keep hands": its authored arms win
+	var keep_now := not keep.is_empty() and not fp
+	if keep_now: _keep_out = keep.out as float
+	arms.hands_weight = move_toward(arms.hands_weight, 0.0 if keep_now else 1.0, dt / maxf((keep.in as float) if keep_now else _keep_out, 0.02))
+	arms.follow_hand = maxf(arms.follow_hand, 1.0 - arms.hands_weight)             # the gun rides the clip's right hand
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
@@ -285,6 +302,8 @@ func fire() -> void:
 		cam.fov += 1.2
 
 func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
+	if anim.has_animation(ClipTable.RECOIL_CLIP):      # an authored recoil (from Blender) is added on top of the arms
+		arms.recoil_clip = anim.get_animation(ClipTable.RECOIL_CLIP); arms.recoil_t = 0.0
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):
 		var c := hit.collider as Node3D
 		if c.get_method_argument_count("hit") >= 4:      # zombie hit zones: the zone decides head/limb; it wants where and from which way
@@ -296,10 +315,18 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 		if fxn != null: fxn.call("hit_feedback", c.get("dead") as bool, str(c.get("last_zone")) == "head")
 		cam.fov += 0.8; weapon.recoil.jolt(0.15)             # a tiny kick on every hit
 
-func damage(n: float) -> void:
+# n: damage. dir: the way the blow travelled (world space; zero = unknown). zone: which body part took it (reactions.gd names).
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
 	hp -= n; _regen = 0.0
-	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5: _one_shot("hit")
+	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
+	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5:
+		if dir == Vector3.ZERO: _one_shot("hit")
+		else:
+			var row: Dictionary = ClipTable.T.hit
+			anim.play(Reactions.hit_clip(zone, side, n), 0.1); anim.speed_scale = Reactions.SPEED
+			_os_clip = "hit"; _os_t = row.max_s as float
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		play(ClipTable.T.death.clip as String, 1.0, 0.1)
+		var dclip: String = ClipTable.T.death.clip as String if dir == Vector3.ZERO else Reactions.death_clip(side, zone, randf())
+		play(dclip, 1.0, 0.1)

@@ -460,7 +460,7 @@ func _physics_process(dt: float) -> void:
 				_wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
-					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float))        # stepping back in time dodges it
+					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float), tgt.global_position - global_position)        # stepping back in time dodges it
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
 		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:

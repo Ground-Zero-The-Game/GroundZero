@@ -1,6 +1,6 @@
 'use strict';
 // Headless checks for the zombie and squad slice. Run: node brain/test.js
-for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','lab'])require('./'+f);
+for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','scenarios','lab'])require('./'+f);
 let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
 // 1. genes stay inside caps, mutants exist but are few
 {const w=BRAIN.WORLD.make(1,{people:0,zombies:2000});const C=BRAIN.ZCFG;let bad=0,mut=0;for(const z of w.zeds){for(const k in C.genes)if(z.genes[k]<C.genes[k].min||z.genes[k]>C.genes[k].max)bad++;if(z.genes.mutant)mut++}
@@ -29,4 +29,22 @@ const a=scenario(5),b=scenario(5);ok(JSON.stringify(a)===JSON.stringify(b),'same
  const z=w.zeds[0];z.alive=true;z.hp=1;z.x=b.rect.x0-6;z.z=b.z;const inside=w.squad[0];inside.x=b.x;inside.z=b.z;inside.order={type:'hold'};w.squad.slice(1).forEach(u=>u.alive=false);z.state='chase';z.target=inside;
  let held=0;for(let i=0;i<300;i++){BRAIN.ZED.tick(w,.1);if(z.x<b.rect.x0)held++}ok(held>80,'zombie held outside the sealed building for >8 s before breaking in ('+held+'/300 ticks)');
  for(let i=0;i<4000;i++)BRAIN.ZED.tick(w,.1);ok(z.x>=b.rect.x0||!w.barrBld.includes(b),'zombie eventually bashes through')}
+// 6. stealth: quieter, harder to see; takedown from behind is silent, from the front is a noisy struggle; bounding keeps half the squad still
+{const w=BRAIN.WORLD.make(21,{people:0,zombies:0,squad:4,squadAt:{x:0,z:0},items:0,wells:0});w.zeds=[];const mk=(x,z,face)=>{const rng=w.rng.fork(w.nextId);BRAIN.ZED.spawn(w,1);const z0=w.zeds[w.zeds.length-1];z0.x=x;z0.z=z;z0.face=face;z0.state='wander';z0.wx=x;z0.wz=z;z0.genes.hearing=1;z0.rng=()=>1;z0.wx=x+Math.cos(face)*1e4;z0.wz=z+Math.sin(face)*1e4;return z0};
+ const u=w.squad[3];w.t=.5*86400;const dummy={x:900,z:900,alive:true};const z0=mk(500,500,0);const norm=BRAIN.ZED.sightRange(w,z0,u);u.stance='stealth';const ste=BRAIN.ZED.sightRange(w,z0,u);ok(ste<norm*.4,`stealth sight ${ste.toFixed(1)} vs normal ${norm.toFixed(1)}`);
+ w.zeds.length=0;w.squad.forEach(s=>{s.x=-500;s.z=-500});
+ // from behind: zombie at (0,0) facing +x, knife unit at (-3,0)
+ const a=mk(0,0,0),bystander=mk(8,0,0);u.x=-3;u.z=0;u.stance='stealth';u.order={type:'hold'};BRAIN.SQUAD.order(w,[u],{type:'takedown',target:a.id});
+ for(let i=0;i<200&&a.alive;i++)BRAIN.LAB.tick(w,.1);ok(!a.alive&&(w.metrics.takedowns||0)===1,'knife takedown from behind kills in one strike');
+ ok(bystander.state==='wander','a zombie 8 m away did not hear the quiet takedown (state '+bystander.state+')');
+ // from the front: zombie facing the unit
+ const f=mk(40,0,Math.PI);u.x=37.5;u.z=0;u.order={type:'hold'};u.move=null;u.act=null;BRAIN.SQUAD.order(w,[u],{type:'takedown',target:f.id});for(let i=0;i<120;i++)BRAIN.LAB.tick(w,.1);
+ ok(f.alive===false||f.state==='chase','from the front it is a noisy struggle (zombie alerted or hurt: '+f.state+', hp '+f.hp.toFixed(2)+')');
+ // bounding: 4 units stealth-move 90 m; at every tick at least 2 hold while bounding
+ const w2=BRAIN.WORLD.make(22,{people:0,zombies:0,squad:4,squadAt:{x:20,z:5}});w2.zeds=[];w2.squad.forEach(s=>s.stance='stealth');BRAIN.SQUAD.order(w2,w2.squad,{type:'move',x:110,z:10,formation:'line'});
+ let minHold=9,ticks=0,legs=w2.squad[0].bd?w2.squad[0].bd.pts.length:0;for(let i=0;i<9000;i++){BRAIN.LAB.tick(w2,.1);const oid=w2.squad[0].bd&&w2.squad[0].bd.oid;if(oid&&(w2.boundStage[oid]||0)<legs){ticks++;const still=w2.squad.filter(x=>!x.move).length;if(still<minHold)minHold=still}if(!w2.squad[0].bd&&w2.squad.every(x=>!x.move))break}
+ const cen=w2.squad.reduce((s,x)=>s+x.x,0)/4;ok(legs>=4&&ticks>0,'cover route has '+legs+' legs');ok(minHold>=2,'during bounds at least half the squad holds still (min '+minHold+')');ok(cen>95,'squad arrived (x='+cen.toFixed(0)+')')}
+// 7. scenarios build and the goals can be judged
+for(const id of BRAIN.SCEN.list()){const w=BRAIN.SCEN.make(id,3);for(let i=0;i<300;i++)BRAIN.LAB.tick(w,.1);ok(w.scenario.state==='active'&&w.zeds.length>=40&&w.squad.length===4,'scenario '+id+' starts ('+w.zeds.length+' zombies) - '+BRAIN.SCEN.status(w))}
+{const w=BRAIN.SCEN.make('siege',3);ok(w.sceneBld.barr.every(v=>v>0),'siege: house boarded');w.squad.forEach(u=>u.alive=false);BRAIN.LAB.tick(w,.1);ok(w.scenario.state==='lost','siege lost when squad dead')}
 console.log(fails?'FAILED '+fails:'ALL OK');process.exit(fails?1:0);

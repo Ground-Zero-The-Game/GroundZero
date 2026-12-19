@@ -38,6 +38,7 @@ var _auto_box: CheckButton
 var _slider: HSlider
 var _speed_label: Label
 var _syncing: bool = false
+var _dome_node: MeshInstance3D       # the sky dome mesh: hidden when its weight is 0 (its baked sun disc would hang in the sky)
 var _dome: StandardMaterial3D        # Synty's painted sky dome (additive): tinted and turned with the time of day
 var _fog_mult: float = 1.0
 var _last_em: float = 1.0
@@ -149,7 +150,9 @@ func _apply() -> void:
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	if not wx.is_empty(): _weather_mod(s, wx)
 	if _dome != null and s.has("dome"):
-		_dome.albedo_color = (s["dome"] as Color) * (skyfx.get("dome_weight") as float if skyfx != null else 1.0)
+		var dw := skyfx.get("dome_weight") as float if skyfx != null else 1.0
+		_dome.albedo_color = (s["dome"] as Color) * dw
+		_dome_node.visible = dw > 0.01
 		_dome.uv1_offset.x = _dome_x0 + (s.get("az", 0.0) as float) / 360.0 * (data.get("dome_turn") as float)
 	if _key != null:
 		_key.light_color = s["sun_color"] as Color; _key.light_energy = s["sun_energy"] as float
@@ -193,7 +196,7 @@ func _scan_lamps(city: Node) -> void:
 		var mi := n as MeshInstance3D
 		if mi == null or mi.mesh == null: continue
 		var key := mi.mesh.resource_path.get_file().get_basename()
-		if _dome == null and key.begins_with("SM_Generic_SkyDome"): _dome = _find_dome(mi)
+		if _dome == null and key.begins_with("SM_Generic_SkyDome"): _dome = _find_dome(mi); _dome_node = mi
 		if not heads.has(key): continue
 		var p := mi.global_transform * (heads[key] as Vector3)
 		var r := _rand(p)
@@ -298,6 +301,13 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
 		KEY_APOSTROPHE: _cycle_weather()
 
+func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
+	for m: Dictionary in data.get("moods") as Array:
+		if m["name"] == mood:
+			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float); _save_settings()
+			_label.text = mood; return true
+	return false
+
 func _cycle_weather() -> void:
 	var n := weather.call("next_weather") as String
 	_label.text = "Weather: " + n; _label.visible = true; _label_t = 2.0; _sync_menu()
@@ -321,6 +331,10 @@ func build_menu(box: VBoxContainer) -> void:
 	var sp := HSlider.new(); sp.min_value = 0.5; sp.max_value = 30.0; sp.step = 0.5; sp.value = cycle_minutes
 	sp.custom_minimum_size = Vector2(400, 28); box.add_child(sp)
 	sp.value_changed.connect(func(v: float) -> void: cycle_minutes = v; _sync_menu(); _save_settings())
+	var mrow := HFlowContainer.new(); box.add_child(mrow)
+	for m: Dictionary in data.get("moods") as Array:
+		var mb := Button.new(); mb.text = m["name"] as String; mrow.add_child(mb)
+		mb.pressed.connect(func() -> void: apply_mood(m["name"] as String))
 	_wx_button = Button.new(); _wx_button.custom_minimum_size = Vector2(0, 40); box.add_child(_wx_button)
 	_wx_button.pressed.connect(_cycle_weather)
 	var ab := CheckButton.new(); ab.text = "Auto weather (random changes)"; ab.button_pressed = weather.get("auto") as bool; box.add_child(ab)

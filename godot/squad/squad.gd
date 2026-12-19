@@ -1,4 +1,5 @@
 extends "res://core/actor.gd"
+const Reactions := preload("res://animation/reactions.gd")
 # Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
 # nearest visible zombie, walks where the RTS view orders it.
 const Weapon := preload("res://weapons/weapon.gd")
@@ -13,6 +14,7 @@ var speed_mult: float = 1.0          # RTS stance (stealth walks slower)
 var move_clip: String = "Run_F"      # RTS stealth uses the crouch walk
 var noise_mult: float = 1.0          # read by the zombie side: how loud this unit is (stance data)
 var visibility_mult: float = 1.0     # ... and how easily seen
+var action_lock: bool = false          # an RTS action clip (animation/actions.gd) is playing: do not overwrite it with idle or run
 var avoid: Vector3 = Vector3.ZERO     # sideways push from rts/unit.gd so squad mates do not stack
 var hold_fire: bool = false        # tests and "hold fire" orders switch the auto-fire off
 var _think: float = 0.0
@@ -44,7 +46,8 @@ func _physics_process(dt: float) -> void:
 	velocity.x = v.x + avoid.x; velocity.z = v.z + avoid.z
 	step_up(dt)
 	move_and_slide()
-	if v.length() > 0.1: play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
+	if action_lock: pass
+	elif v.length() > 0.1: play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
 	else: play(idle_clip)
 	_think -= dt
 	if _think <= 0.0:
@@ -64,12 +67,16 @@ func _physics_process(dt: float) -> void:
 			weapon.floor_y = global_position.y
 			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
 
-func damage(n: float) -> void:
+# dir/zone are optional (reactions.gd): where the blow came from and which body part took it.
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
 	hp -= n
+	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
 	if hp <= 0.0:
 		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
-		play("Death_B_01", 1.0, 0.1)
+		play(Reactions.death_clip(side, zone, randf()), 1.0, 0.1)
+	elif n >= 5.0 and velocity.length() < 0.5:        # a flinch while standing still
+		play(Reactions.hit_clip(zone, side, n), Reactions.SPEED, 0.1)
 
 func _on_fired(_from: Vector3, _to: Vector3, hit: Dictionary) -> void:
 	if not hit.is_empty() and (hit.collider as Object).has_method("hit"):

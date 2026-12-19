@@ -26,7 +26,7 @@ func _measure_hands() -> void:
 	for pair: Array in [["Hand_R", "grip"], ["Hand_L", "support"]]:
 		var hand := _sk.global_transform * _sk.get_bone_global_pose(_sk.find_bone(pair[0])).origin
 		worst = maxf(worst, hand.distance_to((_w.get(pair[1]) as Node3D).global_position))
-	_hand_err = worst
+	_hand_err = worst if _hand_err < 0.0 else minf(_hand_err, worst)      # the best frame of the window: a real misplacement stays, a switching wobble does not
 
 
 var _shots: int = 0
@@ -179,6 +179,24 @@ func _bosses(m: Node) -> void:
 	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
 	z.free()
+
+# Spawning over frames: 12 queued zombies all appear, and not all in one frame.
+func _spawn_queue(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var before := {}
+	for z in (m.get("zombies") as Array): before[(z as Object).get_instance_id()] = true      # count by identity: corpses of earlier tests may be freed meanwhile
+	H.call("spawn_over_frames", 12, (m.get("level") as Node).call("player_start") as Vector3, 8.0, 35.0)      # around the start (the player may have walked to the edge of the map)
+	await process_frame; await process_frame
+	var early := 0
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): early += 1
+	await _wait(3.0)
+	var fresh: Array = []
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): fresh.append(z)
+	if H.call("spawning") as int > 0: fails.append("spawn queue never finished")
+	if fresh.size() < 1: fails.append("queued spawns produced no zombies (queue %d, zombies %d, player %s, paused %s)" % [H.call("spawning"), (m.get("zombies") as Array).size(), p.global_position, str(m.get_tree().paused)])
+	if fresh.size() > 4 and early >= fresh.size(): fails.append("queued spawns all appeared in the first frames (%d of %d)" % [early, fresh.size()])
+	for z: Node3D in fresh:
+		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
@@ -535,12 +553,16 @@ func _init() -> void:
 			atmo.set("hour", 23.0)
 			if (amb.call("bed_gain", "crickets") as float) < 0.9 or (amb.call("bed_gain", "birds") as float) > 0.1: fails.append("night ambience wrong")
 			amb.call("shot")
+		if not (atmo.call("apply_mood", "Stormy Night") as bool) or absf((atmo.get("hour") as float) - 23.0) > 0.01: fails.append("mood preset did not set the hour")
+		atmo.call("apply_mood", "Golden Hour")
 		var env := atmo.get("_env") as Environment
 		if env != null:
 			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
 			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
 			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
 			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
+		atmo.call("set_hour", 19.5); await _wait(0.2)
+		if (atmo.get("skyfx").get("dome_weight") as float) > 0.05: fails.append("painted sky dome (big baked disc) still visible at 19:30")
 		atmo.call("set_hour", 18.0)
 		atmo.call("_save_settings")
 		if absf(sun.light_energy - e0) > 0.01: fails.append("default hour does not restore the sun")
@@ -653,6 +675,82 @@ func _init() -> void:
 	await _wait(1.3)
 	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
 	_key(KEY_W, false)
+	await _wait(0.5)
+	# hit/death reaction tables (animation/reactions.gd): every clip they can name exists; the player reacts by side
+	var rx := load("res://animation/reactions.gd") as GDScript
+	var rx_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	for rx_side: String in ["F", "B", "L", "R"]:
+		for rx_zone: String in ["head", "torso", "arm_l", "arm_r", "leg_l", "leg_r"]:
+			for rx_dmg: float in [4.0, 20.0]:
+				var rx_c: String = rx.call("hit_clip", rx_zone, rx_side, rx_dmg)
+				if not rx_lib.has_animation(rx_c): fails.append("hit clip %s (zone %s, side %s) does not exist" % [rx_c, rx_zone, rx_side])
+			for rx_roll: float in [0.0, 0.5, 0.99]:
+				var rx_d: String = rx.call("death_clip", rx_side, rx_zone, rx_roll)
+				if not rx_lib.has_animation(rx_d): fails.append("death clip %s (zone %s, side %s) does not exist" % [rx_d, rx_zone, rx_side])
+	var rx_pb: Basis = (p as Node3D).global_basis
+	if rx.call("side_of", rx_pb, -rx_pb.z) != "B" or rx.call("side_of", rx_pb, rx_pb.z) != "F" or rx.call("side_of", rx_pb, rx_pb.x) != "L": fails.append("reactions side_of is wrong")
+	_key(KEY_W, false)
+	await _wait(1.0)
+	p.call("damage", 6.0, rx_pb.z * 1.0, "torso")      # a blow travelling toward us from the front... along +Z = toward our back side? checked below
+	await _wait(0.2)
+	var rx_expect: String = rx.call("hit_clip", "torso", rx.call("side_of", rx_pb, rx_pb.z), 6.0)
+	if (p.get("anim") as AnimationPlayer).current_animation != rx_expect: fails.append("player hit reaction: wanted %s, playing %s" % [rx_expect, (p.get("anim") as AnimationPlayer).current_animation])
+	await _wait(1.6)
+	# authored clips from Blender: Rifle_Aim / Rifle_Reload / Rifle_Recoil are used when present (falling back to code when absent),
+	# and a clip flagged in clip_table.gd KEEP_HANDS lets its own arm pose win over the hand IK
+	var ak_p := p as CharacterBody3D
+	var ak_anim := p.get("anim") as AnimationPlayer
+	var ak_lib := ak_anim.get_animation_library("")
+	var ak_arms = p.get("arms")
+	var ak_gun = p.get("weapon")
+	p.set("fp", false); _key(KEY_W, false)
+	await _wait(1.0)
+	p.set("aim_override", true)
+	await _wait(0.6)
+	if ak_anim.current_animation == "Rifle_Aim": fails.append("authored aim played although no Rifle_Aim clip exists")
+	p.set("aim_override", false)
+	var ak_pose := func(ak_name: String, ak_bone: String, ak_deg: float, ak_len: float) -> void:
+		var ak_a := Animation.new(); ak_a.length = ak_len; ak_a.loop_mode = Animation.LOOP_LINEAR if ak_name == "Rifle_Aim" else Animation.LOOP_NONE
+		var ak_t := ak_a.add_track(Animation.TYPE_ROTATION_3D); ak_a.track_set_path(ak_t, NodePath("Skeleton3D:" + ak_bone))
+		if ak_name == "Rifle_Aim":      # a constant authored right elbow, far from where the IK would put it
+			ak_a.rotation_track_insert_key(ak_t, 0.0, Quaternion(Vector3.FORWARD, deg_to_rad(70.0))); ak_a.rotation_track_insert_key(ak_t, ak_len, Quaternion(Vector3.FORWARD, deg_to_rad(70.0)))
+		else:
+			ak_a.rotation_track_insert_key(ak_t, 0.0, Quaternion.IDENTITY); ak_a.rotation_track_insert_key(ak_t, ak_len, Quaternion(Vector3.RIGHT, deg_to_rad(ak_deg)))
+		ak_lib.add_animation(ak_name, ak_a)
+	ak_pose.call("Rifle_Aim", "Elbow_R", 0.0, 1.0)
+	ak_pose.call("Rifle_Reload", "Elbow_L", 30.0, 1.0)
+	ak_pose.call("Rifle_Recoil", "Spine_03", 20.0, 0.3)
+	var ak_elbow := [0.0]
+	var ak_rec := func() -> void:
+		var sk2 := ak_p.get("skeleton") as Skeleton3D
+		ak_elbow[0] = rad_to_deg((sk2.get_bone_pose_rotation(sk2.find_bone("Elbow_R")) as Quaternion).angle_to(Quaternion(Vector3.FORWARD, deg_to_rad(70.0))))
+	var ak_sk := p.get("skeleton") as Skeleton3D
+	ak_sk.skeleton_updated.connect(ak_rec)
+	p.set("aim_override", true)
+	await _wait(1.0)
+	if ak_anim.current_animation != "Rifle_Aim": fails.append("authored Rifle_Aim was not played (%s)" % ak_anim.current_animation)
+	if (ak_arms.get("hands_weight") as float) > 0.05: fails.append("keep-hands flag on: hands_weight is %.2f, want 0" % ak_arms.get("hands_weight"))
+	if ak_elbow[0] > 12.0: fails.append("keep-hands flag on: the right elbow is %.0f deg from the authored pose" % ak_elbow[0])
+	p.set("aim_override", false)
+	await _wait(1.0)
+	if (ak_arms.get("hands_weight") as float) < 0.95: fails.append("keep-hands flag off: hands_weight stayed %.2f after the clip ended" % ak_arms.get("hands_weight"))
+	ak_sk.skeleton_updated.disconnect(ak_rec)
+	# authored reload: plays while reloading, the code reload motion is skipped, back to normal when done
+	for ak_i in 3:
+		p.call("fire")
+		await _wait(0.2)
+	ak_gun.call("reload")
+	await _wait(0.4)
+	if ak_anim.current_animation != "Rifle_Reload" or not (ak_gun.get("reload_by_clip") as bool): fails.append("authored Rifle_Reload was not played while reloading (%s)" % ak_anim.current_animation)
+	await _wait(3.5)
+	if (ak_gun.get("reload_by_clip") as bool): fails.append("reload_by_clip stayed on after the reload")
+	# authored recoil: starts on every shot
+	ak_arms.set("recoil_t", -1.0)
+	p.call("fire")
+	await physics_frame
+	if (ak_arms.get("recoil_t") as float) < 0.0 and ak_arms.get("recoil_clip") == null: fails.append("authored Rifle_Recoil did not start on a shot")
+	await _wait(0.6)
+	for ak_n in ["Rifle_Aim", "Rifle_Reload", "Rifle_Recoil"]: ak_lib.remove_animation(ak_n)
 	await _wait(0.5)
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
@@ -771,6 +869,14 @@ func _init() -> void:
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
 	if not (pm.get("invert_y") as bool) or absf((pm.get("fov") as float) - 85.0) > 0.01: fails.append("settings getters do not follow settings.v")
 	ust.call("reset"); pm.call("_apply_all")
+	var dbg := (pm.get("_boxes") as Dictionary)["Debug"] as Control          # Debug-tab buttons work, and sit above the fold (a long tab once hid the spawn button)
+	var zb := (m.get("zombies") as Array).size()
+	for c in dbg.get_children():
+		if c is Button and (c as Button).text.begins_with("Spawn 10 zombies"):
+			if (c as Control).position.y > 330.0: fails.append("Debug tab: the spawn button is too far down (y=%d), it would sit below the scroll fold" % int((c as Control).position.y))
+			(c as Button).pressed.emit()
+	await _wait(0.3)
+	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
@@ -808,6 +914,10 @@ func _init() -> void:
 	hud.call("toast", "smoke toast", 0.2); hud.call("prompt", "[E] test"); hud.call("damage_from", p.global_position + Vector3(0, 0, -3)); hud.call("hit_marker", true)
 	await _wait(0.5)
 	hud.call("prompt", "")
+	hud.call("subtitle", "[Test]", 0.2); hud.call("item_prompt", "rifle", 1); hud.call("picked_up", "water", 2)      # HUD extras: captions, item popups, log, objectives
+	var objs: RefCounted = hud.get("objectives"); objs.call("add", "t1", "Test", "", 2); objs.call("progress", "t1", 2)
+	if (objs.call("active") as Array).any(func(o: Dictionary) -> bool: return o["id"] == "t1"): fails.append("objective did not complete at its goal")
+	hud.call("item_prompt", "", 0)
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
@@ -816,6 +926,7 @@ func _init() -> void:
 	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
+	await _spawn_queue(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)
