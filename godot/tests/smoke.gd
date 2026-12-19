@@ -180,6 +180,24 @@ func _bosses(m: Node) -> void:
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
 	z.free()
 
+# Spawning over frames: 12 queued zombies all appear, and not all in one frame.
+func _spawn_queue(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var before := {}
+	for z in (m.get("zombies") as Array): before[(z as Object).get_instance_id()] = true      # count by identity: corpses of earlier tests may be freed meanwhile
+	H.call("spawn_over_frames", 12, (m.get("level") as Node).call("player_start") as Vector3, 8.0, 35.0)      # around the start (the player may have walked to the edge of the map)
+	await process_frame; await process_frame
+	var early := 0
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): early += 1
+	await _wait(3.0)
+	var fresh: Array = []
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): fresh.append(z)
+	if H.call("spawning") as int > 0: fails.append("spawn queue never finished")
+	if fresh.size() < 1: fails.append("queued spawns produced no zombies (queue %d, zombies %d, player %s, paused %s)" % [H.call("spawning"), (m.get("zombies") as Array).size(), p.global_position, str(m.get_tree().paused)])
+	if fresh.size() > 4 and early >= fresh.size(): fails.append("queued spawns all appeared in the first frames (%d of %d)" % [early, fresh.size()])
+	for z: Node3D in fresh:
+		if is_instance_valid(z): z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -840,6 +858,7 @@ func _init() -> void:
 	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
+	await _spawn_queue(m, p)
 	_genes(m)
 	_bosses(m)
 	await _night(m, p)
