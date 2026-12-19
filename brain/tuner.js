@@ -6,26 +6,28 @@
 //   node brain/tuner.js --hours 8 --pop 16 --seeds 4 --days 3 --people 40 [--workers N] [--out brain/out/tune] [--resume]
 const {Worker,isMainThread,parentPort}=require('worker_threads'),fs=require('fs'),path=require('path'),os=require('os');
 function load(){for(const f of['rng','data','datafiles','world','talk','perc','act','mind','zombie','squad','lab','params'])require('./'+f)}
-if(!isMainThread){load();BRAIN.PARAMS.save();
- parentPort.on('message',m=>{BRAIN.PARAMS.reset();BRAIN.PARAMS.apply(m.values);const r=BRAIN.LAB.run(m.seed,{days:m.days,people:m.people});BRAIN.PARAMS.reset();
+if(!isMainThread){load();BRAIN.PARAMS.mode(require('worker_threads').workerData.mode);BRAIN.PARAMS.save();
+ parentPort.on('message',m=>{BRAIN.PARAMS.reset();BRAIN.PARAMS.apply(m.values);const r=BRAIN.LAB.run(m.seed,m.opts);BRAIN.PARAMS.reset();
   parentPort.postMessage({id:m.id,cand:m.cand,r})});return}
-load();BRAIN.PARAMS.save();const score=require('./objective'),P=BRAIN.PARAMS;
 const a=process.argv.slice(2),g=(k,d)=>{const i=a.indexOf(k);return i<0?d:a[i+1]};
+const MODE=g('--mode','world');load();BRAIN.PARAMS.mode(MODE);BRAIN.PARAMS.save();const score=require(MODE==='squad'?'./objective-squad':'./objective'),P=BRAIN.PARAMS;
+// world mode: whole-world survival tuning. squad mode: a bot squad (same orders as the player) fights through a zombie town for --sim-hours.
+const SIMH=+g('--sim-hours',4),OPTS=MODE==='squad'?{days:SIMH/24,dt:.25,people:20,zombies:true,squad:4,bot:true,t0:.3*86400}:null;
 const HOURS=+g('--hours',1),GENS=+g('--gens',1e9),POP=+g('--pop',16),SEEDS=+g('--seeds',4),DAYS=+g('--days',3),PEOPLE=+g('--people',40),NW=+g('--workers',os.cpus().length),OUT=g('--out',path.join(__dirname,'out','tune'));
 fs.mkdirSync(OUT,{recursive:true});
 // seeded RNG for the tuner itself (the tuner's own choices are repeatable too)
 const trng=BRAIN.RNG.make(+g('--tseed',12345)),gauss=()=>{let u=0,v=0;while(!u)u=trng();while(!v)v=trng();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185*v)};
 const D=P.spec.length,defaults=P.encode(P.defaults);
-const workers=Array.from({length:NW},()=>new Worker(__filename)),idle=[...workers],queue=[],pending=new Map();let jid=0;
+const workers=Array.from({length:NW},()=>new Worker(__filename,{workerData:{mode:MODE}})),idle=[...workers],queue=[],pending=new Map();let jid=0;
 for(const w of workers)w.on('message',m=>{const p=pending.get(m.id);pending.delete(m.id);idle.push(w);p(m);pump()});
 function pump(){while(idle.length&&queue.length){const w=idle.pop(),t=queue.shift();pending.set(t.id,t.done);const{done,...msg}=t;w.postMessage(msg)}}
-const runOne=(values,seed)=>new Promise(res=>{const id=++jid;queue.push({id,values,seed,days:DAYS,people:PEOPLE,done:res});pump()});
+const runOne=(values,seed)=>new Promise(res=>{const id=++jid;queue.push({id,values,seed,opts:OPTS||{days:DAYS,people:PEOPLE},done:res});pump()});
 async function evaluate(genome,seedBase){const values=P.decode(genome);const rs=await Promise.all(Array.from({length:SEEDS},(_,i)=>runOne(values,seedBase+i)));return{...score(rs.map(m=>m.r)),values}}
 const clamp01=x=>Math.max(0,Math.min(1,x));
 (async()=>{
  const SF=path.join(OUT,'state.json');let st=fs.existsSync(SF)&&process.argv.includes('--resume')?JSON.parse(fs.readFileSync(SF)):{gen:0,mean:defaults.slice(),sigma:.25,best:null,stall:0,hist:[]};
  const t0=Date.now(),hist=fs.createWriteStream(path.join(OUT,'history.jsonl'),{flags:'a'});
- console.log(`tuner: ${D} knobs, pop ${POP} x ${SEEDS} seeds x ${DAYS} days, ${NW} workers, ${HOURS}h budget`);
+ console.log(`tuner (${MODE} mode): ${D} knobs, pop ${POP} x ${SEEDS} seeds x ${DAYS} days, ${NW} workers, ${HOURS}h budget`);
  while(st.gen<GENS&&(Date.now()-t0)/3600000<HOURS){
   const seedBase=100000+st.gen*1000;                   // fresh seeds every generation: no loops, no overfitting
   const cands=[];if(st.best)cands.push(st.best.genome);cands.push(st.mean.slice());   // re-test the champion on the new seeds too
@@ -49,7 +51,7 @@ const clamp01=x=>Math.max(0,Math.min(1,x));
  writeReport(st,fin);console.log('final validation on fresh seeds:',JSON.stringify(fin.stats),'loss',fin.loss);process.exit(0)})();
 function writeReport(st,fin){const def=P.names(P.defaults),b=P.names(st.best.values),L=[];
  L.push(`# Tuner progress: generation ${st.gen}, best loss ${st.best.loss.toFixed(3)} (0 = perfect)`,'',
-  `Target: a barely livable apocalypse (see targets.json). Best world so far: survivors ${(100*st.best.stats.survivors).toFixed(0)}%, hunger share of deaths ${(100*st.best.stats.hungerShare).toFixed(0)}%, kills/run ${st.best.stats.kills}, groups/run ${st.best.stats.groups}, idle ${st.best.stats.idle}%.`,
+  `Mode: ${MODE}. Target: ${MODE==='squad'?'a dangerous but doable squad scenario (targets-squad.json)':'a barely livable apocalypse (targets.json)'}. Best so far: survivors ${(100*st.best.stats.survivors).toFixed(0)}%, hunger share of deaths ${(100*st.best.stats.hungerShare).toFixed(0)}%, kills/run ${st.best.stats.kills}, groups/run ${st.best.stats.groups}, idle ${st.best.stats.idle}%.`,
   fin?`**Final validation on fresh seeds:** loss ${fin.loss}, survivors ${(100*fin.stats.survivors).toFixed(0)}%, hunger ${(100*fin.stats.hungerShare).toFixed(0)}%, kills ${fin.stats.kills}, groups ${fin.stats.groups}.`:'','',
   '## What is still wrong (loss parts, biggest first)',...Object.entries(st.best.parts).sort((x,y)=>y[1]-x[1]).filter(e=>e[1]>0).map(([k,v])=>`- ${k}: ${v}`),'',
   '## Knobs: default -> best','',...Object.keys(b).map(k=>`- ${k}: ${+def[k].toPrecision(3)} -> ${b[k]}`),'',

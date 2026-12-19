@@ -16,6 +16,7 @@ var _noise_t: float = 0.0
 var noises_per_s: float = 0.0          # for the F3 overlay
 var population := {"speed": 1.0, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0}   # the mean of each gene (can drift later)
 var mutants_alive: int = 0
+var force_mutant: String = ""          # tests and spawners: the next zombie is this mutant kind
 # Light and night. darkness is 0 (day) .. 1 (night): the level's darkness() if it has one, else set_darkness().
 var _dark: float = 0.0
 var _lights := {}                      # id -> {"pos": Vector3, "radius": m, "strength": 0..1, "lure": bool, "node": Node3D or null}
@@ -43,6 +44,7 @@ func roll_genes(st: Resource, force: String = "") -> Dictionary:
 	g["mutant"] = &""
 	var kinds := (st.get("mutants") as Dictionary).keys()
 	var mut := force
+	if mut == "" and force_mutant != "": mut = force_mutant; force_mutant = ""
 	if mut == "" and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
 		mut = kinds[randi() % kinds.size()]
 	if mut != "":

@@ -70,6 +70,8 @@ static func skin(faction: String, i: int) -> String:
 # A model to look at only: the Synty prefabs ship with their own physics bodies, which must not
 # collide with the actor that carries them (that was the "flying sideways" bug).
 static func visual(key: String) -> Node3D:
+	if key.begins_with("chr.zombie.boss."):                     # Boss Zombies pack (enemies/city_zombie.gd build_boss)
+		return (load("res://enemies/city_zombie.gd") as GDScript).call("build_boss", load("res://core/art.gd"), key.trim_prefix("chr.zombie.boss.")) as Node3D
 	if key.begins_with("chr.zombie.city."):                     # City Zombies pack on the Apocalypse zombie rig (enemies/city_zombie.gd)
 		return (load("res://enemies/city_zombie.gd") as GDScript).call("build", load("res://core/art.gd"), key.trim_prefix("chr.zombie.city.")) as Node3D
 	var n := scene(key).instantiate() as Node3D
