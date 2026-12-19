@@ -12,19 +12,33 @@ maps/demo/chunks/3_-2.json    one file per 128 m chunk: the objects inside it   
 ```
 `map.json`
 - `version`, `name`, `seed`, `size` (chunks), `chunk` (128 m), `knobs` {density, forest, mountain, city} (the generator's inputs, kept so "regenerate" is repeatable).
-- `roads`: polylines `{id, kind, width, points[[x,z]..], pinned}`. Kinds map to Synty road/sidewalk tiles (art keys), so a road is data and its pieces are derived.
-- `regions`: biome polygons `{id, biome: city|forest|alpine|field|industrial, points, pinned}`; the generator fills a region by its biome rules, the editor paints them.
+- `roads`: polylines `{id, kind, width, pts[[x,z]..], pinned}`. Kinds map to Synty road/sidewalk tiles (art keys), so a road is data and its pieces are derived.
+- `regions`: biome polygons `{id, biome: city|forest|alpine|field|industrial, pts, pinned}`; the generator fills a region by its biome rules, the editor paints them.
 - `spawns`: `{id, kind: player|zombie_horde|loot_cache, pos, pinned}`.
 
 `chunks/X_Z.json`: a list of objects
 ```
-{"id":"b_3_-2_017", "art":"SM_Bld_House_01", "pos":[x,y,z], "yaw":1.57, "scale":1.0,
- "src":"gen|legacy|hand", "pinned":false, "tags":{"kind":"house","tier":"low"}}
+{"id":1042, "kind":"building", "art":"SM_Bld_House_01", "pos":[x,y,z], "yaw":1.57, "scale":1.0,
+ "src":"gen|legacy|hand", "pinned":false, "extra":{"gen":"houses/3_-2/17", "tier":"low"}}
 ```
+Aligned with the Map Editor thread's note (`docs/map-editor.md` on `gz-editor`): `id` is an **int**, unique and never reused (`next_id` is stored in `map.json`); `kind` is one of `prop`, `building`, `spawn`, `loot`, `road`, `region`; `extra` is a free dictionary that tools pass through untouched.
 - `art` is an art key / prefab name resolved by one catalog (`core/art.gd` plus a prefab index), so swapping art stays a data change.
 - Buildings carry only `art`; their interior is derived (Synty dressing by building type, room tags and tier, as `world/interiors.gd` does today). Containers (I2) come from the rooms data, not stored per item, unless the editor places one by hand (`src:"hand"`).
-- **Ids are stable**: generated ids are `rule + chunk + index`, so a regenerate replaces the same id. **Pinned or `src:"hand"` objects are skipped by the generator** and kept as they are; a pinned object also blocks generated objects that would overlap it.
+- **Regenerate matching**: ids are ints, so the generator stores its own stable key in `extra.gen` (rule + chunk + index); a regenerate replaces the unpinned object with the same key (keeping its id), adds new ones with new ids, and removes unpinned ones the rules no longer produce. **Pinned or `src:"hand"` objects are skipped by the generator** and kept as they are; a pinned object also blocks generated objects that would overlap it.
 - Editing anything sets `pinned:true` automatically.
+
+## 2b. The `MapData` interface (shared with the Map Editor)
+`godot/world/map_data.gd`, class `MapData` (World owns it; the editor holds one and never reads files itself):
+| Call | Meaning |
+|---|---|
+| `MapData.load(path) -> MapData`, `save(path)` | JSON; sorted keys and stable object order, so saving twice gives identical bytes. A chunked map saves only changed chunks. |
+| `objects: Array[Dictionary]` | Everything placed (fields above). `pos` is a Vector3 in memory, `[x,y,z]` on disk. |
+| `get(id)`, `add(obj) -> id`, `remove(id)`, `set(id, field, value)` | The only mutations; each returns an undo record (the old value/object) the editor's command stack keeps. |
+| `objects_in(rect: Rect2) -> Array[Dictionary]` | Objects whose position is in the rectangle (all of them until chunking exists). |
+| `roads`, `regions` | Arrays as in section 2, same mutation calls (`add_road`, `set_road`, ...: the editor may use `add`/`set` with `kind:"road"/"region"`, one code path). |
+| `changed(kind, id)` signal | Emitted after each mutation, so the world rebuilds just that object. |
+World side (`world/level.gd`, which owns the live nodes): `spawn_object(obj) -> Node3D`, `free_object(id)`, `refresh_region(id)`, `object_at(node) -> id` (picking: every spawned body carries meta `map_id`). They go through the normal instancing and visibility-range path (`world/batch.gd` per chunk); a single edit rebuilds the multimesh of its own chunk only.
+Answers to the editor's questions: (1) format JSON, path `res://maps/<name>/map.json` (+ `chunks/`), class `MapData` as above; (2) `art` vocabulary = Synty prefab names (`SM_Bld_House_01`, `SM_Prop_Barricade_03`, `SM_Veh_Muscle_01`) resolved by one catalog (`world/art_catalog.gd`, generated from the prefab folders), plus the existing `core/art.gd` keys (`prop.crate`) for placeholders; (3) today the city is one scene, but its children are separate nodes, so `free_object`/move already work on them during Step A; after the Step B exporter every city piece is an ordinary object.
 
 ## 3. How today's city fits
 Today: `Art.scene("city")` is one 7 MB Synty scene (14k nodes), and `world/level.gd` post-processes it (colliders fixed, batched, interiors, clutter, nav bake).
