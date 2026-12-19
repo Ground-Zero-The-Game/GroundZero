@@ -438,3 +438,6 @@ Direction per thread (no work now, just design for it):
 - World: map data should carry faction turf zones (base + neighbourhood), scouting routes, rare lone-NPC spawn spots.
 - Animation/UI: lone-survivor and wary-NPC idles, a recruit interaction prompt later.
 - Loot/economy and Weapons: scarcity at the start.
+
+### S1 note: zombie difficulty (user, Dec 19)
+Zombies should be genuinely hard, not fodder. Final difficulty is decided together with melee and weapons: tune zombie health/speed/damage/numbers only once melee and the gun set are in, then balance them against each other. Until then build the spawning and keep the numbers in one data file so they are easy to change.
