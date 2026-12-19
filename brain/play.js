@@ -14,7 +14,7 @@ let RS=1;function resize(){RS=Math.min(1,1280/innerWidth);cv.width=Math.round(in
 function step(dt){BRAIN.LAB.tick(w,dt)}
 let last=0,acc=0;
 function frame(ts){const el=Math.min(.1,(ts-last)/1000);last=ts;
- if(w&&!paused){acc+=el*speed;const t0=performance.now();while(acc>=.1){step(.1);acc-=.1;if(performance.now()-t0>9){acc=0;break}}}   // at most ~9 ms of sim per frame: a slow PC runs slower, never freezes
+ if(w&&!paused){acc+=el*speed;const t0=performance.now();while(acc>=.1){step(.1);acc-=.1;if(performance.now()-t0>6){acc=0;break}}}   // at most ~6 ms of sim per frame (leaves room to draw): a slow PC runs slower, never freezes
  pan(el);if(w&&(!paused||ts-lastPaintP>100||dragOrKeys())){draw();lastPaintP=ts}requestAnimationFrame(frame)}
 let lastPaintP=0;const dragOrKeys=()=>drag||Object.values(keys).some(Boolean)
 function pan(el){if(!w)return;const v=300/view.s*el;if(keys.ArrowLeft||keys.a&&!amode&&0)view.x-=v;if(keys.ArrowRight)view.x+=v;if(keys.ArrowUp)view.z-=v;if(keys.ArrowDown)view.z+=v;
