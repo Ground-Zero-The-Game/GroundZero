@@ -4,6 +4,7 @@ const Weapon := preload("res://weapons/weapon.gd")
 const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
+const Vault := preload("res://player/vault.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -40,6 +41,9 @@ var _idle_t: float = 0.0            # how long we have stood still
 var _idle_clip_t: float = 0.0
 var _was_still: bool = true
 var _sw_phase: int = 0              # weapon switch: 0 none, 1 holstered, 2 drawn
+var _vault: Dictionary = {}        # a vault/climb in progress (player/vault.gd)
+var _vault_t: float = 0.0
+var _vault_mask: int = 1
 var _sway: Vector3 = Vector3.ZERO      # animation's chest bob/twist, applied to the gun mount
 var _fp_phase: float = 0.0
 
@@ -101,6 +105,15 @@ func _physics_process(dt: float) -> void:
 		return
 	var ctl := controllable()
 	rotation.y = yaw; pivot.rotation.x = pitch
+	if not _vault.is_empty():      # vaulting: carried along the arc, no collision until we land
+		_vault_t += dt
+		var vo := _vault
+		global_position = Vault.point(vo, _vault_t); velocity = Vector3.ZERO
+		play(vo.clip as String, vo.speed as float, 0.1)
+		if _vault_t >= (vo.dur as float):
+			_vault = {}; collision_mask = _vault_mask; global_position = vo.land as Vector3
+		_aim_and_camera(dt)
+		return
 	crouch = ctl and Input.is_action_pressed("crouch")
 	var toggle_aim := (main.get("pause_menu") as Node).get("aim_toggle") as bool       # Settings > Gameplay
 	if not ctl or not toggle_aim: _aim_latch = false
@@ -123,7 +136,11 @@ func _physics_process(dt: float) -> void:
 	var accel := clampf(dt * (12.0 if is_on_floor() else 3.0), 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, w.x, accel); velocity.z = lerpf(velocity.z, w.z, accel)
 	apply_gravity(dt)
-	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch: velocity.y = stats.jump_speed
+	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch:
+		var vdir := (global_basis * v).normalized() if v != Vector3.ZERO else -global_basis.z
+		var vo2 := Vault.probe(self, vdir)
+		if not vo2.is_empty(): _vault = vo2; _vault_t = 0.0; _vault_mask = collision_mask; collision_mask = 0
+		else: velocity.y = stats.jump_speed
 	step_up(dt)
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt

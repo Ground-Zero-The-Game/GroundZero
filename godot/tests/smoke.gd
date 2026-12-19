@@ -644,6 +644,24 @@ func _init() -> void:
 	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
 	_key(KEY_W, false)
 	await _wait(0.5)
+	# vault and climb: a low barrier is hopped over, a tall wall climbed, and we land on the far side on the floor
+	if OS.has_environment("GZ_NOCITY"):
+		for vc: Array in [["vault", 0.9], ["climb", 1.7]]:
+			var vb := StaticBody3D.new(); var vs := CollisionShape3D.new(); var vbox := BoxShape3D.new(); vbox.size = Vector3(6.0, vc[1], 0.4); vs.shape = vbox; vb.add_child(vs)
+			var vfwd: Vector3 = -(p as Node3D).global_basis.z
+			m.add_child(vb)
+			vb.look_at_from_position((p as Node3D).global_position + vfwd * 1.2 + Vector3(0, (vc[1] as float) * 0.5, 0), (p as Node3D).global_position + vfwd * 3.0 + Vector3(0, (vc[1] as float) * 0.5, 0))
+			await _wait(0.3)
+			var v_before := ((p as Node3D).global_position - vb.global_position).dot(vfwd)
+			_key(KEY_W, true); _key(KEY_SPACE, true)
+			await _wait(2.6)
+			_key(KEY_W, false); _key(KEY_SPACE, false)
+			await _wait(0.8)
+			var v_after := ((p as Node3D).global_position - vb.global_position).dot(vfwd)
+			if not (v_before < 0.0 and v_after > 0.3): fails.append("%s: did not get over a %.1f m barrier (%.2f m before -> %.2f m after its centre)" % [vc[0], vc[1], v_before, v_after])
+			if not (p as CharacterBody3D).is_on_floor(): fails.append("%s: not on the floor after landing" % vc[0])
+			vb.queue_free()
+			await _wait(0.5)
 	var ads_cam := p.get("cam") as Camera3D
 	# first person: in hip, walk and sprint both hands stay on the gun's grips and inside the screen
 	var fpv_sk := p.get("skeleton") as Skeleton3D
