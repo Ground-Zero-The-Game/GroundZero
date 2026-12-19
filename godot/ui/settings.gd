@@ -4,6 +4,7 @@ extends RefCounted
 const PATH := "user://settings.cfg"
 const DEFS := {
 	"quality": {"section": "graphics", "key": "quality2", "default": 1},       # 0 Low, 1 Medium, 2 High (ui/gfx.gd)
+	"render_scale": {"section": "graphics", "key": "render_scale", "default": 0.85},   # 3D resolution scale; picking a preset sets it
 	"view_distance": {"section": "graphics", "key": "view_distance", "default": 1500.0},
 	"shadows": {"section": "graphics", "key": "shadows", "default": true},
 	"master": {"section": "audio", "key": "volume", "default": 0.5},

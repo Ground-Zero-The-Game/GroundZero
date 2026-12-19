@@ -79,11 +79,13 @@ func _check(b: VBoxContainer, text: String, key: String) -> void:
 	_syncers.append(func() -> void: t.set_pressed_no_signal(settings.v[key] as bool))
 
 func _put(key: String, val: Variant) -> void:
+	if key == "quality": settings.v["render_scale"] = (Gfx.PRESETS[clampi(val as int, 0, 2)] as Dictionary)["scale3d"]      # a preset brings its resolution scale; the slider can still change it
 	settings.v[key] = val; _apply_all()
 
 func _build_graphics(b: VBoxContainer) -> void:
 	var q := Widgets.option(Gfx.NAMES, quality, func(i: int) -> void: _put("quality", i))
 	b.add_child(Widgets.label("Quality preset")); b.add_child(q); _syncers.append(func() -> void: q.selected = quality)
+	_slider(b, "Resolution scale (lower = faster)", "render_scale", 0.5, 1.0, "%d%%", 100.0)
 	_slider(b, "View distance", "view_distance", 150.0, 1500.0, "%d m", 1.0); _check(b, "Shadows", "shadows")
 
 func _build_audio(b: VBoxContainer) -> void:
@@ -211,7 +213,7 @@ func _apply_all() -> void:
 		var x := settings.v[k] as float
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001)))
 		if k == "master": AudioServer.set_bus_mute(i, x <= 0.001)
-	Gfx.apply(self, quality)
+	Gfx.apply(self, quality, settings.v["render_scale"] as float)
 	get_window().content_scale_factor = clampf(settings.v["ui_scale"] as float, 0.8, 1.6)       # canvas_items stretch: scales every 2D UI
 	UITheme.colorblind = settings.v["colorblind"] as bool
 	var on := settings.v["shadows"] as bool
