@@ -305,3 +305,10 @@ Owner: RTS thread (godot/rts/, order preview in rts/preview.gd).
 - Show the line live while dragging, with ghost outlines at each spot (reuse R2 preview). Shift = queue. Works with attack-move (F + drag) and patrol points if simple.
 - Conflict with R2: R2 already uses press-and-drag near cover = slide between cover spots, in the open = turn facing. Line move wins in the open when 2+ units are selected; with one unit selected keep the facing turn. Cover-slide when pressed near cover stays. RTS thread decides details and tells HQ.
 - Needs a smoke check: 3 units, simulated drag, spots evenly spaced on the line and ends at press and release.
+
+### R6 additions (user, Dec 19): cover by default, silhouette ghosts
+Owner: RTS thread. Goal: Men of War Assault Squad 2 feel, together with the BAR line move.
+- **Cover by default.** When a move order lands near cover (walls, low barriers, cars, building corners and doorways, crates), each unit snaps to the best nearby cover spot and takes cover there (crouch, face away from the threat or the way he dragged), without a special key. Works with the BAR line move: the line sets the spread, then each spot snaps to cover within a small radius if there is some. A modifier (for example Alt) or a setting turns snapping off for a precise move. Units take cover on arrival, not on the way.
+- **The current cover is weak in play** (user: "really shit in the game"). RTS thread: look at it in the real game, fix what is off (snapping rarely triggers, wrong spots, units standing exposed), and report what was wrong.
+- **Preview is a cylinder; should be a person.** The move/cover preview must show a cheap, quick **silhouette of the person** at each destination (flat-colour, semi-transparent body shape with a facing cue, crouched shape when the spot is cover), not a cylinder. Cheap: reuse the soldier mesh with an unshaded translucent material, or a simple pre-made silhouette mesh, no per-frame animation. Team colour tint, dashed path line stays.
+- Add smoke checks: a move ordered next to a wall/car ends with the unit in a cover spot; the preview ghost is not a cylinder.
