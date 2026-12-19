@@ -16,6 +16,7 @@ const Widgets := preload("res://ui/widgets.gd")
 const Items := preload("res://ui/items.gd")
 const Objectives := preload("res://ui/objectives.gd")
 const Minimap := preload("res://ui/minimap.gd")
+const GameMode := preload("res://ui/game_mode.gd")
 const MAX_TOASTS := 4
 const ARCS := 4
 const HINT := "WASD move   Shift sprint   Ctrl crouch   LMB fire   RMB aim   R reload   V view   Tab RTS   Esc menu   F1 hide"
@@ -181,7 +182,7 @@ func update_from(main: Node, dt: float) -> void:
 	var fp := p.get("fp") as bool
 	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if fp else "THIRD PERSON")
 	var sup := "   SUPPRESSED" if (weapon.get("suppressed") as bool) else ""
-	_txt(_status, "status", "Zombies %d   [%s]%s" % [alive, mode, sup])
+	_txt(_status, "status", "Zombies %d   [%s]%s%s" % [alive, mode, sup, "   CREATIVE" if GameMode.creative else ""])
 	_banner.visible = dead
 	_hp_box.visible = not rts; _wp_box.visible = not rts            # the RTS bar shows each member's health and ammo instead
 	_hp_bar.value = clampf(hp / maxhp, 0.0, 1.0)
@@ -194,7 +195,7 @@ func update_from(main: Node, dt: float) -> void:
 	var wname := ws.get("display_name") as String
 	if _cache.get("wn", "") != wname: _weapon_icon.texture = Widgets.icon_tex(wname.to_lower().replace(" ", "_"))
 	_txt(_weapon_label, "wn", wname)
-	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int])
+	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else ("INF" if GameMode.creative else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int]))
 	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
 	_subtitles_on = st["subtitles"] as bool
 	minimap.visible = (st["minimap"] as bool) and rts and not dead

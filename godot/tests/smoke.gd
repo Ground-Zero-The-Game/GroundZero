@@ -1149,6 +1149,16 @@ func _init() -> void:
 	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
 		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
+	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
+	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()
+	GM.set("creative", true); GM.set("extra_squads", 1); GM.call("apply", m)
+	if (m.get("player_inv").call("count", "shotgun") as int) < 1 or (m.get("squad") as Array).size() != squad0 + 4: fails.append("creative apply: guns %d squad %d->%d" % [m.get("player_inv").call("count", "shotgun"), squad0, (m.get("squad") as Array).size()])
+	(m.get("player") as Node).call("fire"); await _wait(0.5)
+	if (cm_wpn.get("ammo") as int) < cm_a0 and cm_a0 > 0 and not cm_wpn.call("is_reloading"): fails.append("creative mode used ammo (%d -> %d)" % [cm_a0, cm_wpn.get("ammo")])
+	GM.call("reset")
+	for xi in 4:                                              # remove the test squad again so the RTS checks below see the normal five
+		var xu: Node = (m.get("squad") as Array).pop_back()
+		(m.get("rts_ctl").get("units") as Array).erase(xu); if is_instance_valid(xu): xu.free()
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
