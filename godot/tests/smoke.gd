@@ -642,6 +642,16 @@ func _init() -> void:
 		if ct == null: fails.append("no containers")
 		else:
 			var cl := ct.get("list") as Array
+			var dl := ct.get("doors") as Array
+			if dl.size() < 15: fails.append("too few barricaded doors: %d" % dl.size())
+			else:
+				var dpos := (dl[0] as Dictionary)["pos"] as Vector3
+				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) != 0: fails.append("nearest_door does not find a door next to it")
+				ct.call("break_door", 0)
+				var dn := (dl[0] as Dictionary)["node"] as Node3D
+				var still := false
+				for co in dn.find_children("*", "CollisionObject3D", true, false): if (co as CollisionObject3D).collision_layer != 0: still = true
+				if dn.visible or still or not ((dl[0] as Dictionary)["broken"] as bool): fails.append("a broken door is still visible or solid")
 			if cl.size() < 500: fails.append("too few lootable containers: %d" % cl.size())
 			else:
 				var ci := 0
