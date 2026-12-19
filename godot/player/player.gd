@@ -5,6 +5,7 @@ const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
+const Reactions := preload("res://animation/reactions.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -296,10 +297,18 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 		if fxn != null: fxn.call("hit_feedback", c.get("dead") as bool, str(c.get("last_zone")) == "head")
 		cam.fov += 0.8; weapon.recoil.jolt(0.15)             # a tiny kick on every hit
 
-func damage(n: float) -> void:
+# n: damage. dir: the way the blow travelled (world space; zero = unknown). zone: which body part took it (reactions.gd names).
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
 	hp -= n; _regen = 0.0
-	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5: _one_shot("hit")
+	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
+	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5:
+		if dir == Vector3.ZERO: _one_shot("hit")
+		else:
+			var row: Dictionary = ClipTable.T.hit
+			anim.play(Reactions.hit_clip(zone, side, n), 0.1); anim.speed_scale = Reactions.SPEED
+			_os_clip = "hit"; _os_t = row.max_s as float
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
-		play(ClipTable.T.death.clip as String, 1.0, 0.1)
+		var dclip: String = ClipTable.T.death.clip as String if dir == Vector3.ZERO else Reactions.death_clip(side, zone, randf())
+		play(dclip, 1.0, 0.1)
