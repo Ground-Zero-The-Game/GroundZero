@@ -2,7 +2,7 @@
 # One-time setup in a fresh checkout or cloud session: Godot 4.6.2, the Synty link, first import.
 set -e
 cd "$(dirname "$0")"
-[ -e Assets ] || ln -s ../synty/apocalypse-godot/Assets Assets
+./link_assets.sh      # godot/Assets from the private packs in ../synty (needs synty/military-godot for the Military guns)
 [ -e CityZombies ] || ln -s ../synty/city-zombies-fbx CityZombies
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
 if [ ! -x "$G" ]; then

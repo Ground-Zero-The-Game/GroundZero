@@ -421,6 +421,16 @@ func _init() -> void:
 	await _wait(0.8)
 	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
 	w.disconnect("fired", _count_shot)
+	# every carried gun builds, is held with the hands on it and has a class
+	var lo: Resource = w.get("loadout")
+	for gi in (lo.get("guns") as Array).size():
+		w.call("switch_to", gi); await _wait(0.8)
+		var gs := w.get("stats") as Resource
+		if str(gs.get("weapon_class")) == "": fails.append("gun %d has no weapon_class" % gi)
+		_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.2); sk.skeleton_updated.disconnect(_measure_hands)
+		if _hand_err > 0.08: fails.append("hands are %.2f m off %s" % [_hand_err, gs.get("display_name")])
+		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
+	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)

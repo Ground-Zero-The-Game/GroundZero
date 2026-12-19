@@ -16,6 +16,12 @@ const KEYS := {
 	"gun.rifle": P + "Weapons/Guns/SM_Wep_AssaultRifle_01.tscn",
 	"gun.pistol": P + "Weapons/Guns/SM_Wep_Pistol_01.tscn",
 	"gun.shotgun": P + "Weapons/Guns/SM_Wep_Shotgun_01.tscn",
+	"gun.smg": P + "Weapons/Guns/SM_Wep_SubMGun_01.tscn",
+	"gun.revolver": P + "Weapons/Guns/SM_Wep_Revolver_01.tscn",
+	"gun.bolt": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Sniper_01.tscn",     # Military pack (see link_assets.sh)
+	"gun.rifle.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Rifle_01.tscn",
+	"gun.pistol.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Pistol_01.tscn",
+	"gun.shotgun.mil": "res://Assets/Synty/PolygonMilitary/Prefabs/Weapons/SM_Wep_Shotgun_01.tscn",
 	"att.suppressor": P + "Weapons/Modular/SM_Wep_Mod_Attach_Silencer_01.tscn",
 }
 const ANIMS := "res://animation/polygon_anims.res"

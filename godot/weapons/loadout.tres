@@ -1,11 +1,14 @@
-[gd_resource type="Resource" load_steps=6 format=3]
+[gd_resource type="Resource" load_steps=9 format=3]
 
 [ext_resource type="Script" path="res://weapons/loadout.gd" id="1"]
 [ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="5"]
 [ext_resource type="Resource" path="res://weapons/rifle.tres" id="2"]
 [ext_resource type="Resource" path="res://weapons/pistol.tres" id="3"]
 [ext_resource type="Resource" path="res://weapons/shotgun.tres" id="4"]
+[ext_resource type="Resource" path="res://weapons/smg.tres" id="6"]
+[ext_resource type="Resource" path="res://weapons/bolt_rifle.tres" id="7"]
+[ext_resource type="Resource" path="res://weapons/revolver.tres" id="8"]
 
 [resource]
 script = ExtResource("1")
-guns = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4")])
+guns = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("6"), ExtResource("7"), ExtResource("8")])
