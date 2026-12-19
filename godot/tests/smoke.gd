@@ -497,13 +497,20 @@ func _init() -> void:
 	w.disconnect("fired", _count_shot)
 	# every carried gun builds, is held with the hands on it and has a class
 	var lo: Resource = w.get("loadout")
+	# zombies stand still while the hands are measured: a bite plays the player's hit-reaction clip, which moves the arms off the grips (the intermittent 0.12 m "hands off Bolt rifle / SMG" failure)
+	for zf in (m.get("zombies") as Array):
+		if is_instance_valid(zf): zf.set_physics_process(false)
 	for gi in (lo.get("guns") as Array).size():
 		w.call("switch_to", gi); await _wait(0.8)
+		while w.call("is_switching") as bool: await _wait(0.1)
+		await _wait(0.3)
 		var gs := w.get("stats") as Resource
 		if str(gs.get("weapon_class")) == "": fails.append("gun %d has no weapon_class" % gi)
 		_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.2); sk.skeleton_updated.disconnect(_measure_hands)
 		if _hand_err > 0.08: fails.append("hands are %.2f m off %s" % [_hand_err, gs.get("display_name")])
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
+	for zf in (m.get("zombies") as Array):
+		if is_instance_valid(zf): zf.set_physics_process(true)
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():
