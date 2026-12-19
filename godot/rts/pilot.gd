@@ -78,7 +78,7 @@ func busy() -> bool: return not cmd.is_empty()
 func release() -> void:
 	cmd = {}; queue.clear(); _walk.stop(); _forced = null; player.set("rts_dir", Vector3.ZERO)
 
-func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
+func _alive(t: Variant) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)       # a Variant: a freed target must not throw on the way in
 
 func _next() -> void:
 	if not cmd.is_empty() and cmd.type == Cmd.MOVE:

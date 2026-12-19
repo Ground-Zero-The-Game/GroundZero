@@ -118,7 +118,7 @@ func route() -> Variant:
 
 func busy() -> bool: return not cmd.is_empty()
 
-func _alive(t: Node3D) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)
+func _alive(t: Variant) -> bool: return t != null and is_instance_valid(t) and not (t.get("dead") as bool)       # a Variant: a freed target must not throw on the way in
 
 # Hop or climb a barrier that is in the way (a barricade, a low wall, a car) when the walk is blocked, or the route around is
 # much longer than going over. The probe and the arc come from player/vault.gd; this only decides when to use them.
