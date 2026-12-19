@@ -331,3 +331,11 @@ Owner: Map Editor thread (session GZ · Godot · Map Editor), with UI for the me
   2. **Notes pinned in the world:** the user drops a note marker at a spot ("make this a market street"); notes are saved with the map and listed for Claude.
   3. Live back-and-forth chat inside the game would need a paid API key and a Worker proxy (costs money outside the flat plan, the < $500 budget); only if the user asks for it later. Meanwhile the user can keep talking to HQ by voice while he edits.
 - Smoke checks: Developer opens the editor headless, an Ask box submit writes a request with the selection ids.
+
+### M3 Base templates and hand-built layouts in the editor (user, Dec 19)
+Owner: Map Editor thread, after the core editor works; base-building rules from the Bases design (docs/colony-design.md).
+- User wants to build the real bases and templates by hand in the editor: for example drop sandbags next to a watchtower, test how it looks and plays, adjust it. Also place things the way the player will build them in play: "this is where the planks go on this window when the player barricades it".
+- **Templates (prefabs):** select a group of objects, save as a named template (watchtower with sandbag ring, barricaded house, camp, checkpoint). Place a template as one unit; edit it afterwards; templates are data files in the repo. The game's base building and the generator use the same templates, so what the user builds by hand is what the colony builder and the generated map use.
+- **Build slots:** mark spots on a building or template as slots (window planks, door barricade, wall repair, sandbag line, turret mount) with the stage visuals: empty, planks half, planks full, broken. Editor can preview each stage with a slider. In play, a player/squad order (O3 barricade) fills the slots in that order.
+- **Test in place:** one key drops the user into the layout in play mode (spawn a few zombies at set points) to see whether the defence works, then back to edit.
+- Smoke checks: save and place a template, slot stage preview changes the model, a barricade order fills a slot.
