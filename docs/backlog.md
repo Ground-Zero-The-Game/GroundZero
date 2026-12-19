@@ -312,3 +312,13 @@ Owner: RTS thread. Goal: Men of War Assault Squad 2 feel, together with the BAR 
 - **The current cover is weak in play** (user: "really shit in the game"). RTS thread: look at it in the real game, fix what is off (snapping rarely triggers, wrong spots, units standing exposed), and report what was wrong.
 - **Preview is a cylinder; should be a person.** The move/cover preview must show a cheap, quick **silhouette of the person** at each destination (flat-colour, semi-transparent body shape with a facing cue, crouched shape when the spot is cover), not a cylinder. Cheap: reuse the soldier mesh with an unshaded translucent material, or a simple pre-made silhouette mesh, no per-frame animation. Team colour tint, dashed path line stays.
 - Add smoke checks: a move ordered next to a wall/car ends with the unit in a cover spot; the preview ghost is not a cylinder.
+
+## M2 Map data, map generator, map editor (user, Dec 19)
+Owner: World thread for the map format and generator; the editor tools need an owner (World first, or a new Editor thread if World is full).
+User wants: Claude generates a giant map (eventually), and the user can go in and edit it, in-game or in a developer mode.
+- **One map file is the centre of it.** The world is described by data (roads, blocks, buildings and their types, props with positions, biome regions, spawn points, loot containers), saved as a file in the repo (JSON or .tres, small and readable). The game loads it. The generator writes it. The editor edits it. Hand edits survive regeneration: edited things are marked "pinned" so a regenerate does not overwrite them.
+- **Generator (step 1):** deterministic from a seed plus a few knobs (size, density, how much forest/mountain/city). Claude can write and improve the rules, run them headless, and look at a top-down screenshot. Starts with what World already builds, moved into data. Later: giant maps in chunks (streamed), biomes from the Woodland/Alpine packs.
+- **Editor (step 2), developer mode:** a key (and a Debug-tab button) enters edit mode in the live game. Free camera, top-down option. Pick a prop/building from a palette, place, move, rotate, delete, duplicate; paint roads and biome regions; drop spawn points and loot containers; undo/redo; save and load map files; play-test from the cursor with one key. Grid snap, gizmo handles, selection box.
+- **Potato rules still apply:** edits go through the same instancing and visibility ranges.
+- Needs smoke checks: generate a map from a seed, load it, place and delete a prop through the editor code, save and reload gives the same map.
+- First deliverable: World thread writes a short design note (map format, how the current city maps to it, what chunking looks like) in docs/ and tells HQ before building.
