@@ -306,7 +306,8 @@ func _init() -> void:
 	var p := m.get("player") as CharacterBody3D
 	if p == null:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
-	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
+	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
+	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)
