@@ -61,3 +61,4 @@ extends Resource
 @export var fx_light_energy: float = 2.6
 @export var fx_columns: Array = []             # far smoke column positions (Vector3)
 @export var fx_by_quality: Array[Dictionary] = []   # per preset: lights (real firelights), embers, flame (particles), ash
+@export var moods: Array = []                # one-click presets {name, hour, weather} for the menu

@@ -9,6 +9,7 @@ var atmo: Node
 var _fires: Array[Dictionary] = []     # {node, pos, light, phase}
 var _lights: Array[OmniLight3D] = []
 var _ash: GPUParticles3D
+var _debris: GPUParticles3D          # leaves and paper blown along by atmo_wind
 var _quality: int = -1
 var _pick_in: float = 0.0
 var _mat_flame: StandardMaterial3D
@@ -21,6 +22,8 @@ func setup(d: Resource, a: Node, city: Node) -> void:
 	if city != null: _place_fires(city)
 	for p: Vector3 in data.get("fx_columns") as Array: _add_column(p)
 	_ash = _make_ash(); add_child(_ash)
+	_debris = _particles(40, 7.0, _mat_ember, 0.14, Vector2(0.1, 0.6), _ramp([Color(0.55, 0.42, 0.25, 0), Color(0.6, 0.45, 0.28, 0.9), Color(0.5, 0.4, 0.3, 0)], [0.0, 0.2, 1.0]), Vector3(1.5, -0.4, 0.5), 180.0, Vector3(14, 0.3, 14))
+	_debris.emitting = false; add_child(_debris)
 	_build_lights(2)
 
 func _mat(tex: String, additive: bool) -> StandardMaterial3D:
@@ -105,6 +108,7 @@ func set_quality(q: int) -> void:
 		(node.get_node("ember") as GPUParticles3D).visible = qd.get("embers", true) as bool
 		(node.get_node("flame") as GPUParticles3D).amount = qd.get("flame", 14) as int
 	_ash.amount = maxi(qd.get("ash", 0) as int, 1)
+	_debris.amount = maxi(qd.get("ash", 0) as int / 3, 1)
 
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -137,3 +141,8 @@ func _process(dt: float) -> void:
 	var rain := (wx.get("cur") as Dictionary)["rain"] as float if wx != null else 0.0
 	_ash.emitting = (qd.get("ash", 0) as int) > 0 and rain < 0.3
 	if _ash.emitting: _ash.global_position = cp + Vector3(0, 3.0, 0)
+	_debris.emitting = _ash.emitting
+	if _debris.emitting:       # blown along the ground, faster in wind (atmo_wind: 1 calm .. 3 storm)
+		var w := (wx.get("wind") as float) if wx != null else 1.0
+		_debris.global_position = cp + Vector3(0, 0.4, 0)
+		(_debris.process_material as ParticleProcessMaterial).gravity = Vector3(1.2 * w, -0.3, 0.4 * w)
