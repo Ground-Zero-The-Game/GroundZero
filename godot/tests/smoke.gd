@@ -515,9 +515,10 @@ func _init() -> void:
 			if is_instance_valid(zc) and not (zc.get("dead") as bool) and (zm == null or (zc as Node3D).global_position.distance_to(p.global_position) < zm.global_position.distance_to(p.global_position)): zm = zc
 		if zm == null: fails.append("no living zombie to swing at")
 		else:
-			var zm_hp = zm.get("hp"); zm.set_physics_process(false); zm.set("hp", 1000.0)
+			var zm_hp = zm.get("hp"); zm.set("hp", 1000.0)
 			zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
-			await _wait(0.7)       # the zombie's hit zones follow its distance tier: let that settle
+			await _wait(1.0)       # its hit zones follow its distance tier, which only updates while it runs: let that settle, then freeze it
+			zm.set_physics_process(false)
 			_shots = 0; var melee_hits := [0]
 			var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
 			w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
@@ -525,7 +526,7 @@ func _init() -> void:
 				if melee_hits[0] > 0: break
 				zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
 				p.call("fire"); await _wait(0.9)
-			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s)" % [zm.global_position.distance_to(p.global_position), zm.get("dead")])
+			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s, bodies overlapped %s, pitch %.2f)" % [zm.global_position.distance_to(p.global_position), zm.get("dead"), w.get("strike_shapes"), p.get("pitch")])
 			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)

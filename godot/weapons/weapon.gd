@@ -51,6 +51,7 @@ var loadout: Loadout                    # the guns carried (number keys); loaded
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
 var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
+var strike_shapes: int = -1             # bodies the last melee swing overlapped (tests read this)
 var _swing_done: bool = false           # the blow of this swing has landed
 var _swing_dir: Vector3 = Vector3.FORWARD
 var _swing_ex: Array[RID] = []
@@ -200,7 +201,7 @@ func _melee_strike() -> void:
 	q.transform = Transform3D(Basis(), eye + _swing_dir * stats.melee_reach * 0.65)
 	var found: Array = []
 	var raw := space.intersect_shape(q, 24)
-	if OS.has_environment("GZ_DEBUG_MELEE"): print("MELEE strike eye ", eye, " dir ", _swing_dir, " shapes ", raw.size())
+	strike_shapes = raw.size()
 	for r: Dictionary in raw:
 		var c := r.collider as Node3D
 		if c == null or not c.has_method("hit"): continue
