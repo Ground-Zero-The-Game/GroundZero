@@ -134,6 +134,29 @@ func _city_zombies() -> void:
 			v2.free()
 		v.free()
 
+# Stealth: a target with visibility_mult 0.3 is not seen at 18 m by day; a source with noise_mult 0.3 is not heard at 8 m for a door slam.
+func _stealth(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var live: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if live.is_empty(): return
+	var z := live[0] as Node3D
+	var sc := GDScript.new(); sc.source_code = "extends Node3D\nvar visibility_mult := 0.3\nvar noise_mult := 0.3\n"; sc.reload()
+	var t := Node3D.new(); t.set_script(sc); m.add_child(t)
+	t.global_position = p.global_position + Vector3(0, 0, 60.0)
+	z.set("state", &"idle"); z.global_position = t.global_position + Vector3(18.0, 0.3, 0.0); z.look_at(t.global_position, Vector3.UP)
+	(z.get("genes") as Dictionary)["sight"] = 1.0; (z.get("genes") as Dictionary)["hearing"] = 1.0
+	H.call("set_darkness", 0.0)
+	if z.call("_can_see", t) as bool: fails.append("a stealthy target (visibility 0.3) was seen at 18 m")
+	t.set("visibility_mult", 1.0)
+	if not (z.call("_can_see", t) as bool): fails.append("a normal target was not seen at 18 m by day")
+	z.look_at(z.global_position + Vector3(1, 0, 0), Vector3.UP)
+	z.set("state", &"idle"); z.set("last_known_age", 1e9); z.set("_heard_loud", 0.0)
+	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0), t)       # 10 m door x 0.3 = 3 m: 6 m away is out of range
+	await _wait(0.6)
+	if (z.get("state") as StringName) == &"search": fails.append("a stealthy source's noise was heard beyond its quieter radius")
+	t.free()
+	z.global_position = p.global_position + Vector3(60.0, 0.3, 0.0); z.set("state", &"idle")
+
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -289,16 +312,19 @@ func _init() -> void:
 	var sk := p.get("skeleton") as Skeleton3D
 	var w := p.get("weapon") as Node3D
 	_sk = sk; _w = w
+	# zombies out of the way first (one bumping or biting the player made the hand measurement jump: that was the flaky part)
+	var away := {}
+	for zz in (m.get("zombies") as Array):
+		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
+	_key(KEY_W, false); p.set("_hot", 0.0)
+	await _wait(0.8)
+	_hand_err = -1.0
 	sk.skeleton_updated.connect(_measure_hands)
 	await _wait(0.3)
 	sk.skeleton_updated.disconnect(_measure_hands)
 	if _hand_err < 0.0: fails.append("skeleton never updated")
 	elif _hand_err > 0.06: fails.append("hands are %.2f m off the gun" % _hand_err)
 	# the barrel points at the crosshair point (hip pose; low-ready is deliberately muzzle-down)
-	# zombies out of the way first (one crossing the crosshair line made the aim point jump: that was the flaky part)
-	var away := {}
-	for zz in (m.get("zombies") as Array):
-		if is_instance_valid(zz): away[zz] = (zz as Node3D).global_position; (zz as Node3D).global_position += Vector3(4000, 0, 0)
 	p.set("_hot", 2.5); p.set("pitch", 0.3)
 	await _wait(1.2)
 	p.set("_hot", 2.5)
@@ -695,6 +721,22 @@ func _init() -> void:
 	if not (m.get("player_inv").call("equip", (m.get("player_inv").get("slots") as Array).size() - 1) as bool) or (m.get("player_inv").get("equipment") as Dictionary).get("head", "") != "helmet": fails.append("equip helmet failed")
 	m.get("player_inv").call("unequip", "head")
 	var ui := m.get("inv_ui") as Node; ui.call("open_container", "Test crate", crate); await _wait(0.2); ui.call("close")
+	var ivp: RefCounted = m.get("player_inv"); var pidx := -1                # equipping a gun item puts that gun in the player's hands
+	for si in (ivp.get("slots") as Array).size():
+		if (ivp.get("slots") as Array)[si]["id"] == "pistol": pidx = si
+	if pidx < 0 or not (ivp.call("equip", pidx) as bool): fails.append("could not equip the pistol item")
+	else:
+		(m.get("inv_ui") as Node).call("apply_equipment", "weapon", "pistol"); await _wait(1.0)
+		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun")
+		(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.0)
+	var SV := load("res://ui/save.gd")                        # save/load round trip: position, hp, inventory, time
+	var pl0 := m.get("player") as Node3D; var pos0 := pl0.global_position; var inv0: RefCounted = m.get("player_inv")
+	var n_before: int = (inv0.get("slots") as Array).size()
+	if not (SV.call("save", m) as bool): fails.append("save failed")
+	pl0.global_position = pos0 + Vector3(5, 0, 5); inv0.call("add", "scrap", 3); pl0.set("hp", 10.0)
+	if not (SV.call("apply", m, SV.call("read")) as bool): fails.append("load failed")
+	if pl0.global_position.distance_to(pos0 + Vector3(0, 0.2, 0)) > 0.5 or (inv0.get("slots") as Array).size() != n_before or (pl0.get("hp") as float) < 11.0: fails.append("load did not restore position/inventory/hp")
+	DirAccess.remove_absolute(SV.get("PATH") as String)
 	var por := (load("res://ui/portrait.gd") as GDScript).call("make", p) as TextureRect     # face portrait helper for squad cards
 	m.add_child(por); await _wait(0.3)
 	if por.texture == null: fails.append("portrait has no texture")
@@ -713,6 +755,7 @@ func _init() -> void:
 	_city_zombies()
 	_genes(m)
 	await _night(m, p)
+	await _stealth(m, p)
 	await _perf(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	if fails.is_empty(): print("SMOKE OK")
