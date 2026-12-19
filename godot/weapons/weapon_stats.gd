@@ -38,6 +38,21 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var recoil_gun_speed: float = 30.0  # gun spring: stiffness and damping (below 1 = a little bounce as it settles)
 @export var recoil_gun_damp: float = 0.6
 # Effects
+# Melee (weapon_class = "melee"): a swing instead of a shot. The swing pose is data: it blends from the ready pose to
+# the wind-up, then fast to the strike pose (the hit lands there), then back. Poses are offsets in gun space.
+@export var melee_reach: float = 1.4            # metres from the eye to the far end of the hit area
+@export var melee_radius: float = 0.5           # radius of the hit area (a sphere in front of the swing)
+@export var melee_arc: float = 60.0             # degrees either side of the aim a target may be
+@export var melee_targets: int = 1              # how many enemies one swing can hit (an axe cleaves)
+@export var swing_time: float = 0.45            # seconds for the whole swing
+@export var swing_hit_at: float = 0.55          # fraction of the swing where the blow lands
+@export var swing_pitch: float = 1.0            # pitch of the whoosh (a heavier weapon is lower)
+@export var noise_id: String = "melee"          # what zombies hear (enemies/sound_table.tres); "" = silent
+@export var ready_rot: Vector3 = Vector3.ZERO   # how the weapon is carried (blade up and forward)
+@export var swing_wind_pos: Vector3 = Vector3.ZERO
+@export var swing_wind_rot: Vector3 = Vector3.ZERO
+@export var swing_hit_pos: Vector3 = Vector3.ZERO
+@export var swing_hit_rot: Vector3 = Vector3.ZERO
 @export var tracer_chance: float = 0.25    # share of rounds that are bright tracers (the rest leave a faint streak)
 @export var flash_size: float = 1.0         # muzzle flash scale (1 = rifle)
 @export var smoke_heat_min: float = 5.0     # shots in quick succession before the barrel smokes afterwards
@@ -50,6 +65,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 # Sound: layers are sound_layer.gd resources. Reload sounds play when the reload reaches each time (0..1).
 @export var shot_layers: Array[SoundLayer] = []
 @export var suppressed_layers: Array[SoundLayer] = []
+@export var draw_sound: SoundLayer                 # played when this gun is raised after a switch
 @export var dry_sound: SoundLayer                 # trigger pulled on an empty gun
 @export var dry_reload_delay: float = 0.4         # seconds after the dry click before the reload starts by itself
 @export var reload_sounds: Array[SoundLayer] = []
