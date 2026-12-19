@@ -399,3 +399,6 @@ Owner: Atmosphere thread (godot/atmosphere/). Same art direction: artistic, mood
 - **Depth cues:** aerial perspective (far buildings fade to haze colour), silhouettes of far blocks, soft horizon.
 - **Whole look check:** look at the real game from the player view and the RTS view at several times of day, list what feels flat or ugly (colour, contrast, grading, sky, ground) and fix the biggest ones. Take screenshots before and after, send them to HQ.
 - Keep the frame cost low (potato rules): measure and report the cost per quality setting in docs/atmosphere-perf.md.
+
+## A11 Easter egg: the rare tiny UFO (user, Dec 19)
+Owner: Atmosphere thread, low priority, after A10. Very rarely (about once per few real-time hours of play, random, never twice in a row) a tiny UFO crosses the sky and is seen in RTS view (high camera). Subtle on purpose: small, fast, far away, a faint glow or a quick flicker of coloured lights, no sound or just the faintest hum, gone in 2-3 seconds, so the player doubts what they saw. Mostly at dusk and night; never in front of the camera's centre for long, never during combat popups. Debug-tab button to trigger it for testing, and a "Weird sky events" toggle (default on). Cost: one tiny mesh, nothing per frame when idle. Smoke check: the trigger runs without errors headless.
