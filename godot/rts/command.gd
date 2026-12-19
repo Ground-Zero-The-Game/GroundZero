@@ -29,6 +29,7 @@ const PATROL := &"patrol"        # pts: waypoints, walked in a loop; stops to sh
 const AMBUSH := &"ambush"        # hold fire and stay put until an enemy comes within `range`, then the whole group opens fire
 const TAKEDOWN := &"takedown"    # tgt: sneak up and kill it quietly (from behind = at once; from the front = a noisy struggle)
 const SEQUENCE := &"sequence"    # building work (O1-O4): visit `pts` in turn and do `actions` at each: "clear", "loot", "hammer"
+const WORK := &"work"            # play a work clip (animation/actions.gd key) in place, then done
 const FORMATIONS := [&"line", &"column", &"wedge", &"circle"]
 
 static func patrol(points: Array[Vector3], queued: bool = false) -> Dictionary:
@@ -36,6 +37,9 @@ static func patrol(points: Array[Vector3], queued: bool = false) -> Dictionary:
 
 static func sequence(building: String, pts: Array[Vector3], actions: Array[String]) -> Dictionary:
 	return {"type": SEQUENCE, "pos": pts[0] if not pts.is_empty() else Vector3.ZERO, "tgt": null, "queued": false, "building": building, "pts": pts, "actions": actions, "i": 0}
+
+static func work(action: String) -> Dictionary:
+	return {"type": WORK, "pos": Vector3.ZERO, "tgt": null, "queued": false, "action": action}
 
 static func takedown(target: Node3D) -> Dictionary:
 	return {"type": TAKEDOWN, "pos": target.global_position, "tgt": target, "queued": false}
