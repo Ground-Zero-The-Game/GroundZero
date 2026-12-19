@@ -5,11 +5,13 @@ const Art := preload("res://core/art.gd")
 const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
 const Interiors := preload("res://world/interiors.gd")
+const Clutter := preload("res://world/clutter.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
 var city: Node                             # the Synty city scene; null in the flat test level
 var nav: Nav                               # street navigation: level.path(from, to)
+var clutter: Clutter                       # scattered war-torn props (A-C)
 var interiors: Interiors                   # furnished buildings and their room tags (I1)
 var batch_stats: Dictionary = {}           # city meshes merged into MultiMeshes at load (world/batch.gd)
 var mirrored_fixed: int = 0                # how many inside-out colliders were repaired at load
@@ -34,7 +36,22 @@ func _ready() -> void:
 			print("GZ level: ", b.batched, " of ", b.before, " meshes batched into ", b.chunks, " multimeshes in ", Time.get_ticks_msec() - t0, " ms")
 	_fallback_ground()
 	nav = Nav.new(); add_child(nav)
-	if city != null: nav.start(city)       # the flat test level has no buildings to path around
+	if city != null: _finish_city()        # the flat test level has no buildings to path around
+
+# Needs the physics world to know the city's colliders (a frame or two after load), so the clutter is
+# placed first and the navigation mesh baked after it, with the clutter in it.
+func _finish_city() -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var extra: Array[Node] = []
+	if not OS.has_environment("GZ_NOCLUTTER"):
+		clutter = Clutter.new(); clutter.name = "Clutter"; add_child(clutter)
+		var t := Time.get_ticks_msec()
+		var n := clutter.build(self)
+		print("GZ level: ", n, " clutter props placed in ", Time.get_ticks_msec() - t, " ms")
+		extra.append(clutter)
+		await get_tree().physics_frame       # the new colliders must be in the physics world before the bake reads them
+	nav.start(city, extra)
 
 # Points to walk from one spot to another around buildings and cars; the straight line until the
 # navigation mesh is baked (a second or so after load) and in the flat test level.
