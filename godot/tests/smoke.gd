@@ -994,6 +994,25 @@ func _init() -> void:
 	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Pistol_Strafe_Left", "Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
 	gc_gun.call("switch_to", _last_ranged())
 	await _wait(1.2)
+	# animation LOD (animation/lod.gd): a squad unit behind the camera stops animating and running arm IK, and resumes in front of it
+	var lod_u: Node3D = null
+	for lod_x in ((m.get("rts_ctl") as Node).get("units") as Array):
+		if lod_x != null and is_instance_valid(lod_x) and (lod_x as Node).get("anim") != null and (lod_x as Node).get("weapon") != null and not ((lod_x as Node).get("dead") as bool): lod_u = lod_x as Node3D; break
+	if lod_u != null:
+		var lod_cam := (p.get("cam") as Camera3D)
+		p.set("fp", false)
+		var lod_back: Vector3 = (p as Node3D).global_position + lod_cam.global_basis.z * 20.0
+		var lod_old := lod_u.global_position
+		lod_u.global_position = Vector3(lod_back.x, lod_old.y, lod_back.z)
+		await _wait(1.0)
+		if (lod_u.get("anim") as AnimationPlayer).active or (lod_u.get("arms") as Node).get("active") as bool: fails.append("animation LOD: a unit 20 m behind the camera still animates or runs arm IK")
+		var lod_front: Vector3 = (p as Node3D).global_position - lod_cam.global_basis.z * 8.0
+		lod_u.global_position = Vector3(lod_front.x, lod_old.y, lod_front.z)
+		await _wait(1.0)
+		if not (lod_u.get("anim") as AnimationPlayer).active or not ((lod_u.get("arms") as Node).get("active") as bool): fails.append("animation LOD: a unit 8 m in front of the camera does not animate or run arm IK")
+		lod_u.global_position = lod_old
+		await _wait(0.5)
+	else: fails.append("animation LOD: no squad unit found to test with")
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
