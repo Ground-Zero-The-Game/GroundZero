@@ -614,6 +614,7 @@ func _init() -> void:
 			for r: Dictionary in rooms: tg[r["tag"]] = true
 			if (iv.get("buildings") as Array).size() < 30 or rooms.size() < 200: fails.append("too few furnished buildings/rooms: %d/%d" % [(iv.get("buildings") as Array).size(), rooms.size()])
 			if tg.size() < 6 or not tg.has("kitchen") or not tg.has("bedroom") or not tg.has("shop"): fails.append("missing room types: %s" % str(tg.keys()))
+			if not tg.has("warehouse") or not tg.has("armory"): fails.append("warehouses should have warehouse and armory rooms: %s" % str(tg.keys()))
 			if rooms.size() > 0 and (iv.call("room_at", (rooms[0] as Dictionary)["center"]) as Dictionary).is_empty(): fails.append("room_at finds no room at a room's own centre")
 	# World: a doorstep is walked onto, not bounced off. Flat level: a mirrored 32 cm step at x=-40.
 	# City: the high-rise entrance south of the start (its floor is a 32 cm lip).
