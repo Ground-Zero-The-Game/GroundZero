@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 uniform float lamps_on = 1.0;
 uniform float max_dist = 260.0;
+uniform float size_mult = 1.0;     // lamps bloom wider in murk and rain
 varying vec4 inst;
 varying vec3 tint;
 varying float fade;
@@ -11,7 +12,7 @@ void vertex() {
 	inst = INSTANCE_CUSTOM;
 	tint = COLOR.rgb;
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
-	float s = inst.w;
+	float s = inst.w * size_mult;
 	// a little bigger far away so distant lamps still read as a glimmer, never smaller than a few pixels
 	float dist = length((MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz);
 	s *= 1.0 + dist * 0.012;
