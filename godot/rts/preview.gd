@@ -59,8 +59,35 @@ func compute(dest: Vector3, face: Vector3, use_cover: bool) -> Array[Dictionary]
 		if use_cover:
 			var c := Cover.nearest(cands, s, SNAP, taken)
 			if not c.is_empty(): taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.face = c.dir
+		entry.pos = _walkable(dest, entry.pos as Vector3, out)
 		out.append(entry)
 	return out
+
+# A formation spot can sit right behind a wall, fence or car: the mesh snaps it to a point on the far side and the walk
+# there is a 100 m detour (this once sent a unit off across the map). If the route from the formation centre to the spot is
+# much longer than the straight line, use the nearest spot around the centre that is directly reachable instead.
+func _walkable(centre: Vector3, spot: Vector3, placed: Array[Dictionary]) -> Vector3:
+	var nav: Node = main.get("level").get("nav")
+	if nav == null or not nav.get("ready_to_use"): return spot
+	var c: Vector3 = nav.call("snap", centre)
+	if _direct(nav, c, spot): return spot
+	var cands: Array[Vector3] = []
+	for ring in [1.5, 3.0, 4.5, 6.0]:
+		for k in 12: cands.append(centre + Vector3(cos(TAU * k / 12.0), 0.0, sin(TAU * k / 12.0)) * ring)
+	cands.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(spot) < b.distance_squared_to(spot))
+	for cand in cands:
+		var clear := true
+		for o in placed: if Vector2(o.pos.x - cand.x, o.pos.z - cand.z).length() < 1.2: clear = false; break
+		if clear and _direct(nav, c, cand): return nav.call("snap", cand)
+	return c
+
+func _direct(nav: Node, from: Vector3, to: Vector3) -> bool:
+	var on: Vector3 = nav.call("snap", to)
+	if Vector2(on.x - to.x, on.z - to.z).length() > 1.5: return false          # off the mesh: inside something
+	var pth: PackedVector3Array = nav.call("path", from, on)
+	var length := 0.0
+	for i in range(1, pth.size()): length += pth[i].distance_to(pth[i - 1])
+	return length <= Vector2(on.x - from.x, on.z - from.z).length() * 1.8 + 3.0
 
 func begin(g0: Vector3) -> void:
 	active = true; _g0 = g0; _t = 0.0

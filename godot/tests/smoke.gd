@@ -470,6 +470,16 @@ func _init() -> void:
 	await _wait(0.8)
 	if (w.get("stats") as Resource).get("display_name") != "Rifle" or (w.get("ammo") as int) != rifle_ammo: fails.append("switching back did not restore the rifle and its magazine")
 	w.disconnect("fired", _count_shot)
+	# every carried gun builds, is held with the hands on it and has a class
+	var lo: Resource = w.get("loadout")
+	for gi in (lo.get("guns") as Array).size():
+		w.call("switch_to", gi); await _wait(0.8)
+		var gs := w.get("stats") as Resource
+		if str(gs.get("weapon_class")) == "": fails.append("gun %d has no weapon_class" % gi)
+		_hand_err = -1.0; sk.skeleton_updated.connect(_measure_hands); await _wait(0.2); sk.skeleton_updated.disconnect(_measure_hands)
+		if _hand_err > 0.08: fails.append("hands are %.2f m off %s" % [_hand_err, gs.get("display_name")])
+		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
+	w.call("switch_to", 0); await _wait(0.8)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
@@ -589,7 +599,7 @@ func _init() -> void:
 	# carry poses: with no aim input the muzzle is never above the horizon (idle, walk, run, sprint; all guns)
 	p.set("hp", 1.0e6)
 	var carry_gun := p.get("weapon") as Node3D
-	for g in 3:
+	for g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", g)
 		await _wait(1.6)
 		for state: Array in [["idle", -1, -1], ["walk", KEY_W, KEY_ALT], ["run", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
@@ -634,6 +644,36 @@ func _init() -> void:
 	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
 	_key(KEY_W, false)
 	await _wait(0.5)
+	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
+	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
+	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
+	for act_k: String in act_t.keys():
+		if not act_lib.has_animation((act_t[act_k] as Dictionary).clip as String): fails.append("action '%s' names missing clip %s" % [act_k, (act_t[act_k] as Dictionary).clip])
+	var act_gs := GDScript.new(); act_gs.source_code = "extends Node\nvar anim: AnimationPlayer"; act_gs.reload()
+	var act_dummy := Node.new(); act_dummy.set_script(act_gs)
+	var act_ap := AnimationPlayer.new(); act_dummy.add_child(act_ap); act_ap.add_animation_library("", act_lib); act_dummy.set("anim", act_ap)
+	m.add_child(act_dummy)
+	var act_secs: float = (load("res://animation/actions.gd") as GDScript).call("play", act_dummy, "loot_low")
+	if act_secs <= 0.0 or act_ap.current_animation != "Idle_Crouching": fails.append("action table: loot_low did not play (%s)" % act_ap.current_animation)
+	act_dummy.queue_free()
+	# vault and climb: a low barrier is hopped over, a tall wall climbed, and we land on the far side on the floor
+	if OS.has_environment("GZ_NOCITY"):
+		for vc: Array in [["vault", 0.9], ["climb", 1.7]]:
+			var vb := StaticBody3D.new(); var vs := CollisionShape3D.new(); var vbox := BoxShape3D.new(); vbox.size = Vector3(6.0, vc[1], 0.4); vs.shape = vbox; vb.add_child(vs)
+			var vfwd: Vector3 = -(p as Node3D).global_basis.z
+			m.add_child(vb)
+			vb.look_at_from_position((p as Node3D).global_position + vfwd * 1.2 + Vector3(0, (vc[1] as float) * 0.5, 0), (p as Node3D).global_position + vfwd * 3.0 + Vector3(0, (vc[1] as float) * 0.5, 0))
+			await _wait(0.3)
+			var v_before := ((p as Node3D).global_position - vb.global_position).dot(vfwd)
+			_key(KEY_W, true); _key(KEY_SPACE, true)
+			await _wait(2.6)
+			_key(KEY_W, false); _key(KEY_SPACE, false)
+			await _wait(0.8)
+			var v_after := ((p as Node3D).global_position - vb.global_position).dot(vfwd)
+			if not (v_before < 0.0 and v_after > 0.3): fails.append("%s: did not get over a %.1f m barrier (%.2f m before -> %.2f m after its centre)" % [vc[0], vc[1], v_before, v_after])
+			if not (p as CharacterBody3D).is_on_floor(): fails.append("%s: not on the floor after landing" % vc[0])
+			vb.queue_free()
+			await _wait(0.5)
 	var ads_cam := p.get("cam") as Camera3D
 	# first person: in hip, walk and sprint both hands stay on the gun's grips and inside the screen
 	var fpv_sk := p.get("skeleton") as Skeleton3D
@@ -664,7 +704,7 @@ func _init() -> void:
 		print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
-	for ads_g in 3:
+	for ads_g in (load("res://weapons/loadout.tres") as Resource).get("guns").size():
 		carry_gun.call("switch_to", ads_g)
 		await _wait(1.0)
 		var ads_worst := 0.0

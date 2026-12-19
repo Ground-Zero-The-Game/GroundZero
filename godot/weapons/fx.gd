@@ -266,6 +266,7 @@ func _impact_light(pos: Vector3, normal: Vector3, energy: float) -> void:
 
 # A spent casing: thrown out of the port, bounces and rolls on whatever is under it, tinks, then lies there.
 func shell(eject: Transform3D, floor_y: float, scale: float = 0.75, color: Color = Color(0.75, 0.6, 0.25)) -> void:
+	if scale <= 0.0: return          # a revolver keeps its brass in the cylinder
 	var right := eject.basis.x; var up := eject.basis.y
 	var b := _bit("SM_Wep_Ammo_BulletLarge_01", "brass", eject.origin, right * randf_range(2.0, 3.2) + up * randf_range(1.4, 2.4) - eject.basis.z * randf_range(-0.6, 0.3) + _rand_dir(0.3), 7.0, scale)
 	b.node.material_override = _solid(color)

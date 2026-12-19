@@ -141,6 +141,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (u0.get("speed_mult") as float) >= 1.0 or not (u0.get("hold_fire") as bool): fails.append("rts: stealth does not slow the unit and hold its fire")
 	m.call("spawn_zombies", 1, u0.global_position, 6.0, 9.0)
 	var zt: Node3D = (m.get("zombies") as Array).back()
+	var nav: Node = m.get("level").get("nav")
+	for cand in m.get("level").call("spawn_spots", u0.global_position, 12, 5.0, 9.0, 1.0, 2.0):      # a spot with a short, direct walk (no 100 m detour around a wall)
+		var pth: PackedVector3Array = nav.call("path", u0.global_position, cand)
+		var plen := 0.0
+		for pi in range(1, pth.size()): plen += pth[pi].distance_to(pth[pi - 1])
+		if plen <= u0.global_position.distance_to(cand) * 1.5 + 2.0: zt.global_position = cand + Vector3(0, 0.2, 0); break
 	zt.set("hp", 3.0); zt.set_physics_process(false)                      # stands still: the test is about the order, not zombie AI
 	var shots_before: int = shots[0]
 	ctl.call("order_takedown", zt)

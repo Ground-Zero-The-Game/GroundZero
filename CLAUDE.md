@@ -66,6 +66,7 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 - **Warning status:** if `external_metadata.rate_limit_info.status` is anything other than `allowed` (e.g. `allowed_warning`), stop at a safe point and tell the user the plan limit is close.
 - Running totals from earlier tasks don't count; only the current task does.
 - **User approval, Dec 18 18:50 UTC (the user's own words in HQ chat: "approve it. Let it keep on working"):** keep working at `allowed_warning` until the status is no longer `allowed` or `allowed_warning` (a real limit), or one task adds about $5. The 5-hour window resets at 20:20 UTC. This approval applies to this window only; after the reset, the rule above applies as written.
+- **User answer, Dec 19 ~01:40 UTC (the user's own typed word in HQ chat: "contineu"), to the Animation thread's "$5 reached, Continue?":** yes, continue that one task (vault/climb, clip table, grip check). It does not lift the $5 rule for later tasks, and the rate-limit stop still applies.
 
 ## Engine: moving to Godot 4 (decided Dec 18)
 
