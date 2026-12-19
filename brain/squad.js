@@ -21,7 +21,19 @@ BRAIN.SQUAD={
    if(o.type==='barricade')opens.forEach((op,oi)=>{if(oi%n===k)s.push({t:'go',x:op.x,z:op.z,r:1.8},{t:'hammer',place:p.id,i:op.i})});
    s.push({t:'done'});u.order={type:o.type,place:p.id};u.plan=s;u.ps=0;u.stepStarted=false;u.stackT=0;u.move=null;u.act=null});
   w.ev&&BRAIN.WORLD.ev(w,'order',units[0],null,{order:o.type,place:p.kind})},
+ // BAR-style line: n units spread evenly along the dragged line, ends included (1 unit goes to the press point and turns toward the release point). Units take the nearest slot by position along the line, so paths do not cross.
+ lineSpots(units,x0,z0,x1,z1){const n=units.length,dx=x1-x0,dz=z1-z0,L=Math.hypot(dx,dz)||1,ux=dx/L,uz=dz/L,proj=u=>(u.x-x0)*ux+(u.z-z0)*uz;
+  const pts=n===1?[{x:x0,z:z0}]:Array.from({length:n},(_,i)=>({x:x0+dx*i/(n-1),z:z0+dz*i/(n-1)}));
+  let cx=0,cz=0;for(const u of units){cx+=u.x;cz+=u.z}cx/=n;cz/=n;let nx=-uz,nz=ux;if((cx-x0)*nx+(cz-z0)*nz>0){nx=-nx;nz=-nz}   // face away from where the squad came from
+  const face=n===1?Math.atan2(dz,dx):Math.atan2(nz,nx);return units.slice().sort((a,b)=>proj(a)-proj(b)).map((u,i)=>({u,x:pts[i].x,z:pts[i].z,face}))},
+ // cover by default: snap each spot to the nearest free cover point within stance.cover.snap metres (Alt turns it off)
+ snapSpots(w,spots){const cov=BRAIN.WORLD.cover(w),R=BRAIN.STANCE.cover.snap,used=new Set();
+  for(const s of spots){let best=null,bd=R;cov.forEach((c,i)=>{if(used.has(i))return;const d=Math.hypot(c.x-s.x,c.z-s.z);if(d<bd){bd=d;best=i}});if(best!==null){used.add(best);s.x=cov[best].x;s.z=cov[best].z;s.cover=true}}return spots},
  order(w,units,o){const Q=BRAIN.SQUAD;units=units.filter(u=>u.alive);if(!units.length)return;
+  if(!o.queue)for(const u of units)u.queue=[];
+  // apply a per-unit move-type order now, or queue it behind the current one (Shift)
+  const put=(u,ord)=>{ord.cover=!!ord.cover;if(o.queue&&u.order&&u.order.type!=='hold'&&u.order.type!=='stop'){(u.queue=u.queue||[]).push(ord)}else{u.order=ord;u.move=null;u.act=null;u.plan=null;u.bd=null}};
+  if(o.type==='line'){const sp=Q.lineSpots(units,o.x0,o.z0,o.x1,o.z1);if(!o.noSnap)Q.snapSpots(w,sp);sp.forEach(s=>put(s.u,{type:'move',x:s.x,z:s.z,run:!!o.run,face:s.face,cover:s.cover}));return}
   if(o.type==='clear'||o.type==='loot'||o.type==='barricade'){Q.buildingOrder(w,units,o);return}
   if(o.type==='takedown'){const z=(w.zeds||[]).find(q=>q.id===o.target);if(!z)return;const melee=units.filter(u=>BRAIN.ACT.melee(u));
    if(!melee.length){Q.order(w,units,{type:'attack',target:o.target});return}
@@ -29,11 +41,12 @@ BRAIN.SQUAD={
   if(o.type==='move'&&units.some(u=>u.stance==='stealth')){let cx=0,cz=0;for(const u of units){cx+=u.x;cz+=u.z}cx/=units.length;cz/=units.length;
    if(Math.hypot(o.x-cx,o.z-cz)>BRAIN.STANCE.bound.min){const pts=Q.coverPath(w,{x:cx,z:cz},o),oid=(w.nextId++);w.boundStage=w.boundStage||{};w.boundStage[oid]=0;
     const spots=Q.spread(units.length,o.x,o.z,o.x-cx,o.z-cz,o.formation||'line');
-    units.forEach((u,i)=>{u.order={type:'move',x:spots[i].x,z:spots[i].z,run:false};u.bd={oid,pts,grp:i%2,arrived:-1};u.move=null;u.act=null});w.ev&&BRAIN.WORLD.ev(w,'bound_move',units[0],null,{legs:pts.length});return}}
+    if(!o.noSnap)Q.snapSpots(w,spots);units.forEach((u,i)=>{put(u,{type:'move',x:spots[i].x,z:spots[i].z,run:false,cover:spots[i].cover});u.bd={oid,pts,grp:i%2,arrived:-1}});w.ev&&BRAIN.WORLD.ev(w,'bound_move',units[0],null,{legs:pts.length});return}}
   if(o.type==='move'||o.type==='attackmove'){let cx=0,cz=0;for(const u of units){cx+=u.x;cz+=u.z}cx/=units.length;cz/=units.length;
    const sorted=units.slice().sort((a,b)=>(a.x-cx)*(-(o.z-cz))+(a.z-cz)*(o.x-cx)-((b.x-cx)*(-(o.z-cz))+(b.z-cz)*(o.x-cx)));   // keep left-to-right order so units don't cross
    const spots=Q.spread(units.length,o.x,o.z,o.x-cx,o.z-cz,o.formation||'line');
-   sorted.forEach((u,i)=>{u.order={type:o.type,x:spots[i].x,z:spots[i].z,run:!!o.run};u.move=null;u.act=null})}
+   if(!o.noSnap)Q.snapSpots(w,spots);const face=Math.atan2(o.z-cz,o.x-cx);
+   sorted.forEach((u,i)=>put(u,{type:o.type,x:spots[i].x,z:spots[i].z,run:!!o.run,face,cover:spots[i].cover}))}
   else for(const u of units){u.order={type:o.type,x:o.x,z:o.z,target:o.target,run:!!o.run};if(o.type!=='attack'){u.move=null}u.act=null}},
  // one unit follows its plan (go, stack, wait, verify, open a container, hammer a board). Enemies in range interrupt it: they stop and shoot first.
  runPlan(w,u,dt,shoot,range){const A=BRAIN.ACT,W=BRAIN.WORLD,Q=BRAIN.SQUAD,st=u.plan&&u.plan[u.ps];if(!st){u.order={type:'hold'};return}
@@ -75,7 +88,9 @@ BRAIN.SQUAD={
    // footsteps make noise (quiet when sneaking); cover flag (near a wall corner/edge and standing still)
    if(u.move){u._fs=(u._fs||0)-dt;if(u._fs<=0){u._fs=BRAIN.STANCE.footstepEvery;W.noise(w,u.x,u.z,u.move.run?'run':u.stance==='stealth'?'sneak':'walk',u)}}
    u._cv=(u._cv||0)-dt;if(u._cv<=0){u._cv=.5;u.inCover=!u.move&&BRAIN.WORLD.cover(w).some(c=>Math.hypot(c.x-u.x,c.z-u.z)<2.4)}
+   if(u.order&&u.order.type==='hold'&&u.queue&&u.queue.length){u.order=u.queue.shift();u.move=null}
    const o=u.order||{type:'hold'},range=A.weapon(u).range;
+   if(o.face!==undefined)u.facing=o.face;
    if(u.bd&&Q.updateBound(w,u)){const t=Q.nearestEnemy(w,u,range);if(t&&!u.act){u.move=null;A.do(w,u,'attack',{target:t.id})}continue}
    if(o.type==='takedown'){const z=(w.zeds||[]).find(q=>q.id===o.target);if(!z||!z.alive){u.order={type:'hold'};u.move=null;continue}
     const d=W.dist(u,z);if(d<=1.5){u.move=null;if(!u.act)A.do(w,u,'takedown',{target:z.id})}

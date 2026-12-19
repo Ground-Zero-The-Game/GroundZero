@@ -43,6 +43,11 @@ function draw(){const m=w.map,dark=darkness();drawBG(m);
   if(s&&u.order&&u.order.x!==undefined&&u.order.type!=='hold'){cx.strokeStyle=u.order.type==='attackmove'?'#f93':'#4af';cx.setLineDash([4,4]);cx.beginPath();cx.moveTo(sx(u.x),sz(u.z));cx.lineTo(sx(u.order.x),sz(u.order.z));cx.stroke();cx.setLineDash([])}
   cx.fillStyle=u.stance==='stealth'?'#79c':'#4af';cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(3,1.1*view.s),0,7);cx.fill();if(u.stance==='stealth'){cx.strokeStyle='#bdf';cx.setLineDash([2,2]);cx.lineWidth=1;cx.stroke();cx.setLineDash([])}if(s){cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(sx(u.x),sz(u.z),Math.max(5,1.8*view.s),0,7);cx.stroke()}
   cx.fillStyle='#000';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18,3);cx.fillStyle=u.hp>.5?'#4d4':u.hp>.25?'#fd4':'#f44';cx.fillRect(sx(u.x)-9,sz(u.z)-14,18*Math.max(0,u.hp),3)}
+ // pending orders: ghost at each destination (crouched if it is a cover spot), queued legs fainter
+ for(const u of w.squad){if(!u.alive||!sel.has(u.id))continue;const f=u.order&&u.order.x!==undefined&&u.order.type!=='hold';if(f)drawGhost(u.order.x,u.order.z,u.order.face??Math.atan2(u.order.z-u.z,u.order.x-u.x),u.order.cover,.5);
+  let px=f?u.order.x:u.x,pz=f?u.order.z:u.z;for(const q of(u.queue||[])){if(q.x===undefined)continue;cx.strokeStyle='#8ac';cx.setLineDash([2,5]);cx.beginPath();cx.moveTo(sx(px),sz(pz));cx.lineTo(sx(q.x),sz(q.z));cx.stroke();cx.setLineDash([]);drawGhost(q.x,q.z,q.face??Math.atan2(q.z-pz,q.x-px),q.cover,.3);px=q.x;pz=q.z}}
+ // line-move preview while dragging with the right mouse button
+ if(rd&&rd.line){const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);if(us.length){const sp=BRAIN.SQUAD.lineSpots(us,rd.x,rd.z,mouse.x,mouse.z);if(!keys.Alt)BRAIN.SQUAD.snapSpots(w,sp);cx.strokeStyle='#fff';cx.lineWidth=1;cx.setLineDash([6,4]);cx.beginPath();cx.moveTo(sx(rd.x),sz(rd.z));cx.lineTo(sx(mouse.x),sz(mouse.z));cx.stroke();cx.setLineDash([]);for(const s of sp)drawGhost(s.x,s.z,s.face,s.cover,.65)}}
  // tracers
  w.fx=w.fx.filter(f=>w.t-f.t<.4);for(const f of w.fx){cx.strokeStyle='#ff9';cx.lineWidth=1;cx.beginPath();cx.moveTo(sx(f.x1),sz(f.z1));cx.lineTo(sx(f.x2),sz(f.z2));cx.stroke()}
  // night: darken, with light around fires
@@ -58,6 +63,10 @@ function logEvents(){for(;seenEv<w.events.length;seenEv++){const e=w.events[seen
   else if(e.type==='bite'&&w.squad.some(u=>u.id===e.b))t=`squad member bitten (-${e.dmg})`;else if(e.type==='takedown')t=`#${e.a} silent takedown`;else if(e.type==='takedown_struggle')t=`#${e.a} takedown failed (noisy)`;else if(e.type==='scenario_won'||e.type==='scenario_lost')t=e.type==='scenario_won'?'SCENARIO WON':'SCENARIO LOST';else if(e.type==='building_cleared')t=`${e.place} cleared`;else if(e.type==='barricade_broken')t=`barricade broken (${e.place})`;else if(e.type==='loot_container')t=`#${e.a} looted a ${e.place}: ${e.items} items`;
   if(t){logLines.unshift(`${(e.t/3600).toFixed(1)}h ${t}`);if(logLines.length>9)logLines.pop()}}
  const lt=logLines.join('<br>');if(lt!==lastLog){lastLog=lt;$('log').innerHTML=lt}}
+// ---- ghost preview: a flat person silhouette (shoulders, head, facing wedge), crouched when the spot is cover. Shapes are data in data/ghost.json ----
+function drawGhost(x,z,face,crouch,alpha,col){const G=BRAIN.GHOST[crouch?'crouch':'stand'],s=Math.max(view.s,4)*2.4;cx.save();cx.translate(sx(x),sz(z));cx.rotate(face||0);cx.globalAlpha=alpha;cx.fillStyle=col||'#4af';cx.strokeStyle='#cfe8ff';cx.lineWidth=1;
+ for(const p of G){cx.beginPath();if(p.t==='ellipse')cx.ellipse(p.oy*s,p.ox*s,p.ry*s,p.rx*s,0,0,7);else if(p.t==='circle')cx.arc(p.oy*s,p.ox*s,p.r*s,0,7);else{cx.moveTo(p.oy*s,-p.w*s);cx.lineTo(p.oy*s,p.w*s);cx.lineTo((p.oy+p.h)*s,0);cx.closePath()}cx.fill();cx.stroke()}
+ cx.restore();cx.globalAlpha=1}
 // ---- input ----
 const ptr=e=>{mouse.sx=e.offsetX*RS;mouse.sy=e.offsetY*RS;mouse.x=wx(mouse.sx);mouse.z=wz(mouse.sy)};
 const squadAt=(x,z)=>w.squad.filter(u=>u.alive).find(u=>Math.hypot(u.x-x,u.z-z)<2.2);
@@ -65,17 +74,19 @@ const zedAt=(x,z)=>{let b=null,bd=3.2;for(const q of w.zeds){if(!q.alive)continu
 cv.oncontextmenu=e=>e.preventDefault();
 cv.onmousedown=e=>{if(!w)return;ptr(e);
  if(e.button===1){drag={pan:1,x:mouse.sx,y:mouse.sy,vx:view.x,vz:view.z};return}
- if(e.button===0){if(amode){BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'attackmove',x:mouse.x,z:mouse.z,formation:form});amode=false;return}drag={sx:mouse.sx,sy:mouse.sy,shift:e.shiftKey}}
- else if(e.button===2){rd={t:performance.now(),x:mouse.x,z:mouse.z,shift:e.shiftKey,cx:e.clientX,cy:e.clientY}}};
+ if(e.button===0){if(amode){BRAIN.SQUAD.order(w,w.squad.filter(u=>sel.has(u.id)),{type:'attackmove',x:mouse.x,z:mouse.z,formation:form,queue:e.shiftKey,noSnap:e.altKey});amode=false;return}drag={sx:mouse.sx,sy:mouse.sy,shift:e.shiftKey}}
+ else if(e.button===2){rd={t:performance.now(),x:mouse.x,z:mouse.z,sx:mouse.sx,sy:mouse.sy,cx:e.clientX,cy:e.clientY,line:false}}};
 let rd=null;const buildingAt=(x,z)=>w.places.find(p=>p.rect&&x>=p.rect.x0&&x<=p.rect.x1&&z>=p.rect.z0&&z<=p.rect.z1);
 function rightUp(e){if(!rd)return;const r=rd;rd=null;const us=w.squad.filter(u=>sel.has(u.id)&&u.alive);if(!us.length)return;
  const b=buildingAt(r.x,r.z),z=zedAt(r.x,r.z);
  if(b&&!z){if(performance.now()-r.t>350)showMenu(r.cx,r.cy,b,us);else BRAIN.SQUAD.order(w,us,{type:'clear',place:b.id})}   // quick right-click = clear it; hold = Loot / Barricade menu
- else if(z)BRAIN.SQUAD.order(w,us,{type:us.some(u=>u.stance==='stealth')?'takedown':'attack',target:z.id,run:r.shift});else BRAIN.SQUAD.order(w,us,{type:'move',x:r.x,z:r.z,formation:form,run:r.shift})}
+ else if(z)BRAIN.SQUAD.order(w,us,{type:us.some(u=>u.stance==='stealth')?'takedown':'attack',target:z.id,run:e.ctrlKey});
+ else if(r.line)BRAIN.SQUAD.order(w,us,{type:'line',x0:r.x,z0:r.z,x1:mouse.x,z1:mouse.z,queue:e.shiftKey,noSnap:e.altKey,run:e.ctrlKey});   // BAR line move: hold right mouse, drag, release
+ else BRAIN.SQUAD.order(w,us,{type:'move',x:r.x,z:r.z,formation:form,run:e.ctrlKey,queue:e.shiftKey,noSnap:e.altKey})}
 function showMenu(x,y,b,us){const m=$('menu');m.style.left=x+'px';m.style.top=y+'px';m.style.display='block';m.innerHTML='';
  for(const[t,l]of[['clear','Clear (O1)'],['loot','Loot (clear + rummage)'],['barricade','Barricade (clear, loot, board up)']]){const bt=document.createElement('button');bt.textContent=l;bt.onclick=ev=>{BRAIN.SQUAD.order(w,us,{type:t,place:b.id});m.style.display='none';ev.stopPropagation()};m.appendChild(bt);m.appendChild(document.createElement('br'))}}
 window.addEventListener('mousedown',e=>{if(!e.target.closest('#menu'))$('menu').style.display='none'},true);
-cv.onmousemove=e=>{ptr(e);if(drag&&drag.pan){view.x=drag.vx-(mouse.sx-drag.x)/view.s;view.z=drag.vz-(mouse.sy-drag.y)/view.s}};
+cv.onmousemove=e=>{ptr(e);if(rd&&!rd.line&&Math.hypot(mouse.sx-rd.sx,mouse.sy-rd.sy)>10&&!buildingAt(rd.x,rd.z)&&!zedAt(rd.x,rd.z))rd.line=true;if(drag&&drag.pan){view.x=drag.vx-(mouse.sx-drag.x)/view.s;view.z=drag.vz-(mouse.sy-drag.y)/view.s}};
 cv.onmouseup=e=>{if(!w)return;if(e.button===2){ptr(e);rightUp(e);return}if(!drag)return;if(drag.pan){drag=null;return}ptr(e);
  const dx=Math.abs(mouse.sx-drag.sx),dy=Math.abs(mouse.sy-drag.sy);if(!drag.shift)sel=new Set();
  if(dx<5&&dy<5){const u=squadAt(mouse.x,mouse.z);if(u)sel.add(u.id)}
