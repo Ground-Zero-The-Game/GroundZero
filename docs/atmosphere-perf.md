@@ -11,6 +11,7 @@ Press **F3** in game for the overlay (FPS, frame ms, render cpu/gpu ms, draw cal
 | Dust motes / ash / blown leaves | 0 | 120 / 70 / 23 | 260 / 150 / 50 | GPU particles |
 | Fires: firelights / embers | 1 / no | 2 / yes | 4 / yes | fires hidden beyond 90 m |
 | Rain drops | 350 | 900 | 1800 | GPU particles, only while raining |
+| Fog (A10): height mist, sun-less haze, volumetric grid size | plain fog + mist | volumetric 40x48 cells | volumetric 64x64 cells | the volumetric grid is the cost: Settings > Graphics > Fog (Auto / Off / Simple / Volumetric) lets a weak PC switch it off |
 | Vignette | off | on | on | one fullscreen quad |
 | Sky sphere (sun, moon, stars) | on | on | on | only drawn away from golden hour |
 | Lit windows | on | on | on | ~half the buildings, one small mesh each |
@@ -25,3 +26,6 @@ If a preset is below 60 FPS on a weak PC, trim in this order (all numbers are in
 | | High | | | |
 
 Not measured yet: the cloud sandbox only has a software renderer.
+
+## Calm atmosphere (A10)
+Settings > Graphics: *Calm atmosphere* slider (default 25%) scales how fast fog banks, dust, ash, blown leaves, smoke columns and star twinkle move; *Reduce motion* pins it to about 4%. Weather changes blend over 25 s (was 8 s) and the auto day cycle defaults to 20 real minutes per day (was 5).
