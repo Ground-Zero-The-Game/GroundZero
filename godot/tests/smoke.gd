@@ -619,7 +619,10 @@ func _init() -> void:
 			atmo.set("_quality", 0); atmo.call("_apply_quality_env")
 			if env.volumetric_fog_enabled or env.ssao_enabled: fails.append("Low preset keeps volumetric fog / SSAO")
 			atmo.set("_quality", 2); atmo.call("_apply_quality_env")
-			if not env.volumetric_fog_enabled: fails.append("High preset lost volumetric fog")
+			if env.volumetric_fog_enabled: fails.append("volumetric fog should be off by default (distance fog instead)")
+			atmo.set("_quality", 0); atmo.call("_apply"); var end_low := env.fog_depth_end
+			atmo.set("_quality", 2); atmo.set("fog_end_eff", 9999.0); atmo.call("_apply_fog_look", {}); atmo.set("_quality", 0); atmo.set("fog_end_eff", 9999.0); atmo.call("_apply_fog_look", {})
+			if env.fog_mode != Environment.FOG_MODE_DEPTH: fails.append("not using depth fog")
 		atmo.call("set_hour", 19.5); await _wait(0.2)
 		if (atmo.get("skyfx").get("dome_weight") as float) > 0.05: fails.append("painted sky dome (big baked disc) still visible at 19:30")
 		atmo.call("set_hour", 18.0)

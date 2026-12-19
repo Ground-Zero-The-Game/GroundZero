@@ -308,18 +308,26 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				var planks_before := (ctl.get("planks") as Array).size()
 				var loot_before := (ctl.get("loot_log") as Array).size()
 				ctl.call("order_building", pick_name, &"barricade")
-				t = 0.0
-				while t < 60.0:
-					await tree.create_timer(0.5).timeout; t += 0.5
-					var busy := false
-					for u: Node3D in units: if u != ctl.get("pilot") and (u.get("cmd") as Dictionary).get("type", &"") == &"sequence": busy = true
-					if not busy: break
-				var st: Dictionary = (ctl.get("building_state") as Dictionary).get(pick_name, {})
-				if not st.get("barricaded", false): fails.append("rts: barricade order on %s (%d rooms) did not finish in 60 s" % [pick_name, pick_n])
-				if (ctl.get("planks") as Array).size() <= planks_before: fails.append("rts: barricade put up no planks")
-				if (ctl.get("loot_log") as Array).size() <= loot_before: fails.append("rts: loot order searched no rooms")
-				var inv: Object = m.get("player_inv")
-				if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
+				var job: Object = ctl.get("_job")
+				if job == null: fails.append("rts: the building order made no job")
+				else:
+					t = 0.0
+					while t < 150.0 and ctl.call("job_active"):
+						await tree.create_timer(0.5).timeout; t += 0.5
+					var st: Dictionary = (ctl.get("building_state") as Dictionary).get(pick_name, {})
+					if not st.get("barricaded", false): fails.append("rts: barricade job on %s (%d rooms) did not finish in 150 s (phase %s, room %d)" % [pick_name, pick_n, job.get("_phase"), job.get("_i")])
+					var ro: Array = job.get("room_order")
+					var planned: Array = job.get("rooms")
+					if ro.size() != planned.size(): fails.append("rts: %d of %d rooms were cleared" % [ro.size(), planned.size()])
+					else:
+						for ri in ro.size():
+							if (ro[ri] as Vector3) != (planned[ri] as Vector3): fails.append("rts: rooms were not cleared in the planned order"); break
+					if (job.get("searched") as Array).is_empty() or (ctl.get("loot_log") as Array).size() <= loot_before: fails.append("rts: no container was searched")
+					for slot_key in (job.get("slot_stage") as Dictionary):
+						if (job.get("slot_stage") as Dictionary)[slot_key] != 2: fails.append("rts: a window slot was left half planked"); break
+					if (ctl.get("planks") as Array).size() <= planks_before: fails.append("rts: barricade put up no planks")
+					var inv: Object = m.get("player_inv")
+					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails
