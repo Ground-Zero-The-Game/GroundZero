@@ -131,12 +131,19 @@ var spawn_budget_ms: float = 2.5
 var _spawn_q: Array = []               # [remaining, around, rmin, rmax]
 func spawn_over_frames(count: int, around: Vector3, rmin: float, rmax: float) -> void:
 	_spawn_q.append([count, around, rmin, rmax, 0])
+var _spot_q: Array[Vector3] = []
+func queue_spots(spots: Array) -> void: for s in spots: _spot_q.append(s as Vector3)
 func spawning() -> int:
-	var n := 0
+	var n := _spot_q.size()
 	for q: Array in _spawn_q: n += q[0] as int
 	return n
 
 func _process(dt: float) -> void:
+	if not _spot_q.is_empty():                                              # queued spots: at least one per frame, then as many as the budget allows
+		var t1 := Time.get_ticks_usec()
+		while not _spot_q.is_empty():
+			get_parent().call("spawn_zombie_at", _spot_q.pop_front())
+			if (Time.get_ticks_usec() - t1) / 1000.0 > spawn_budget_ms: break
 	if not _spawn_q.is_empty():
 		var t0 := Time.get_ticks_usec()
 		while not _spawn_q.is_empty():

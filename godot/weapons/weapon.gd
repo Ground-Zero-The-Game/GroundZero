@@ -266,7 +266,7 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
 	_reload = 0.0                            # firing breaks off a round-by-round reload
-	_cool = stats.fire_interval
+	_cool = stats.fire_interval + clampf(_cool, -0.05, 0.0)      # keep the part of the last frame already past the shot time: the rate does not drift with FPS (docs/reference-skills/fps-shooter)
 	if not GameMode.creative: ammo -= 1
 	flash.light_energy = stats.flash_light * _mult("light_mult")
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0

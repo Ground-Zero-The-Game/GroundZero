@@ -17,6 +17,7 @@ var building: String = ""
 var kind: StringName = &"clear"     # clear | loot | barricade | outpost (= barricade, then the radio table)
 var units: Array[Node3D] = []
 var rooms: Array[Vector3] = []      # visiting order, nearest next
+var room_data: Array[Dictionary] = []   # World's sweep rows for those rooms ({idx, tag, containers: [ids]}), empty on a map without them
 var room_order: Array[Vector3] = [] # rooms cleared so far, in the order they were cleared (smoke reads this)
 var searched: Array[Vector3] = []   # containers opened and searched
 var slot_stage: Dictionary = {}     # window/door slot spot -> 0 empty, 1 half planked, 2 fully planked
@@ -99,7 +100,14 @@ func _enter_room() -> void:
 
 func _clear_room() -> void:
 	_phase = &"clear"; _t = 0.0
+	var cs: Object = main.get("level").get("containers")
 	for u in units:                                                    # "clear!": a pause, a door-style reach, in place
+		if cs != null:                                             # a closed door in reach swings open; a barricaded one is broken
+			var did: int = cs.call("nearest_door", u.global_position, 2.0)
+			if did >= 0:
+				var ds: String = cs.call("door_state", did)
+				if ds == "closed": cs.call("open_door", did, u.global_position)
+				elif ds == "locked": cs.call("break_door", did)
 		u.call("order", _tag(Cmd.work("open_door")))
 
 func _after_clear() -> void:
@@ -115,11 +123,18 @@ func _after_clear() -> void:
 		if u != _worker: u.call("order", _tag(Cmd.hold()))
 	_next_work()
 
-# Placeholder containers and slots: spots round the room centre, until World gives the real ones.
+# Containers are World's real furniture when the room has sweep data (stand spot on the navmesh, the container's id); window and door
+# slots are still placeholder spots round the room centre (the Map Editor owns the slot data).
 func _room_jobs(room: Vector3) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var nav: Node = main.get("level").get("nav")
-	for k in 2:
+	var real := _i < room_data.size() and main.get("level").get("containers") != null
+	if real and kind != &"clear":
+		var cs: Object = main.get("level").get("containers")
+		for cid: int in (room_data[_i].containers as Array):
+			if cs.call("state_of", cid) != "closed": continue
+			out.append({"kind": "container", "pos": (cs.call("stand_of", cid) as Dictionary).spot, "id": cid})
+	for k in 0 if real else 2:
 		var a := TAU * (k * 0.5 + 0.13 * _i)
 		var spot := room + Vector3(cos(a), 0, sin(a)) * 1.6
 		if nav != null: spot = nav.call("snap", spot)
@@ -145,7 +160,7 @@ func _next_work() -> void:
 		_worker.call("order", _tag(_q(Cmd.work("open_door"))))
 		_work.pop_front()
 		searched.append(w.pos as Vector3)
-		ctl.call("container_searched", _worker, w.pos as Vector3, building)
+		ctl.call("container_searched", _worker, w.pos as Vector3, building, w.get("id", -1) as int)
 	else:
 		var stage: int = slot_stage.get(w.pos, 0)
 		if stage == 0: _worker.call("order", _tag(Cmd.attack_move(w.pos as Vector3)))
@@ -160,6 +175,8 @@ func _q(c: Dictionary) -> Dictionary:
 	return c
 
 func _finish_room() -> void:
+	var sw: Object = main.get("level").get("sweep")
+	if sw != null and _i < room_data.size(): sw.call("set_cleared", building, room_data[_i].idx as int, true)
 	_i += 1
 	if _i >= rooms.size():
 		var st: Dictionary = ctl.get("building_state").get(building, {"cleared": false, "looted": false, "barricaded": false, "rooms": []})

@@ -45,7 +45,7 @@ func _ready() -> void:
 			sweep = Sweep.new(self)
 			zones = Zones.new(); zones.build(city, interiors, containers)
 			print("GZ level: ", zones.zones.size(), " zones, ", zones.street_nodes.size(), " street nodes")
-		if not OS.has_environment("GZ_NOOCCLUDERS"):
+		if OS.has_environment("GZ_OCCLUDERS"):     # OFF by default: on a fast-moving camera (map editor, RTS flight) the box occluders made buildings flicker and cut black holes in ground chunks
 			get_viewport().use_occlusion_culling = true
 			occluders = Occluders.build(city, self)
 			print("GZ level: ", occluders.size(), " building occluders")
@@ -71,6 +71,7 @@ func _finish_city() -> void:
 		extra.append(clutter)
 		await get_tree().physics_frame       # the new colliders must be in the physics world before the bake reads them
 	if containers != null: print("GZ level: ", containers.prune_floating(), " containers have no floor and are disabled")
+	if interiors != null: extra.append(interiors)          # furniture is solid: the mesh must route round crates and shelves, not through them
 	nav.baked.connect(_make_links, CONNECT_ONE_SHOT)
 	nav.start(city, extra)
 
@@ -120,6 +121,7 @@ func _apply_fog(end: float) -> void:
 		var lim := end + FOG_MARGIN + (row[2] as float)
 		var base := (row[1] as float) * _q_scale
 		gi.visibility_range_end = minf(base, lim) if base > 0.0 else lim
+		gi.visibility_range_end_margin = 20.0          # hysteresis: a camera hovering at the limit must not flip it every frame
 
 var _occ_t := 0.0
 func _process(dt: float) -> void:
