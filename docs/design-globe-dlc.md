@@ -29,3 +29,13 @@ Corrected by the user: **the scribbly lines on the left are the MENU** (the menu
 - **News articles**: a feed of short headlines about what is happening around the world (outbreaks, your colony's reports, region events, faction news), shown near the globe/pin (e.g. a card that appears for the selected pin, or a ticker); text generated from game state/events with data-driven templates. It also tells the story and teases regions/DLC.
 - Slice version (cheap, possible before Steam if time allows): turning globe + a few pins + 3-5 static headlines + the existing menu buttons on the left. Full version (clickable regions, live news from save state, DLC store links) comes with the globe layer.
 - Owner: UI (menu), Atmosphere (globe look, glow, clouds), HQ (news text design). Uses the menu backdrop work UI already did (menu backdrop camera, Synty UI frames).
+
+## Globe menu flow (user, Dec 20, spoken)
+1. **Home screen**: globe + pin + menu words on the left + news for the region (local news for the region the globe is turned to).
+2. **Select a region**: drag to rotate the globe; clicking a region (or a "Play" button) **zooms the camera in** on that region of the globe, the **menu words fade away**, and the view shows the region split into its areas/regions.
+3. **Region view**: you see which regions are **unlocked**, which are **DLC** (locked or buy), and the local news for that region.
+4. **Pick a map**: clicking a region shows its **maps**; **each region has multiple maps**, including some **huge** ones. Maps are **randomly generated and unique for every player** (seeded per save; a seed is shown and can be shared/retyped). Different regions use their own recipe (see above).
+5. **Start**: choose a map (or New Random Map) and load into the game.
+- Data: `regions.json` (id, name, free/paid, unlocked, pin position on the sphere, news templates, map list with size class small/medium/huge, generator recipe, seed rules).
+- Slice cut: one region, one starter map, spinning globe + zoom-in transition is optional polish.
+- Owners (later): UI (globe menu, transitions), World/Map Editor (generator and seeds), Atmosphere (globe look), HQ (news text, region list).
