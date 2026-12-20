@@ -61,9 +61,9 @@ After each intake: cross off what arrived and is used (delete the line), and mov
 - [P2] zombie bite/feeding on a corpse (crouched loop), why: zombies that reach prey should feed, Zombies, 2026-12-19
 - [P3] zombie climb over a pile / pull up a wall (Z9/Z17), and a stagger-and-fall backwards from a shotgun blast, why: horde piles and heavy hits, Zombies, 2026-12-19
 - (threads add: `- [P?] clip, why, thread, date`)
-- [P1] Melee swing, one-handed overhead/slash (machete, bat): the body twists and steps, not only the arms. Today the swing is a procedural gun-pose move (weapons/weapon.gd) and the body stays still. Weapons, 2026-12-19
-- [P1] Melee stab, one-handed forward thrust (knife); also the stealth takedown from behind. Weapons, 2026-12-19
-- [P2] Melee swing, two-handed overhead chop (fire axe, heavy tools). Weapons, 2026-12-19
+- [DONE Dec 20] Melee swing (machete, bat, axe, knife): Synty sword-combat clips (Melee_Swing_Light A-C, Melee_Swing_Heavy A-C, Melee_Stab_Heavy/Fencing) now play on the body when you swing standing still in third person (player._melee_body); arms still follow the weapon swing. Weapons, 2026-12-19
+- [DONE Dec 20 stab] knife stab = Melee_Stab_*; the stealth takedown from behind still needs its own clip. Weapons, 2026-12-19
+- [DONE Dec 20] two-handed chop = Melee_Swing_Heavy_*. Weapons, 2026-12-19
 - [P1] Reload, pistol (mag out, mag in, slide release), standing and crouched. Pistol, SMG and revolver all use the rifle reload clip today. Weapons, 2026-12-19
 - [P2] Reload, pump shotgun, one shell at a time (shell load loop plus a pump). Weapons, 2026-12-19
 - [P2] Bolt-action cycle (after each shot: lift, pull back, push, lock) and a bolt rifle reload (rounds into the open action). Weapons, 2026-12-19
