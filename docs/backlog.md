@@ -468,3 +468,6 @@ Rules: one world-sim module owns the records (`sim/`), no per-record scripts; de
 
 ## G1. Gear screen (paperdoll) — owner: UI (Characters/Weapons assist)
 User, Dec 20 (typed): "Get it started." Classic looter pause-menu screen: your character in 3D, spin him with the mouse, inventory/backpack grid beside him, drag gear onto slots: helmet, armour/vest, outfit (top), pants, boots, backpack, primary gun, melee, sidearm. Equipped pieces show on the 3D model (Synty modular parts). Stats/weight panel. Works in survival and creative. Data-driven (items in .tres, slot names in one file). Perf: render the preview in a small SubViewport only while the screen is open. Step 1: screen + spin + slots + equip/unequip for guns and melee (ties to the melee-on-back job). Step 2: armour/clothing swapping on the model. Step 3: backpack size/weight. Missing assets go in docs/missing-assets.md.
+
+## Design feel (user, Dec 20; DIRECTION ONLY, not a task, no parkour)
+Squads move down the streets; no parkour. Ammo is scarce and costs something, so every street is a risk. Squads are mixed: e.g. 3 melee fighters + 2 gunners; you hand the gunners the ammo and spend it carefully while melee handles the rest. Keep this in mind for weapons, ammo and squad data; do not build it as a separate feature now.
