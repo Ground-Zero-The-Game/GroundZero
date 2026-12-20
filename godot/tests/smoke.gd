@@ -650,6 +650,16 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
+	w.call("switch_to", 0); await _wait(0.8)
+	var back_vis: Node3D = w.get("_back_vis")
+	if back_vis == null or not back_vis.visible: fails.append("the melee weapon is not visible on the back while holstered")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") != "melee": fails.append("key 2 did not draw the melee weapon")
+	if back_vis != null and back_vis.visible: fails.append("the back copy stays visible while the weapon is in hand")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
+	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():

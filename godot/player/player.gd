@@ -61,6 +61,9 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	weapon.melee_hit.connect(_on_melee_hit)
+	weapon.back_skeleton = skeleton; weapon.inventory = main.get("player_inv")      # the melee weapon in the inventory hangs on the back
+	if weapon.inventory != null: (weapon.inventory as RefCounted).connect("changed", weapon.refresh_holster)
+	weapon.refresh_holster()
 	weapon.box_taker = _take_ammo_box; weapon.box_counter = func(id: String) -> int: return (main.get("player_inv") as RefCounted).call("count", id) as int      # the player's ammo is limited (weapons/ammo.tres)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
@@ -101,7 +104,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("suppressor"): weapon.set_suppressed(not weapon.suppressed)
 		else:
 			for i in 10:
-				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.switch_to(i)   # the guns are weapons/loadout.tres
+				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.press_key(i)   # 1 rifle, 2 the melee weapon on the back, 3.. the other guns (weapons/weapon.gd)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
