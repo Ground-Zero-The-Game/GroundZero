@@ -37,6 +37,7 @@ func _init() -> void: add_to_group("horde")
 
 # Genes for a new zombie: each gene is a bell curve around the population mean, kept inside the caps; now and then
 # a mutant (a fixed gene set, capped number alive). `force` makes a given mutant kind (tests). Returns a Dictionary.
+var no_roll: bool = false                       # set by the sim while it promotes a record: that record is not a random special
 func roll_genes(st: Resource, force: String = "") -> Dictionary:
 	var caps := st.get("gene_caps") as Dictionary
 	var g := {}
@@ -49,7 +50,7 @@ func roll_genes(st: Resource, force: String = "") -> Dictionary:
 	var kinds := (st.get("mutants") as Dictionary).keys()
 	var mut := force
 	if mut == "" and force_mutant != "": mut = force_mutant; force_mutant = ""
-	if mut == "" and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
+	if mut == "" and not no_roll and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
 		mut = kinds[randi() % kinds.size()]
 	if mut != "":
 		var m := (st.get("mutants") as Dictionary)[mut] as Dictionary

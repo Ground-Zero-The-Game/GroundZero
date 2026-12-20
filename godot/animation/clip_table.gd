@@ -29,6 +29,7 @@ const KEEP_HANDS_DEFAULT := {
 const KEEP_HANDS_ROLES_DEFAULT := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
 # The live copies: the defaults above, with whatever animation/tuning.json says on top (see animation/tuning.gd; F4 reloads while playing).
 static var T: Dictionary = T_DEFAULT.duplicate(true)
+static var TWO_HANDED: Array = ["Fire axe", "Bat", "Crowbar", "Metal bar", "Claw hammer", "Pipe wrench"]      # melee weapons held with both hands (tuning.json "two_handed")
 static var MELEE_CONTACT: Dictionary = {}      # swing clip -> the second its blow lands (tuning.json "melee_contact")
 static var KEEP_HANDS: Dictionary = KEEP_HANDS_DEFAULT.duplicate(true)
 static var KEEP_HANDS_ROLES: Dictionary = KEEP_HANDS_ROLES_DEFAULT.duplicate(true)
