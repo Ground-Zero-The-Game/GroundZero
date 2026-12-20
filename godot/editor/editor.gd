@@ -302,6 +302,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if active: play_from_cursor()
 		else: set_active(true)
 		get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("capture_hide_ui"): set_ui_hidden(not _ui_hidden); get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("capture_shot"): capture(); get_viewport().set_input_as_handled(); return
 	if not active: return
 	if e is InputEventMouseMotion:
 		var m := e as InputEventMouseMotion
@@ -584,3 +586,28 @@ func send_request() -> String:
 func save_template() -> void:
 	var n := _file_name.text.strip_edges() if _file_name and _file_name.text.strip_edges() != "" else "template_%d" % pl.template_names().size()
 	_toast("Template saved: " + n if pl.save_template(selected, n) else "Select objects first"); _fill_list()
+
+# ---- capture helper (trailer, Steam page): F7 hides every UI layer (editor panels, HUD), F6 saves the screen to user://captures/.
+# Works in the game and in edit mode; in edit mode the free camera (and T for top-down) frames the shot.
+var _ui_hidden: bool = false
+var _hidden_nodes: Array[Node] = []
+func set_ui_hidden(on: bool) -> void:
+	_ui_hidden = on
+	if on:
+		_hidden_nodes.clear()
+		for c in (main if main else get_parent()).get_children():
+			if (c is CanvasLayer or c is Control) and c != _ui and c.get("visible") == true: _hidden_nodes.append(c); c.set("visible", false)
+		_ui.visible = false
+	else:
+		for c in _hidden_nodes: if is_instance_valid(c): c.set("visible", true)
+		_hidden_nodes.clear(); _ui.visible = active
+
+func capture() -> String:
+	var dir := "user://captures"; DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir + "/shot_" + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_") + ".png"
+	if DisplayServer.get_name() == "headless": return path
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img: img.save_png(path)
+	if not _ui_hidden: _toast("Saved " + ProjectSettings.globalize_path(path))
+	return path
