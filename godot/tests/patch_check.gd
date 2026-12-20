@@ -1,7 +1,7 @@
 extends SceneTree
 # Run against a PATCH pack: godot --headless --main-pack patch.pck -s res://tests/patch_check.gd
 # The patch is published on a public unlisted site, so it must hold only our code and data: no Synty/Polyart/Sonniss art, audio or baked animation.
-const BAD_DIRS := ["Assets/", "CityZombies/", "BossZombies/", "sonniss", "src_"]
+const BAD_DIRS := ["Assets/", "CityZombies/", "BossZombies/", "sonniss", "src_", "mixamo", "animations_no_skin", "characters_with_skin"]      # raw Mixamo files (docs/mixamo-intake.md) never ship in a patch
 # Godot converts our .tres/.tscn into .godot/exported/*.res/.scn: fine, except the baked Synty/Mixamo animation library.
 const BAD_NAMES := ["polygon_anims"]
 const BAD_EXT := ["png", "jpg", "jpeg", "webp", "svg", "exr", "hdr", "ogg", "wav", "mp3", "fbx", "glb", "gltf", "obj", "otf", "ttf", "res", "scn", "mesh", "material", "oggstr", "sample", "ctex", "mp3str"]
