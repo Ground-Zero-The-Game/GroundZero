@@ -6,6 +6,7 @@ const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
+const AnimTune := preload("res://animation/tuning.gd")
 const Reactions := preload("res://animation/reactions.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
@@ -55,6 +56,7 @@ var _fp_phase: float = 0.0
 
 func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	main = m; stats = s; hp = s.max_hp
+	AnimTune.apply(); AnimTune.watch(m)      # animation numbers from animation/tuning/tuning.json, reloaded on F4
 	make_body("chr.player", 4, 1)
 	pivot = Node3D.new(); pivot.position.y = EYE; add_child(pivot)
 	cam = Camera3D.new(); cam.fov = 70.0; cam.near = 0.06; cam.far = 1500.0; pivot.add_child(cam); cam.current = true
