@@ -22,9 +22,10 @@
 HQ (design, business plan), World + Map Editor (generator, recipes), UI (globe), RTS (factories, shipping), Zombies (per-region rosters), Atmosphere (per-region weather).
 
 ## The globe is the HOME MENU (user sketch, Dec 20: `docs/shots/user-sketch-globe-menu-dec20.png`)
-- The main menu screen is the **3D globe** (dark background, blue globe filling the lower right, slowly turning).
-- **Location pins/flags** on the globe mark regions (your base, free regions, paid/locked regions, active events).
-- **News articles on the left**: a feed of short headlines about what is happening around the world (zombie outbreaks, your colony's reports, region events, faction news). Generated from game state/events (data-driven text templates), so it also tells the story and teases regions/DLC.
-- **Then the menu**: Play / continue / settings / region select appear over it ("and then you'll see menu").
-- Slice version (cheap, possible before Steam if time allows): turning globe + a few pins + 3-5 static headlines + the existing menu buttons. The full version (clickable regions, live news from save state, DLC store links) comes with the globe layer.
+Corrected by the user: **the scribbly lines on the left are the MENU** (the menu buttons: Play/Continue, Settings, ...). The news is separate.
+- **Dark background, a blue globe** filling the lower right, slowly turning.
+- **Location pin/flag on the globe** (the flag in the sketch): marks regions (your base, free regions, paid/locked regions, active events). Selecting a pin shows that region.
+- **Menu on the left**: the main menu buttons (the scribbles).
+- **News articles**: a feed of short headlines about what is happening around the world (outbreaks, your colony's reports, region events, faction news), shown near the globe/pin (e.g. a card that appears for the selected pin, or a ticker); text generated from game state/events with data-driven templates. It also tells the story and teases regions/DLC.
+- Slice version (cheap, possible before Steam if time allows): turning globe + a few pins + 3-5 static headlines + the existing menu buttons on the left. Full version (clickable regions, live news from save state, DLC store links) comes with the globe layer.
 - Owner: UI (menu), Atmosphere (globe look, glow, clouds), HQ (news text design). Uses the menu backdrop work UI already did (menu backdrop camera, Synty UI frames).
