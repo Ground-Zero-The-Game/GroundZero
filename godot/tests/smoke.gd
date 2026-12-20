@@ -719,6 +719,19 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var zn := lv.get("zones") as RefCounted
+		if zn == null: fails.append("no zone table")
+		else:
+			var zl := zn.get("zones") as Array; var sn := zn.get("street_nodes") as Array
+			if zl.size() != 100 or sn.size() < 300: fails.append("zones/streets: %d zones, %d street nodes" % [zl.size(), sn.size()])
+			var ctl := (lv.get("containers") as Node).get("list") as Array
+			var zc := ctl[0] as Dictionary
+			if not zc.has("zone") or not zc.has("slot") or (zn.call("zone_of", zc["pos"]) as int) != (zc["zone"] as int): fails.append("container records lack a matching zone/slot")
+			if (zn.call("nearest_street_node", Vector3.ZERO) as int) < 0: fails.append("no street node near the start")
+			var cn := (lv.get("containers") as Node).call("contents", 0) as Dictionary
+			if cn == null: fails.append("contents() returned null")
 	# World (I2): lootable containers: found near furniture, loot made by room tag, searched state, squad search_now moves items.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var ct := lv.get("containers") as Node
