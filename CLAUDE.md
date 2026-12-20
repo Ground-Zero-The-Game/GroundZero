@@ -149,3 +149,6 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 
 ## Performance (standing)
 Every thread follows docs/performance-rules.md from the start: budgets, tiering, pooling, merged meshes, timers instead of per-frame work. Record before/after in docs/optimization.md.
+
+## Assets come from the asset packs (user, Dec 20)
+"Every change in this game that requires assets should look for the assets in the asset packs on the Google Drive from here on out." So: before drawing, generating or substituting anything, look in synty/ (the packs mirrored from the Drive "Ground Zero" folder) and docs/asset-requests.md. If the asset is not in synty/, tell HQ: HQ pulls the pack from the Drive "Ground Zero" folder (only that folder) and commits it privately. Do not invent stand-ins unless HQ says the packs have nothing. Code-drawn placeholders are fine only as temporary stand-ins and must be listed in docs/asset-requests.md.
