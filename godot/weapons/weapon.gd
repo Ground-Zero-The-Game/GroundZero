@@ -8,11 +8,13 @@ const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
 const AmmoTable := preload("res://weapons/ammo_table.gd")
 const GameMode := preload("res://ui/game_mode.gd")      # creative mode: unlimited ammo
+const ItemDefs := preload("res://ui/items.gd")
 const Horde := preload("res://enemies/horde.gd")
 const LOADOUT := preload("res://weapons/loadout.tres")      # preloaded, not loaded on the first switch
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 signal switched(slot: int)
+signal holster_changed()
 signal melee_hit(collider: Object, killed: bool, head: bool)   # a swing landed (guns use `fired`; a swing is not a gunshot)
 
 var stats: WeaponStats
@@ -56,6 +58,12 @@ static var _loose := {}                 # ammo id -> loose rounds already taken 
 var loadout: Loadout                    # the guns carried (number keys); loaded on the first switch
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
+var inventory: RefCounted               # the holder's inventory (the player's): the melee weapon in it hangs on the back
+var back_skeleton: Skeleton3D           # the holder's skeleton, for the back holster
+var _back_att: BoneAttachment3D
+var _back_vis: Node3D
+var _back_stats: WeaponStats
+var _prev_ranged: int = 0               # the gun slot to return to when the melee weapon is put away
 var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
 var stamina: float = 1.0                # melee stamina pool 0..1: each swing spends melee_stamina, it refills over time
 var _q_shape: SphereShape3D
@@ -101,6 +109,54 @@ func switch_to(index: int) -> void:
 	_switch = loadout.switch_time; _switch_to = index; _reload = 0.0; _dry_wait = 0.0
 
 func is_switching() -> bool: return _switch > 0.0
+
+# --- number keys and the back holster ----------------------------------------------------------
+# Key 1 = rifle, key 2 = the melee weapon from the inventory (it hangs on the back), keys 3.. = pistol, shotgun and so on.
+# Pressing the key of the weapon in hand puts a melee weapon away again (back to the last gun).
+func press_key(k: int) -> void:
+	if loadout == null: switch_to(-1)
+	if k == 1:
+		var m := _find_melee()
+		if m == null: return
+		var i := loadout.guns.find(m)
+		if i < 0: return
+		if slot == i: switch_to(_prev_ranged)
+		else: switch_to(i)
+	else:      # keys 1, 3, 4, 5: the locked launch guns (rifle, pistol, shotgun, bolt rifle); further keys fall back to the loadout order
+		var gi := 0
+		if not loadout.launch_guns.is_empty():
+			var li := 0 if k == 0 else k - 1
+			if li >= loadout.launch_guns.size(): return
+			gi = loadout.guns.find(loadout.launch_guns[li])
+		else: gi = 0 if k == 0 else k - 1
+		if gi < 0 or gi >= loadout.guns.size(): return
+		if loadout.guns[gi].weapon_class == "melee" and slot == gi: switch_to(_prev_ranged)
+		else: switch_to(gi)
+
+# The first melee weapon in the inventory (null when there is none or no inventory: NPCs).
+func _find_melee() -> WeaponStats:
+	if inventory == null: return null
+	for sl: Dictionary in inventory.get("slots") as Array:
+		var g := Items_gun(sl["id"] as String)
+		if g != null and g.weapon_class == "melee": return g
+	return null
+
+func Items_gun(id: String) -> WeaponStats:
+	var path := ItemDefs.def(id).get("gun", "") as String
+	return load(path) as WeaponStats if path != "" else null
+
+# (Re)builds the back copy: call when the inventory changed or the weapon in hand changed. Not per frame.
+func refresh_holster() -> void:
+	if back_skeleton == null: return
+	var m := _find_melee()
+	if m != _back_stats:
+		_back_stats = m
+		if _back_att != null: _back_att.queue_free(); _back_att = null; _back_vis = null
+		if m != null:
+			_back_att = BoneAttachment3D.new(); _back_att.bone_name = "Spine_03"; back_skeleton.add_child(_back_att)
+			_back_vis = Art.visual(m.art_key); _back_att.add_child(_back_vis)
+			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot
+	if _back_vis != null: _back_vis.visible = stats != _back_stats          # in hand = off the back
 
 # Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
 func attach(a: Attachment) -> void:
@@ -320,6 +376,8 @@ func _process(dt: float) -> void:
 		if was > half and _switch <= half:
 			_ammo_in[slot] = ammo; slot = _switch_to
 			equip(loadout.guns[slot]); ammo = _ammo_in[slot]; switched.emit(slot); _sound(stats.draw_sound)
+			if stats.weapon_class != "melee": _prev_ranged = slot
+			refresh_holster()
 		var down := 1.0 - absf(_switch - half) / half
 		p += Vector3(0, -0.35 * down, 0.05 * down); rot += Vector3(-0.9 * down, 0, 0)
 	_base = _base.lerp(p, clampf(dt * 16.0, 0.0, 1.0))

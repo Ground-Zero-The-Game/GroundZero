@@ -25,7 +25,7 @@ func is_open() -> bool: return _open
 
 # Gear changed: a weapon item puts that gun in the player's hands (via weapons/loadout.tres); head/body/back are only stored for now.
 func apply_equipment(slot: String, id: String) -> void:
-	if slot != "weapon" or id == "": return
+	if id == "" or not (slot in ["gun", "melee", "sidearm"]): return
 	var gun := Items.def(id).get("gun", "") as String
 	var p := get_parent().get("player") as Node
 	if gun == "" or p == null: return
@@ -74,7 +74,7 @@ func _on_equipped(slot: String, id: String) -> void: apply_equipment(slot, id)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		if e.is_action_pressed("inventory") and not get_tree().paused: toggle(); get_viewport().set_input_as_handled()
+		if e.is_action_pressed("inventory") and not get_tree().paused and _open: toggle(); get_viewport().set_input_as_handled()      # the Gear screen (ui/gear_ui.gd) takes I when no container is open
 		elif (e as InputEventKey).keycode == KEY_ESCAPE and _open: close(); get_viewport().set_input_as_handled()
 
 # --- drawing the lists (only when something changed; never per frame) --------------------

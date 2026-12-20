@@ -88,3 +88,6 @@ Object `kind: "world_region"`, `art: "wr.<name>"` (data table `Palette.REGIONS`:
 
 ## Hooking painted zones to world/zones.gd (for World)
 `world/zones.gd` is a 64 m cell grid (`density`, `turf`). Painted `zone` polygons are the editor's authoring form: to apply one, take every cell whose centre is inside `extra.pts` and set `density = extra.value * 2` for `zone.density_*` or `turf = faction id of extra.faction` for `zone.turf`; `zone.safe` sets density 0. Scout routes (`route`) are polylines of [x,z] for the NPC job `scout`; `spawn.lone_npc` markers are lone-NPC spots. The editor never touches zones.gd.
+
+## Capture helper (Steam page, Dec 20)
+**F7** hides every UI layer (editor panels, HUD, menus that are showing) and F7 again restores exactly those; **F6** saves the current frame to `user://captures/shot_<time>.png` (full window resolution; set the window to 1920x1080 for store shots). Both work in the game and in edit mode. For a free-camera shot: F10 (edit mode), fly with WASD / hold RMB to look / T for top-down, F7, F6. The world is paused in edit mode, so this is for stills; for a moving shot use the normal camera with F7. Both keys are rebindable actions (`capture_hide_ui`, `capture_shot`).
