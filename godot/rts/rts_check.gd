@@ -137,6 +137,17 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for k in range(n_after - 2, n_before - 2, -1):                  # the new units sit just before the pilot (last)
 		var xu: Node = (ctl.get("units") as Array)[k]
 		(m.get("squad") as Array).erase(xu); (ctl.get("units") as Array).erase(xu); xu.queue_free()
+	# recruit hook: someone joins, someone leaves; a squad of one (just the player) still takes orders
+	var rc_before: int = (ctl.get("units") as Array).size()
+	var rec: Node3D = ctl.call("recruit", {"name": "Test Recruit"})
+	if (ctl.get("units") as Array).size() != rc_before + 1 or not (m.get("squad") as Array).has(rec): fails.append("rts: recruit() did not add a squad member")
+	ctl.call("dismiss", rec)
+	await tree.process_frame
+	if (ctl.get("units") as Array).size() != rc_before: fails.append("rts: dismiss() did not remove the member")
+	ctl.call("select", [ctl.get("pilot")])
+	var solo: Array = (ctl.get("preview") as Node).call("compute", (units[0] as Node3D).global_position + Vector3(6, 0, 0), Vector3.ZERO, false)
+	if solo.size() != 1: fails.append("rts: a squad of one gets %d spots" % solo.size())
+	ctl.call("select", ctl.call("live_units"))
 	# order preview: a held right-click shows one ghost per selected unit; commit gives each a move order (facing and cover data on it)
 	var prev: Node = ctl.get("preview")
 	prev.call("begin", goal)
