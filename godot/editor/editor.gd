@@ -8,10 +8,13 @@ const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
 const Geo := preload("res://editor/geo.gd")
+const Roads := preload("res://editor/roads.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
-const LIVE := "res://editor/maps/live.json"      # the map the game loads at start; Ctrl+S writes it
+const LIVE := "res://editor/maps/launch_map.json"      # THE map the game loads at launch / New Game; Ctrl+S writes it (hot-reloadable: DataReload watches editor/maps)
+const OLD_LIVE := "res://editor/maps/live.json"       # earlier name, still read if there is no launch_map.json
+var launch_path: String = LIVE
 signal mode_changed(on: bool)
 
 var main: Node                         # main.gd (level, player); null in unit tests
@@ -59,6 +62,8 @@ var _yaw: float = 0.0
 var _pitch: float = -0.5
 var _region_biome: String = "forest"
 var _zone_value: float = 0.5           # new zones: density / danger 0..1
+var _road_lanes: int = 2               # new roads: lanes of 5 m tiles
+var _road_tiles: Dictionary = {}       # road id -> tile count (tests)
 var _zone_faction: String = ""         # new zones and routes: owner (turf, scout routes)
 
 func _ready() -> void:
@@ -70,7 +75,8 @@ func _ready() -> void:
 	map.changed.connect(_on_changed); set_process(false)
 	geo = Geo.new(main)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
-	if FileAccess.file_exists(LIVE): load_map(LIVE)      # the hand-built map is part of the game from the first frame
+	if FileAccess.file_exists(launch_path): load_map(launch_path)      # the hand-built map is part of the game from the first frame
+	elif launch_path == LIVE and FileAccess.file_exists(OLD_LIVE): load_map(OLD_LIVE)
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
@@ -106,6 +112,7 @@ func set_active(on: bool) -> void:
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
 	_ui.visible = on; _gizmo.visible = on; _lines.visible = on
+	if _path_mi: _path_mi.visible = on
 	mode_changed.emit(on)
 
 # Lag fix: while editing, the game world is frozen but still drawn with everything the game has on. Turn off the expensive parts
@@ -178,7 +185,7 @@ func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
 func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(selected, rad, axis)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
-func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction); pts.clear(); _draw_lines()
+func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes); pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
 	if tool == "place" and art.begins_with("wr."):
 		var sz := Palette.region_size(art)
@@ -253,6 +260,7 @@ func _sync_node(id: int) -> void:
 		return
 	var k := o["kind"] as String
 	if k in PATH_KINDS:
+		if k == "road": _build_road(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
 	var n: Node3D = nodes.get(id)
@@ -266,6 +274,13 @@ func _sync_node(id: int) -> void:
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
 		n.scale.y *= [0.1, 0.5, 1.0, 0.35][st]
 		for m in n.get_children(): if m is MeshInstance3D: (m as MeshInstance3D).material_override = _stage_mat(st)
+
+func _build_road(id: int, o: Dictionary) -> void:
+	var ex: Dictionary = o["extra"]; var tl := Roads.tiles(ex["pts"] as Array, int(ex.get("lanes", 2)))
+	_road_tiles[id] = tl.size()
+	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
+	if with_art and not tl.is_empty():
+		var n := Roads.node(tl); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
 
 const PATH_KINDS := ["road", "region", "zone", "route"]
 var _path_mi: MeshInstance3D
@@ -435,6 +450,22 @@ func _make_ghost() -> void:
 func _clear_ghost() -> void:
 	if ghost: ghost.queue_free(); ghost = null
 
+# Road points snap to the 5 m tile grid, and to another road's line or end within 10 m (junctions).
+func _road_snap(g: Vector3) -> Vector3:
+	var best := 10.0; var out := Vector3(snappedf(g.x, Roads.TILE), g.y, snappedf(g.z, Roads.TILE))
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] != "road": continue
+		var ps: Array = (o["extra"] as Dictionary)["pts"]
+		for q: Array in ps:                                          # the ends and bends first
+			var d := Vector2(g.x - q[0], g.z - q[1]).length()
+			if d < best: best = d; out = Vector3(q[0], g.y, q[1])
+		for i in ps.size() - 1:                                      # then the line itself (a T junction)
+			var a := Vector2((ps[i] as Array)[0], (ps[i] as Array)[1]); var b := Vector2((ps[i + 1] as Array)[0], (ps[i + 1] as Array)[1])
+			var c := Geometry2D.get_closest_point_to_segment(Vector2(g.x, g.z), a, b); var d2 := c.distance_to(Vector2(g.x, g.z))
+			if d2 < best - 2.0: best = d2; out = Vector3(snappedf(c.x, 1.0), g.y, snappedf(c.y, 1.0))
+	return out
+
 func _place_here(at: Vector3) -> void:
 	pl.place(art, Palette.kind_of(art), at + Vector3(0, _g_lift, 0), _g_rot.y, _g_scale, {}, _g_rot.x, _g_rot.z)
 
@@ -465,7 +496,9 @@ func _click(sp: Vector2, add: bool) -> void:
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
-		"road", "region", "zone", "route": pts.append([at.x, at.z]); _draw_lines()
+		"road", "region", "zone", "route":
+			if tool == "road": at = _road_snap(g)
+			pts.append([at.x, at.z]); _draw_lines()
 		_:
 			var ax := _pick_handle(sp)
 			if ax >= 0 and not selected.is_empty(): _begin_drag(ax, sp); return
@@ -485,6 +518,17 @@ func _pick_object(sp: Vector2) -> int:
 		var n := nodes[id] as Node3D; var r := maxf(_radius(n), 0.6)
 		var c := n.global_position + Vector3(0, r * 0.5, 0); var t := (c - o).dot(d)
 		if t > 0.0 and (o + d * t).distance_to(c) < r and t < bt: bt = t; best = id
+	if best == 0:                                          # roads, zones, regions and routes are lines: pick by distance to the line
+		var pb := 4.0
+		for id: int in map.objects:
+			var po: Dictionary = map.objects[id]
+			if not (po["kind"] in PATH_KINDS): continue
+			var pp: Array = (po["extra"] as Dictionary)["pts"]
+			if po["kind"] == "region" or po["kind"] == "zone": pp = pp + [pp[0]]
+			var gp := _ground_hit(sp)
+			var pd := Roads.dist_to(pp, gp.x, gp.z)
+			if pd < pb: pb = pd; best = id
+		if best > 0: return best
 	if gid > 0 and best == 0: return gid
 	if best == 0 and geo.city() != null:                  # nothing placed there: adopt the city node under the ray
 		var n := geo.pick(o, d)
@@ -615,6 +659,7 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
+	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
