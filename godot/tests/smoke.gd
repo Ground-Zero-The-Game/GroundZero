@@ -942,6 +942,12 @@ func _init() -> void:
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
 		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
+		var bl := load("res://atmosphere/biomes/temperate.tres") as Resource          # biome hook for World
+		if bl == null or bl.get("id") != "temperate": fails.append("temperate biome profile does not load")
+		else:
+			atmo.call("set_biome", bl)
+			if absf((atmo.get("data").get("fog_clear_m") as float) - 30.0) > 0.01: fails.append("biome fog_clear_m not applied")
+			atmo.call("set_biome", null)
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
