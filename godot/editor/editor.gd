@@ -57,7 +57,7 @@ var _zone_faction: String = ""         # new zones and routes: owner (turf, scou
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	root = Node3D.new(); root.name = "EditorMap"; add_child(root)
-	cam = Camera3D.new(); cam.far = 3000.0; cam.fov = 70.0; add_child(cam)
+	cam = Camera3D.new(); cam.far = 3000.0; cam.near = 0.5; cam.fov = 70.0; add_child(cam)
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
@@ -90,7 +90,7 @@ func set_active(on: bool) -> void:
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_view_range = -1.0; _render_lite(true)
+		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true)
 		_rebuild_all()
 	else:
 		_render_lite(false)
@@ -127,6 +127,9 @@ func _render_lite(on: bool) -> void:
 # follows the camera height; on leave the game's own fog distance is put back.
 var _view_range: float = -1.0
 func _wanted_range() -> float: return clampf(cam.global_position.y * 6.0, 300.0, 2500.0)
+# Depth precision: a tiny near plane with a far plane of hundreds of metres makes coplanar surfaces (building floors on the ground,
+# chunks over terrain) z-fight at a distance. The near plane grows with the camera's height, so the ratio stays sane.
+func _wanted_near() -> float: return clampf(cam.global_position.y * 0.05, 0.4, 8.0)
 func _set_view_range(r: float) -> void:
 	if main == null or main.get("level") == null: return
 	var lv: Node = main.get("level")
@@ -307,7 +310,8 @@ func _process(dt: float) -> void:
 	if Engine.get_process_frames() % 120 == 0:
 		reload_if_changed()
 		var want := _wanted_range()
-		if absf(want - _view_range) > 120.0: _view_range = want; _set_view_range(want)
+		if want > _view_range + 120.0 or want < _view_range * 0.6: _view_range = want; _set_view_range(want)      # hysteresis: no back and forth
+		cam.near = _wanted_near()
 
 func _ground_hit(sp: Vector2) -> Vector3:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
