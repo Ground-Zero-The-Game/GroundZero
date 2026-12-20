@@ -21,9 +21,22 @@ var _perp_last := {}
 var _rel_rest := {}       # side -> Basis: hand relative to forearm in the T-pose
 var _ref_hand := {}       # side -> Basis: maps a "fingers -Z, palm -Y" frame onto the hand bone
 
+var _ids := {}        # bone name -> index, looked up once (no string building or find_bone every frame)
+var _side := {}       # side -> {s, e, h, fingers: [bone indices]}
+func _id(sk: Skeleton3D, n: String) -> int:
+	if not _ids.has(n): _ids[n] = sk.find_bone(n)
+	return _ids[n]
+
 func _ready() -> void:
 	var sk := get_skeleton()
 	if sk == null: return
+	for side: String in ["L", "R"]:
+		var fing: Array = []
+		for base: String in ["IndexFinger", "Finger"]:
+			for j in [1, 2, 3]:
+				var fi := sk.find_bone("%s_0%d_%s" % [base, j, side])
+				if fi >= 0: fing.append(fi)
+		_side[side] = {"s": sk.find_bone("Shoulder_" + side), "e": sk.find_bone("Elbow_" + side), "h": sk.find_bone("Hand_" + side), "fingers": fing}
 	for side: String in ["L", "R"]:
 		var h := sk.find_bone("Hand_" + side)
 		var fingers := Vector3.RIGHT if side == "L" else Vector3.LEFT
@@ -39,46 +52,50 @@ static func _frame(fingers: Vector3, palm: Vector3) -> Basis:
 func _process_modification_with_delta(_delta: float) -> void:
 	var sk := get_skeleton()
 	if sk == null: return
-	anim_chest = sk.get_bone_global_pose(sk.find_bone("Spine_03")).basis.orthonormalized()
+	anim_chest = sk.get_bone_global_pose(_id(sk, "Spine_03")).basis.orthonormalized()
 	if follow_hand > 0.001 and right_target != null and right_target.get_parent() is Node3D:
 		# slide the gun so its grip sits on the animated right hand (rotation untouched: aim and carry pitch stay as set);
 		# the IK then has almost nothing to do, so the elbows keep the clip's own motion instead of swinging
-		var anim_hand: Vector3 = sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Hand_R")).origin
+		var anim_hand: Vector3 = sk.global_transform * sk.get_bone_global_pose((_side["R"] as Dictionary).h as int).origin
 		(right_target.get_parent() as Node3D).global_position += (anim_hand - right_target.global_position) * clampf(follow_hand, 0.0, 1.0)
 	if absf(spine_pitch) > 0.001:
 		for b: String in ["Spine_02", "Spine_03"]:
-			var i := sk.find_bone(b)
+			var i := _id(sk, b)
 			var g := sk.get_bone_global_pose(i)
 			g.basis = Basis(Vector3.LEFT, spine_pitch * 0.35) * g.basis
 			sk.set_bone_global_pose(i, g)
 	if absf(spine_yaw) > 0.001:
 		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
-			var i := sk.find_bone(b)
+			var i := _id(sk, b)
 			var g := sk.get_bone_global_pose(i)
 			g.basis = Basis(Vector3.UP, spine_yaw / 3.0) * g.basis
 			sk.set_bone_global_pose(i, g)
-		var n := sk.find_bone("Neck")          # keep the head looking where the body faces
+		var n := _id(sk, "Neck")          # keep the head looking where the body faces
 		var ng := sk.get_bone_global_pose(n)
 		ng.basis = Basis(Vector3.UP, -spine_yaw) * ng.basis
 		sk.set_bone_global_pose(n, ng)
 	var arm_bones: Array = _arm_bones(sk)
-	var clip_rot := {}
 	if hands_weight < 0.999:
-		for i: int in arm_bones: clip_rot[i] = sk.get_bone_pose_rotation(i)
+		_clip_rot.resize(arm_bones.size())
+		for k in arm_bones.size(): _clip_rot[k] = sk.get_bone_pose_rotation(arm_bones[k] as int)
 	if right_target != null: _solve(sk, "R", right_target)
 	if left_target != null: _solve(sk, "L", left_target)
 	if hands_weight < 0.999:      # blend from the clip's own arm pose (weight 0) to the IK pose (weight 1), bone by bone
-		for i: int in arm_bones: sk.set_bone_pose_rotation(i, (clip_rot[i] as Quaternion).slerp(sk.get_bone_pose_rotation(i), clampf(hands_weight, 0.0, 1.0)))
+		var hw := clampf(hands_weight, 0.0, 1.0)
+		for k in arm_bones.size():
+			var bi: int = arm_bones[k]
+			sk.set_bone_pose_rotation(bi, (_clip_rot[k] as Quaternion).slerp(sk.get_bone_pose_rotation(bi), hw))
 	if recoil_clip != null and recoil_t >= 0.0:
 		recoil_t += _delta
 		if recoil_t > recoil_clip.length: recoil_t = -1.0
 		else: _apply_recoil(sk)
 	if hide_head:      # first person: shrink the head to a point tucked inside the chest, so nothing of it shows
-		var hd := sk.find_bone("Head")
-		var chest := sk.get_bone_global_pose(sk.find_bone("Spine_02")).origin
+		var hd := _id(sk, "Head")
+		var chest := sk.get_bone_global_pose(_id(sk, "Spine_02")).origin
 		sk.set_bone_global_pose(hd, Transform3D(Basis().scaled(Vector3.ONE * 0.001), chest))
 
 var _arm_cache: Array = []
+var _clip_rot: Array = []      # reused every frame, no allocation
 func _arm_bones(sk: Skeleton3D) -> Array:      # every bone below the shoulders (arms, hands, fingers)
 	if not _arm_cache.is_empty(): return _arm_cache
 	for i in sk.get_bone_count():
@@ -94,15 +111,14 @@ func _arm_bones(sk: Skeleton3D) -> Array:      # every bone below the shoulders 
 func _apply_recoil(sk: Skeleton3D) -> void:
 	for t in recoil_clip.get_track_count():
 		if recoil_clip.track_get_type(t) != Animation.TYPE_ROTATION_3D: continue
-		var path := String(recoil_clip.track_get_path(t))
-		var i := sk.find_bone(path.get_slice(":", path.get_slice_count(":") - 1))
+		var i := _id(sk, String(recoil_clip.track_get_path(t).get_concatenated_subnames()))
 		if i < 0 or recoil_clip.track_get_key_count(t) == 0: continue
 		var q0: Quaternion = recoil_clip.track_get_key_value(t, 0)
 		var qt: Quaternion = recoil_clip.rotation_track_interpolate(t, recoil_t)
 		sk.set_bone_pose_rotation(i, sk.get_bone_pose_rotation(i) * (q0.inverse() * qt))
 
 func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
-	var s := sk.find_bone("Shoulder_" + side); var e := sk.find_bone("Elbow_" + side); var h := sk.find_bone("Hand_" + side)
+	var sd: Dictionary = _side[side]; var s: int = sd.s; var e: int = sd.e; var h: int = sd.h
 	var t := sk.global_transform.affine_inverse() * target.global_transform
 	var sp := sk.get_bone_global_pose(s).origin
 	var ep := sk.get_bone_global_pose(e).origin
@@ -162,10 +178,7 @@ func _curl(sk: Skeleton3D, side: String, hand: Basis, amount: float) -> void:
 	# fingers start along -Z of the hand frame and close toward the palm (-Y): axis = fingers x palm
 	var frame := hand * (_ref_hand[side] as Basis).inverse()
 	var axis := (frame * Vector3(0, 0, -1)).cross(frame * Vector3(0, -1, 0)).normalized()
-	for base: String in ["IndexFinger", "Finger"]:
-		for j in [1, 2, 3]:
-			var i := sk.find_bone("%s_0%d_%s" % [base, j, side])
-			if i < 0: continue
-			var g := sk.get_bone_global_pose(i)
-			g.basis = Basis(axis, amount * 0.85) * g.basis
-			sk.set_bone_global_pose(i, g)
+	for i: int in ((_side[side] as Dictionary).fingers as Array):
+		var g := sk.get_bone_global_pose(i)
+		g.basis = Basis(axis, amount * 0.85) * g.basis
+		sk.set_bone_global_pose(i, g)

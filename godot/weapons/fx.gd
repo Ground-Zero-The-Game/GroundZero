@@ -36,6 +36,7 @@ class Bit:
 	var drag: float = 0.0          # how fast it slows down (smoke)
 	var fade: Array = []           # materials from solid to clear, stepped through over the life (smoke)
 	var casing: bool = false
+	var fade_i: int = -1
 	var bounces: int = 0
 
 var _bits: Array[Bit] = []
@@ -47,6 +48,9 @@ var _bit_pool: Array[MeshInstance3D] = []
 var _flashes: Array = []                 # live muzzle flash parts: [node, age, life, scale]
 var _players3d: Array[AudioStreamPlayer3D] = []
 var _next3: int = 0
+var _delayed: Array = []                 # sound layers waiting for their delay: [layer, at, gain, seconds left]
+var _hud: Variant = null
+var _hud_looked: bool = false
 var _streak_mesh: ArrayMesh
 var _streaks: Array = []                  # flying streaks: [node, dir, from, dist, travelled, length]
 var _free_streaks: Array[MeshInstance3D] = []
@@ -138,6 +142,20 @@ func _release(n: MeshInstance3D) -> void:
 
 func _process(dt: float) -> void:
 	_move_streaks(dt)
+	var di := 0
+	while di < _delayed.size():
+		var dl: Array = _delayed[di]
+		dl[3] = (dl[3] as float) - dt
+		if (dl[3] as float) <= 0.0:
+			var layer: Resource = dl[0]; var at := dl[1] as Vector3; var g := dl[2] as float
+			_delayed.remove_at(di)
+			var pv := layer.get("pitch_var") as float; var vv := layer.get("volume_var") as float
+			var vol := (layer.get("volume_db") as float) + g + randf_range(-vv, vv)
+			var pitch := (layer.get("pitch") as float) * randf_range(1.0 - pv, 1.0 + pv)
+			if at == Vector3.INF: play(layer.get("stream"), vol, pitch)
+			else: play_at(layer.get("stream"), at, vol + 6.0, pitch)
+			continue
+		di += 1
 	_tick_flashes(dt)
 	for l: Array in _lights:
 		if (l[1] as float) > 0.0:
@@ -155,7 +173,9 @@ func _process(dt: float) -> void:
 			p.y = b.floor_y
 			if b.casing: _casing_land(b, p)
 			else: b.vel = Vector3.ZERO; b.gravity = 0.0; b.spin = Vector3.ZERO
-		if not b.fade.is_empty(): b.node.material_override = b.fade[mini(int(b.age / b.life * FADE_STEPS), FADE_STEPS - 1)]
+		if not b.fade.is_empty():
+			var fi := mini(int(b.age / b.life * FADE_STEPS), FADE_STEPS - 1)
+			if fi != b.fade_i: b.fade_i = fi; b.node.material_override = b.fade[fi]      # written only when the step changes
 		b.node.global_position = p
 		if b.spin != Vector3.ZERO: b.node.rotation += b.spin * dt
 		if b.grow != 0.0: b.node.scale = b.base * maxf(0.05, 1.0 + b.grow * b.age)
@@ -167,8 +187,8 @@ func _rand_dir(spread: float) -> Vector3:
 # --- the pieces of one shot ---------------------------------------------------------------
 # `size` scales the flash (1 = a bare rifle), `smoke` the smoke; attachments pass smaller numbers.
 func muzzle_flash(muzzle: Node3D, size: float = 1.0, smoke: float = 1.0, sparks: bool = true) -> void:
-	var hud: Variant = get_parent().get("hud_ui")            # sound caption for Settings > Sound captions (ui/hud.gd)
-	if hud != null: (hud as Node).call("subtitle", "[Gunshot]", 0.8)
+	if not _hud_looked: _hud = get_parent().get("hud_ui"); _hud_looked = _hud != null      # sound caption for Settings > Sound captions (ui/hud.gd); looked up once
+	if _hud != null: (_hud as Node).call("subtitle", "[Gunshot]", 0.8)
 	_shot_n += 1; last_flash = size
 	var big := size >= 0.8 and _shot_n % 3 == 0             # every third shot blooms wider, so a burst flickers
 	_flash_part(muzzle, "FX_Sphere_Spikes_01" if randf() < 0.5 else "FX_Sphere_Spikes_02", "flash",
@@ -341,10 +361,12 @@ func impact(pos: Vector3, normal: Vector3, collider: Object = null) -> void:
 	if (r["hole"] as float) > 0.0: _hole(pos, normal, r["hole"])
 
 func _hole(pos: Vector3, normal: Vector3, size: float) -> void:
-	if _holes.size() >= MAX_HOLES: (_holes.pop_front() as Node).queue_free()
-	var mi := MeshInstance3D.new(); mi.mesh = _mesh["FX_Sphere_01"]; mi.material_override = _mat["hole"]
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi); mi.global_position = pos + normal * 0.004
+	var mi: MeshInstance3D
+	if _holes.size() >= MAX_HOLES: mi = _holes.pop_front()          # the oldest mark is moved to the new spot: no node created or freed
+	else:
+		mi = MeshInstance3D.new(); mi.mesh = _mesh["FX_Sphere_01"]; mi.material_override = _mat["hole"]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	mi.rotation = Vector3.ZERO; mi.global_position = pos + normal * 0.004
 	if absf(normal.y) < 0.99: mi.look_at(pos + normal, Vector3.UP)
 	else: mi.rotation.x = PI / 2
 	var s := size * randf_range(0.8, 1.2)
@@ -416,7 +438,8 @@ func play_layer(l: Resource, at: Vector3 = Vector3.INF, gain_db: float = 0.0) ->
 	if l == null or l.get("stream") == null: return
 	if at != Vector3.INF and not (l.get("far") as bool): return
 	var d := l.get("delay") as float
-	if d > 0.0: await get_tree().create_timer(d).timeout
+	if d > 0.0:           # later in the shot (a bolt being worked): queued and fired from _process, no timer object per shot
+		_delayed.append([l, at, gain_db, d]); return
 	var pv := l.get("pitch_var") as float; var vv := l.get("volume_var") as float
 	var vol := (l.get("volume_db") as float) + gain_db + randf_range(-vv, vv)
 	var pitch := (l.get("pitch") as float) * randf_range(1.0 - pv, 1.0 + pv)

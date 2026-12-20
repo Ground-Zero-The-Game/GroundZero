@@ -625,7 +625,7 @@ func _init() -> void:
 			_shots = 0; var melee_hits := [0]
 			var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
 			w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
-			for attempt in 3:
+			for attempt in 5:
 				if melee_hits[0] > 0: break
 				zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
 				p.call("fire"); await _wait(0.9)
