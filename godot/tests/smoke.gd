@@ -932,17 +932,17 @@ func _init() -> void:
 			for gid: int in mp.get("objects"): geo[((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "")] = true
 			if (mp.call("count") as int) < 150 or not (geo.has("mountain") and geo.has("coast") and geo.has("land")): fails.append("geography records missing: %d, %s" % [mp.call("count"), str(geo.keys())])
 			else:
-				var mid := -1
-				for gid: int in mp.get("objects"): if ((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "") == "mountain": mid = gid; break
-				var mn := mw.call("node_of", mid) as Node3D
-				var p0 := mn.global_position
-				var pa := ((mp.get("objects") as Dictionary)[mid]["pos"] as Array).duplicate(); pa[0] = float(pa[0]) + 50.0
-				mp.call("set_field", mid, "pos", pa)
-				if absf(mn.global_position.x - (p0.x + 50.0)) > 0.01: fails.append("moving a mountain in the map did not move its node")
-				pa[0] = float(pa[0]) - 50.0; mp.call("set_field", mid, "pos", pa)
-				var nid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
-				if mw.call("node_of", nid) == null: fails.append("a prop added to the map did not appear")
-				mp.call("remove", nid)
+				var mtid := -1
+				for gid: int in mp.get("objects"): if ((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "") == "mountain": mtid = gid; break
+				var mn := mw.call("node_of", mtid) as Node3D
+				var mp0 := mn.global_position
+				var mpa := ((mp.get("objects") as Dictionary)[mtid]["pos"] as Array).duplicate(); mpa[0] = float(mpa[0]) + 50.0
+				mp.call("set_field", mtid, "pos", mpa)
+				if absf(mn.global_position.x - (mp0.x + 50.0)) > 0.01: fails.append("moving a mountain in the map did not move its node")
+				mpa[0] = float(mpa[0]) - 50.0; mp.call("set_field", mtid, "pos", mpa)
+				var mnid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
+				if mw.call("node_of", mnid) == null: fails.append("a prop added to the map did not appear")
+				mp.call("remove", mnid)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
