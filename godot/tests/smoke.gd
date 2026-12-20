@@ -842,6 +842,30 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (I4): rooms in sweep order with entry spots, container stand spots.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var sw := lv.get("sweep") as RefCounted
+		if sw == null: fails.append("no sweep data")
+		else:
+			var bname := "SM_Bld_Commercial_Small_01"
+			var rl := sw.call("rooms", bname) as Array
+			if rl.size() < 5: fails.append("sweep rooms for %s: %d" % [bname, rl.size()])
+			else:
+				var fl0 := (rl[0] as Dictionary)["floor"] as int
+				for rr: Dictionary in rl: if (rr["floor"] as int) < fl0: fails.append("sweep order starts above the ground floor")
+				if (sw.call("next_room", bname) as Dictionary).is_empty(): fails.append("next_room empty on a fresh building")
+				sw.call("set_cleared", bname, 0, true)
+				if not (sw.call("is_cleared", bname, 0) as bool) or ((sw.call("next_room", bname) as Dictionary)["idx"] as int) != 1: fails.append("clearing room 0 did not advance next_room")
+				var ctn := (lv.get("containers") as Node)
+				var withc := 0
+				for rr: Dictionary in rl: withc += (rr["containers"] as Array).size()
+				if withc < 3: fails.append("sweep rooms carry too few containers: %d" % withc)
+				var cid: int = 0
+				for rr2: Dictionary in rl:
+					if not (rr2["containers"] as Array).is_empty(): cid = (rr2["containers"] as Array)[0] as int; break
+				var stand := ctn.call("stand_of", cid) as Dictionary
+				if not stand.has("spot") or not stand.has("face"): fails.append("stand_of has no spot/face")
+				if not (ctn.call("state_of", cid) as String) in ["closed", "searched", "empty", "disabled"]: fails.append("odd container state")
 	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var zn := lv.get("zones") as RefCounted
