@@ -2,6 +2,7 @@ extends RefCounted
 # Save / load v1: one JSON file, user://save.json. Keeps the player (position, facing, health), inventory + equipment,
 # time of day and weather. Settings and key bindings have their own file (settings.cfg) and are always kept.
 # Squad members (position, health) and living zombies (position, health, model) are saved too; their AI state is not (they resume idle).
+# RTS outposts and building jobs' results are saved (rts/rts.gd to_data/from_data).
 # NOT saved yet: bases, world changes (doors, loot taken). Bump VERSION when the format changes; unknown versions are ignored.
 const PATH := "user://save.json"
 const GameMode := preload("res://ui/game_mode.gd")
@@ -21,7 +22,7 @@ static func save(main: Node) -> bool:
 	var inv: RefCounted = main.get("player_inv")
 	var d := {"version": VERSION, "player": {"pos": [p.global_position.x, p.global_position.y, p.global_position.z], "yaw": p.get("yaw"), "pitch": p.get("pitch"), "hp": p.get("hp")},
 		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data(),
-		"squad": _squad(main), "zombies": _zombies(main), "creative": GameMode.creative, "world": _world(main)}
+		"squad": _squad(main), "zombies": _zombies(main), "creative": GameMode.creative, "world": _world(main), "rts": _rts(main)}
 	var a := _atmosphere(main)
 	if a != null:
 		d["time"] = {"hour": a.get("hour"), "auto": a.get("auto_cycle"), "minutes": a.get("cycle_minutes")}
@@ -64,6 +65,11 @@ static func _world(main: Node) -> Dictionary:
 		var d: Dictionary = dl[i]
 		if d["state"] != "closed" or d.get("broken", false): doors[str(i)] = {"state": d["state"], "sign": d.get("sign", 0.0)}
 	return {"containers": looted, "doors": doors}
+
+# RTS state (outposts, what each building has had done to it): rts/rts.gd owns the format.
+static func _rts(main: Node) -> Dictionary:
+	var r: Object = main.get("rts_ctl")
+	return r.call("to_data") as Dictionary if r != null and r.has_method("to_data") else {}
 
 static func _apply_world(main: Node, w: Dictionary) -> void:
 	var c := _containers(main)
@@ -119,6 +125,8 @@ static func apply(main: Node, d: Dictionary) -> bool:
 	if a != null and d.has("weather") and a.get("weather") != null: (a.get("weather") as Node).call("set_weather", str(d["weather"]))
 	GameMode.creative = bool(d.get("creative", false))
 	_apply_world(main, d.get("world", {}) as Dictionary)
+	var rc: Object = main.get("rts_ctl")
+	if rc != null and rc.has_method("from_data"): rc.call("from_data", d.get("rts", {}) as Dictionary)
 	_apply_squad_and_zombies(main, d)
 	return true
 

@@ -448,6 +448,7 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 # n: damage. dir: the way the blow travelled (world space; zero = unknown). zone: which body part took it (reactions.gd names).
 func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
+	if main != null and main.get("god_mode") == true: _regen = 0.0; return      # god mode (main.gd): the blow lands visually, health never drops
 	hp -= n; _regen = 0.0
 	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
 	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5:
