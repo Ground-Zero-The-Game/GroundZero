@@ -169,10 +169,11 @@ func _make_hitbody() -> void:
 	_hitbody = HitBody.new(); (_hitbody as Object).set("zombie", self)
 	_hitbody.collision_layer = 2; _hitbody.collision_mask = 0
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 2.0
-	cs.shape = cap; cs.position.y = 0.9; _hitbody.add_child(cs); add_child(_hitbody)
+	cs.shape = cap; cs.position.y = -0.1; _hitbody.add_child(cs); add_child(_hitbody)
+	_hitbody.position.y = 1.0                                              # the body's origin is at chest height: melee (and aim) code measures to a body's position
 	_stand_cs = cs                                                        # a second, lying-down shape is switched on while it crawls or is knocked down
 	_prone_cs = CollisionShape3D.new(); var lay := CapsuleShape3D.new(); lay.radius = 0.45; lay.height = 2.0
-	_prone_cs.shape = lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0.3, -0.3)); _prone_cs.disabled = true
+	_prone_cs.shape = lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.7, -0.3)); _prone_cs.disabled = true
 	_hitbody.add_child(_prone_cs)
 
 func _set_prone(on: bool) -> void:

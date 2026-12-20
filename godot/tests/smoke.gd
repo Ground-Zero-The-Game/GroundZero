@@ -352,6 +352,8 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
 	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_Head_L": fails.append("a kill from the left did not play the left death")
 	b.set("hp", 1000.0)
+	b.set("_kd", 0); b.set("crawling", false); b.set("_burst", 0.0); b.set("_stagger", 0.0); b.set("state", &"idle")      # a known starting state: standing, not already down
+	(b.get("zone_dmg") as Dictionary).clear()
 	b.call("hit_zone", &"torso", 5.0, Vector3.INF, -b.global_basis.z)     # a blast knocks it down; it is not dead
 	if (b.get("_kd") as int) != 1 or (b.get("dead") as bool): fails.append("a heavy blast did not knock the zombie down")
 	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
