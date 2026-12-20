@@ -22,3 +22,7 @@ D. Move tuning knobs into data files, thread by thread (rule: any number a human
 - **Reload key:** action `reload_data` (default **F4**) and Pause > Debug "Reload data": reloads every watched resource, then emits `reloaded`.
 - **Live map (B):** the editor listens to the same signal. A changed map file (saved in the editor, or edited by Claude and applied by a patch) rebuilds the map objects in place, time-budgeted over frames; no restart, and play mode shows the objects too (solid, with their colliders). Ctrl+S in the editor writes `editor/maps/live.json`; the game loads it at start.
 - **Not in scope:** the Worker and the patch pipeline (layers 2 and 3). Ask Claude still writes local files only.
+
+## Status (HQ, Dec 20 ~17:00 UTC)
+- Cloudflare API token ALREADY CREATED by the user (named "Ground Zero ..."; he rolled it once). Do not ask him to create another. It must go ONLY into the cloud environment's Network secrets for host `api.cloudflare.com` (environment menu > Edit), never in chat (the request_credential form failed: HQ session too long). A NEW session (Debugger or fresh HQ) picks it up; then set up the Worker + R2 per docs/debugger.md and this plan, set CI `PATCH_UPLOAD_URL`/`PATCH_UPLOAD_TOKEN`, tell UI the public BASE_URL (ui/updater.gd).
+- Game side of updates is finished (UI, tools/test_update.sh). Layer 1 data reload is finished (Map Editor, F4).
