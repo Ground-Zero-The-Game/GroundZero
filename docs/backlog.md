@@ -1,5 +1,15 @@
 # Ground Zero backlog (from the user, Dec 17)
 
+## FRONT OF THE LINE (user, Dec 20): the editor builds the real launch map
+**Top priority, ahead of everything except horde/zombie fixes.** Owner: Map Editor (editor tools) + World (data/streaming).
+- **Move mountains** in the editor (select, drag, rotate, scale; also hills, coast, lake, landmarks).
+- **Make roads** in the editor: draw a road line/curve, it lays road pieces along it, junctions snap, sidewalks follow; erase/edit later.
+- **World-region placement must actually spawn.** Today a region can be placed (a big square shows) but its content doesn't load. Fix: placing a region loads its real terrain, buildings, props, nav and zones right there; shows loading state; moving it moves everything.
+- **Developer mode builds THE map the game uses on launch.** The saved editor map is the default world on New Game/launch (a `launch_map` file in data, hot-reloadable). Playing without editing loads it; the old generated city is only a fallback.
+- Smoke check: build a map with a moved mountain, a road and two regions; save; launch; it loads and the player can walk across.
+Related: M5 geography editor + stitching (below).
+
+
 This is the master list. It stays whether or not a thread exists for each section yet.
 
 **Cost sizes are rough estimates** of Claude usage per task, including testing and fixes. Tokens means everything the model reads and writes; most of it is cheap cached re-reading of the code.

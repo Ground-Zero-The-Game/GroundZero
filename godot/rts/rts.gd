@@ -191,12 +191,20 @@ func order_building(bname: String, kind: StringName) -> void:
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
 	var route: Array[Vector3] = []
-	route.assign(buildings.routes(bname, mid / sel.size(), 1)[0] as Array)
+	var rdata: Array[Dictionary] = []
+	var sweep: Object = main.get("level").get("sweep")                   # World's rooms in sweep order (ground floor up), skipping cleared ones
+	if sweep != null:
+		for r: Dictionary in sweep.call("rooms", bname):
+			var en: Vector3 = r.entry
+			if Vector2(en.x - (r.center as Vector3).x, en.z - (r.center as Vector3).z).length() > 2.5 or sweep.call("is_cleared", bname, r.idx as int): continue
+			route.append(en); rdata.append(r)
+	if route.is_empty(): route.assign(buildings.routes(bname, mid / sel.size(), 1)[0] as Array)
 	if route.is_empty(): _say("No rooms the squad can walk to in that building."); return
 	var verb := {&"clear": "Clearing", &"loot": "Looting", &"barricade": "Barricading", &"outpost": "Claiming"}.get(kind, "Working on") as String
 	_say("%s the building: %d rooms, %d units." % [verb, route.size(), sel.size()])
 	_job_id += 1
 	var j := Job.new()
+	j.room_data = rdata
 	j.start(self, main, _job_id, bname, kind, sel, route)
 	_job = j
 
@@ -235,7 +243,19 @@ func _say(text: String) -> void:
 func job_active() -> bool: return _job != null and not _job.done
 
 # A container was opened and searched: roll its loot into the colony inventory (rts.tres tables) and flag it searched.
-func container_searched(u: Node3D, pos: Vector3, bname: String) -> void:
+func container_searched(u: Node3D, pos: Vector3, bname: String, cid: int = -1) -> void:
+	var cs: Object = main.get("level").get("containers")
+	if cid >= 0 and cs != null:                                    # a real container: its own contents go to the colony inventory
+		var before: Dictionary = cs.call("contents", cid)
+		var inv: Object = main.get("player_inv")
+		if inv != null: cs.call("search_now", cid, inv)
+		loot_log.append({"building": bname, "tag": (cs.get("list")[cid] as Dictionary).get("tag", ""), "pos": pos, "container": cid})
+		var items := load("res://ui/items.gd") as GDScript
+		var found := PackedStringArray()
+		for k: String in before: found.append("%s x%d" % [(items.call("def", k) as Dictionary)["name"], before[k]])
+		var ui: Object = main.get("hud_ui")
+		if ui != null: ui.call("toast", "%s searched a %s: %s" % [u.get("unit_name"), (cs.get("list")[cid] as Dictionary).get("name", "container"), ", ".join(found) if not found.is_empty() else "empty"], 3.0)
+		return
 	var tag := buildings.tag_at(bname, pos) if buildings.tag_at(bname, pos) != "" else _nearest_tag(bname, pos)
 	loot_log.append({"building": bname, "tag": tag, "pos": pos})
 	_give_loot(u, tag)

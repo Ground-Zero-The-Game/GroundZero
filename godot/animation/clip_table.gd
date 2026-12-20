@@ -29,6 +29,7 @@ const KEEP_HANDS_DEFAULT := {
 const KEEP_HANDS_ROLES_DEFAULT := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
 # The live copies: the defaults above, with whatever animation/tuning.json says on top (see animation/tuning.gd; F4 reloads while playing).
 static var T: Dictionary = T_DEFAULT.duplicate(true)
+static var MELEE_CONTACT: Dictionary = {}      # swing clip -> the second its blow lands (tuning.json "melee_contact")
 static var KEEP_HANDS: Dictionary = KEEP_HANDS_DEFAULT.duplicate(true)
 static var KEEP_HANDS_ROLES: Dictionary = KEEP_HANDS_ROLES_DEFAULT.duplicate(true)
 static func keep_hands(clip: String) -> Dictionary:
@@ -53,8 +54,8 @@ const CLASS_WORDS := {
 }
 const ROLE_RULES := {
 	"idle": ["idle-crouch-crouching-jump-land-shuffle-hit-aim-reload-fire-shoot", "breathing", "standing-walk-run-idle-shuffle-hit-crouch"],
-	"walk": ["walk-crouch-strafe-start-stop-turn-aim-reload-fire-shoot"],
-	"run": ["run-start-stop-sprint-turn-strafe-jump-drunk-aim-reload-fire-shoot", "jog-start-stop"],
+	"walk": ["walk-crouch-strafe-start-stop-turn-aim-reload-fire-shoot-dance"],
+	"run": ["run-start-stop-sprint-turn-strafe-jump-drunk-aim-reload-fire-shoot-dance", "jog-start-stop"],
 	"start_run": ["start+run", "start+jog", "run+start"],
 	"sprint": ["sprint"],
 	"crouch_idle": ["crouch+idle", "crouching"],
@@ -144,7 +145,9 @@ static func role_clip(names: Array, role: String, wclass: String, generic: bool 
 
 # All the clips for (role, class), best class first (the class's own, else rifle's, else the generic/unarmed ones), sorted by name.
 static func role_clips(names: Array, role: String, wclass: String, generic: bool = true) -> Array:
-	for c: String in ([wclass, "rifle", "unarmed"] if generic else [wclass, "rifle"]):
+	var order: Array = [wclass, "rifle", "unarmed"] if generic else [wclass, "rifle"]
+	if wclass == "melee": order = ["melee", "unarmed"] if generic else ["melee"]      # a melee weapon never borrows the rifle's poses
+	for c: String in order:
 		var found: Array = []
 		for n: String in names:
 			if clip_class(n) == c and clip_roles(n).has(role): found.append(n)
