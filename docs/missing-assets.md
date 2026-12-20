@@ -13,6 +13,12 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | icon | crouch stance, stop command | HUD, RTS bar | UI | placeholder | code-drawn glyphs `stance_crouch`, `cmd_stop` |
 | icon | bandage (distinct from medkit) | inventory | UI | placeholder | reuses the medkit icon |
 | font | Oxanium (military HUD pack) | all UI | UI | open | pack ships it in `synty/interface-military-combat-hud/SourceFiles/Fonts`; not wired yet, UI uses Inter |
+| sound | zombie voices: groan, idle moan, alert/scream, attack grunt, pain, death, crawl rasp, mutant roars | zombie voices (`enemies/zombie_sounds.tres`) | Zombies | placeholder | CC0 clips from freesound/opengameart recorded in `docs/audio-sources.md`; replace with a Drive sound pack |
+| sound | flesh/bone impact and limb-tear sounds | shot reactions, dismemberment | Zombies | open | reuses the gun impact set |
+| animation | zombie shamble walk, run, crawl, lunge, bite, climb, get up, door pound, deaths | all zombies | Zombies | requested | humans' Walk_F/Run_F plus a procedural hunch and bone springs; rows in `docs/animation-wishlist.md` P2 |
+| animation | boss smash, charge, throw, big roar, walk | Boss Zombies pack | Zombies | open | bosses reuse the zombie clips scaled up |
+| model | crowd zombie in several poses / vertex-animation texture | far crowd (`sim/crowd_render.gd`) | Zombies | placeholder | one baked City zombie in a walking pose, shader sway; wants a baked walk cycle in a vertex-animation texture |
+| model | zombie colour variants (skin/clothes) | City zombies | Zombies | open | only `PolygonZombie_Texture_01_A.png` is used; Alts 02-04 exist in the pack and are not wired |
 | icon | editor tool buttons (select, place, road, region, zone, route, undo, redo, save) | map editor top bar | Map Editor | placeholder | text buttons (`editor/editor.gd`); swap to icons from the interface/HUD pack |
 | model | world-region preview (a whole pack map seen from above) | map editor, World regions | Map Editor | placeholder | flat coloured plate + label (`Palette._region_plate`); needs one top-down render per pack map, made by a tool |
 | model | zone, route and marker symbols (spawn, loot, note, slot stages) | map editor | Map Editor | placeholder | colour swatches and plain boxes (`Palette.MARKERS`, `Palette.ZONES`) |
@@ -30,3 +36,11 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | sound | suppressed shot per calibre | guns | Weapons | placeholder | filtered from the 7.62 and .22 recordings (the pack has none) |
 | animation | melee swing, stab, overhead chop; per-class reloads; bolt cycle; draw/holster; grenade throw | weapons | Weapons | requested | listed with priorities in `docs/animation-wishlist.md`; stand-ins are the procedural swing pose and the rifle reload clip |
 | icon | item icons for knife, machete, cleaver, baton, metal bar, pipe wrench | inventory | Weapons | placeholder | copies of the axe and bat icons (`godot/ui/art/icons`) |
+| model | rain streaks and ground splash/ripples | weather (rain) | Atmosphere | placeholder | GPU particle boxes in `godot/atmosphere/weather.gd`; the Particle FX pack has no rain or splash; wanted: rain streak texture + splash ring sprite |
+| texture | forked lightning bolt | storms | Atmosphere | in-drive | `PolygonParticles_Lightning_02.png` is in the Particle FX source files (synty/particle-fx-fbx); today storms only flash the sky; to wire |
+| model | water surface, water mist/fog sheet, shoreline foam | lake/canal mist | Atmosphere | open | no water mask or water pack found; mist is height fog only |
+| model | sky: painted dome variants (dawn, dusk, night, overcast) with clouds and stars | time of day | Atmosphere | placeholder | the Synty dome has one baked sun disc (hidden away from golden hour); sky sphere (sun, moon, stars, horizon glow) is shader-made in `skyfx.gd` |
+| model | sun shaft / light ray meshes | god rays | Atmosphere | in-drive | `SunShafts.fbx`, `SM_LightRay*.fbx` exist in the Particle FX pack; plain quads used instead (cheaper to import, same effect) |
+| model | flame and smoke meshes | fires | Atmosphere | in-drive | `SM_Flame_FX.fbx`, `SM_Particle_Smoke_01.fbx` in the Particle FX pack; not swapped in yet (billboard particles work) |
+| sound | real distant gunfire, city hum, dog bark (CC0), thunder, rain on roofs | ambience | Atmosphere | placeholder | gunfire/hum/rain/thunder are ffmpeg-generated or Sonniss slices (`godot/atmosphere/audio`); dog bark skipped (only CC-BY found) |
+| sound | UFO hum | weird sky event | Atmosphere | placeholder | generated sine with tremolo (`ufo_hum.ogg`) |
