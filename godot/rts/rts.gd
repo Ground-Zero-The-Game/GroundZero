@@ -461,12 +461,13 @@ func enter() -> void:
 	focus = (main.get("player") as Node3D).global_position
 	yaw = 0.0; _h_goal = height
 	_overlay.visible = true; _panel.visible = true; _bar.visible = true
+	if pilot != null: pilot.call("show_ring", true)
 	fog.attach(_cam())
 	if fog_enabled: fog.enter()
 
 func leave() -> void:
 	active = false; _down = false; _drag = false; _pan = false; _rmb = false; preview.cancel()
-	if pilot != null: pilot.call("release")
+	if pilot != null: pilot.call("release"); pilot.call("show_ring", false)
 	_overlay.visible = false; _panel.visible = false; _bar.visible = false; _mode = &""
 	fog.leave()
 
