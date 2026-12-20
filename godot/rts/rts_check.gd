@@ -246,6 +246,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
+		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		ctl.call("order_move", vdest)
@@ -281,6 +282,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		ledge.look_at(Vector3(vdest.x, ledge.global_position.y, vdest.z))
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
+		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		ctl.call("order_move", vdest)
@@ -350,9 +352,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var cwp := vdest + Vector3(0, 0.6, 0)
 		cw.global_position = cwp
 		cw.look_at(Vector3(vstart.x, cwp.y, vstart.z))                             # the wall's long side faces the squad's side
+		for _i in 4: await tree.physics_frame                                       # the wall must be in the physics server before any ray or shape query
 		await tree.process_frame
 		(units[0] as Node3D).global_position = vstart + Vector3(0, 0.2, 0)         # the squad comes from the near side, so the wall lies ahead of it
-		await tree.process_frame
+		for _i in 2: await tree.physics_frame
 		ctl.call("select", [units[0]])
 		var pv2: Node = ctl.get("preview")
 		var click := vdest + (vstart - vdest).normalized() * 1.5                 # 1.5 m on the near side of the wall; the squad comes from vstart's side
