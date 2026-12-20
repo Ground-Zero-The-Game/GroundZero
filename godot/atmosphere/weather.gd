@@ -100,7 +100,7 @@ func _process(dt: float) -> void:
 	RenderingServer.global_shader_parameter_set("atmo_wind", wind)
 	if atmo != null and atmo.get("ambient") != null:
 		var amb := atmo.get("ambient") as Node
-		amb.set("gains", {"wind": wind, "rain": (cur["rain"] as float) * (1.0 - 0.7 * sheltered), "storm": cur["lightning"]})
+		amb.set("gains", {"wind": wind, "rain": (cur["rain"] as float) * (1.0 - 0.7 * sheltered), "roof": (cur["rain"] as float) * sheltered, "storm": cur["lightning"]})
 	_update_rain()
 	_update_lightning(dt)
 	_update_wet()

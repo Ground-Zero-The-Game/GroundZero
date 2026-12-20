@@ -220,9 +220,13 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 	z.set("state", &"idle")
 	await _wait(0.6)
 	z.global_position = p.global_position + Vector3(70.0, 0.3, 0.0)
+	z.call("build_idle_pool")
 	var pool := z.get("_idle_pool") as Array
 	if pool.is_empty(): fails.append("a zombie's idle-variation pool is empty (expected at least the shuffle clip)")
-	elif (z.get("anim") as AnimationPlayer).current_animation == "Sway_Drunk_Loop" and not (dir.call("playing") as bool) and (dir.get("last") as String) == "": fails.append("a standing zombie never started an idle variation")
+	else:
+		dir.set("wait", 0.0); dir.set("until", 0.0)
+		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
+		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:

@@ -89,7 +89,7 @@ func play_oneshot(key: String) -> bool:
 	p.unit_size = 40.0; p.max_distance = dist.y * 1.6; p.attenuation_filter_cutoff_hz = 3500.0
 	add_child(p); p.global_position = cam.global_position + Vector3(cos(a) * r, 2.0, sin(a) * r)
 	p.finished.connect(p.queue_free); _voices.append(p)
-	if o.has("slice") and st.get_length() > 20.0:       # a random few seconds of a long recording (distant firefight)
+	if o.has("slice") and st.get_length() > (o["slice"] as Vector2).y + 1.0:       # a random few seconds of a long recording (distant firefight)
 		var sl := o["slice"] as Vector2; var len := _rng.randf_range(sl.x, sl.y)
 		p.play(_rng.randf_range(0.0, st.get_length() - len - 1.0))
 		get_tree().create_timer(len - 0.6).timeout.connect(func() -> void:     # fade the cut out, then free

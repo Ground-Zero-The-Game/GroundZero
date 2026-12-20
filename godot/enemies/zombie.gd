@@ -107,12 +107,14 @@ func _apply_genes() -> void:
 # Zombie-ish clips join by their file name (a clip with "zombie" in its name joins the wounded pool); only clips with no gun in them.
 var _idle_dir := Ambient.Director.new()
 var _idle_pool: Array = []
+func build_idle_pool() -> void:                 # also called by the smoke test, so the pool never depends on the director's timer
+	if not _idle_pool.is_empty() or anim == null: return
+	var names := Array(anim.get_animation_list())
+	for st: String in ["wounded", "tired", "bored"]:
+		for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
+			if not _idle_pool.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _idle_pool.append(n)
 func _idle_variation(dt: float) -> void:
-	if _idle_pool.is_empty() and _idle_dir.wait <= dt:
-		var names := Array(anim.get_animation_list())
-		for st: String in ["wounded", "tired", "bored"]:
-			for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
-				if not _idle_pool.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _idle_pool.append(n)
+	build_idle_pool()
 	var pick := _idle_dir.tick(dt, true, _idle_pool, func(c: String) -> float: return anim.get_animation(c).length) as String
 	if pick != "": play(pick, 1.0, Ambient.BLEND)
 	elif not _idle_dir.playing(): play("Sway_Drunk_Loop")
