@@ -684,6 +684,9 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
+		var fxn := atmo.get("fx") as Node
+		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:

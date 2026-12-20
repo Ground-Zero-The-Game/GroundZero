@@ -25,6 +25,7 @@ func _process(_dt: float) -> void:
 	var away := absf(hour - def); away = minf(away, 24.0 - away)
 	dome_weight = 1.0 - smoothstep(float(data.get("dome_hold")), float(data.get("dome_hold")) + float(data.get("dome_fade")), away)
 	var touched := atmo.get("touched") as bool
+	if not touched and not _sphere.visible: return           # default golden hour: nothing to update
 	var lamp := atmo.get("lamp_level") as float
 	var grey := 0.0
 	var wx := atmo.get("weather") as Node
