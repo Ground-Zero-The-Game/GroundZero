@@ -34,7 +34,7 @@ func _ready() -> void:
 	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
 	box.add_child(_gap(8))
 	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
-	_play = Widgets.button("Survival", func() -> void: _start(false), "One survivor. Scavenge, hold out, grow."); _play.disabled = true; box.add_child(_play)
+	_play = Widgets.button("Survival", func() -> void: GameMode.reset(); GameMode.survival = true; _start(false), "One survivor. Scavenge, hold out, grow."); _play.disabled = true; box.add_child(_play)
 	box.add_child(Widgets.button("Creative mode", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
 	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
 	box.add_child(_gap(8))
@@ -77,6 +77,7 @@ func _start(load_save: bool = false) -> void:
 	if not _ready_to_play: return
 	if load_save: Save.apply(get_parent(), Save.read())
 	elif GameMode.creative: GameMode.apply(get_parent())
+	elif GameMode.survival: GameMode.apply_survival(get_parent())
 	_open = false; _root.visible = false; get_tree().paused = false; _hud_show(true)
 	var main := get_parent()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (main.get("rts") as bool) else Input.MOUSE_MODE_CAPTURED

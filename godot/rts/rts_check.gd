@@ -421,5 +421,44 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var inv: Object = m.get("player_inv")
 					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
+	# survival start: alone with only the player; survivors are placed; winning one over takes a gift and several talks, then they join
+	ctl.call("start_alone")
+	await tree.process_frame
+	if (ctl.call("live_units") as Array).size() != 1 or not (ctl.call("is_alone") as bool): fails.append("rts: start_alone left %d squad members" % (ctl.call("live_units") as Array).size())
+	var rec_node: Object = ctl.get("recruiting")
+	var sv: Array = rec_node.get("survivors")
+	if sv.is_empty(): fails.append("rts: no survivors were placed for survival mode")
+	else:
+		var sur: Node3D = sv[0]
+		var msg1: String = rec_node.call("talk", sur)
+		if (sur.get("trust") as float) <= 0.0: fails.append("rts: talking earned no trust")
+		if not (rec_node.call("talk", sur) as String).contains("doesn't want to talk yet"): fails.append("rts: a survivor can be talked at without a cooldown")
+		var inv2: Object = m.get("player_inv")
+		var need_id := ""                                            # an item the player does not carry, so "no item" is a real state
+		for iid: String in (load("res://ui/items.gd") as GDScript).get_script_constant_map()["TABLE"]:
+			if (inv2.call("count", iid) as int) == 0 and (((load("res://ui/items.gd") as GDScript).call("def", iid) as Dictionary)["weight"] as float) < 1.0: need_id = iid; break
+		(rec_node.get("rules") as Resource).set("need_item", need_id)
+		if not (rec_node.call("gift", sur) as String).contains("needs"): fails.append("rts: a gift was accepted without the item")
+		inv2.call("add", need_id, (rec_node.get("rules") as Resource).get("need_count") as int)
+		var trust_before := sur.get("trust") as float
+		rec_node.call("gift", sur)
+		if (sur.get("trust") as float) <= trust_before: fails.append("rts: a gift earned no trust")
+		var joined := false
+		var units_before: int = (ctl.get("units") as Array).size()
+		for k in 8:
+			if not (rec_node.get("survivors") as Array).has(sur): joined = true; break          # recruited survivors leave the list (the node frees at frame end)
+			sur.set("cooldown", 0.0); rec_node.call("talk", sur)
+		if not (rec_node.get("survivors") as Array).has(sur): joined = true
+		if not joined or (ctl.get("units") as Array).size() != units_before + 1: fails.append("rts: a survivor with enough trust did not join the squad")
+	# the real input path: standing beside a survivor and holding the interact key for the hold time starts a conversation
+	if m.get("rts") as bool: m.call("toggle_rts")
+	var plr2: Node3D = m.get("player")
+	var s2: Node3D = rec_node.call("spawn_survivor", plr2.global_position + Vector3(1.5, 0.0, 0.0), 1)
+	await tree.create_timer(0.4).timeout                             # the proximity scan runs 10 times a second
+	Input.action_press("interact")
+	await tree.create_timer(2.4).timeout
+	Input.action_release("interact")
+	if (s2.get("trust") as float) <= 0.0 and (s2.get("cooldown") as float) <= 0.0: fails.append("rts: holding interact beside a survivor did not start a conversation")
+	rec_node.get("survivors").erase(s2); s2.queue_free()
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails

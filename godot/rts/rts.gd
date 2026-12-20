@@ -8,6 +8,7 @@ const Preview := preload("res://rts/preview.gd")
 const Fog := preload("res://rts/fog.gd")
 const Buildings := preload("res://rts/building.gd")
 const Job := preload("res://rts/job.gd")
+const Recruit := preload("res://rts/recruit.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -44,6 +45,7 @@ var buildings := Buildings.new()
 var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}: what the squad has done there
 var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
+var recruiting: Recruit
 var _ui_t: float = 0.0
 var _live_cache: Array[Node3D] = []
 var _live_frame: int = -1
@@ -72,6 +74,7 @@ func setup(m: Node) -> void:
 	_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT); _panel.position = Vector2(16, -146); _panel.visible = false; cl.add_child(_panel)
 	preview = Preview.new(); add_child(preview); preview.setup(self, m)
 	fog = Fog.new(); add_child(fog); fog.setup(self, m)
+	recruiting = Recruit.new(); add_child(recruiting); recruiting.setup(self, m)
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
@@ -122,6 +125,16 @@ func dismiss(u: Node3D) -> void:
 	units.erase(u); (main.get("squad") as Array[Node3D]).erase(u)
 	_say("%s left your squad." % u.get("unit_name"))
 	u.queue_free()
+
+# Survival mode: you begin alone. The starting squad leaves, and the world gets a few survivors to win over (rts/recruit.gd).
+func start_alone() -> void:
+	for u in units.duplicate():
+		if u != pilot and is_instance_valid(u): units.erase(u); (main.get("squad") as Array[Node3D]).erase(u); u.queue_free()
+	select([pilot])
+	recruiting.spawn_rare(recruiting.rules.get("spawn_count") as int)
+	_say("You are alone. Find survivors: walk up to one and hold E.")
+
+func is_alone() -> bool: return live_units().size() <= 1
 
 func live_units() -> Array[Node3D]:
 	var fr := Engine.get_process_frames()
@@ -397,6 +410,7 @@ func _process(dt: float) -> void:
 		_panel.text = _panel_text(); _bar.refresh()
 
 func _panel_text() -> String:
+	if is_alone() and _mode == &"": return "ALONE: you have no one to command yet. Find survivors and hold E near them to win them over."
 	if _job != null and not _job.done: return "JOB (%s): room %d of %d, %s" % [_job.kind, mini(_job._i + 1, _job.rooms.size()), _job.rooms.size(), _job._phase]
 	if _mode == &"amove": return "ATTACK-MOVE: left-click the destination (Esc cancels)"
 	if _mode == &"patrol": return "PATROL: left-click waypoints (%d set), Enter or right-click to start, Esc cancels" % _patrol_pts.size()

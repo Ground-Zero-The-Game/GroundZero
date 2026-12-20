@@ -16,6 +16,7 @@ var _form_btns: Dictionary = {}
 var _stance_btns: Dictionary = {}
 var _crouch_btn: Button
 var _card_box: HBoxContainer
+var _alone: Label
 var _last_click: Dictionary = {}
 
 func setup(c: Node) -> void:
@@ -26,6 +27,7 @@ func setup(c: Node) -> void:
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 18); add_child(row)
 	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(620, 0); scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; row.add_child(scroll)   # many squads: scroll sideways
 	_card_box = HBoxContainer.new(); _card_box.add_theme_constant_override("separation", 6); scroll.add_child(_card_box)
+	_alone = Label.new(); _alone.text = "ALONE\nno squad yet"; _alone.add_theme_font_size_override("font_size", 12); _alone.modulate = Color(0.9, 0.75, 0.4); _alone.visible = false; row.add_child(_alone)
 	var mid := VBoxContainer.new(); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(mid)
 	mid.add_child(_label("COMMANDS"))
 	var cmds := HBoxContainer.new(); mid.add_child(cmds)
@@ -83,6 +85,7 @@ func _card_input(u: Node3D, e: InputEvent) -> void:
 	else: ctl.call("select", [u], false)
 
 func refresh() -> void:
+	_alone.visible = ctl.call("is_alone")
 	var units: Array = ctl.get("units")
 	for u in units:
 		if is_instance_valid(u) and not _cards.has(u): _cards[u] = _make_card(u)
