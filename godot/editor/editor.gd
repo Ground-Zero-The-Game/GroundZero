@@ -106,6 +106,12 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if on:
+		_playtest = false
+		if main != null and not _god_saved: _god_before = main.get("god_mode") as bool; _god_saved = true
+		_set_god(true)
+	elif main != null and _god_saved and not _playtest:           # leaving for real restores it; leaving for a play-test (F9) keeps it on
+		_set_god(_god_before); _god_saved = false
 	if on: set_process(true); _clear_test_zombies()
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
@@ -174,7 +180,21 @@ func _hud(show_it: bool) -> void:
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
 var test_zombies: int = 6                 # how many to drop around the cursor when play-testing (0 = none)
 var _test_zs: Array[Node3D] = []          # the ones this play-test made: removed again when you return to the editor
+var _god_before: bool = false
+var _god_saved: bool = false
+var _playtest: bool = false
+var _god_label: Label
+func _set_god(v: bool) -> void:
+	if main != null: main.set("god_mode", v)
+# main.gd calls this when god_mode changes: the small tag on screen.
+func on_god_mode(v: bool) -> void:
+	if _god_label == null:
+		var cl := CanvasLayer.new(); cl.layer = 120; add_child(cl)
+		_god_label = Widgets.label("GOD MODE", UITheme.FS_SMALL, UITheme.C_ACCENT); _god_label.set_anchors_preset(Control.PRESET_CENTER_TOP); _god_label.position = Vector2(0, 40); _god_label.theme = UITheme.get_theme(); cl.add_child(_god_label)
+	_god_label.visible = v
+
 func play_from_cursor() -> void:
+	_playtest = true
 	cursor = _ground_hit(get_viewport().get_mouse_position())
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
@@ -412,6 +432,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if active: play_from_cursor()
 		else: set_active(true)
 		get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("god_mode") and main != null:
+		main.set("god_mode", not (main.get("god_mode") as bool)); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_hide_ui"): set_ui_hidden(not _ui_hidden); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_shot"): capture(); get_viewport().set_input_as_handled(); return
 	if not active: return

@@ -41,6 +41,10 @@ var pause_menu: Pause
 var bug_report: BugReport
 var map_editor: Node
 var data_reload: Node
+var god_mode: bool = false:      # dev: nobody on your side takes damage (player, squad). ON while the map editor is open or play-testing; F11 or Pause > Debug flips it
+	set(v):
+		god_mode = v
+		if map_editor != null and map_editor.has_method("on_god_mode"): map_editor.call("on_god_mode", v)
 
 func _ready() -> void:
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
