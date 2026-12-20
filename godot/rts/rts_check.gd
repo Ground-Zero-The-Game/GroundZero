@@ -301,6 +301,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			for e: Dictionary in cp: sp3.append(e.pos as Vector3)
 			sp3.sort_custom(func(a: Vector3, b: Vector3) -> bool: return (a - vstart).dot(vdest - vstart) < (b - vstart).dot(vdest - vstart))
 			var mid_off := absf((sp3[1] - vstart).cross(vdest - vstart).y) / maxf(vstart.distance_to(vdest), 0.1)
+			var by_pos: Array = cp.duplicate()                               # all-round security: the ends watch along the line, the middle watches across it
+			by_pos.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ((a.pos as Vector3) - vstart).dot(vdest - vstart) < ((b.pos as Vector3) - vstart).dot(vdest - vstart))
+			var fa: Vector3 = (by_pos[0].face as Vector3).normalized(); var fc: Vector3 = (by_pos[2].face as Vector3).normalized(); var fm: Vector3 = (by_pos[1].face as Vector3).normalized()
+			var t0 := (cv[0] - cv[1]).normalized(); var t1 := (cv[cv.size() - 1] - cv[cv.size() - 2]).normalized()      # outward along the line at each end
+			if fa.dot(t0) < 0.9 or fc.dot(t1) < 0.9: fails.append("rts: the ends of a line do not watch outward along it")
+			if absf(fm.dot((vdest - vstart).normalized())) > 0.6: fails.append("rts: the middle of a line does not watch across it")
 			if mid_off < hr * 0.5: fails.append("rts: the middle unit stands on the chord (%.1f m off), not on the drawn arc" % mid_off)
 			if sp3[0].distance_to(vstart) > 0.6 or sp3[2].distance_to(vdest) > 0.6: fails.append("rts: the ends of the drawn curve are not at its first and last point")
 			if absf(sp3[0].distance_to(sp3[1]) - sp3[1].distance_to(sp3[2])) > hr * 0.25: fails.append("rts: spots on a symmetric arc are not evenly spaced")

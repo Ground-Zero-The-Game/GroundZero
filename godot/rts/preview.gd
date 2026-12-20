@@ -151,10 +151,17 @@ func compute_curve(pts: PackedVector3Array) -> Array[Dictionary]:
 		var nrm := Vector3(-tan.z, 0.0, tan.x)
 		if nrm.dot(chord_normal) < 0.0: nrm = -nrm                                    # local normal on the chord's side, then pick the facing side
 		var face := nrm * face_sign
+		if n >= 2 and (i == 0 or i == n - 1):                                         # all-round security: the ends of the line watch along the line, outward
+			var ia := 1 if i == 0 else pts.size() - 2
+			var ib := 0 if i == 0 else pts.size() - 1
+			var out_dir := Vector3(pts[ib].x - pts[ia].x, 0.0, pts[ib].z - pts[ia].z)
+			if out_dir.length() > 0.01: face = out_dir.normalized()
 		var entry := {"unit": order[i], "pos": spot, "face": face, "cover": false, "kind": &"", "peek": 0.0}
 		if use_cover:
 			var c := Cover.nearest(cands, spot, LINE_SNAP, taken)
-			if not c.is_empty(): taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.face = c.dir; entry.peek = c.get("peek", 0.0)
+			if not c.is_empty():
+				taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.peek = c.get("peek", 0.0)
+				if not (n >= 2 and (i == 0 or i == n - 1)): entry.face = c.dir          # the middle watches the threat side; the ends keep their sector along the line
 		out.append(entry)
 	return out
 
@@ -280,7 +287,7 @@ func draw(c: Control, cam: Camera3D) -> void:
 			if cam.is_position_behind(p): flat.clear(); break
 			flat.append(cam.unproject_position(p + Vector3(0, 0.1, 0)))
 		if flat.size() >= 2: c.draw_polyline(flat, Color(1.0, 0.95, 0.4, 0.9), 2.0)
-	if active and not line_mode:
+	if active and not line_mode and ctl.get("stats").get("show_cover_markers"):
 		for cv in cands:
 			var p := cam.unproject_position((cv.pos as Vector3) + Vector3(0, 0.8, 0))
 			var col := Color(0.4, 0.85, 1.0, 0.9) if cv.kind == &"high" else Color(0.95, 0.85, 0.35, 0.9)
