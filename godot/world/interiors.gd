@@ -7,7 +7,7 @@ extends Node3D
 # and pieces are grouped into rooms: `rooms` is the data the loot system (I2) reads.
 const Art := preload("res://core/art.gd")
 const Batch := preload("res://world/batch.gd")
-const RANGE := [14.0, 22.0, 35.0]          # draw interiors within this many metres of the player (plus the building radius): Low, Medium, High
+const RANGE := [10.0, 14.0, 25.0]          # draw interiors within this many metres of the player (plus the building radius): Low, Medium, High
 const ROOM_CELL := 6.0                     # furniture of the same type within this grid cell makes one room
 # First match wins: [room tag, name fragments of the furniture].
 const TAGS := [
@@ -137,6 +137,9 @@ func _process(dt: float) -> void:
 	var pm := main.get("pause_menu") as Node
 	if pm != null and pm.get("quality") != null: quality = clampi(pm.get("quality") as int, 0, 2)
 	var p := pl.global_position; var rng := RANGE[quality] as float
-	for b in buildings:
+	var flips := 0
+	for b in buildings:                           # at most a few buildings switch per tick, so no frame pays for a whole street at once
 		var c := b["center"] as Vector3
-		(b["node"] as Node3D).visible = Vector2(c.x - p.x, c.z - p.z).length() < rng + (b["radius"] as float)
+		var want := Vector2(c.x - p.x, c.z - p.z).length() < rng + (b["radius"] as float)
+		var nd := b["node"] as Node3D
+		if nd.visible != want and flips < 4: nd.visible = want; flips += 1

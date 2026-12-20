@@ -45,3 +45,9 @@ Headless CPU timings in the real city (ms per call, before -> after):
 - Squad members animate at a lower rate with camera distance (20 Hz beyond 45 m, 8 Hz beyond 100 m); `live_units()` is scanned once per frame.
 - Still open: 4 extra full skinned characters with IK in the world all the time (the squad). A squad of one or a "far squad" LOD would cut more; the shader fog costs fragment time on low GPUs (turn off with `rts.fog_enabled = false` on the Low preset).
 Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for it if needed.
+
+## Map editor (editor/), Dec 20
+- Idle: the editor node does no per-frame work when edit mode is off (`set_process(false)`); guarded by a smoke check.
+- Editing: the cursor ray against the city runs only when the mouse or camera moved and a placing tool is on (was every frame); fog, SSAO/SSR/SSIL/glow, shadows, lamps and particles are off while editing and restored on leave; draw distance 3000 -> 700 m.
+- Placed objects: visibility ranges (props 150 m, buildings 400 m), no shadows on props; a rebuild of a big map (over 300 objects) is spread over frames at 2 ms; roads and regions are redrawn once per change, not once per object. Smoke check builds 600 objects and requires that it takes more than one frame and still finishes.
+- Not measured in ms: the container has no display. F3 in the editor shows the real numbers.

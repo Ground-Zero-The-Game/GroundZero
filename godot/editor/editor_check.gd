@@ -60,6 +60,18 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if int((ed.map.get_obj(sl)["extra"] as Dictionary)["stage"]) != 3: f.append("editor: slot stage not set")
 	ed.cmds.undo(); ed.cmds.undo()
 	DirAccess.remove_absolute(ed.pl.TPL_DIR + "check_tpl.json")
+	# performance rules: idle editor does no per-frame work; a big map rebuilds over frames, not in one
+	await tree.process_frame; await tree.process_frame
+	if ed.is_processing(): f.append("editor: idle editor still processes every frame")
+	var big := MapEditor.new(); big.with_art = false; m.add_child(big)
+	for i in 600: big.map.objects[i + 1] = {"id": i + 1, "kind": "prop", "art": "prop.X", "pos": [float(i), 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {}}
+	big._rebuild_all()
+	if big.nodes.size() >= 600: f.append("editor: 600-object rebuild was not spread over frames")
+	for i in 400:
+		await tree.process_frame
+		if big.nodes.size() >= 600: break
+	if big.nodes.size() != 600: f.append("editor: big rebuild never finished (%d)" % big.nodes.size())
+	big.queue_free()
 	var rq := ed.send_request()
 	if not FileAccess.file_exists(rq + "/request.json"): f.append("editor: Ask Claude did not write a request")
 	DirAccess.remove_absolute(rq + "/request.json"); DirAccess.remove_absolute(rq)
