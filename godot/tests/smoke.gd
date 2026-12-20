@@ -1731,6 +1731,22 @@ func _init() -> void:
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
+	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
+	if gl == null: fails.append("menu has no globe")
+	else:
+		var rg := gl.get("regions") as Array
+		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
+		var nreg := 0
+		for pn in (gl.get("pins") as Array): if pn["kind"] == "region": nreg += 1
+		if nreg != rg.size() or nreg < 3: fails.append("globe pins missing (%d for %d regions)" % [nreg, rg.size()])
+		if (gl.call("news_lines") as Array).is_empty(): gl.call("tick", 0.1)
+		if (gl.call("news_lines") as Array).size() < 3: fails.append("globe news card is empty")
+		if not (gl.call("go_region", "midwest") as bool): fails.append("globe go_region failed")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 2 or float(gl.get("zoom")) < 0.99: fails.append("globe did not reach the region view (state %s)" % gl.call("state_name"))
+		if not (gl.call("back") as bool): fails.append("globe back refused")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 0 or float(gl.get("zoom")) > 0.01: fails.append("globe did not return home (state %s)" % gl.call("state_name"))
 	mu.call("_start"); await _wait(0.1)
 	if m.get_tree().paused or (mu.call("is_open") as bool): fails.append("New game did not start the game")
 	mu.queue_free()

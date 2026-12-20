@@ -6,6 +6,7 @@ const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Save := preload("res://ui/save.gd")
 const GameMode := preload("res://ui/game_mode.gd")
+const Globe := preload("res://ui/globe.gd")
 var _root: Control
 var _play: Button
 var _cont: Button
@@ -16,8 +17,8 @@ var _squads: int = 1
 var _status: Label
 var _open: bool = true
 var _ready_to_play: bool = false
-var _cam: Camera3D                    # backdrop camera: slowly circles the survivor while the menu is up
-var _ang: float = 0.6
+var globe: Globe                      # the home-menu globe (ui/globe.gd): same screen, same state machine as the menu words
+var _left: PanelContainer             # the menu words (left); they fade out while the globe zooms into a region
 
 static func wanted() -> bool:
 	return DisplayServer.get_name() != "headless" and OS.get_environment("GZ_NOMENU") == ""
@@ -28,14 +29,16 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
 	_root = Control.new(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.theme = UITheme.get_theme(); add_child(_root)
-	var dim := ColorRect.new(); dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.color = Color(0.05, 0.04, 0.03, 0.55); _root.add_child(dim)
-	var panel := Widgets.panel(Vector2(440, 0)); panel.set_anchors_preset(Control.PRESET_CENTER); _root.add_child(panel)
+	globe = Globe.new(); _root.add_child(globe)
+	globe.start_map.connect(func(_r: String, _m: String, _s: int) -> void: GameMode.reset(); GameMode.survival = true; _start(false))      # every map loads the starter map until the generator exists
+	var panel := Widgets.panel(Vector2(440, 0)); panel.set_anchors_preset(Control.PRESET_TOP_LEFT); _root.add_child(panel); _left = panel
 	var both := Widgets.vbox(); panel.add_child(both)
 	var box := Widgets.vbox(); box.add_theme_constant_override("separation", 10); both.add_child(box); _main_box = box
 	var t := Widgets.label("GROUND ZERO", 48, UITheme.C_ACCENT); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(t)
 	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
 	box.add_child(_gap(8))
 	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
+	box.add_child(Widgets.button("Play: choose a region", func() -> void: globe.go_region(globe.facing_region()), "Turn the globe to a region, see its areas and maps"))
 	_play = Widgets.button("Survival", func() -> void: GameMode.reset(); GameMode.survival = true; _start(false), "One survivor. Scavenge, hold out, grow."); _play.disabled = true; box.add_child(_play)
 	box.add_child(Widgets.button("Creative mode", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
 	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
@@ -52,30 +55,25 @@ func _ready() -> void:
 	_creative_box.add_child(Widgets.button("Start creative", func() -> void: GameMode.creative = true; GameMode.extra_squads = _squads; _start(false)))
 	_creative_box.add_child(Widgets.button("Back", func() -> void: _creative_box.visible = false; _main_box.visible = true))
 	_hud_show(false)
-	var centre := func() -> void: panel.position = ((Vector2(get_viewport().get_visible_rect().size) - panel.size) * 0.5).round()
-	panel.resized.connect(centre); centre.call()
+	var place := func() -> void: panel.position = Vector2(46, maxf(24.0, (get_viewport().get_visible_rect().size.y - panel.size.y) * 0.5)).round()
+	panel.resized.connect(place); get_viewport().size_changed.connect(place); place.call()
 	var up := get_parent().get("updater") as Node
 	if up != null: up.connect("changed", _sync_update); _sync_update()
+	var dr := get_parent().get("data_reload") as Node
+	if dr != null: dr.call("watch_dir", "res://ui"); dr.connect("reloaded", func(paths: Array) -> void: if paths.has("res://ui/regions.json"): globe.reload())      # F4 / hot reload
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	get_viewport().disable_3d = true                      # the menu is flat UI + its own globe viewport: skip rendering the game world behind it
 
-# Called by main.gd once the world is ready: hold the game and let the player start.
-func _process(dt: float) -> void:
+# The menu words fade with the globe's zoom; a hidden panel must not eat clicks.
+func _process(_dt: float) -> void:
 	if not _open or not _root.visible: return
-	var p := get_parent().get("player") as Node3D
-	if p == null: return
-	if _cam == null:
-		_cam = Camera3D.new(); _cam.fov = 55.0; _cam.near = 0.4; get_parent().add_child(_cam)
-	_ang += dt * 0.12
-	var c := p.global_position + Vector3(0, 1.1, 0)
-	_cam.global_position = c + Vector3(sin(_ang) * 6.5, 1.5, cos(_ang) * 6.5)
-	_cam.look_at(c, Vector3.UP); if not _cam.current: _cam.current = true
+	var a := clampf(1.0 - globe.zoom * 2.2, 0.0, 1.0)
+	_left.modulate.a = a; _left.visible = a > 0.02
 
 func _end_backdrop() -> void:
-	if _cam != null:
-		var pl := get_parent().get("player") as Node
-		_cam.queue_free(); _cam = null
-		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).current = true
+	get_viewport().disable_3d = false
 
+# Called by main.gd once the world is ready: hold the game and let the player start.
 func loaded() -> void:
 	_ready_to_play = true; _status.text = "v%s" % (get_parent().get("version") as String)
 	_play.disabled = false; _play.grab_focus()
@@ -109,9 +107,9 @@ func _gap(h: int) -> Control:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, h); return c
 
 func _settings() -> void:
-	_root.visible = false
+	_root.visible = false; get_viewport().disable_3d = false
 	(get_parent().get("pause_menu") as Node).call("set_paused", true)
 
 # The settings panel was closed while the main menu is open: come back to the menu, still paused.
 func reshow() -> void:
-	_root.visible = true; _hud_show(false); _ang = _ang; get_tree().paused = _ready_to_play; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_root.visible = true; _hud_show(false); get_viewport().disable_3d = true; get_tree().paused = _ready_to_play; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
