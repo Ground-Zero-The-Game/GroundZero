@@ -15,37 +15,28 @@ enum S { HOME, IN, REGION, OUT }
 const DUR := 1.1                       # seconds for the zoom in / out
 const CAM_DIST := 5.0
 const FOV := 40.0
+const LAND_R := 1.012                  # land faces are raised; pins stand on them
 const ZOOM_R := 6.0                    # planet radius (world units) when zoomed on a region
 const SHADER_PLANET := """
 shader_type spatial;
 render_mode unshaded, cull_back;
 uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
-uniform float clouds = 0.45;
-uniform vec3 pin_dirs[8];
-uniform int pin_n = 0;
-varying vec3 obj;
-void vertex() { obj = VERTEX; }
-float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-float vnoise(vec3 x) {
-	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
-		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
 void fragment() {
-	vec3 n = normalize(obj);
-	float h = fbm(n * 3.0 + vec3(3.1, 1.7, 0.4));
-	for (int i = 0; i < pin_n; i++) h += 0.22 * smoothstep(0.42, 0.0, distance(n, pin_dirs[i]));      // placeholder: land under every region pin until a real continents texture exists
-	float land = smoothstep(0.54, 0.555, h);
-	float ice = smoothstep(0.88, 0.94, abs(n.y) + (vnoise(n * 8.0) - 0.5) * 0.12);
-	vec3 ocean = mix(vec3(0.015, 0.05, 0.17), vec3(0.05, 0.22, 0.48), smoothstep(0.30, 0.54, h));
-	vec3 ground = mix(vec3(0.10, 0.26, 0.13), vec3(0.34, 0.29, 0.19), smoothstep(0.58, 0.75, h));
-	vec3 col = mix(ocean, ground, land);
-	col = mix(col, vec3(0.86, 0.9, 0.95), ice);
-	if (clouds > 0.0) { float c = smoothstep(0.55, 0.85, fbm(n * 3.4 + vec3(TIME * 0.012, 0.0, 0.0))); col = mix(col, vec3(0.92, 0.95, 1.0), c * clouds); }
-	float lit = clamp(dot(NORMAL, normalize(sun_dir)) * 0.8 + 0.38, 0.10, 1.0);
+	float nd = dot(NORMAL, normalize(sun_dir));
+	float lit = clamp(nd * 0.85 + 0.3, 0.0, 1.0);
+	float night = 1.0 - smoothstep(-0.05, 0.3, nd);
+	float city = step(0.5, COLOR.a) * step(distance(UV, vec2(0.333)), 0.17);                  // warm dot in the middle of flagged land faces
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = col * lit + vec3(0.18, 0.45, 1.0) * rim * 0.75;
+	ALBEDO = COLOR.rgb * (0.30 + 0.85 * lit) + vec3(1.0, 0.72, 0.32) * city * night * 1.6 + vec3(0.18, 0.45, 1.0) * rim * 0.6;
+}
+"""
+const SHADER_CLOUD := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+void fragment() {
+	float lit = clamp(dot(NORMAL, normalize(sun_dir)) * 0.4 + 0.65, 0.5, 1.0);
+	ALBEDO = vec3(0.93, 0.96, 1.0) * lit; ALPHA = 0.92;
 }
 """
 const SHADER_ATMO := """
@@ -106,6 +97,8 @@ var _cam: Camera3D
 var _pivot: Node3D
 var _atmo_mat: ShaderMaterial
 var _planet_mat: ShaderMaterial
+var _clouds: MeshInstance3D
+var _land: Image
 var _news_card: PanelContainer
 var _news_box: VBoxContainer
 var _region_panel: PanelContainer
@@ -123,10 +116,10 @@ func _ready() -> void:
 	_vp = SubViewport.new(); _vp.own_world_3d = true; _vp.transparent_bg = true; _vp.msaa_3d = Viewport.MSAA_2X; _vp.handle_input_locally = false; svc.add_child(_vp)
 	_cam = Camera3D.new(); _cam.fov = FOV; _cam.near = 0.1; _cam.far = 60.0; _cam.position = Vector3(0, 0, CAM_DIST); _vp.add_child(_cam)
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
-	var sph := SphereMesh.new(); sph.radius = 1.0; sph.height = 2.0; sph.radial_segments = 96; sph.rings = 48
 	_planet_mat = ShaderMaterial.new(); var sp := Shader.new(); sp.code = SHADER_PLANET; _planet_mat.shader = sp
-	_planet_mat.set_shader_parameter("clouds", 0.45 if clouds_on else 0.0)
-	var planet := MeshInstance3D.new(); planet.mesh = sph; planet.material_override = _planet_mat; planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(planet)
+	var planet := MeshInstance3D.new(); planet.mesh = _build_planet(4); planet.material_override = _planet_mat; planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(planet)
+	var cm := ShaderMaterial.new(); var sc := Shader.new(); sc.code = SHADER_CLOUD; cm.shader = sc
+	_clouds = MeshInstance3D.new(); _clouds.mesh = _build_clouds(); _clouds.material_override = cm; _clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(_clouds)
 	var sph2 := SphereMesh.new(); sph2.radius = 1.12; sph2.height = 2.24; sph2.radial_segments = 48; sph2.rings = 24
 	_atmo_mat = ShaderMaterial.new(); var sa := Shader.new(); sa.code = SHADER_ATMO; _atmo_mat.shader = sa
 	var atmo := MeshInstance3D.new(); atmo.mesh = sph2; atmo.material_override = _atmo_mat; atmo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(atmo)
@@ -153,9 +146,6 @@ func reload() -> void:
 		for a in (r.get("areas", []) as Array):
 			var ad := (a as Dictionary)["d"] as Array
 			_add_pin(i, "area", String((a as Dictionary)["name"]), float(pn[0]) + float(ad[0]), float(pn[1]) + float(ad[1]), bool((a as Dictionary).get("locked", false)))
-	var pd := PackedVector3Array(); pd.resize(8); var pc := 0
-	for p in pins: if p["kind"] == "region" and pc < 8: pd[pc] = p["dir"]; pc += 1
-	_planet_mat.set_shader_parameter("pin_dirs", pd); _planet_mat.set_shader_parameter("pin_n", pc)
 	if keep != "": sel = region_index(keep)
 	if sel < 0 and state != S.HOME: state = S.HOME; _t = 0.0; zoom = 0.0
 	if sel >= 0: _build_region_panel()
@@ -209,6 +199,7 @@ func state_name() -> String: return ["home", "zooming in", "region", "zooming ou
 
 # Advances the machine; _process calls it, smoke calls it directly.
 func tick(dt: float) -> void:
+	_clouds.rotate_y(dt * 0.03)
 	match state:
 		S.HOME:
 			_idle += dt
@@ -262,7 +253,7 @@ func _apply() -> void:
 	var rot := Basis(Vector3.RIGHT, _lat) * Basis(Vector3.UP, -_lon)
 	_pivot.basis = rot.scaled(Vector3(sc, sc, sc))
 	_pivot.position = Vector3(lerpf(_halfw * 0.50, _halfw * 0.18, z), lerpf(-_halfh * 0.36, 0.0, z), -ZOOM_R * z)
-	_atmo_mat.set_shader_parameter("fade", 1.0 - z * 0.85)
+	_atmo_mat.set_shader_parameter("fade", 1.0 - z * 0.85); _clouds.visible = z < 0.25      # cloud shards only on the far view
 	var cp := _cam.position; var pp := _pivot.position
 	var show_regions := state == S.HOME or (state != S.REGION and z < 0.6)
 	for p in pins:
@@ -271,7 +262,7 @@ func _apply() -> void:
 		if kind == "region": a = clampf(1.0 - z * 2.5, 0.0, 1.0) if show_regions or state == S.IN else 0.0
 		else: a = clampf((z - 0.7) / 0.3, 0.0, 1.0) if int(p["region"]) == sel else 0.0
 		if a <= 0.01: node.visible = false; continue
-		var wp := _pivot.basis * (p["dir"] as Vector3) + pp
+		var wp := _pivot.basis * ((p["dir"] as Vector3) * LAND_R) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
 		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(3, 29)
@@ -335,3 +326,83 @@ func _build_region_panel() -> void:
 func _new_seed() -> int: return randi() % 1000000
 func _current_seed() -> int:
 	return int(_seed_edit.text) if _seed_edit != null and _seed_edit.text.is_valid_int() else 0
+
+# ---- the low-poly planet: an icosphere, flat shaded, face colours from a real land/sea mask (Natural Earth, public domain) ----
+func _build_planet(subdiv: int) -> ArrayMesh:
+	var tex := load("res://ui/art/globe_land.png") as Texture2D
+	_land = tex.get_image() if tex != null else null
+	if _land != null and _land.is_compressed(): _land.decompress()
+	var tris := _icosphere(subdiv)
+	var verts := PackedVector3Array(); var cols := PackedColorArray(); var uvs := PackedVector2Array(); var norms := PackedVector3Array()
+	var bary := [Vector2(1, 0), Vector2(0, 1), Vector2(0, 0)]
+	var i := 0
+	while i < tris.size():
+		var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]; i += 3
+		var cen := (a + b + c).normalized()
+		var lat := asin(cen.y); var lon := atan2(cen.x, cen.z)
+		var h := fposmod(sin(cen.x * 91.7 + cen.y * 47.3 + cen.z * 13.1) * 43758.5453, 1.0)         # stable per-face random
+		var land := _is_land(lat, lon); var col: Color
+		if land:
+			var al := absf(lat)
+			if al > deg_to_rad(66.0): col = Color(0.88, 0.92, 0.96)
+			elif al > deg_to_rad(52.0) and h < 0.6: col = Color(0.30, 0.42, 0.30)
+			elif al > deg_to_rad(12.0) and al < deg_to_rad(33.0) and h < 0.55: col = Color(0.76, 0.66, 0.42)       # desert band
+			elif h < 0.45: col = Color(0.20, 0.40, 0.18)
+			elif h < 0.75: col = Color(0.28, 0.48, 0.20)
+			elif h < 0.9: col = Color(0.42, 0.36, 0.22)
+			else: col = Color(0.50, 0.46, 0.34)
+			col.a = 1.0 if (h > 0.86 and al < deg_to_rad(62.0)) else 0.0        # alpha = "has city lights"
+			a *= LAND_R; b *= LAND_R; c *= LAND_R
+		else:
+			col = Color(0.03, 0.11, 0.30).lerp(Color(0.05, 0.18, 0.42), h) if absf(lat) < deg_to_rad(72.0) else Color(0.75, 0.85, 0.92)
+			col.a = 0.0
+		var nrm := (b - a).cross(c - a).normalized()
+		for k in 3: norms.append(nrm); cols.append(col); uvs.append(bary[k])
+		verts.append(a); verts.append(c); verts.append(b)      # Godot front faces are clockwise
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_TEX_UV] = uvs
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+func face_count() -> int: return 20 * int(pow(4, 4))
+
+func _is_land(lat: float, lon: float) -> bool:
+	if _land == null: return false
+	var x := clampi(int((lon / TAU + 0.5) * _land.get_width()), 0, _land.get_width() - 1)
+	var y := clampi(int((0.5 - lat / PI) * _land.get_height()), 0, _land.get_height() - 1)
+	return _land.get_pixel(x, y).r > 0.5
+
+# Triangles (3 Vector3 per face, on the unit sphere) of an icosphere with `subdiv` subdivisions.
+func _icosphere(subdiv: int) -> PackedVector3Array:
+	var t := (1.0 + sqrt(5.0)) * 0.5
+	var v: Array[Vector3] = []
+	for p in [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]: v.append((p as Vector3).normalized())
+	var f := [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]]
+	var out := PackedVector3Array()
+	for q in f: out.append(v[q[0]]); out.append(v[q[1]]); out.append(v[q[2]])
+	for s in subdiv:
+		var nx := PackedVector3Array(); var j := 0
+		while j < out.size():
+			var a := out[j]; var b := out[j + 1]; var c := out[j + 2]; j += 3
+			var ab := ((a + b) * 0.5).normalized(); var bc := ((b + c) * 0.5).normalized(); var ca := ((c + a) * 0.5).normalized()
+			nx.append_array(PackedVector3Array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]))
+		out = nx
+	return out
+
+# A few low-poly cloud shards (flattened tetra-ish lumps) just above the surface, one mesh, drifting with the node.
+func _build_clouds() -> ArrayMesh:
+	var r := RandomNumberGenerator.new(); r.seed = 11
+	var verts := PackedVector3Array(); var norms := PackedVector3Array()
+	for n in 16:
+		var cen := Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)).normalized()
+		var up := cen; var side := up.cross(Vector3.UP if absf(up.y) < 0.9 else Vector3.RIGHT).normalized(); var fwd := up.cross(side)
+		var sz := r.randf_range(0.07, 0.15)
+		var base := [cen * 1.07 + side * sz, cen * 1.07 - side * sz * 0.6 + fwd * sz * 0.8, cen * 1.07 - side * sz * 0.6 - fwd * sz * 0.8]
+		var top: Vector3 = cen * (1.07 + sz * 0.5)
+		for k in 3:
+			var p0: Vector3 = base[k]; var p1: Vector3 = base[(k + 1) % 3]
+			var nn: Vector3 = (p1 - p0).cross(top - p0).normalized()
+			verts.append(p0); verts.append(p1); verts.append(top); for q in 3: norms.append(nn)
+		var nb: Vector3 = (base[1] - base[0]).cross(base[2] - base[0]).normalized() * -1.0
+		verts.append(base[0]); verts.append(base[2]); verts.append(base[1]); for q in 3: norms.append(nb)
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
