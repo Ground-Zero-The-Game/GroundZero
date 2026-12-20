@@ -22,6 +22,9 @@ const LINE_SNAP := 1.5              # a line spot moves onto cover this near (th
 var line_mode: bool = false         # R6: dragging in the open with 2+ units: they spread evenly along the dragged line
 var line_a: Vector3 = Vector3.ZERO
 var line_b: Vector3 = Vector3.ZERO
+var _reach: float = 0.0
+var curve: PackedVector3Array = PackedVector3Array()   # the drawn path of the cursor (ground points), first point = where the button went down
+const SAMPLE_STEP := 0.5
 const LINE_MIN := 2.5               # metres of drag before a press becomes a line (less is a click)
 var _t: float = 0.0
 var _cands_for: Vector3 = Vector3(1e9, 0, 0)
@@ -111,29 +114,45 @@ func _direct(nav: Node, from: Vector3, to: Vector3) -> bool:
 	for i in range(1, pth.size()): length += pth[i].distance_to(pth[i - 1])
 	return length <= Vector2(on.x - from.x, on.z - from.z).length() * 1.8 + 3.0
 
-# R6 line move: the selected units spread evenly along the line a -> b, both ends included (2 units: one at each end).
-# Spots are handed out in order along the line to the units sorted by where they stand along it, so paths do not cross.
-# They face across the line, away from the side the squad comes from (toward the threat when one is near).
-func compute_line(a: Vector3, b: Vector3) -> Array[Dictionary]:
+# Freehand line move: the selected units spread evenly ALONG THE DRAWN CURVE by arc length, both ends included (2 units: one at
+# each end of the drawing). The curve is the cursor path sampled every ~0.5 m while the button is held, so jitter is ignored.
+# A straight drag is just the simplest curve. Spots go to units sorted by where they stand along the curve's chord, so paths do not
+# cross. They face across the curve, away from the side the squad comes from (toward the threat when one is near).
+func compute_curve(pts: PackedVector3Array) -> Array[Dictionary]:
 	var sel: Array[Node3D] = ctl.call("selected_units")
 	var out: Array[Dictionary] = []
 	var n := sel.size()
-	if n == 0: return out
+	if n == 0 or pts.size() < 2: return out
+	var a := pts[0]; var b := pts[pts.size() - 1]
 	var dir := Vector3(b.x - a.x, 0.0, b.z - a.z)
 	var along := dir.normalized() if dir.length() > 0.01 else Vector3.RIGHT
-	var normal := Vector3(-along.z, 0.0, along.x)
+	var chord_normal := Vector3(-along.z, 0.0, along.x)
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
 	mid /= n
-	var face := normal if (mid - (a + b) * 0.5).dot(normal) < 0.0 else -normal              # away from the side the squad stands on
+	var side := -1.0 if (mid - (a + b) * 0.5).dot(chord_normal) < 0.0 else 1.0               # away from the side the squad stands on
+	var face_sign := -side
 	var threat := _threat_dir((a + b) * 0.5, Vector3.ZERO)
-	if threat.length() > 0.01: face = normal if threat.dot(normal) > 0.0 else -normal
+	if threat.length() > 0.01: face_sign = 1.0 if threat.dot(chord_normal) > 0.0 else -1.0
+	# cumulative arc length
+	var cum := PackedFloat32Array(); cum.resize(pts.size()); cum[0] = 0.0
+	for i in range(1, pts.size()): cum[i] = cum[i - 1] + Vector2(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z).length()
+	var total := cum[pts.size() - 1]
 	var taken: Array = []
 	var order: Array = sel.duplicate()
 	order.sort_custom(func(p: Node3D, q: Node3D) -> bool: return (p.global_position - a).dot(along) < (q.global_position - a).dot(along))
+	var seg := 1
 	for i in n:
-		var t := 0.5 if n == 1 else float(i) / float(n - 1)
-		var spot: Vector3 = a.lerp(b, t)                                          # exact: the user draws where they want them
+		var target := 0.5 * total if n == 1 else total * float(i) / float(n - 1)
+		while seg < pts.size() - 1 and cum[seg] < target: seg += 1
+		var span := maxf(cum[seg] - cum[seg - 1], 0.0001)
+		var t := clampf((target - cum[seg - 1]) / span, 0.0, 1.0)
+		var spot: Vector3 = pts[seg - 1].lerp(pts[seg], t)                           # exact: the user draws where they want them
+		var tan := Vector3(pts[seg].x - pts[seg - 1].x, 0.0, pts[seg].z - pts[seg - 1].z)
+		tan = tan.normalized() if tan.length() > 0.001 else along
+		var nrm := Vector3(-tan.z, 0.0, tan.x)
+		if nrm.dot(chord_normal) < 0.0: nrm = -nrm                                    # local normal on the chord's side, then pick the facing side
+		var face := nrm * face_sign
 		var entry := {"unit": order[i], "pos": spot, "face": face, "cover": false, "kind": &""}
 		if use_cover:
 			var c := Cover.nearest(cands, spot, LINE_SNAP, taken)
@@ -141,8 +160,21 @@ func compute_line(a: Vector3, b: Vector3) -> Array[Dictionary]:
 		out.append(entry)
 	return out
 
+# Called every frame while the button is held with the ground point under the mouse: records the drawn path (cheap).
+func sample(g: Vector3) -> void:
+	if not active: return
+	if curve.is_empty(): curve.append(_g0)
+	_reach = maxf(_reach, Vector2(g.x - _g0.x, g.z - _g0.z).length())                  # how far the drawing strayed from where it started (a loop is still a drawing)
+	if Vector2(g.x - curve[curve.size() - 1].x, g.z - curve[curve.size() - 1].z).length() >= SAMPLE_STEP:
+		curve.append(g)
+		if curve.size() > 400:                                                    # a very long drawing: keep every other point
+			var thin := PackedVector3Array()
+			for i in range(0, curve.size(), 2): thin.append(curve[i])
+			curve = thin
+
 func begin(g0: Vector3, cover_on: bool = true) -> void:
 	active = true; _g0 = g0; _t = 0.0; use_cover = cover_on
+	curve = PackedVector3Array([g0]); _reach = 0.0
 	var sel: Array[Node3D] = ctl.call("selected_units")
 	cands = Cover.find(main.get_world_3d(), main.get("level").get("nav"), g0, _threat_dir(g0, _travel_from_squad(g0)), 7.0) if (not sel.is_empty() and cover_on) else ([] as Array[Dictionary])
 	_slide = not Cover.nearest(cands, g0, SLIDE_NEAR).is_empty()
@@ -157,13 +189,17 @@ func update(dt: float, g: Vector3) -> void:
 	if g.distance_to(_last_g) < 0.4 and not plan.is_empty() and dt < 0.9: return                      # the mouse has not moved: nothing to recompute
 	_last_g = g
 	var sel_n: int = (ctl.call("selected_units") as Array).size()
-	line_mode = not _slide and sel_n >= 2 and Vector2(g.x - _g0.x, g.z - _g0.z).length() > LINE_MIN
+	_reach = maxf(_reach, Vector2(g.x - _g0.x, g.z - _g0.z).length())
+	line_mode = not _slide and sel_n >= 2 and _reach > LINE_MIN
 	if line_mode:
 		line_a = _g0; line_b = g
 		if use_cover and g.distance_to(_cands_for) > 1.5:                                          # cover along the whole line, refreshed when the end moves
 			_cands_for = g
 			cands = Cover.find(main.get_world_3d(), main.get("level").get("nav"), (_g0 + g) * 0.5, _threat_dir((_g0 + g) * 0.5, _travel_from_squad(g)), minf(8.0, _g0.distance_to(g) * 0.5 + 3.0))
-		plan = compute_line(_g0, g)
+		var live := curve.duplicate()                                      # the drawn path plus the cursor's current spot as its end
+		if live.is_empty(): live.append(_g0)
+		if Vector2(g.x - live[live.size() - 1].x, g.z - live[live.size() - 1].z).length() > 0.05: live.append(g)
+		plan = compute_curve(live)
 		var lnav: Node = main.get("level").get("nav")
 		_plan_paths(lnav)
 		_ghosts_update()
@@ -200,6 +236,7 @@ func commit(queued: bool) -> void:
 
 func cancel() -> void:
 	line_mode = false
+	curve = PackedVector3Array()
 	_last_g = Vector3(1e9, 0, 0); _path_for.clear()
 	active = false; plan.clear(); cands.clear(); paths.clear()
 	for gh in _ghosts: gh.visible = false
@@ -258,8 +295,12 @@ func _ghosts_update() -> void:
 
 # Screen-space part: route lines and cover shields, drawn by the controller's overlay.
 func draw(c: Control, cam: Camera3D) -> void:
-	if active and line_mode and not cam.is_position_behind(line_a) and not cam.is_position_behind(line_b):
-		c.draw_line(cam.unproject_position(line_a + Vector3(0, 0.1, 0)), cam.unproject_position(line_b + Vector3(0, 0.1, 0)), Color(1.0, 0.95, 0.4, 0.9), 2.0)
+	if active and line_mode and curve.size() >= 2:
+		var flat := PackedVector2Array()
+		for p in curve:
+			if cam.is_position_behind(p): flat.clear(); break
+			flat.append(cam.unproject_position(p + Vector3(0, 0.1, 0)))
+		if flat.size() >= 2: c.draw_polyline(flat, Color(1.0, 0.95, 0.4, 0.9), 2.0)
 	if active and not line_mode:
 		for cv in cands:
 			var p := cam.unproject_position((cv.pos as Vector3) + Vector3(0, 0.8, 0))

@@ -278,6 +278,28 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				var cm: Dictionary = (([units[0], units[1], units[2]][i] as Node).get("cmd") as Dictionary)
 				if cm.get("type", &"") != &"move": fails.append("rts: a line order did not give a move order"); break
 		pv.call("cancel")
+		# freehand curve: units spread by arc length along a drawn half circle
+		ctl.call("select", [units[0], units[1], units[2]])
+		pv.call("begin", vstart, false)
+		var cc := vstart.lerp(vdest, 0.5); var ax := (vdest - vstart).normalized(); var ay := Vector3(-ax.z, 0, ax.x)
+		var hr := vstart.distance_to(vdest) * 0.5
+		for k in 1:                                                       # (one pass; kept as a loop so the arc is easy to resample)
+			for step in range(0, 25):
+				var ang := PI * step / 24.0
+				pv.call("sample", cc - ax * cos(ang) * hr + ay * sin(ang) * hr)
+		pv.call("update", 1.0, vdest)
+		var cp: Array = pv.get("plan")
+		var cv: PackedVector3Array = pv.get("curve")
+		if cp.size() != 3 or cv.size() < 10: fails.append("rts: a drawn curve did not make a 3-spot plan (%d spots, %d samples)" % [cp.size(), cv.size()])
+		else:
+			var sp3: Array[Vector3] = []
+			for e: Dictionary in cp: sp3.append(e.pos as Vector3)
+			sp3.sort_custom(func(a: Vector3, b: Vector3) -> bool: return (a - vstart).dot(vdest - vstart) < (b - vstart).dot(vdest - vstart))
+			var mid_off := absf((sp3[1] - vstart).cross(vdest - vstart).y) / maxf(vstart.distance_to(vdest), 0.1)
+			if mid_off < hr * 0.5: fails.append("rts: the middle unit stands on the chord (%.1f m off), not on the drawn arc" % mid_off)
+			if sp3[0].distance_to(vstart) > 0.6 or sp3[2].distance_to(vdest) > 0.6: fails.append("rts: the ends of the drawn curve are not at its first and last point")
+			if absf(sp3[0].distance_to(sp3[1]) - sp3[1].distance_to(sp3[2])) > hr * 0.25: fails.append("rts: spots on a symmetric arc are not evenly spaced")
+		pv.call("cancel")
 		# a short drag is still a plain click: no line
 		pv.call("begin", vstart); pv.call("update", 1.0, vstart + (vdest - vstart).normalized() * 1.0)
 		if pv.get("line_mode") as bool: fails.append("rts: a 1 m drag became a line")

@@ -350,7 +350,9 @@ func _process(dt: float) -> void:
 		if _rmb_t > (stats.get("radial_hold") as float): _radial = true
 	if _rmb:
 		var gp: Variant = ground_under(get_viewport().get_mouse_position())
-		if gp != null: preview.update(dt, gp as Vector3)
+		if gp != null:
+			preview.sample(gp as Vector3)
+			preview.update(dt, gp as Vector3)
 	_overlay.queue_redraw()
 	_ui_t -= dt
 	if _ui_t <= 0.0:                                   # the bar and hint text change slowly: 5 times a second is plenty
