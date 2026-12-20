@@ -20,6 +20,8 @@ func _ready() -> void:
 	var l := DirectionalLight3D.new(); l.rotation_degrees = Vector3(-50, -30, 0); _vp.add_child(l)
 	var e := WorldEnvironment.new(); var env := Environment.new(); env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color = Color(0.7, 0.7, 0.7); e.environment = env; _vp.add_child(e)
 
+func drop_queue() -> void: _queue.clear()
+
 func request(key: String) -> void:
 	if DisplayServer.get_name() == "headless": return
 	if cache.has(key): ready_key.emit(key, cache[key]); return

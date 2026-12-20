@@ -8,6 +8,7 @@ const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
+const PalettePanel := preload("res://editor/palette_panel.gd")
 const Geo := preload("res://editor/geo.gd")
 const Roads := preload("res://editor/roads.gd")
 const LineTool := preload("res://editor/line_tool.gd")
@@ -50,7 +51,7 @@ var _drag: Dictionary = {}             # active drag: {axis, start, from:{id:pos
 var _ui: CanvasLayer
 var _status: Label
 var _info: Label
-var _list: ItemList
+var _pal: VBoxContainer
 var _thumbs: Thumbs
 var geo: Geo
 var _prev_mouse: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
@@ -67,8 +68,6 @@ var _clip: Dictionary = {}
 var _brush_last: Vector3 = Vector3(1e9, 0, 0)
 var _stage: HSlider
 var _file_name: LineEdit
-var _cat: OptionButton
-var _search: LineEdit
 var _yaw: float = 0.0
 var _pitch: float = -0.5
 var _region_biome: String = "forest"
@@ -800,11 +799,8 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
 	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
-	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones", "Land"]: _cat.add_item(c)
-	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
-	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
-	_list = ItemList.new(); _list.fixed_icon_size = Vector2i(44, 44); _list.icon_mode = ItemList.ICON_MODE_LEFT; _list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
+	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)
 	var fr := HBoxContainer.new(); v.add_child(fr)
 	_file_name = LineEdit.new(); _file_name.placeholder_text = "map name"; _file_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fr.add_child(_file_name)
 	fr.add_child(Widgets.button("Save as", func() -> void: if _file_name.text.strip_edges() != "": save_map(_file_name.text.strip_edges()); _fill_files()))
@@ -861,21 +857,10 @@ func _fill_files() -> void:
 	_file_pick.clear()
 	for f in DirAccess.get_files_at(MAPS): if f.ends_with(".json"): _file_pick.add_item(f.get_basename())
 
-func _fill_list() -> void:
-	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else (Palette.REGIONS.keys() if _cat.selected == 4 else (Palette.ZONES.keys() if _cat.selected == 5 else Palette.LAND.keys())))))
-	for k: String in src:
-		if q == "" or q in k.to_lower():
-			var i := _list.add_item(k)
-			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr.") and not Palette.ZONES.has(k): _thumbs.request(k)
-			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
-			elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
+func _fill_list() -> void: if _pal: _pal.fill()
 
-func _on_thumb(key: String, tex: Texture2D) -> void:
-	for i in _list.item_count:
-		if _list.get_item_text(i) == key: _list.set_item_icon(i, tex); return
+func _on_thumb(key: String, tex: Texture2D) -> void: if _pal: _pal.on_thumb(key, tex)
 
-# "Ask Claude": writes one request folder. The game holds no Claude or GitHub key; a later step sends these through the bug-report Worker route.
 func send_request() -> String:
 	var dir := "user://claude_requests/req_" + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(dir)
