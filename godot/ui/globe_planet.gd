@@ -55,7 +55,7 @@ void fragment() {
 	vec3 lit = base * (vec3(0.045, 0.07, 0.15) + sunlight * max(nd, 0.0) * 1.25 * (1.0 - 0.38 * shadow * day));
 	vec3 moon = base * vec3(0.035, 0.07, 0.15) * (1.0 - day);
 	float city = texture(data, uv).a;
-	vec3 lights = vec3(1.0, 0.68, 0.30) * city * (1.0 - day) * 2.0 * (1.0 - cc * 0.85);
+	vec3 lights = vec3(1.0, 0.68, 0.30) * city * (1.0 - day) * 1.4 * (1.0 - cc * 0.85);
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
 	ALBEDO = lit + moon + lights + rimc;
