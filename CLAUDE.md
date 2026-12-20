@@ -157,3 +157,6 @@ Every thread follows docs/performance-rules.md from the start: budgets, tiering,
 
 ## Reference skills (user, Dec 20)
 `docs/reference-skills/` holds six outside guides the user chose (Steam publishing, FPS shooter, performance, headless testing, survival crafting, save systems). Read the one for your topic before you start work on it; see its README. They are reference only and never override this file.
+
+## Notes index (user, Dec 20)
+All notes and open user asks are tracked in `docs/INDEX.md`. When the user gives a new idea, HQ adds a row there in the same turn; when you finish something, tell HQ so the row flips to DONE. Read it before asking HQ what is pending.
