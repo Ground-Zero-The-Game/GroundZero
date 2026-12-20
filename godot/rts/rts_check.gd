@@ -537,6 +537,32 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if not has: missing += 1
 		if missing > 0: fails.append("rts horde: %d zombies in sight or drawn have no red dot" % missing)
 		if not hz_fog_on: fog.call("leave")
+	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
+	# mid-job drops out and the job still ends (nobody left = done) without script errors.
+	if not OS.has_environment("GZ_NOCITY"):
+		var jb: Object = ctl.get("buildings")
+		var job_before: Object = ctl.get("_job")
+		ctl.call("select", ctl.call("live_units"))
+		ctl.call("order_building", "NoSuchBuilding", &"clear")
+		if ctl.get("_job") != job_before: fails.append("rts: an order on an unknown building started a job")
+		var jnames: Array = jb.call("names")
+		if jnames.size() >= 2:
+			var tgt: String = ""
+			for jn: String in jnames:
+				if not (ctl.get("outposts") as Dictionary).has(jn) and not ((ctl.get("building_state") as Dictionary).get(jn, {}) as Dictionary).get("cleared", false): tgt = jn; break
+			if tgt != "":
+				ctl.call("select", ctl.call("live_units"))
+				ctl.call("order_building", tgt, &"clear")
+				var first_job: Object = ctl.get("_job")
+				ctl.call("order_building", tgt, &"loot")
+				var second_job: Object = ctl.get("_job")
+				if first_job != null and first_job == second_job: fails.append("rts: a second building order did not replace the first job")
+				for ju: Node3D in ctl.call("live_units"):                       # kill every unit but the player: the job must end, not hang or error
+					if ju != ctl.get("pilot"): ju.set("hp", 0.0); ju.call("damage", 9999.0)
+				t = 0.0
+				while t < 10.0 and ctl.call("job_active"):
+					await tree.create_timer(0.25).timeout; t += 0.25
+				if ctl.call("job_active"): fails.append("rts: the job did not end after its units died")
 	# survival start: alone with only the player; survivors are placed; winning one over takes a gift and several talks, then they join
 	ctl.call("start_alone")
 	await tree.process_frame

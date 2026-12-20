@@ -67,13 +67,16 @@ func mark_dirty() -> void:
 	_dirty = true
 	get_tree().create_timer(2.0).timeout.connect(_rebake)
 
+var rebaking := false                  # true from the debounce firing until the new mesh is in place (tests wait for it)
+func settled() -> bool: return not _dirty and not rebaking
+
 func _rebake() -> void:
-	_dirty = false
+	_dirty = false; rebaking = true
 	var nm := _nm.duplicate() as NavigationMesh
 	var src := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, src, _root.get_parent() if not _extra.is_empty() else _root)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func() -> void:
-		_nm = nm; _region.navigation_mesh = nm; polygons = nm.get_polygon_count())
+		_nm = nm; _region.navigation_mesh = nm; polygons = nm.get_polygon_count(); rebaking = false)
 
 # Vault/climb links across low barriers (world/nav_links.gd): [{a, b, cls}], filled a moment after the mesh is ready.
 var links: Array[Dictionary] = []
