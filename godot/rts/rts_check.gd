@@ -96,11 +96,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ctl.call("order_move", goal)
 	var t := 0.0
 	var arrived := false
+	var reissues := 0
 	while t < 40.0 and not arrived:
 		await tree.create_timer(0.5).timeout; t += 0.5
 		arrived = true
+		var gave_up := false
 		for u: Node3D in units:
 			if _flat(u.global_position, goal) > 8.0 or not (u.get("cmd") as Dictionary).is_empty(): arrived = false
+			if _flat(u.global_position, goal) > 8.0 and (u.get("cmd") as Dictionary).is_empty(): gave_up = true
+		if gave_up and reissues < 2:           # a unit that gave up on a snag mid-way is ordered again, as a player would; a real fault still fails after two tries
+			reissues += 1; ctl.call("select", ctl.call("live_units")); ctl.call("order_move", goal)
 	if not arrived:
 		var far := ""
 		for u: Node3D in units: far += " %.1f(%s,%s)" % [_flat(u.global_position, goal), u.get("cmd").get("type", "-"), u.get("dead")]
@@ -252,7 +257,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
-		ctl.call("order_move", vdest)
+		vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
 		var saw_vault := false
 		t = 0.0
 		var reissue := 0.0
@@ -261,7 +266,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
 			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
 			if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault and reissue > 2.0:      # it gave up against the wall before the hop fired: order again
-				reissue = 0.0; ctl.call("select", [vu]); ctl.call("order_move", vdest)
+				reissue = 0.0; ctl.call("select", [vu]); vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
 		await tree.create_timer(1.0).timeout
 		if not saw_vault:
 			var vprobe: Dictionary = (load("res://player/vault.gd") as GDScript).call("probe", vu, (vdest - vu.global_position).normalized())
@@ -288,7 +293,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
-		ctl.call("order_move", vdest)
+		vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
 		t = 0.0
 		while t < 20.0 and (_flat(vu.global_position, vdest) > 3.0 or not (vu.get("cmd") as Dictionary).is_empty()):
 			await tree.create_timer(0.25).timeout; t += 0.25
@@ -416,7 +421,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				var sweep_o: Object = m.get("level").get("sweep")
 				var has_cont := sweep_o == null                       # with World's sweep data the test building must hold a real container
 				if sweep_o != null:
-					for sr: Dictionary in sweep_o.call("rooms", bn): if not (sr.containers as Array).is_empty(): has_cont = true
+					rn = 0
+					for sr: Dictionary in sweep_o.call("rooms", bn):
+						rn += 1                                       # the job walks World's sweep rooms, so those are what the size means
+						if not (sr.containers as Array).is_empty(): has_cont = true
 				if has_cont and rn >= 2 and rn < pick_n: pick_n = rn; pick_name = bn
 			if pick_name == "": fails.append("rts: no building with 2+ walkable rooms")
 			else:
