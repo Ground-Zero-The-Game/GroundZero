@@ -15,3 +15,8 @@ User: "Dogs are definitely going to be in the game. Companions and zombie dogs."
 ## Owners
 Zombies (zombie dog AI/stats via data), RTS (companion recruit/orders/barks as pings), Animation (map the glTF clips, retarget needs none since same skeleton), World (import under `godot/assets/`, sparse checkout path if needed), Atmosphere (bark sounds/audio via Sonniss).
 First step when it's time: Animation + World import Husky/ShibaInu, one data-driven `dog` unit with a companion and a zombie variant; smoke test spawns one of each.
+
+## Wolves (user, Dec 20)
+- Wolves too, not just zombie dogs. Quaternius `Wolf.gltf` (animated) exists; also Synty "Forest Animals" zip has `SM_Wolf_01..03` (static, no skeleton: props only, check).
+- Wolves = living wildlife enemy outside the city (woodland/mountain regions): packs, fast, flee/attack, drop meat. Separate from zombie dogs; infected wolves can come later.
+- No zombie animal model exists in any pack. Zombie dog/wolf = dog/wolf model + rotted tint, exposed-bone decals, sick eyes (shader/material swap), no new asset needed for the slice.
