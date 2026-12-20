@@ -216,7 +216,10 @@ func _one_shot(key: String) -> void:
 	var c: String = _role(r.get("role", "") as String, r.clip as String) if r.has("role") else r.clip as String
 	anim.play(c, 0.12)
 	if (key == "draw" or key == "holster") and c != (r.clip as String) and anim.has_animation(c):      # a clip made for this weapon class: play all of it, fitted to the switch
-		anim.seek(0.0, true); anim.speed_scale = anim.get_animation(c).length / maxf(r.max_s as float, 0.1)
+		var clen := anim.get_animation(c).length; var spd := minf(clen / maxf(r.max_s as float, 0.1), 2.5)      # not faster than 2.5x: the part that fits plays (the end of a draw, the start of a holster)
+		var from_t := maxf(clen - (r.max_s as float) * spd, 0.0) if key == "draw" else 0.0
+		anim.seek(from_t, true); anim.speed_scale = spd
+		_os_t = minf(_os_t, (clen - from_t) / spd - 0.03)      # end before the clip does: a finished clip leaves one empty (bind pose) frame
 	else:
 		anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
 

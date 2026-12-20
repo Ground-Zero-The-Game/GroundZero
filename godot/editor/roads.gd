@@ -43,14 +43,17 @@ static func node(tile_list: Array) -> Node3D:
 		if src == null or src.mesh == null: continue
 		var list: Array = by_piece[piece]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = src.mesh; mm.instance_count = list.size()
-		for i in list.size():
-			var t: Dictionary = list[i]; var bs := Basis(Vector3.UP, t["yaw"] as float) * Basis.from_scale(Vector3(1, 1, t["zscale"] as float))
-			var origin: Vector3 = (t["centre"] as Vector3) + Basis(Vector3.UP, t["yaw"] as float) * Vector3(-TILE * 0.5, 0, TILE * 0.5 * (t["zscale"] as float))      # the tile's corner origin, so its middle lands on the centre
-			mm.set_instance_transform(i, Transform3D(bs, origin))
+		for i in list.size(): mm.set_instance_transform(i, tile_xform(list[i] as Dictionary))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		if src.material_override: mi.material_override = src.material_override
 		root.add_child(mi); src.free()
 	return root
+
+# Where a tile's mesh goes: its origin is a corner (the piece covers x 0..5, z -5..0), so the middle lands on `centre`.
+static func tile_xform(t: Dictionary) -> Transform3D:
+	var yaw := t["yaw"] as float; var zs := t["zscale"] as float
+	var bs := Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(1, 1, zs))
+	return Transform3D(bs, (t["centre"] as Vector3) + Basis(Vector3.UP, yaw) * Vector3(-TILE * 0.5, 0, TILE * 0.5 * zs))
 
 # Distance from point (x,z) to the polyline, for picking and junction snapping.
 static func dist_to(pts: Array, x: float, z: float) -> float:

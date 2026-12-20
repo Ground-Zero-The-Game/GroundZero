@@ -1,10 +1,11 @@
 extends RefCounted
-# Geography editing (M5): any original node of the city scene (mountain, rock, tree, prop, vehicle) becomes a movable map object.
+# Geography editing (M5), for what World's landmarks do not cover (rocks, trees, props, vehicles): any original node of the city scene (mountain, rock, tree, prop, vehicle) becomes a movable map object.
 # The city merges these into MultiMesh chunks at load (world/batch.gd), originals hidden. Adopting one hides just its MultiMesh
 # instance (scale 0) and shows the original node again, collider included; apply() then puts that node where the map object says.
 # Removing the object (delete, undo) restores the original place and the merged instance. Map objects: kind "geo", art "geo.<name>",
 # extra {path (relative to the city node), sv (scale vector ratio), orig_pos, orig_yaw, orig_scale}. Saved with the map like anything else.
-const GROUPS := {"Terrain": ["Mountain", "Rock", "Hill", "Lake", "Cliff", "Island"], "Trees": [], "Props": [], "Vehicles": [], "Vehicles_Wrecked": []}      # group -> name fragments (empty = all)
+const GROUPS := {"Terrain": ["Rock", "Hill", "Cliff", "Lake", "Island"],        # mountains, coast, plates and backdrops are World's landmarks (map_world.gd), not adopted here
+	 "Trees": [], "Props": [], "Vehicles": [], "Vehicles_Wrecked": []}      # group -> name fragments (empty = all)
 var main: Node
 var _by_id: Dictionary = {}            # object id -> city path
 var _state: Dictionary = {}            # city path -> {node, orig: Transform3D, mm: Array[[mmi, idx, local xform]], vis: bool}

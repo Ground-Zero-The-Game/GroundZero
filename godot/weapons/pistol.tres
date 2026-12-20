@@ -105,6 +105,10 @@ far = false
 
 [resource]
 script = ExtResource("1")
+holster_bone = "UpperLeg_R"
+holster_show = true
+holster_pos = Vector3(0.18, 0.12, 0.0)
+holster_rot = Vector3(0.0, 0.0, 0.0)
 display_name = "Pistol"
 ammo_type = "ammo_pistol"
 weapon_class = "pistol"
