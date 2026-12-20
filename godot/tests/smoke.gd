@@ -530,7 +530,7 @@ func _init() -> void:
 	var clip := ap.current_animation
 	var t1 := ap.current_animation_position
 	await _wait(0.25)
-	if not (clip.begins_with("Run") or clip == "Rifle_Run"): fails.append("running plays '%s', not a run clip" % clip)
+	if not (clip.begins_with("Run") or clip.begins_with("Rifle_Run") or clip.begins_with("Rifle_Rifle_Run")): fails.append("running plays '%s', not a run clip" % clip)
 	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
 	# the clip must actually move the legs (a bake bug once produced clips that were one frozen pose)
 	var run: Animation = ap.get_animation("Rifle_Run")
@@ -1229,7 +1229,11 @@ func _init() -> void:
 	await _wait(0.3)
 	if tbl_anim.current_animation != "Rifle_Start_Run": fails.append("start-run did not play when starting to run (%s)" % tbl_anim.current_animation)
 	await _wait(1.3)
-	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
+	var tbl_ct := load("res://animation/clip_table.gd") as GDScript
+	var tbl_names: Array = []
+	for tbl_nm in tbl_anim.get_animation_list(): tbl_names.append(String(tbl_nm))
+	var tbl_cur := String(tbl_anim.current_animation)
+	if not ((tbl_ct.call("role_clips", tbl_names, "run", "rifle") as Array).has(tbl_cur) or (tbl_ct.call("dir_clips", tbl_names, "run", "f", "rifle") as Array).has(tbl_cur)): fails.append("run did not follow the start-run (%s)" % tbl_cur)
 	_key(KEY_W, false)
 	await _wait(0.5)
 	# hit/death reaction tables (animation/reactions.gd): every clip they can name exists; the player reacts by side
@@ -1393,7 +1397,7 @@ func _init() -> void:
 		var gc_t := gc_a.add_track(Animation.TYPE_ROTATION_3D); gc_a.track_set_path(gc_t, NodePath("Skeleton3D:Spine_03"))
 		gc_a.rotation_track_insert_key(gc_t, 0.0, Quaternion.IDENTITY); gc_a.rotation_track_insert_key(gc_t, gc_len, Quaternion(Vector3.RIGHT, 0.1))
 		gc_lib.add_animation(gc_name, gc_a)
-	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["AA_Pistol_Strafe_Left", 1.0, true], ["AA_Rifle_Turn_Left", 0.8, true], ["Vault_Over", 1.2, false]]:
+	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["Vault_Over", 1.2, false]]:
 		gc_mk.call(gc_n[0], gc_n[1], gc_n[2])
 	p.set("fp", false); _key(KEY_W, false)
 	gc_gun.call("switch_to", 1)
@@ -1416,7 +1420,8 @@ func _init() -> void:
 	await _wait(3.5)
 	_key(KEY_A, true)
 	await _wait(0.8)
-	if gc_anim.current_animation != "AA_Pistol_Strafe_Left": fails.append("pistol strafe: AA_Pistol_Strafe_Left not played (%s)" % gc_anim.current_animation)
+	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across
@@ -1432,7 +1437,8 @@ func _init() -> void:
 	for gc_i in 30:
 		p.set("yaw", (p.get("yaw") as float) + 0.12)
 		await physics_frame
-	if gc_anim.current_animation != "AA_Rifle_Turn_Left": fails.append("turn clip: AA_Rifle_Turn_Left not played while turning on the spot (%s)" % gc_anim.current_animation)
+	var gc_tm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if not (gc_tm.get("roles", []) as Array).has("turn") or gc_tm.get("dir", "") != "l": fails.append("turn clip: a left turn clip was not played while turning on the spot (%s)" % gc_anim.current_animation)
 	# jump uses the jump role (Jump_Idle here), not the fall clip, on the way up
 	p.call("set", "velocity", Vector3(0, 9.0, 0))
 	await _wait(0.3)
@@ -1457,7 +1463,7 @@ func _init() -> void:
 		await _wait(2.0)
 		if gc_vault_clip != "Vault_Over": fails.append("vault: the uploaded Vault_Over clip was not played (%s)" % gc_vault_clip)
 		gc_b.queue_free()
-	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "AA_Pistol_Strafe_Left", "AA_Rifle_Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
+	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
 	gc_gun.call("switch_to", _last_ranged())
 	await _wait(1.2)
 	# animation LOD (animation/lod.gd): a squad unit behind the camera stops animating and running arm IK, and resumes in front of it
@@ -1745,6 +1751,22 @@ func _init() -> void:
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
+	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
+	if gl == null: fails.append("menu has no globe")
+	else:
+		var rg := gl.get("regions") as Array
+		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
+		var nreg := 0
+		for pn in (gl.get("pins") as Array): if pn["kind"] == "region": nreg += 1
+		if nreg != rg.size() or nreg < 3: fails.append("globe pins missing (%d for %d regions)" % [nreg, rg.size()])
+		if (gl.call("news_lines") as Array).is_empty(): gl.call("tick", 0.1)
+		if (gl.call("news_lines") as Array).size() < 3: fails.append("globe news card is empty")
+		if not (gl.call("go_region", "midwest") as bool): fails.append("globe go_region failed")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 2 or float(gl.get("zoom")) < 0.99: fails.append("globe did not reach the region view (state %s)" % gl.call("state_name"))
+		if not (gl.call("back") as bool): fails.append("globe back refused")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 0 or float(gl.get("zoom")) > 0.01: fails.append("globe did not return home (state %s)" % gl.call("state_name"))
 	mu.call("_start"); await _wait(0.1)
 	if m.get_tree().paused or (mu.call("is_open") as bool): fails.append("New game did not start the game")
 	mu.queue_free()

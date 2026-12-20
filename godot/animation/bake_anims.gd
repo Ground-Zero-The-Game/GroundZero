@@ -97,6 +97,7 @@ func _init() -> void:
 	_bake_mixamo(lib, cs)
 	_stamp_foot_speeds(lib, cs)
 	_fill_arcs(lib, cs)
+	_stamp_contacts(lib, cs)
 	var jf := FileAccess.open(META_OUT, FileAccess.WRITE); jf.store_string(JSON.stringify(_meta, "  ")); jf.close()
 	print("wrote ", META_OUT, " for ", _meta.size(), " clips")
 	for nm: String in lib.get_animation_list():      # bit-packed track data: a fraction of the memory and the file, same motion (Godot 4.3+ Animation.compress)
@@ -266,6 +267,36 @@ func _hips_end(sk: Skeleton3D, src: Animation, hips_i: int, scale: float, fr: Ba
 	var h := (fr * _fk(sk, hips_i).origin) * scale
 	return Vector3(h.x, 0.0, h.z)
 
+# The moment a melee blow lands, per attack clip: when the fastest of the hands and feet (relative to the hips) is moving fastest. Stored as "contact" (seconds).
+func _stamp_contacts(lib: AnimationLibrary, cs: Skeleton3D) -> void:
+	var hips := cs.find_bone("Hips")
+	var tips: Array = [cs.find_bone("Hand_R"), cs.find_bone("Hand_L"), cs.find_bone("Ankle_R"), cs.find_bone("Ankle_L")]
+	for nm: String in _meta.keys():
+		var m: Dictionary = _meta[nm]
+		if not (m.get("roles", []) as Array).has("attack") or not lib.has_animation(nm): continue
+		var a := lib.get_animation(nm)
+		var dt := 1.0 / 30.0
+		var prev: Array = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		var best_t := 0.0; var best_v := 0.0
+		var t := 0.0; var k := 0
+		while t <= a.length:
+			cs.reset_bone_poses()
+			for i in a.get_track_count():
+				var bi := cs.find_bone(a.track_get_path(i).get_subname(0))
+				if bi < 0: continue
+				if a.track_get_type(i) == Animation.TYPE_POSITION_3D: cs.set_bone_pose_position(bi, a.position_track_interpolate(i, t))
+				elif a.track_get_type(i) == Animation.TYPE_ROTATION_3D: cs.set_bone_pose_rotation(bi, a.rotation_track_interpolate(i, t))
+			var ho := _fk(cs, hips).origin
+			for f in 4:
+				var o := _fk(cs, tips[f] as int).origin - ho
+				if k > 0 and t > a.length * 0.1:
+					var v := o.distance_to(prev[f] as Vector3) / dt
+					if v > best_v: best_v = v; best_t = t
+				prev[f] = o
+			k += 1; t += dt
+		m["contact"] = snappedf(best_t, 0.01)
+		_meta[nm] = m; ClipTable.META[nm] = m
+
 # For arc clips whose name does not say the side: a body leans into the curve, so the head's average sideways offset from the hips says it (positive = the character's left).
 func _fill_arcs(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 	var hb := cs.find_bone("Hips"); var hd := cs.find_bone("Head")
@@ -343,6 +374,7 @@ func _stamp_foot_speeds(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 				roles.append("move")
 				if d == "l": roles.append("strafe_l")
 				elif d == "r": roles.append("strafe_r")      # (forward/back: the clip is no sidestep, it stays a plain "move" clip)
+				if d == "f" or d == "b": m["gait"] = ""      # no sidestep after all: out of the gait lists
 				m["roles"] = roles; _meta[nm] = m; ClipTable.META[nm] = m
 				print("measured dir ", nm, " = ", d)
 		print("foot speed ", nm, " = ", a.get_meta("speed"), " m/s")

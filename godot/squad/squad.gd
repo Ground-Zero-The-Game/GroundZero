@@ -1,6 +1,7 @@
 extends "res://core/actor.gd"
 const Reactions := preload("res://animation/reactions.gd")
 const Ambient := preload("res://animation/ambient.gd")
+const ClipTable := preload("res://animation/clip_table.gd")
 const AnimLod := preload("res://animation/lod.gd")
 # Squad member (kept for the RTS view; not spawned in Milestone 1): holds position, shoots the
 # nearest visible zombie, walks where the RTS view orders it.
@@ -47,6 +48,20 @@ func _clip_names() -> Array:
 		for n in anim.get_animation_list(): _names_cache.append(String(n))
 	return _names_cache
 
+var _mv_cache := {}
+# Each soldier runs or crouch-walks with one of the packs' rifle clips (picked by its id), so a squad does not move in lockstep: Run_F / Rifle_Run_Forward / Pistol_Run ...
+func _move_variant() -> String:
+	if _mv_cache.has(move_clip): return _mv_cache[move_clip] as String
+	var names: Array = []
+	for n in anim.get_animation_list(): names.append(String(n))
+	var list: Array = [move_clip]
+	if weapon != null:
+		if move_clip == "Run_F": list.append_array(ClipTable.dir_clips(names, "run", "f", "rifle"))
+		elif move_clip == "Rifle_Crouch_Walk": list.append_array(ClipTable.dir_clips(names, "walk", "f", "rifle", "crouch"))
+	var pick := list[int(get_instance_id()) % list.size()] as String
+	_mv_cache[move_clip] = pick
+	return pick
+
 func _clip_speed(clip: String) -> float:
 	if not anim.has_animation(clip): return 3.8
 	return maxf(anim.get_animation(clip).get_meta("speed", 3.8) as float, 0.3)
@@ -66,7 +81,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if action_lock: _idle_dir.cancel()
 	elif v.length() > 0.1:
-		_idle_dir.cancel(); play(move_clip, minf(v.length() / _clip_speed(move_clip), 3.0))      # the feet move at the ground speed: the clip is scaled by speed / its measured planted-foot speed
+		_idle_dir.cancel(); var mc := _move_variant(); play(mc, minf(v.length() / _clip_speed(mc), 3.0))      # the feet move at the ground speed: the clip is scaled by speed / its measured planted-foot speed
 	else:
 		# standing still a while: a random variation from the idle pool of the current state (relaxed / alert ...), never twice in a row;
 		# orders, movement, alerts and damage cut it at once
