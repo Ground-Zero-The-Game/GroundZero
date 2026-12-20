@@ -19,6 +19,7 @@ static func apply() -> void:
 		if ClipTable.T.has(k): (ClipTable.T[k] as Dictionary).merge(j["clip_table"][k], true)
 	for k: String in (j.get("keep_hands", {}) as Dictionary).keys(): ClipTable.KEEP_HANDS[k] = j["keep_hands"][k]
 	for k: String in (j.get("keep_hands_roles", {}) as Dictionary).keys(): ClipTable.KEEP_HANDS_ROLES[k] = j["keep_hands_roles"][k]
+	ClipTable.MELEE_CONTACT = (j.get("melee_contact", {}) as Dictionary).duplicate()
 	var r: Dictionary = j.get("reactions", {})
 	Reactions.SPEED = r.get("speed", Reactions.SPEED) as float
 	Reactions.HEAVY_DAMAGE = r.get("heavy_damage", Reactions.HEAVY_DAMAGE) as float

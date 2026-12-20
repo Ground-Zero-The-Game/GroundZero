@@ -1085,7 +1085,7 @@ func _init() -> void:
 		var tbl_row: Dictionary = ClipTable_T()[tbl_k]
 		for tbl_c: String in ((tbl_row.clips as Array) if tbl_row.has("clips") else [tbl_row.clip]):
 			if not tbl_lib.has_animation(tbl_c): fails.append("clip table row '%s' names missing clip %s" % [tbl_k, tbl_c])
-	await _wait(1.0)
+	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)      # the rifle: these rows are its clips (a melee weapon uses the plain unarmed ones)
 	var tbl_anim := p.get("anim") as AnimationPlayer
 	p.call("damage", 6.0)
 	await _wait(0.2)
