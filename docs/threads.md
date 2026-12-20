@@ -158,3 +158,6 @@ Rooftop base: the squad stands on a roof shooting down at zombies in the street;
 
 ## Godot · RTS (new thread, Dec 18; folder `godot/rts/`, branch `gz-rts`)
 First slice: real RTS camera on the Tab view (pan, zoom, rotate), a squad of 4 survivors, click and box selection with team ring and health bar, move / attack / hold / attack-move orders as data-driven commands, auto-fire at zombies in range, navmesh pathfinding. Later: O1-O4 (clear, loot, barricade orders), rooftop base and helicopter, minimap, base-building. Session: GZ · Godot · RTS. Owner of idea routing: HQ.
+
+## Menu (new, Dec 20)
+Session `GZ · Godot · Menu` (session_01E8CLRyCAtjFGjdfbk25uu5), branch `gz-menu`. Owns the home menu globe (`docs/design-globe-dlc.md`), `ui/regions.json`; works together with UI (menu files, Synty UI look) and Atmosphere (globe look, glow, clouds).
