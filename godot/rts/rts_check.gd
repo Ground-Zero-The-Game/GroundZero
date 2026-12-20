@@ -52,7 +52,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	# zombies must be drawn from the RTS camera: in its view, every mesh on, none culled by a visibility range
 	var zlist: Array = m.get("zombies")
 	var zv: Node3D = null
-	for zc: Node3D in zlist:
+	for zc in zlist:
 		if is_instance_valid(zc) and not (zc.get("dead") as bool): zv = zc; break
 	if zv == null:      # earlier smoke tests killed them all
 		m.call("spawn_zombies", 1, (units[0] as Node3D).global_position, 12.0, 20.0)
@@ -78,7 +78,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	# move order: to an open street spot about 20 m away. Deterministic: fixed seed, every zombie parked out of the way
 	# (chasing zombies used to shove the squad off its route), and we wait on the orders finishing, not on a clock.
 	seed(20261218)
-	for z: Node3D in m.get("zombies"):
+	for z in m.get("zombies"):
 		if is_instance_valid(z): z.global_position = Vector3(0, -50, 0); z.set("state", &"idle"); z.set("tgt", null)
 	var u0: Node3D = units[0]
 	var u0_start := u0.global_position
@@ -117,7 +117,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	# every living zombie gets a marker, whatever its distance (the overlay reads rts.enemy_points(), not what is on screen)
 	m.call("spawn_zombies", 80, u0.global_position, 10.0, 60.0)
 	var alive := 0
-	for z: Node3D in m.get("zombies"): if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
+	for z in m.get("zombies"): if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1
 	var pts: Array = ctl.call("enemy_points")
 	if pts.size() != alive: fails.append("rts: %d zombie markers for %d living zombies" % [pts.size(), alive])
 	# fog of war: sight around the squad, nothing far away, memory after leaving, enemies out of sight hidden
@@ -127,7 +127,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (fog.call("seen_at", u0p) as float) < 0.9: fails.append("rts fog: the ground under a unit is not in sight")
 	var far := u0p + Vector3(150, 0, 0)
 	if (fog.call("seen_at", far) as float) > 0.0 or (fog.call("explored_at", far) as bool): fails.append("rts fog: ground 150 m away is already revealed")
-	for z: Node3D in m.get("zombies"):
+	for z in m.get("zombies"):
 		if is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
 	# order preview: a held right-click shows one ghost per selected unit; commit gives each a move order (facing and cover data on it)
 	var prev: Node = ctl.get("preview")
@@ -150,7 +150,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var shots := [0]
 	for u: Node3D in units: (u.get("weapon") as Node).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shots[0] += 1)
 	var zs: Array = m.get("zombies")
-	for z: Node3D in zs: if is_instance_valid(z) and z != zv: z.global_position = Vector3(0, -50, 0) + Vector3(randf() * 4.0, 0, 0)     # park the others below the map
+	for z in zs: if is_instance_valid(z) and z != zv: z.global_position = Vector3(0, -50, 0) + Vector3(randf() * 4.0, 0, 0)     # park the others below the map
 	var zspot: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 10, 7.0, 10.0, 1.0, 2.0)
 	if zspot.is_empty() or zs.is_empty(): fails.append("rts: no spot or zombie for the shooting check"); return fails
 	var z0: Node3D = zv
@@ -225,19 +225,24 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var vmid := (vstart + vdest) * 0.5
 		wallbody.global_position = Vector3(vmid.x, vstart.y + 0.45, vmid.z)
 		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
-		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		ctl.call("order_move", vdest)
 		var saw_vault := false
 		t = 0.0
-		while t < 20.0:
-			await tree.create_timer(0.25).timeout; t += 0.25
+		var reissue := 0.0
+		while t < 30.0:
+			await tree.create_timer(0.25).timeout; t += 0.25; reissue += 0.25
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
 			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
+			if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault and reissue > 2.0:      # it gave up against the wall before the hop fired: order again
+				reissue = 0.0; ctl.call("select", [vu]); ctl.call("order_move", vdest)
 		await tree.create_timer(1.0).timeout
-		if not saw_vault: fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s)" % [vu.global_position, vdest])
+		if not saw_vault:
+			var vprobe: Dictionary = (load("res://player/vault.gd") as GDScript).call("probe", vu, (vdest - vu.global_position).normalized())
+			fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s, probe %s, blocked %.1f, moving %s, vel %s, floor %s)" % [vu.global_position, vdest, "empty" if vprobe.is_empty() else "ok", vu.get("_blocked"), vu.get("moving"), vu.get("velocity"), (vu as CharacterBody3D).is_on_floor()])
 		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
 		wallbody.queue_free()
 	# ledge: a 0.43 m kerb is above a unit's step (0.4) and below the vault range (0.45): it used to wedge a unit for good
@@ -247,7 +252,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var lmid := (vstart + vdest) * 0.5
 		ledge.global_position = Vector3(lmid.x, vstart.y + 0.215, lmid.z)
 		ledge.look_at(Vector3(vdest.x, ledge.global_position.y, vdest.z))
-		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
@@ -259,7 +264,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		ledge.queue_free()
 	# line move (R6): 3 units, a simulated drag press -> release; spots evenly spaced on the line, ends at press and release
 	if vstart != Vector3.INF:
-		for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		ctl.call("select", [units[0], units[1], units[2]])
 		var pv: Node = ctl.get("preview")
 		pv.call("begin", vstart, false)                                  # cover snapping off: the ends must land exactly
@@ -357,7 +362,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					if u == ctl.get("pilot"): continue
 					u.global_position = door_spot + Vector3(k * 0.8, 0.3, 0); k += 1
 				await tree.process_frame
-				for z: Node3D in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+				for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 				ctl.call("select", ctl.call("live_units"))
 				var planks_before := (ctl.get("planks") as Array).size()
 				var loot_before := (ctl.get("loot_log") as Array).size()

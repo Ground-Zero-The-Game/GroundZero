@@ -288,10 +288,10 @@ func _idle(dt: float) -> void:
 func _separate() -> void:
 	var r: float = stats.get("avoid_radius") as float
 	var push := Vector3.ZERO
-	for o: Node3D in main.get("rts_ctl").get("units"):
+	for o in main.get("rts_ctl").get("units"):
 		if o == self or not is_instance_valid(o) or (o.get("dead") as bool): continue
-		var d := global_position - o.global_position; d.y = 0.0
-		var l := d.length()
+		var d: Vector3 = global_position - (o as Node3D).global_position; d.y = 0.0
+		var l: float = d.length()
 		if l < r:
 			push += (d / l if l > 0.05 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()) * (1.0 - l / r)
 	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO

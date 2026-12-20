@@ -296,9 +296,9 @@ func units_in_rect(r: Rect2) -> Array[Node3D]:
 
 func zombie_at(p: Vector2) -> Node3D:
 	var best: Node3D = null; var bd := 36.0
-	for z: Node3D in main.get("zombies"):
+	for z in main.get("zombies"):
 		if not is_instance_valid(z) or (z.get("dead") as bool) or _cam().is_position_behind(z.global_position): continue
-		var d := _cam().unproject_position(z.global_position + Vector3(0, 0.9, 0)).distance_to(p)
+		var d: float = _cam().unproject_position(z.global_position + Vector3(0, 0.9, 0)).distance_to(p)
 		if d < bd: bd = d; best = z
 	return best
 
@@ -371,7 +371,7 @@ func enemy_points() -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	var horde: Node = main.get_node_or_null("Horde")
 	if horde != null and horde.has_method("positions"): out.assign(horde.call("positions")); return out
-	for z: Node3D in main.get("zombies"):
+	for z in main.get("zombies"):
 		if is_instance_valid(z) and not (z.get("dead") as bool): out.append(z.global_position)
 	return out
 
