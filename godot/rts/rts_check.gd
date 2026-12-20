@@ -456,6 +456,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var inv: Object = m.get("player_inv")
 					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
+	# live tuning: a changed rts.tres value reaches the running game through data_reload.reloaded (fog grid depends on fog_cell)
+	var dr: Node = m.get("data_reload")
+	if dr == null: fails.append("rts: main has no data_reload")
+	else:
+		var st_res: Resource = ctl.get("stats"); var fg: Object = ctl.get("fog")
+		var cell0: float = st_res.get("fog_cell"); var w0: int = fg.get("w")
+		st_res.set("fog_cell", cell0 * 2.0); dr.emit_signal("reloaded", ["res://rts/rts.tres"])
+		if (fg.get("w") as int) >= w0: fails.append("rts: a reload of rts.tres did not rebuild the fog grid (%d -> %d)" % [w0, fg.get("w")])
+		st_res.set("fog_cell", cell0); dr.emit_signal("reloaded", ["res://rts/rts.tres"])
+		if (fg.get("w") as int) != w0: fails.append("rts: restoring fog_cell did not restore the grid")
 	# survival start: alone with only the player; survivors are placed; winning one over takes a gift and several talks, then they join
 	ctl.call("start_alone")
 	await tree.process_frame
