@@ -84,6 +84,12 @@ static func btn_box(tint: Color, accent: bool = false) -> StyleBox:
 	sb.modulate_color = tint.lerp(C_ACCENT, 0.35) if accent else tint
 	return sb
 
+# The pack's pointer as the mouse cursor wherever the system cursor shows (menus, gear screen, RTS view).
+static func apply_cursor() -> void:
+	var path := "res://ui/art/frames/cursor_pointer.png"
+	if DisplayServer.get_name() == "headless" or not ResourceLoader.exists(path): return
+	Input.set_custom_mouse_cursor(load(path) as Texture2D, Input.CURSOR_ARROW, Vector2(2, 1))
+
 static func _build() -> Theme:
 	var t := Theme.new()
 	var f := _font(FONT_REGULAR, FONT_FALLBACK)
