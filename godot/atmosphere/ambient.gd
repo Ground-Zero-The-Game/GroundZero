@@ -49,8 +49,12 @@ func bed_gain(key: String) -> float:       # linear 0..1 for the clock
 	if not b.has("from"): return 1.0
 	return window(atmo.get("hour") as float, b["from"] as float, b["to"] as float, b["fade"] as float)
 
+var _acc: float = 0.0
 func _process(dt: float) -> void:
 	_hook_weapon()
+	_acc += dt
+	if _acc < 0.1: return                    # mixing at 10 Hz is plenty for slow crossfades
+	dt = _acc; _acc = 0.0
 	_duck_hold = maxf(_duck_hold - dt, 0.0)
 	_duck = move_toward(_duck, 1.0 if _duck_hold > 0.0 else 0.0, dt * (4.0 if _duck_hold > 0.0 else 0.5))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUS), (data.get("duck_db") as float) * _duck)
