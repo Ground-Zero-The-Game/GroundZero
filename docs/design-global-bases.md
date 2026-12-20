@@ -27,3 +27,5 @@ World (regions, bridges/roads, water), RTS (base/factory production, outposts), 
 - **Fly in and out** (user): the player can fly helicopters/aircraft in and out of the home base and the carrier (landing pad on the carrier deck and on factory roofs); the carrier is the way back to the base from anywhere on the giant map. Direction only, with vehicles (shelved until after the slice).
 
 **Timing correction (user, Dec 20): the home base / carrier / factory-city stage is MID GAME, not the endgame.** It is a step in the middle of the progression (starter town -> explore/recruit -> faction city/base -> military -> this home-base stage -> ...). The real endgame is still further out (global war). Progression vision in `docs/backlog.md` stays the master order.
+
+See also: `docs/design-globe-dlc.md` (globe of generated continents, shipping, regions as DLC).
