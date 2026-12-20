@@ -106,7 +106,7 @@ func _ready() -> void:
 	_planet = Planet.new(); _pivot.add_child(_planet)
 	_planet.build(subdiv if subdiv > 0 else (4 if int(Settings.new().v["quality"]) == 0 else 5))      # quality tier: Low keeps the 5k-face mesh
 	var drag := Control.new(); drag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); drag.mouse_filter = Control.MOUSE_FILTER_STOP; drag.gui_input.connect(_drag_input); add_child(drag)
-	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(420, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(560, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news_card.add_theme_stylebox_override("panel", hairline_box())
 	_news_box = VBoxContainer.new(); _news_box.add_theme_constant_override("separation", 8); _news_card.add_child(_news_box); add_child(_news_card)
 	_region_panel = PanelContainer.new(); _region_panel.custom_minimum_size = Vector2(400, 0); _region_panel.add_theme_stylebox_override("panel", hairline_box()); _region_panel.visible = false
@@ -269,9 +269,9 @@ func _set_news(ri: int) -> void:
 	var r := regions[ri] as Dictionary
 	var h := Widgets.label("NEWS  /  %s" % String(r["name"]).to_upper(), 13, Color(1, 1, 1, 0.5)); _news_box.add_child(soft(h))
 	for l in (r.get("news", []) as Array):
-		var t := Widgets.label(String(l), UITheme.FS, Color(1, 1, 1, 0.82)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(380, 0); _news_box.add_child(soft(t))
+		var t := Widgets.label(String(l), UITheme.FS, Color(1, 1, 1, 0.82)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(t))
 	if not world_news.is_empty():
-		var w := Widgets.label(String(world_news[ri % world_news.size()]), 14, Color(1, 1, 1, 0.38)); w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; w.custom_minimum_size = Vector2(380, 0); _news_box.add_child(soft(w))
+		var w := Widgets.label(String(world_news[ri % world_news.size()]), 14, Color(1, 1, 1, 0.38)); w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; w.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(w))
 	_news_card.size = Vector2(_news_card.custom_minimum_size.x, 0)
 
 func news_lines() -> Array:                # for tests: the labels now on the card
