@@ -274,6 +274,36 @@ func _heights(m: Node, p: Node3D) -> void:
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
 
+# Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
+# put down closer than 45 m to him (the spawn must never happen in his face).
+func _breathing(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var st := load("res://enemies/zombie.tres") as Resource
+	sim.set("force", true)
+	await _wait(0.5)
+	var start := sim.get("_start") as Vector3
+	if start == Vector3.INF: fails.append("the sim never noted the player's start"); sim.set("force", false); return
+	sim.call("_recycle", true)
+	var r: RefCounted = sim.get("r")
+	var safe := st.get("sim_safe_start") as float
+	var bad := 0
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - start.x, (r.get("z") as PackedFloat32Array)[id] - start.z).length() < safe - 1.0: bad += 1
+	if bad > 0: fails.append("%d crowd zombies inside the %.0f m safe start area" % [bad, safe])
+	var home := p.global_position
+	for leg in 4:
+		p.global_position = home + Vector3(200.0 * float(leg + 1), 0.0, 60.0 * float(leg))
+		await _wait(0.2)
+		sim.call("_recycle", false)
+		var near := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
+		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
+	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
+	p.global_position = home
+	sim.set("force", false)
+
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -1759,6 +1789,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _breathing(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)
