@@ -817,6 +817,8 @@ func _init() -> void:
 		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
 		var fxn := atmo.get("fx") as Node
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
+		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
+		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
