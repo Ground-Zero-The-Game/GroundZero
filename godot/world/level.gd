@@ -6,6 +6,7 @@ const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
 const Interiors := preload("res://world/interiors.gd")
 const Containers := preload("res://world/containers.gd")
+const Zones := preload("res://world/zones.gd")
 const Clutter := preload("res://world/clutter.gd")
 const NavLinks := preload("res://world/nav_links.gd")
 const Occluders := preload("res://world/occluders.gd")
@@ -16,6 +17,7 @@ var city: Node                             # the Synty city scene; null in the f
 var nav: Nav                               # street navigation: level.path(from, to)
 var occluders: Array[Dictionary] = []      # box occluders inside large buildings (world/occluders.gd)
 var clutter: Clutter                       # scattered war-torn props (A-C)
+var zones: Zones                           # zone table + street lanes as data (world/zones.gd)
 var containers: Containers                 # lootable furniture and bodies (I2)
 var interiors: Interiors                   # furnished buildings and their room tags (I1)
 var batch_stats: Dictionary = {}           # city meshes merged into MultiMeshes at load (world/batch.gd)
@@ -38,6 +40,8 @@ func _ready() -> void:
 		if interiors != null:
 			containers = Containers.new(); containers.name = "Containers"; add_child(containers)
 			print("GZ level: ", containers.build(interiors, city, get_parent()), " lootable containers")
+			zones = Zones.new(); zones.build(city, interiors, containers)
+			print("GZ level: ", zones.zones.size(), " zones, ", zones.street_nodes.size(), " street nodes")
 		if not OS.has_environment("GZ_NOOCCLUDERS"):
 			get_viewport().use_occlusion_culling = true
 			occluders = Occluders.build(city, self)

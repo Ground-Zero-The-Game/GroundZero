@@ -4,7 +4,7 @@ extends Control
 # (squad = square, you = ring, zombie = triangle) so it reads with any colour vision. Click to move the RTS camera.
 const UITheme := preload("res://ui/theme.gd")
 const SIZE := 190
-const STEP := 3                       # fog cells per minimap pixel
+const STEP := 5                       # fog cells per minimap pixel
 var main: Node
 var _img: Image
 var _tex: ImageTexture
@@ -26,7 +26,7 @@ func _process(dt: float) -> void:
 	if not on: return
 	_t -= dt
 	if _t > 0.0: return
-	_t = 0.5; _rebuild(); queue_redraw()
+	_t = 1.0; _rebuild(); queue_redraw()          # 66x66 px every second: the fog itself only changes slowly
 
 func _rebuild() -> void:
 	var fog := _fog()

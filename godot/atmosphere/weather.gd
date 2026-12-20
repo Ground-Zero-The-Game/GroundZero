@@ -62,6 +62,16 @@ func _collect_mats(city: Node) -> void:
 			seen[sm.get_rid().get_id()] = true
 			_mats.append({"m": sm, "rough": sm.roughness, "albedo": sm.albedo_color, "emis": sm.emission_energy_multiplier})
 
+func pick_weighted() -> String:        # weighted by atmosphere.tres weather_weights (mostly overcast/rain/fog)
+	var ws := data.get("weather_weights") as Dictionary
+	var total := 0.0
+	for k: String in ws.keys(): total += ws[k] as float
+	var r := _rng.randf() * total
+	for k: String in ws.keys():
+		r -= ws[k] as float
+		if r <= 0.0: return k
+	return "overcast"
+
 func set_weather(name: String) -> void:
 	if (data.get("weathers") as Dictionary).has(name): target = name
 
@@ -78,12 +88,9 @@ func _process(dt: float) -> void:
 	if auto:
 		_auto_in -= dt
 		if _auto_in <= 0.0:
-			_auto_in = _rng.randf_range(90.0, 240.0)
-			var r := _rng.randf(); var pick := "clear"
-			if r > 0.93: pick = "storm"
-			elif r > 0.75: pick = "light_rain"
-			elif r > 0.5: pick = "overcast"
-			set_weather(pick)
+			var ae := data.get("auto_every") as Vector2
+			_auto_in = _rng.randf_range(ae.x, ae.y)
+			set_weather(pick_weighted())
 	_roof_check(dt)
 	var tw := (data.get("weathers") as Dictionary)[target] as Dictionary
 	var rate := dt / maxf(data.get("weather_transition") as float, 0.1)
