@@ -35,13 +35,13 @@ static func _v(p: Vector3) -> Array: return [snappedf(p.x, 0.01), snappedf(p.y, 
 
 static func _squad(main: Node) -> Array:
 	var out: Array = []
-	for u: Node3D in (main.get("squad") as Array):
+	for u in (main.get("squad") as Array):
 		out.append({"pos": _v(u.global_position), "hp": u.get("hp")} if is_instance_valid(u) and not (u.get("dead") as bool) else {"dead": true})
 	return out
 
 static func _zombies(main: Node) -> Array:
 	var out: Array = []
-	for z: Node3D in (main.get("zombies") as Array):
+	for z in (main.get("zombies") as Array):
 		if out.size() >= 400: break
 		if is_instance_valid(z) and not (z.get("dead") as bool): out.append({"pos": _v(z.global_position), "hp": z.get("hp"), "art": z.get("art")})
 	return out
@@ -93,9 +93,9 @@ static func _apply_squad_and_zombies(main: Node, d: Dictionary) -> void:
 		if q.size() == 3: u.global_position = Vector3(float(q[0]), float(q[1]) + 0.1, float(q[2])); u.set("velocity", Vector3.ZERO)
 		u.set("hp", float(e.get("hp", u.get("hp"))))
 	if not d.has("zombies"): return
-	for u: Node in (main.get("squad") as Array):                         # nobody may keep a target that is about to be freed
+	for u in (main.get("squad") as Array):                         # nobody may keep a target that is about to be freed
 		if is_instance_valid(u): u.set("tgt", null); u.set("forced_tgt", null)
-	for z: Node in (main.get("zombies") as Array).duplicate():
+	for z in (main.get("zombies") as Array).duplicate():
 		if is_instance_valid(z): z.queue_free()
 	for e: Variant in (d["zombies"] as Array):
 		var q: Array = (e as Dictionary).get("pos", [])
