@@ -104,3 +104,7 @@ extends Resource
 @export var street_fog_rts_height: float = 12.0     # above this camera height the street layer is fully gone (RTS stays clear)
 @export var fog_backstop_mult: float = 1.8       # the depth-fog backstop (cull/far plane) sits at visibility x this, so tall things above the layer still fade out
 @export var street_fog_desat: float = 0.6        # how far the fog colour drains toward grey in the street layer
+@export var lamp_fog_size: float = 1.2             # lamp halos grow by this much (x street fog) in dense fog: light scatters in it
+@export var lamp_fog_glow: float = 1.0              # and get this much brighter (added to 1) in the street fog
+@export var street_fog_night_min: float = 0.2       # minimum fog brightness (hsv value) so night fog glows blue instead of going black
+@export var street_fog_night_blue: float = 0.8      # how far night street fog is pulled to lamp-blue (0..1)
