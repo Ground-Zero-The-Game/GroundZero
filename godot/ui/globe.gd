@@ -43,13 +43,16 @@ class Pin extends Control:
 	var text := ""
 	var hot := false
 	func _init() -> void:
-		custom_minimum_size = Vector2(24, 24); size = Vector2(24, 24); mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(34, 34); size = Vector2(34, 34); mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_entered.connect(func() -> void: hot = true; queue_redraw()); mouse_exited.connect(func() -> void: hot = false; queue_redraw())
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons), tinted by state
-		var c := col.lightened(0.35) if hot else col
-		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(0, 0, 24, 24), false, c)
-		if text != "": draw_string(get_theme_default_font(), Vector2(28, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FS_SMALL, UITheme.C_TEXT if hot else UITheme.C_MUTED.lightened(0.25))
+	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons) on a soft dark halo, tinted by state
+		var c := col.lightened(0.45) if hot else col.lightened(0.25)
+		for i in 4: draw_circle(Vector2(17, 17), 18.0 - i * 3.5, Color(0.02, 0.03, 0.06, 0.16 + i * 0.07))
+		draw_arc(Vector2(17, 17), 14.0, 0, TAU, 28, Color(1, 1, 1, 0.55 if hot else 0.28), 1.5)
+		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(5, 5, 24, 24), false, c)
+		if text != "": draw_string_outline(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.02, 0.03, 0.06, 0.9))
+		if text != "": draw_string(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE if hot else Color(1, 1, 1, 0.92))
 
 class Stars extends Control:
 	func _draw() -> void:
@@ -103,7 +106,7 @@ func _ready() -> void:
 	_planet = Planet.new(); _pivot.add_child(_planet)
 	_planet.build(subdiv if subdiv > 0 else (4 if int(Settings.new().v["quality"]) == 0 else 5))      # quality tier: Low keeps the 5k-face mesh
 	var drag := Control.new(); drag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); drag.mouse_filter = Control.MOUSE_FILTER_STOP; drag.gui_input.connect(_drag_input); add_child(drag)
-	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(420, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(560, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news_card.add_theme_stylebox_override("panel", hairline_box())
 	_news_box = VBoxContainer.new(); _news_box.add_theme_constant_override("separation", 8); _news_card.add_child(_news_box); add_child(_news_card)
 	_region_panel = PanelContainer.new(); _region_panel.custom_minimum_size = Vector2(400, 0); _region_panel.add_theme_stylebox_override("panel", hairline_box()); _region_panel.visible = false
@@ -233,11 +236,11 @@ func _layout() -> void:
 
 func _apply() -> void:
 	var z := zoom
-	var hs := _halfh * 0.78
+	var hs := _halfh * 0.60
 	var sc := lerpf(hs, ZOOM_R, z)
 	var rot := Basis(Vector3.RIGHT, _lat) * Basis(Vector3.UP, -_lon)
 	_pivot.basis = rot.scaled(Vector3(sc, sc, sc))
-	_pivot.position = Vector3(lerpf(_halfw * 0.50, _halfw * 0.36, z), lerpf(-_halfh * 0.36, 0.0, z), -ZOOM_R * z)
+	_pivot.position = Vector3(lerpf(_halfw * 0.52, _halfw * 0.36, z), lerpf(-_halfh * 0.26, 0.0, z), -ZOOM_R * z)
 	_planet.set_zoom(z)
 	var cp := _cam.position; var pp := _pivot.position
 	var show_regions := state == S.HOME or (state != S.REGION and z < 0.6)
@@ -250,7 +253,7 @@ func _apply() -> void:
 		var wp := _pivot.basis * ((p["dir"] as Vector3) * float(p["r"])) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
-		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(12, 23)
+		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(17, 30)
 	var e := zoom
 	_news_card.position = Vector2(lerpf(size.x * 0.44, size.x - _news_card.size.x - 40.0, e), 36.0)
 	_news_card.modulate.a = 1.0
@@ -266,9 +269,9 @@ func _set_news(ri: int) -> void:
 	var r := regions[ri] as Dictionary
 	var h := Widgets.label("NEWS  /  %s" % String(r["name"]).to_upper(), 13, Color(1, 1, 1, 0.5)); _news_box.add_child(soft(h))
 	for l in (r.get("news", []) as Array):
-		var t := Widgets.label(String(l), UITheme.FS, Color(1, 1, 1, 0.82)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(380, 0); _news_box.add_child(soft(t))
+		var t := Widgets.label(String(l), UITheme.FS, Color(1, 1, 1, 0.82)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(t))
 	if not world_news.is_empty():
-		var w := Widgets.label(String(world_news[ri % world_news.size()]), 14, Color(1, 1, 1, 0.38)); w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; w.custom_minimum_size = Vector2(380, 0); _news_box.add_child(soft(w))
+		var w := Widgets.label(String(world_news[ri % world_news.size()]), 14, Color(1, 1, 1, 0.38)); w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; w.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(w))
 	_news_card.size = Vector2(_news_card.custom_minimum_size.x, 0)
 
 func news_lines() -> Array:                # for tests: the labels now on the card
