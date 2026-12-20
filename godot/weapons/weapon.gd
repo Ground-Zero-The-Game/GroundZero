@@ -81,7 +81,7 @@ func equip(s: WeaponStats) -> void:
 	for part: String in s.hide_parts:
 		for n: Node in _vis.find_children("*" + part + "*", "Node3D", true, false): (n as Node3D).visible = false
 	grip.position = s.grip; support.position = s.support; muzzle.position = s.muzzle
-	flash.omni_range = s.flash_range
+	flash.omni_range = s.flash_range; flash.visible = s.flash_light > 0.0      # no muzzle light unless the gun's data asks for one
 	if s.suppressed: set_suppressed(true)
 
 # Number keys: lower this gun, raise the one in `index` of the loadout. Each gun keeps its own magazine.

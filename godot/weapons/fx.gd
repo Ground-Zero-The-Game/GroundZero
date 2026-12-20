@@ -16,9 +16,9 @@ uniform float bright = 1.0;
 uniform vec3 core : source_color = vec3(1.0, 0.96, 0.82);
 uniform vec3 rim : source_color = vec3(1.0, 0.45, 0.12);
 void fragment() {
-	float across = pow(clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0), 1.4);   // thin hot centre, soft edges
-	float along = pow(clamp(1.0 - UV.y, 0.0, 1.0), 2.2) * smoothstep(0.0, 0.03, UV.y);   // bright head, long fading tail
-	ALBEDO = mix(rim, core, pow(1.0 - UV.y, 2.5)) * across * along * bright * 6.0;
+	float across = clamp(1.0 - abs(UV.x * 2.0 - 1.0), 0.0, 1.0);
+	float along = pow(clamp(1.0 - UV.y, 0.0, 1.0), 1.6) * smoothstep(0.0, 0.25, UV.y);   // soft head (no hard bright tip), fading tail
+	ALBEDO = (core * pow(across, 4.0) * 0.5 + rim * across * 0.35) * along * bright;       // stays under 1.0 so bloom never flares it
 	ALPHA = 1.0;
 }
 """
@@ -48,8 +48,6 @@ var _flashes: Array = []                 # live muzzle flash parts: [node, age, 
 var _players3d: Array[AudioStreamPlayer3D] = []
 var _next3: int = 0
 var _streak_mesh: ArrayMesh
-var _streak_mat: ShaderMaterial
-var _streak_dim: ShaderMaterial
 var _streaks: Array = []                  # flying streaks: [node, dir, from, dist, travelled, length]
 var _free_streaks: Array[MeshInstance3D] = []
 var _lights: Array = []                   # pooled impact lights: [OmniLight3D, energy]
@@ -90,7 +88,7 @@ func _flat(c: Color, glow: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c
 	if glow:
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.emission_enabled = true; m.emission = c; m.emission_energy_multiplier = 3.0
+		m.emission_enabled = true; m.emission = c * 0.8; m.emission_energy_multiplier = 1.0      # never above 1.0: bloom would flare it
 	return m
 
 func _solid(c: Color) -> StandardMaterial3D:
@@ -232,11 +230,9 @@ func _build_streaks() -> void:
 	_streak_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	_streak_mesh.custom_aabb = AABB(Vector3(-1, -1, -0.1), Vector3(2, 2, 1.2))
 	var sh := Shader.new(); sh.code = STREAK_SHADER
-	_streak_mat = ShaderMaterial.new(); _streak_mat.shader = sh
-	_streak_dim = ShaderMaterial.new(); _streak_dim.shader = sh; _streak_dim.set_shader_parameter("bright", 0.3)
-	_streak_mat.set_shader_parameter("bright", 0.4)
 	for i in POOL:
 		var mi := MeshInstance3D.new(); mi.mesh = _streak_mesh; mi.visible = false
+		var sm := ShaderMaterial.new(); sm.shader = sh; sm.set_shader_parameter("bright", 0.0); mi.material_override = sm      # one material per streak: it fades in and out on its own
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi); _free_streaks.append(mi)
 
@@ -249,7 +245,6 @@ func tracer(from: Vector3, to: Vector3, chance: float = 0.25) -> void:
 	var mi: MeshInstance3D = _free_streaks.pop_back()
 	var width := randf_range(0.07, 0.1) if lit else 0.05
 	var length := randf_range(1.5, 3.0) if lit else 1.0
-	mi.material_override = _streak_mat if lit else _streak_dim
 	mi.visible = true
 	var dir := d / dist
 	mi.global_position = from
@@ -269,7 +264,10 @@ func _move_streaks(dt: float) -> void:
 		var head := minf(trav, dist)
 		var tail := maxf(trav - length, 0.0)
 		mi.global_position = (s[2] as Vector3) + (s[1] as Vector3) * head
-		var fl := randf_range(0.8, 1.2)        # slight flicker
+		var age := trav / TRACER_SPEED
+		var fade := smoothstep(0.0, 0.04, age) * clampf(1.0 - maxf(trav - dist, 0.0) / length, 0.0, 1.0)      # fades in, then out as the tail catches up: no popping
+		(mi.material_override as ShaderMaterial).set_shader_parameter("bright", 0.75 * fade)
+		var fl := 1.0
 		mi.scale = Vector3(s[6] * fl, s[6] * fl, maxf(head - tail, 0.01))
 		i += 1
 

@@ -80,7 +80,7 @@ func _check(b: VBoxContainer, text: String, key: String) -> void:
 
 func _put(key: String, val: Variant) -> void:
 	if key == "quality": settings.v["render_scale"] = (Gfx.PRESETS[clampi(val as int, 0, 2)] as Dictionary)["scale3d"]      # a preset brings its resolution scale; the slider can still change it
-	settings.v[key] = val; _apply_all()
+	settings.v[key] = val; _apply_all(GFX_KEYS.has(key))
 
 func _build_graphics(b: VBoxContainer) -> void:
 	var q := Widgets.option(Gfx.NAMES, quality, func(i: int) -> void: _put("quality", i))
@@ -206,25 +206,28 @@ func _ensure_buses() -> void:
 			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, n); AudioServer.set_bus_send(i, "Master")
 
-func _apply_all() -> void:
+const GFX_KEYS := ["quality", "render_scale", "shadows", "view_distance"]
+# `full` = also re-apply the graphics preset (walks the scene for lights): only when a graphics setting changed or the menu opens.
+func _apply_all(full: bool = true) -> void:
 	for k: String in BUSES:
 		var i := AudioServer.get_bus_index(BUSES[k] as String)
 		if i < 0: continue
 		var x := settings.v[k] as float
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(x, 0.0001)))
 		if k == "master": AudioServer.set_bus_mute(i, x <= 0.001)
-	Gfx.apply(self, quality, settings.v["render_scale"] as float)
-	get_window().content_scale_factor = clampf(settings.v["ui_scale"] as float, 0.8, 1.6)       # canvas_items stretch: scales every 2D UI
+	if full: Gfx.apply(self, quality, settings.v["render_scale"] as float)
+	var sc := clampf(settings.v["ui_scale"] as float, 0.8, 1.6)
+	if not is_equal_approx(get_window().content_scale_factor, sc): get_window().content_scale_factor = sc       # canvas_items stretch: scales every 2D UI
 	UITheme.colorblind = settings.v["colorblind"] as bool
+	if not full: return
 	var on := settings.v["shadows"] as bool
 	for l: Node in get_tree().root.find_children("*", "DirectionalLight3D", true, false):
 		var dl := l as DirectionalLight3D
 		if not dl.has_meta("ui_shadow"): dl.set_meta("ui_shadow", dl.shadow_enabled)     # the level's own choice
 		dl.shadow_enabled = on and (dl.get_meta("ui_shadow") as bool)
 	var main := get_parent()
-	for cam_name: String in ["rts_cam"]:
-		var c := main.get(cam_name) as Camera3D
-		if c: c.far = view_distance
+	var c := main.get("rts_cam") as Camera3D
+	if c: c.far = view_distance
 	var pl := main.get("player") as Node
 	if pl and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = view_distance
 

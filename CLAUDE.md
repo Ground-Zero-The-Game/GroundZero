@@ -146,3 +146,6 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 - `core/fpgun.js`: first-person rifle viewmodel and aim-down-sights (RMB). First-person shots start at the camera and follow the crosshair (`core/sim.js`, `player()`). `SET.fp` is the default view; V toggles.
 - `core/housemenu.js`: RTS building menu. Quick right-click = default order; hold = option list (loot, barricade, base/HQ, garrison; combat options only while hostiles are inside). `door.barr` / `win.barr` slow zombie breaking 5x.
 - Settings (`SET`): `autoView` (bird's-eye inside buildings), `fp`, `fcol` (colony colour; `applyFacColour()` in `core/input.js`).
+
+## Performance (standing)
+Every thread follows docs/performance-rules.md from the start: budgets, tiering, pooling, merged meshes, timers instead of per-frame work. Record before/after in docs/optimization.md.

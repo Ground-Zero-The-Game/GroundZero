@@ -175,7 +175,8 @@ func damage_from(world_pos: Vector3) -> void:
 func update_from(main: Node, dt: float) -> void:
 	var p := main.get("player") as Node
 	if p == null: return
-	var st: Dictionary = (main.get("pause_menu") as Node).get("settings").v
+	if _st.is_empty(): _st = (main.get("pause_menu") as Node).get("settings").v         # the live settings dictionary: fetched once
+	var st := _st
 	var rts := main.get("rts") as bool
 	var dead := p.get("dead") as bool
 	var weapon := p.get("weapon") as Node
@@ -184,13 +185,14 @@ func update_from(main: Node, dt: float) -> void:
 	_count_t -= dt                                  # counting zombies walks the whole horde: 4 times a second is plenty
 	if _count_t <= 0.0:
 		_count_t = 0.25; _alive = 0
-		for z: Node in (main.get("zombies") as Array):
+		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
 	var alive := _alive
 	var fp := p.get("fp") as bool
 	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if fp else "THIRD PERSON")
 	var sup := "   SUPPRESSED" if (weapon.get("suppressed") as bool) else ""
-	_txt(_status, "status", "Zombies %d   [%s]%s%s" % [alive, mode, sup, "   CREATIVE" if GameMode.creative else ""])
+	var ks := alive * 16 + (1 if rts else 0) + (2 if fp else 0) + (4 if sup != "" else 0) + (8 if GameMode.creative else 0)
+	if ks != _key_status: _key_status = ks; _status.text = "Zombies %d   [%s]%s%s" % [alive, mode, sup, "   CREATIVE" if GameMode.creative else ""]       # rebuilt only when something in it changed
 	_banner.visible = dead
 	_hp_box.visible = not rts; _wp_box.visible = not rts            # the RTS bar shows each member's health and ammo instead
 	_hp_bar.value = clampf(hp / maxhp, 0.0, 1.0)
@@ -198,12 +200,15 @@ func update_from(main: Node, dt: float) -> void:
 	if low != _hp_low or not _cache.has("hpinit"):
 		_hp_low = low; _cache["hpinit"] = true
 		_hp_bar.add_theme_stylebox_override("fill", UITheme.box(UITheme.bad() if low else UITheme.good(), UITheme.C_BORDER, 0, 0))
-	_txt(_hp_label, "hp", "HP %d" % int(hp))
+	if int(hp) != _key_hp: _key_hp = int(hp); _hp_label.text = "HP %d" % int(hp)
 	var ws := weapon.get("stats") as Resource
 	var wname := ws.get("display_name") as String
 	if _cache.get("wn", "") != wname: _weapon_icon.texture = Widgets.icon_tex(wname.to_lower().replace(" ", "_"))
 	_txt(_weapon_label, "wn", wname)
-	_txt(_ammo_label, "ammo", "RELOADING" if (weapon.call("is_reloading") as bool) else ("INF" if GameMode.creative else "%d / %d" % [weapon.get("ammo") as int, ws.get("mag_size") as int]))
+	var reloading := weapon.call("is_reloading") as bool
+	var am := weapon.get("ammo") as int; var mag := ws.get("mag_size") as int
+	var ka := am * 4096 + mag * 4 + (1 if reloading else 0) + (2 if GameMode.creative else 0)
+	if ka != _key_ammo: _key_ammo = ka; _ammo_label.text = "RELOADING" if reloading else ("INF" if GameMode.creative else "%d / %d" % [am, mag])
 	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
 	_subtitles_on = st["subtitles"] as bool
 	minimap.visible = (st["minimap"] as bool) and rts and not dead
@@ -214,7 +219,7 @@ func update_from(main: Node, dt: float) -> void:
 	# damage: any hp drop flashes the edge and points at the nearest zombie within 4 m
 	if _last_hp >= 0.0 and hp < _last_hp - 0.01 and not dead:
 		var best: Node3D = null; var bd := 16.0
-		for z: Node in (main.get("zombies") as Array):
+		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool):
 				var d := (z as Node3D).global_position.distance_squared_to((p as Node3D).global_position)
 				if d < bd: bd = d; best = z as Node3D
@@ -249,6 +254,10 @@ func update_from(main: Node, dt: float) -> void:
 	if _fps_t <= 0.0:
 		_fps_t = 0.5; _txt(_corner, "corner", "v%s   %d FPS" % [main.get("version") as String, Engine.get_frames_per_second()])
 
+var _st: Dictionary = {}
+var _key_status: int = -1
+var _key_ammo: int = -1
+var _key_hp: int = -1
 var _cross_style: int = 0
 var _count_t: float = 0.0
 var _alive: int = 0

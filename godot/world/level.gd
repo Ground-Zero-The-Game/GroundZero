@@ -87,6 +87,8 @@ const CHUNK_PAD := 70.0
 var _fog_nodes: Array = []                 # [GeometryInstance3D, base range (0 = none), pad]
 var _fog_applied := -1.0
 var _fog_t := 0.0
+const CLUTTER_SCALE := [0.5, 0.75, 1.0]     # small-prop ranges per quality (Low, Medium, High): clutter vanishes sooner on weak PCs
+var _q_scale := 1.0
 
 func _collect_fog_nodes() -> void:
 	_fog_nodes.clear()
@@ -108,7 +110,7 @@ func _apply_fog(end: float) -> void:
 		var gi := row[0] as GeometryInstance3D
 		if not is_instance_valid(gi): continue
 		var lim := end + FOG_MARGIN + (row[2] as float)
-		var base := row[1] as float
+		var base := (row[1] as float) * _q_scale
 		gi.visibility_range_end = minf(base, lim) if base > 0.0 else lim
 
 var _occ_t := 0.0
@@ -129,7 +131,11 @@ func _process(dt: float) -> void:
 	var main := get_parent()
 	var end := (main.get_meta("fog_end") as float) if main != null and main.has_meta("fog_end") else 300.0
 	if _fog_nodes.is_empty() and batch_stats.size() > 0: _collect_fog_nodes()
-	if absf(end - _fog_applied) > 8.0: _apply_fog(end)
+	var pm := main.get("pause_menu") as Node if main != null else null
+	var q := clampi(pm.get("quality") as int, 0, 2) if pm != null and pm.get("quality") != null else 2
+	var sc := CLUTTER_SCALE[q] as float
+	if absf(end - _fog_applied) > 8.0 or not is_equal_approx(sc, _q_scale):
+		_q_scale = sc; _apply_fog(end)
 
 # Milliseconds the world's own work took recently, for the F3 breakdown (main.level.perf()).
 func perf() -> Dictionary:
