@@ -106,7 +106,7 @@ extends "res://core/character_stats.gd"
 @export var melee_knockdown: float = 5.0
 # World sim (sim/zombie_sim.gd): zombies are data records first (docs/world-sim.md); actors exist only near the player.
 @export var sim_enabled: bool = true
-@export var sim_per_zone: int = 30             # zombies per 64 m zone at density 1 (world/zones.gd sets the density per zone)
+@export var sim_per_zone: int = 120             # zombies per 64 m zone at density 1 (world/zones.gd sets the density per zone)
 @export var sim_near: float = 38.0             # records within this many metres of the player/camera become real zombie actors...
 @export var sim_near_max: int = 40             # ...at most this many at once (nearest first)
 @export var sim_demote_factor: float = 1.3     # an actor is written back to its record beyond near x this
