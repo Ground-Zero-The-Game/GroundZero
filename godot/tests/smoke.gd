@@ -938,6 +938,27 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (M5): geography is map data: mountains/coast/land objects exist, moving one moves its node, deleting hides and un-solids it, props spawn and free.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var mw := lv.get("map_world") as Node
+		if mw == null: fails.append("no map_world")
+		else:
+			var mp := mw.get("map") as RefCounted
+			var geo := {}
+			for gid: int in mp.get("objects"): geo[((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "")] = true
+			if (mp.call("count") as int) < 150 or not (geo.has("mountain") and geo.has("coast") and geo.has("land")): fails.append("geography records missing: %d, %s" % [mp.call("count"), str(geo.keys())])
+			else:
+				var mtid := -1
+				for gid: int in mp.get("objects"): if ((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "") == "mountain": mtid = gid; break
+				var mn := mw.call("node_of", mtid) as Node3D
+				var mp0 := mn.global_position
+				var mpa := ((mp.get("objects") as Dictionary)[mtid]["pos"] as Array).duplicate(); mpa[0] = float(mpa[0]) + 50.0
+				mp.call("set_field", mtid, "pos", mpa)
+				if absf(mn.global_position.x - (mp0.x + 50.0)) > 0.01: fails.append("moving a mountain in the map did not move its node")
+				mpa[0] = float(mpa[0]) - 50.0; mp.call("set_field", mtid, "pos", mpa)
+				var mnid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
+				if mw.call("node_of", mnid) == null: fails.append("a prop added to the map did not appear")
+				mp.call("remove", mnid)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1534,7 +1555,11 @@ func _init() -> void:
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
-	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3); await _wait(0.8)
+	(m.get("player") as Node).set("hp", (m.get("player") as Node).get("max_hp") if (m.get("player") as Node).get("max_hp") != null else 100.0)      # the search cancels if the player is hurt or pushed 2 m: start from a clean state
+	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3)
+	for _w in 12:                                                       # poll up to ~3 s instead of one fixed wait (slow frames in the city)
+		await _wait(0.25)
+		if (m.get("inv_ui") as Node).call("is_open") as bool: break
 	if not ((m.get("inv_ui") as Node).call("is_open") as bool): fails.append("search_container did not open the container after the search")
 	(m.get("inv_ui") as Node).call("close")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores

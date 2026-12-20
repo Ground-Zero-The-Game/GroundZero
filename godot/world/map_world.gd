@@ -1,0 +1,120 @@
+extends Node
+# Turns a MapData (world/map_data.gd) into the live world: the editor and the game share one map.
+#  - Geography: the city scene's mountains, beaches, land plates, backdrops and tunnel entrances become map objects
+#    (kind "landmark", extra.legacy = node path). Moving, rotating, scaling or deleting such an object in the editor moves,
+#    turns, scales or hides the scene node, and its colliders with it. They are exempt from batching (meta "geo").
+#  - Everything else the map holds (props, buildings, vehicles placed by hand) is instanced by art name at its position.
+#  - spawn_object(obj) / free_object(id) / refresh(id) are the hooks the editor asked for (docs/map-editor.md).
+# The map file is `res://editor/maps/live.json` when it exists; otherwise the geography is exported fresh from the city.
+const ArtCatalog := preload("res://world/art_catalog.gd")
+const MapData := preload("res://world/map_data.gd")
+const LIVE := "res://editor/maps/live.json"
+const GEO := [["Mountains", "mountain"], ["Beach", "coast"], ["SemiCircle", "backdrop"], ["BackgroundCard", "backdrop"], ["Generic_Ground_0", "land"], ["Tunnel_Entrance", "tunnel"]]
+
+var level: Node
+var map: MapData
+var city: Node
+var _nodes := {}                # id -> Node3D (instanced objects and bound legacy nodes)
+var holder: Node3D
+
+func setup(lv: Node, c: Node) -> void:
+	level = lv; city = c
+	holder = Node3D.new(); holder.name = "MapObjects"; lv.add_child(holder)
+	map = MapData.new()
+	if FileAccess.file_exists(LIVE): map.load_file(LIVE)
+	if not map.has_legacy(): export_geography()
+	map.changed.connect(_on_changed)
+
+# Before batching: bind every legacy record to its scene node and apply the saved transform.
+func bind_all() -> int:
+	var n := 0
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		var ex := o["extra"] as Dictionary
+		if ex.has("legacy"):
+			var node := city.get_node_or_null(NodePath(ex["legacy"] as String)) as Node3D
+			if node == null: continue
+			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
+		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region"]) and (o["art"] as String) != "":
+			spawn_object(o)
+	return n
+
+func export_geography() -> int:
+	var n := 0
+	for grp in ["Terrain", "Demo"]:
+		var g := city.get_node_or_null(grp)
+		if g == null: continue
+		for node in g.get_children():
+			if not (node is Node3D): continue
+			var nm := String(node.name)
+			var geo := ""
+			for row: Array in GEO:
+				if nm.contains(row[0] as String): geo = row[1] as String; break
+			if geo == "": continue
+			var t := (node as Node3D).global_transform
+			var sc := t.basis.get_scale()
+			if t.basis.determinant() < 0.0: continue                 # mirrored pieces stay as they are
+			var eu := t.basis.orthonormalized().get_euler()
+			var stem := nm; var i := stem.find(" ("); if i > 0: stem = stem.substr(0, i)
+			map.add({"kind": "landmark", "art": stem, "pos": [t.origin.x, t.origin.y, t.origin.z], "yaw": eu.y, "scale": (sc.x + sc.y + sc.z) / 3.0, "pinned": false,
+				"extra": {"geo": geo, "legacy": str(city.get_path_to(node)), "euler": [eu.x, eu.y, eu.z], "scale3": [sc.x, sc.y, sc.z], "scale0": (sc.x + sc.y + sc.z) / 3.0, "deleted": false}})
+			n += 1
+	return n
+
+func _apply(id: int) -> void:
+	var o: Dictionary = map.objects.get(id, {})
+	var node: Node3D = _nodes.get(id)
+	if o.is_empty() or node == null: return
+	var ex := o["extra"] as Dictionary
+	var p := o["pos"] as Array
+	if ex.has("legacy"):
+		if not node.has_meta("orig_xf"):
+			node.set_meta("orig_xf", node.global_transform); var g0 := node.global_transform; node.set_meta("orig_pos", [g0.origin.x, g0.origin.y, g0.origin.z]); node.set_meta("orig_yaw", g0.basis.orthonormalized().get_euler().y); node.set_meta("orig_scale", float(ex.get("scale0", 1.0)))
+			var lay := {}
+			for c in node.find_children("*", "CollisionObject3D", true, false): lay[c.get_path()] = [(c as CollisionObject3D).collision_layer, (c as CollisionObject3D).collision_mask]
+			node.set_meta("orig_layers", lay)
+		var op := node.get_meta("orig_pos") as Array
+		var moved: bool = Vector3(op[0], op[1], op[2]).distance_to(Vector3(float(p[0]), float(p[1]), float(p[2]))) > 0.001 or not is_equal_approx(float(node.get_meta("orig_yaw")), float(o["yaw"])) or not is_equal_approx(float(node.get_meta("orig_scale")), float(o["scale"]))
+		var gone := bool(ex.get("deleted", false))
+		if moved:
+			var eu := ex["euler"] as Array; var s3 := ex["scale3"] as Array
+			var k := float(o["scale"]) / maxf(float(ex.get("scale0", 1.0)), 0.0001)
+			var basis := Basis.from_euler(Vector3(float(eu[0]), float(o["yaw"]), float(eu[2]))) * Basis.from_scale(Vector3(float(s3[0]), float(s3[1]), float(s3[2])) * k)
+			node.global_transform = Transform3D(basis, Vector3(float(p[0]), float(p[1]), float(p[2])))
+		else:
+			node.global_transform = node.get_meta("orig_xf")
+		node.visible = not gone
+		var lay0: Dictionary = node.get_meta("orig_layers")
+		for c in node.find_children("*", "CollisionObject3D", true, false):
+			var co := c as CollisionObject3D
+			var l: Array = lay0.get(co.get_path(), [co.collision_layer, co.collision_mask])
+			co.collision_layer = 0 if gone else int(l[0]); co.collision_mask = 0 if gone else int(l[1])
+	else:
+		node.global_position = Vector3(float(p[0]), float(p[1]), float(p[2])); node.rotation.y = float(o["yaw"]); node.scale = Vector3.ONE * float(o["scale"])
+
+# --- the hooks the editor calls -----------------------------------------------------------------
+func spawn_object(o: Dictionary) -> Node3D:
+	var id := int(o["id"])
+	if _nodes.has(id): return _nodes[id]
+	var scn := ArtCatalog.scene(o["art"] as String)
+	if scn == null: return null
+	var n := scn.instantiate() as Node3D
+	holder.add_child(n); n.set_meta("map_id", id); _nodes[id] = n; _apply(id)
+	return n
+
+func free_object(id: int) -> void:
+	var n: Node3D = _nodes.get(id)
+	if n == null: return
+	if (map.objects.get(id, {}).get("extra", {}) as Dictionary).has("legacy"): return           # legacy nodes are hidden via extra.deleted, never freed
+	_nodes.erase(id); n.queue_free()
+
+func node_of(id: int) -> Node3D: return _nodes.get(id)
+
+func _on_changed(id: int, op: String) -> void:
+	match op:
+		"add": if map.objects.has(id): spawn_object(map.objects[id])
+		"remove": free_object(id)
+		"set": _apply(id)
+		"load": pass
+	var ex := (map.objects.get(id, {}).get("extra", {}) as Dictionary)
+	if ex.has("legacy") and level != null and level.get("nav") != null: level.nav.mark_dirty()
