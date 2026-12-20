@@ -14,7 +14,15 @@ void vertex() {
 	v_tint = floor(INSTANCE_CUSTOM.w) / 16.0;
 	float yaw = fract(INSTANCE_CUSTOM.w) * 6.28318;
 	float s = sin(yaw), c = cos(yaw);
-	vec3 v = vec3(VERTEX.x * c + VERTEX.z * s, VERTEX.y, -VERTEX.x * s + VERTEX.z * c);
+	vec3 lp = VERTEX;                                                     // a stiff walk without a skeleton: legs swing about the hips, arms a little, the body bobs
+	float moving = step(0.05, abs(INSTANCE_CUSTOM.x) + abs(INSTANCE_CUSTOM.y));
+	float phase = (TIME + INSTANCE_CUSTOM.w * 13.0) * 5.0;
+	float side = sign(lp.x + 0.0001);
+	float leg = clamp((0.95 - lp.y) / 0.95, 0.0, 1.0);
+	lp.z += sin(phase) * side * leg * 0.32 * moving;
+	lp.y += abs(sin(phase)) * 0.035 * moving - leg * abs(sin(phase)) * 0.02 * moving;
+	lp.z += sin(phase + 3.14159) * side * step(1.1, lp.y) * step(0.2, abs(lp.x)) * 0.1 * moving;
+	vec3 v = vec3(lp.x * c + lp.z * s, lp.y, -lp.x * s + lp.z * c);
 	vec3 n = vec3(NORMAL.x * c + NORMAL.z * s, NORMAL.y, -NORMAL.x * s + NORMAL.z * c);
 	float t = TIME + INSTANCE_CUSTOM.w * 17.0;
 	v.x += sin(t * 2.1) * sway * v.y * 0.5;
