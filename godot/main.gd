@@ -17,6 +17,7 @@ const Updater := preload("res://ui/updater.gd")
 const Patch := preload("res://ui/patch.gd")
 const Save := preload("res://ui/save.gd")
 const InvUI := preload("res://ui/inv_ui.gd")
+const GearUI := preload("res://ui/gear_ui.gd")
 const Inventory := preload("res://ui/inventory.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
@@ -29,6 +30,7 @@ var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
 var menu_ui: Menu          # main menu + loading screen (ui/menu.gd), null in headless runs
 var updater: Updater       # in-game updates (ui/updater.gd)
+var gear_ui: GearUI        # gear screen / paperdoll (ui/gear_ui.gd), opened with I
 var inv_ui: InvUI          # inventory + container search panel (ui/inv_ui.gd)
 var player_inv: Inventory  # the player's items (ui/inventory.gd; item defs in ui/items.gd)
 var hud_ui: Hud            # HUD, toasts, prompts, damage direction (ui/hud.gd); reach it from any thread as main.hud_ui
@@ -51,6 +53,7 @@ func _ready() -> void:
 	for it: Array in [["water", 2], ["beans", 3], ["bandage", 4], ["rifle", 1], ["crowbar", 1], ["pistol", 1], ["shotgun", 1], ["helmet", 1]]: player_inv.add(it[0] as String, it[1] as int)     # stub starting kit
 	for it: Array in (load("res://weapons/ammo.tres") as Resource).call("start_kit"): player_inv.add(it[0] as String, it[1] as int)      # starting ammo: weapons/ammo.tres (little or none)
 	inv_ui = InvUI.new(); add_child(inv_ui); inv_ui.setup(player_inv)
+	gear_ui = GearUI.new(); add_child(gear_ui)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
 	map_editor = MapEditor.new(); map_editor.main = self; add_child(map_editor)      # F10: developer map editor (editor/)

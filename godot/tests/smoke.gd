@@ -1343,8 +1343,10 @@ func _init() -> void:
 	await _wait(0.3)
 	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
 	var Wg := load("res://ui/widgets.gd")                     # Synty UI icons: every item has an icon, unknown ids fall back, art panel style loads
-	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
-		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+	var ItemsS := load("res://ui/items.gd")
+	for iid: String in (ItemsS.get("TABLE") as Dictionary):
+		var ic: String = ItemsS.call("icon_id", iid)
+		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
 	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()
@@ -1356,6 +1358,19 @@ func _init() -> void:
 	for xi in 4:                                              # remove the test squad again so the RTS checks below see the normal five
 		var xu: Node = (m.get("squad") as Array).pop_back()
 		(m.get("rts_ctl").get("units") as Array).erase(xu); if is_instance_valid(xu): xu.free()
+	var gu := m.get("gear_ui") as Node                          # gear screen: opens, builds slots and the pack grid, drag-equip path, closes
+	gu.call("open"); await _wait(0.3)
+	var gi: RefCounted = m.get("player_inv"); gi.call("add", "bat", 1)
+	var bat_i := -1
+	for bi in (gi.get("slots") as Array).size():
+		if (gi.get("slots") as Array)[bi]["id"] == "bat": bat_i = bi
+	if not (gu.call("_slot_accepts", "melee", {"from": "pack", "i": bat_i}) as bool) or (gu.call("_slot_accepts", "gun", {"from": "pack", "i": bat_i}) as bool): fails.append("gear screen slot rules wrong for the bat")
+	gu.call("_equip_index", bat_i)
+	if (gi.get("equipment") as Dictionary).get("melee", "") != "bat": fails.append("dropping the bat on the melee slot did not equip it")
+	gu.call("_unequip", "melee")
+	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
+	gu.call("close")
+	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
@@ -1374,8 +1389,8 @@ func _init() -> void:
 		if (ivp.get("slots") as Array)[si]["id"] == "pistol": pidx = si
 	if pidx < 0 or not (ivp.call("equip", pidx) as bool): fails.append("could not equip the pistol item")
 	else:
-		(m.get("inv_ui") as Node).call("apply_equipment", "weapon", "pistol"); await _wait(1.0)
-		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun")
+		(m.get("inv_ui") as Node).call("apply_equipment", "sidearm", "pistol"); await _wait(1.0)
+		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun (holding %s)" % ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name"))
 		(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.0)
 	var SV := load("res://ui/save.gd")                        # save/load round trip: position, hp, inventory, time
 	var alive_before := 0
