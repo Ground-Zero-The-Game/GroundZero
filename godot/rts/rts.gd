@@ -120,6 +120,8 @@ func recruit(spec: Dictionary) -> Node3D:
 	var pos: Vector3 = spec.get("pos", (main.get("player") as Node3D).global_position + Vector3(2.0, 0.0, 2.0))
 	var u := Unit.new(); main.add_child(u); u.global_position = pos
 	var key: String = spec.get("art_key", KEYS[units.size() % KEYS.size()])
+	u.set("follow", true)
+	u.set_meta("recruit_art_key", key)                                    # to_data saves every recruit (the starting squad is respawned by the game itself)
 	u.setup_unit(main, key, spec.get("name", "Survivor") as String, (spec.get("weapon", load("res://weapons/rifle.tres")) as Resource), spec.get("hp", 80.0) as float)
 	units.insert(maxi(units.size() - 1, 0), u)                              # the player's pilot stays last
 	(main.get("squad") as Array[Node3D]).append(u)
@@ -245,12 +247,22 @@ func to_data() -> Dictionary:
 	for bn: String in building_state:
 		var st: Dictionary = building_state[bn]
 		states[bn] = {"cleared": st.get("cleared", false), "looted": st.get("looted", false), "barricaded": st.get("barricaded", false)}
-	return {"outposts": ops, "buildings": states}
+	var recs: Array = []
+	for u in units:
+		if is_instance_valid(u) and u.has_meta("recruit_art_key") and not (u.get("dead") as bool):
+			recs.append({"name": u.get("unit_name"), "art_key": u.get_meta("recruit_art_key"), "hp": u.get("hp")})
+	return {"outposts": ops, "buildings": states, "recruits": recs, "survivors": recruiting.to_data()}
 
 func from_data(d: Dictionary) -> void:
 	for bn: String in outposts.keys():                           # a load replaces the current claims
 		if is_instance_valid(outposts[bn].node): (outposts[bn].node as Node).queue_free()
 	outposts.clear(); building_state.clear()
+	for u in units.duplicate(): if is_instance_valid(u) and u.has_meta("recruit_art_key"): dismiss(u)      # the saved recruits replace the current ones
+	for r: Variant in (d.get("recruits", []) as Array):
+		var rd := r as Dictionary
+		var ru := recruit({"name": str(rd.get("name", "Survivor")), "art_key": str(rd.get("art_key", "chr.squad.1")), "hp": float(rd.get("hp", 80.0))})
+		ru.set("hp", float(rd.get("hp", 80.0)))
+	if d.has("survivors"): recruiting.from_data(d.survivors as Array)
 	for bn: String in (d.get("outposts", {}) as Dictionary):
 		var o: Dictionary = d.outposts[bn]; var a: Array = o.get("pos", [0, 0, 0])
 		establish_outpost(bn, Vector3(float(a[0]), float(a[1]), float(a[2])), true)

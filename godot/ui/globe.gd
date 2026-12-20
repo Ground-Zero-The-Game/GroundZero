@@ -42,19 +42,38 @@ void fragment() {
 	vec3 ground = mix(vec3(0.10, 0.26, 0.13), vec3(0.34, 0.29, 0.19), smoothstep(0.58, 0.75, h));
 	vec3 col = mix(ocean, ground, land);
 	col = mix(col, vec3(0.86, 0.9, 0.95), ice);
-	if (clouds > 0.0) { float c = smoothstep(0.55, 0.85, fbm(n * 3.4 + vec3(TIME * 0.012, 0.0, 0.0))); col = mix(col, vec3(0.92, 0.95, 1.0), c * clouds); }
-	float lit = clamp(dot(NORMAL, normalize(sun_dir)) * 0.8 + 0.38, 0.10, 1.0);
+	float sd = dot(NORMAL, normalize(sun_dir));
+	float lit = clamp(sd * 0.8 + 0.38, 0.10, 1.0);
+	float c = 0.0;
+	if (clouds > 0.0) {
+		c = smoothstep(0.55, 0.85, fbm(n * 3.4 + vec3(TIME * 0.012, 0.0, 0.0)));
+		float cs = smoothstep(0.55, 0.85, fbm(n * 3.4 + vec3(TIME * 0.012, 0.0, 0.0) + normalize(sun_dir) * 0.06));      // a second tap toward the sun: soft cloud shadow on the ground, bright tops
+		col *= 1.0 - 0.35 * clamp(cs - c + c * 0.6, 0.0, 1.0) * clouds;
+		col = mix(col, vec3(0.94, 0.96, 1.0), c * clouds);
+	}
+	// night side: warm city lights on the land (a few dense blobs, hidden under clouds), fading in across the terminator
+	float night = smoothstep(0.12, -0.28, sd);
+	float city = smoothstep(0.86, 0.97, vnoise(n * 55.0) * 0.6 + fbm(n * 9.0) * 0.55) * land * (1.0 - ice) * (1.0 - c * clouds * 0.85);
+	vec3 lights = vec3(1.0, 0.72, 0.35) * city * night * 1.6;
+	// a warm sunset band along the terminator
+	float term = exp(-pow(sd / 0.16, 2.0)) * 0.22;
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = col * lit + vec3(0.18, 0.45, 1.0) * rim * 0.75;
+	float rimlit = 0.35 + 0.65 * smoothstep(-0.5, 0.4, sd);          // the rim glow is strongest on the sunny side
+	ALBEDO = col * lit + lights + vec3(1.0, 0.5, 0.25) * term * (1.0 - ice) + vec3(0.18, 0.45, 1.0) * rim * 0.75 * rimlit;
 }
 """
 const SHADER_ATMO := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_front, depth_draw_never;
 uniform float fade = 1.0;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
 void fragment() {
 	float a = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.6);
-	ALBEDO = vec3(0.16, 0.42, 0.95) * a * 1.3 * fade;
+	float sd = dot(normalize(NORMAL), normalize(sun_dir));
+	vec3 tint = mix(vec3(0.16, 0.42, 0.95), vec3(0.55, 0.78, 1.0), smoothstep(0.0, 0.8, sd));         // paler toward the sun
+	tint = mix(tint, vec3(1.0, 0.55, 0.3), exp(-pow(sd / 0.2, 2.0)) * 0.45);                             // warm where day turns to night
+	a *= 0.45 + 0.55 * smoothstep(-0.7, 0.3, sd);
+	ALBEDO = tint * a * 1.3 * fade;
 	ALPHA = a * fade;
 }
 """

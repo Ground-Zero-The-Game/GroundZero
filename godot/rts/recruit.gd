@@ -25,12 +25,30 @@ func spawn_rare(n: int) -> void:
 	var spots: Array[Vector3] = main.get("level").call("spawn_spots", player.global_position, n, rules.get("spawn_min_dist") as float, rules.get("spawn_max_dist") as float, 1.0, 20.0)
 	for i in mini(n, spots.size()): spawn_survivor(spots[i], i)
 
-func spawn_survivor(pos: Vector3, i: int = 0) -> Node3D:
+func spawn_survivor(pos: Vector3, i: int = 0, spec: Dictionary = {}) -> Node3D:
 	var s := Survivor.new(); main.add_child(s); s.global_position = pos + Vector3(0, 0.2, 0)
-	var wary := randf_range(rules.get("wariness_min") as float, rules.get("wariness_max") as float)
-	s.setup_survivor(main, KEYS[i % KEYS.size()], NAMES[(i + randi()) % NAMES.size()] as String, wary)
+	var wary: float = spec.get("wariness", randf_range(rules.get("wariness_min") as float, rules.get("wariness_max") as float))
+	s.rules = rules
+	s.setup_survivor(main, spec.get("art_key", KEYS[i % KEYS.size()]) as String, spec.get("name", NAMES[(i + randi()) % NAMES.size()]) as String, wary)
+	if spec.has("trust"): s.set("trust", float(spec.trust)); s.set("gifted", bool(spec.get("gifted", false)))
 	survivors.append(s)
 	return s
+
+# Save/load: who is still waiting out there, how far along they are (rts/rts.gd to_data/from_data carries it).
+func to_data() -> Array:
+	var out: Array = []
+	for s in survivors:
+		if not _alive(s): continue
+		var p: Vector3 = (s as Node3D).global_position
+		out.append({"name": s.get("survivor_name"), "art_key": s.get("art_key"), "pos": [p.x, p.y, p.z], "trust": s.get("trust"), "gifted": s.get("gifted"), "wariness": s.get("wariness")})
+	return out
+
+func from_data(rows: Array) -> void:
+	for s in survivors: if _alive(s): s.queue_free()
+	survivors.clear()
+	for r: Variant in rows:
+		var d := r as Dictionary; var a: Array = d.get("pos", [0, 0, 0])
+		spawn_survivor(Vector3(float(a[0]), float(a[1]), float(a[2])), 0, d)
 
 func _alive(s: Variant) -> bool: return s != null and is_instance_valid(s)
 
