@@ -8,3 +8,6 @@ tools/stylelab/out/
 synty/**/*.import
 synty/**/Unreal_Characters/*_0.png
 godot/animation/src_synty/curated/
+
+# the downloaded zips (the unpacked FBX are committed)
+godot/animation/src_mixamo_drive/zips/

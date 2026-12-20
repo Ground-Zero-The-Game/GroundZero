@@ -947,7 +947,8 @@ func _init() -> void:
 	if lv != null:
 		var nv := lv.get("nav") as Node
 		var nt := 0.0
-		while OS.has_environment("GZ_NOCITY") == false and not (nv.get("ready_to_use") as bool) and nt < 30.0: await _wait(0.5); nt += 0.5
+		var nt0 := Time.get_ticks_msec()          # real time, not frames: the bake runs on a thread, so a fast machine (more frames per second) must not give up early
+		while OS.has_environment("GZ_NOCITY") == false and not (nv.get("ready_to_use") as bool) and (Time.get_ticks_msec() - nt0) < 60000: await _wait(0.5); nt += 0.5
 		var a := Vector3(-40.0, 0.0, 78.0); var b := Vector3(60.0, 0.0, -60.0)
 		var pts := lv.call("path", a, b) as PackedVector3Array
 		if OS.has_environment("GZ_NOCITY"):
@@ -1378,7 +1379,7 @@ func _init() -> void:
 		var gc_t := gc_a.add_track(Animation.TYPE_ROTATION_3D); gc_a.track_set_path(gc_t, NodePath("Skeleton3D:Spine_03"))
 		gc_a.rotation_track_insert_key(gc_t, 0.0, Quaternion.IDENTITY); gc_a.rotation_track_insert_key(gc_t, gc_len, Quaternion(Vector3.RIGHT, 0.1))
 		gc_lib.add_animation(gc_name, gc_a)
-	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["Pistol_Strafe_Left", 1.0, true], ["Turn_Left", 0.8, true], ["Vault_Over", 1.2, false]]:
+	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["AA_Pistol_Strafe_Left", 1.0, true], ["AA_Rifle_Turn_Left", 0.8, true], ["Vault_Over", 1.2, false]]:
 		gc_mk.call(gc_n[0], gc_n[1], gc_n[2])
 	p.set("fp", false); _key(KEY_W, false)
 	gc_gun.call("switch_to", 1)
@@ -1401,7 +1402,7 @@ func _init() -> void:
 	await _wait(3.5)
 	_key(KEY_A, true)
 	await _wait(0.8)
-	if gc_anim.current_animation != "Pistol_Strafe_Left": fails.append("pistol strafe: Pistol_Strafe_Left not played (%s)" % gc_anim.current_animation)
+	if gc_anim.current_animation != "AA_Pistol_Strafe_Left": fails.append("pistol strafe: AA_Pistol_Strafe_Left not played (%s)" % gc_anim.current_animation)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across
@@ -1417,11 +1418,15 @@ func _init() -> void:
 	for gc_i in 30:
 		p.set("yaw", (p.get("yaw") as float) + 0.12)
 		await physics_frame
-	if gc_anim.current_animation != "Turn_Left": fails.append("turn clip: Turn_Left not played while turning on the spot (%s)" % gc_anim.current_animation)
+	if gc_anim.current_animation != "AA_Rifle_Turn_Left": fails.append("turn clip: AA_Rifle_Turn_Left not played while turning on the spot (%s)" % gc_anim.current_animation)
 	# jump uses the jump role (Jump_Idle here), not the fall clip, on the way up
 	p.call("set", "velocity", Vector3(0, 9.0, 0))
 	await _wait(0.3)
-	if gc_anim.current_animation != "Jump_Idle": fails.append("jump: the jump clip was not played on the way up (%s)" % gc_anim.current_animation)
+	var gc_names: Array = []
+	for gc_nm in gc_anim.get_animation_list(): gc_names.append(String(gc_nm))
+	var gc_ct := load("res://animation/clip_table.gd") as GDScript
+	var gc_jump := String(gc_ct.call("role_clip", gc_names, "jump", "rifle"))
+	if gc_anim.current_animation != gc_jump: fails.append("jump: the rifle's jump clip %s was not played on the way up (%s)" % [gc_jump, gc_anim.current_animation])
 	await _wait(1.5)
 	if OS.has_environment("GZ_NOCITY"):
 		var gc_b := StaticBody3D.new(); var gc_s := CollisionShape3D.new(); var gc_box := BoxShape3D.new(); gc_box.size = Vector3(6.0, 0.9, 0.4); gc_s.shape = gc_box; gc_b.add_child(gc_s)
@@ -1438,7 +1443,7 @@ func _init() -> void:
 		await _wait(2.0)
 		if gc_vault_clip != "Vault_Over": fails.append("vault: the uploaded Vault_Over clip was not played (%s)" % gc_vault_clip)
 		gc_b.queue_free()
-	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Pistol_Strafe_Left", "Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
+	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "AA_Pistol_Strafe_Left", "AA_Rifle_Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
 	gc_gun.call("switch_to", _last_ranged())
 	await _wait(1.2)
 	# animation LOD (animation/lod.gd): a squad unit behind the camera stops animating and running arm IK, and resumes in front of it

@@ -54,6 +54,10 @@ func _init() -> void: add_to_group("zombie_sim")
 func active() -> bool:
 	return _ready_ok and (force or DisplayServer.get_name() != "headless") and (_st.get("sim_enabled") as bool)
 
+# Eye-level visibility in the street fog (Atmosphere's fog_visibility meta); the hard fog end when it is not published.
+func fog_vis() -> float:
+	if _main.has_meta("fog_visibility"): return clampf(_main.get_meta("fog_visibility") as float, 20.0, 600.0)
+	return fog_end()
 func fog_end() -> float: return clampf(_main.get_meta("fog_end", 150.0) as float, 60.0, 600.0)
 
 func _ready() -> void:
@@ -184,7 +188,7 @@ func _focus_update() -> void:
 
 # Which zones are drawn now: within fog end x share + half a zone of the focus. Chunks of zones that left are freed.
 func _draw_set() -> void:
-	var rng := fog_end() * (_st.get("sim_draw_share") as float) + ZONE * 0.7
+	var rng := minf(fog_end(), fog_vis() * 1.5) * (_st.get("sim_draw_share") as float) + ZONE * 0.7      # silhouettes fade by 0.6x the visibility: nothing past 1.5x is seen
 	render.draw_range = rng
 	for zid in N * N:
 		var c := _zcenter[zid]

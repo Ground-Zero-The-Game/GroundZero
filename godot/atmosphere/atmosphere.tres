@@ -84,7 +84,8 @@ moods = [
 {"name": "Foggy Dawn", "hour": 5.8, "weather": "fog"},
 {"name": "Rainy Dusk", "hour": 19.0, "weather": "light_rain"},
 {"name": "Rainy Day", "hour": 14.0, "weather": "light_rain"},
-{"name": "Storm Dusk", "hour": 19.5, "weather": "storm"}
+{"name": "Storm Dusk", "hour": 19.5, "weather": "storm"},
+{"name": "Foggy Blue Night", "hour": 23.0, "weather": "fog", "lamp_look": 0}
 ]
 dome_fade = 1.0
 weather_transition = 25.0
@@ -113,3 +114,15 @@ shaft_strength = 1.4
 rts_mist_by_quality = PackedFloat32Array(0.0, 0.28, 0.38)
 rts_mist_min_height = 14.0
 rts_mist_y = 2.5
+street_fog = 1.0
+fog_visibility_m = PackedFloat32Array(40.0, 48.0, 56.0)
+fog_dense_m = 1.8
+fog_top_m = 3.0
+street_fog_density = 1.4
+street_fog_rts_height = 12.0
+fog_backstop_mult = 1.8
+street_fog_desat = 0.6
+lamp_fog_size = 1.2
+lamp_fog_glow = 0.6
+street_fog_night_min = 0.2
+street_fog_night_blue = 0.8
