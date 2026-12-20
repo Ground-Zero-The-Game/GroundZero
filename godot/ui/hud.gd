@@ -386,7 +386,8 @@ func _draw_cross() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		if e.is_action_pressed("log"):
+		if (e as InputEventKey).keycode == KEY_F2: root.visible = not root.visible; get_viewport().set_input_as_handled()      # F2: hide the whole HUD (screenshots, trailer)
+		elif e.is_action_pressed("log"):
 			_log_panel.visible = not _log_panel.visible
 			if _log_panel.visible: _log_label.text = "MESSAGES  (L)\n" + ("\n".join(_log.slice(maxi(0, _log.size() - 14))) if not _log.is_empty() else "(none yet)")
 		elif e.is_action_pressed("objectives"): _obj_shown = not _obj_shown; _refresh_objectives()
