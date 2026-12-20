@@ -800,6 +800,18 @@ func _init() -> void:
 	if absf(((ctm.get("T") as Dictionary)["walk"]["ref"] as float) - 9.5) > 0.001: fails.append("a changed walk ref in tuning.json did not apply")
 	var tj_r := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_r.store_string(tj_text); tj_r.close()
 	tune.call("apply")
+	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
+	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
+	(p.get("weapon") as Node3D).call("switch_to", 1)
+	var sw_seen: Array = []
+	for sw_i in 45:
+		await _wait(0.016)
+		var sw_c := String((p.get("anim") as AnimationPlayer).current_animation)
+		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
+	var sw_hit := false
+	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
+	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Pistol_Draw")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))

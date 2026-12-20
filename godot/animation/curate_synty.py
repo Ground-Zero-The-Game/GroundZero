@@ -81,7 +81,7 @@ SW=[ # melee body clips from the sword pack (plain, not RootMotion): (target nam
 ("Melee_Swing_Light_A","A_Attack_LightCombo01A_Sword"),("Melee_Swing_Light_B","A_Attack_LightCombo01B_Sword"),("Melee_Swing_Light_C","A_Attack_LightCombo01C_Sword"),
 ("Melee_Swing_Heavy_A","A_Attack_HeavyCombo01A_Sword"),("Melee_Swing_Heavy_B","A_Attack_HeavyCombo01B_Sword"),("Melee_Swing_Heavy_C","A_Attack_HeavyCombo01C_Sword"),
 ("Melee_Stab_Heavy","A_Attack_HeavyStab01_Sword"),("Melee_Stab_Fencing","A_Attack_LightFencing01_Sword"),
-("Melee_Draw","A_Draw_Sword_Masc"),("Melee_Holster","A_Sheathe_Sword_Masc"),
+("Pistol_Draw","A_Draw_Sword_Masc"),("Pistol_Holster","A_Sheathe_Sword_Masc"),      # a draw from the hip: the pistol on the thigh (a melee weapon hangs on the back and uses the over-the-shoulder clips)
 ]
 dst=os.path.join(ROOT,'src_synty','curated')
 os.makedirs(dst,exist_ok=True)
