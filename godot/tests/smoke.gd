@@ -545,6 +545,12 @@ func _init() -> void:
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
+	# the game starts with nobody within 70 m of the player (a quiet start): the tests that need a zombie close by bring the first ones in
+	var pull := (m.get("level") as Object).call("spawn_spots", p.global_position, 6, 14.0, 40.0) as Array
+	var pi := 0
+	for zz in (m.get("zombies") as Array):
+		if pi >= pull.size(): break
+		if is_instance_valid(zz): (zz as Node3D).global_position = (pull[pi] as Vector3) + Vector3(0, 0.2, 0); pi += 1
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)

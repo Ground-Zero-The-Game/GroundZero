@@ -24,13 +24,14 @@ var node := PackedInt32Array()          # street node it is at / heading for (-1
 var seed_ := PackedInt32Array()         # per-record random state: deterministic and cheap
 var t_next := PackedFloat32Array()      # earliest time the record wants to decide something again
 var actor := PackedInt64Array()         # instance id of its zombie actor while one exists, else 0
+var go_at := PackedFloat32Array()       # a record that heard something starts moving at this time (arrivals are spread out, not lockstep)
 var special := PackedByteArray()        # 0 = regular, else 1 + index into the stats' mutant kinds (a brute stays a brute whenever it is promoted)
 var height := PackedFloat32Array()      # its standing height in metres (picked once when it is made)
 var _free := PackedInt32Array()
 
 func _grow(n: int) -> void:
 	alive.resize(n); x.resize(n); y.resize(n); z.resize(n); vx.resize(n); vz.resize(n); yaw.resize(n); tx.resize(n); tz.resize(n); hp.resize(n)
-	mode.resize(n); variant.resize(n); zone.resize(n); node.resize(n); seed_.resize(n); t_next.resize(n); actor.resize(n); height.resize(n); special.resize(n)
+	mode.resize(n); variant.resize(n); zone.resize(n); node.resize(n); seed_.resize(n); t_next.resize(n); actor.resize(n); height.resize(n); special.resize(n); go_at.resize(n)
 
 func add(px: float, py: float, pz: float, zone_id: int, node_id: int, var_i: int, hp_v: float, seed_v: int) -> int:
 	var id: int
@@ -41,7 +42,7 @@ func add(px: float, py: float, pz: float, zone_id: int, node_id: int, var_i: int
 		if top > alive.size(): _grow(maxi(64, alive.size() * 2))
 	alive[id] = 1; x[id] = px; y[id] = py; z[id] = pz; vx[id] = 0.0; vz[id] = 0.0; yaw[id] = fmod(float(seed_v & 1023) * 0.00614, TAU)
 	tx[id] = px; tz[id] = pz; hp[id] = hp_v; mode[id] = IDLE; variant[id] = var_i; zone[id] = zone_id; node[id] = node_id
-	seed_[id] = seed_v; t_next[id] = 0.0; actor[id] = 0; height[id] = 1.8; special[id] = 0
+	seed_[id] = seed_v; t_next[id] = 0.0; actor[id] = 0; height[id] = 1.8; special[id] = 0; go_at[id] = 0.0
 	count += 1
 	return id
 
