@@ -87,7 +87,7 @@ func _ready() -> void:
 	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
 		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
 	map.changed.connect(_on_changed)                                          # after the map is chosen (shared or own)
-	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false)
+	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false); regions.state_changed.connect(_on_region_state)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
 	if world_map != null: _rebuild_all()                                       # World already loaded the file and made the nodes; show paths and the rest
 	elif FileAccess.file_exists(launch_path): load_map(launch_path)            # no world map (tests, flat level): load it here
@@ -232,6 +232,7 @@ func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes); pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
+	if tool == "place" and art.begins_with("land."): return Vector3(floorf(v.x / 128.0) * 128.0 + 64.0, 0.0, floorf(v.z / 128.0) * 128.0 + 64.0)       # land sits in its 128 m cell
 	if tool == "place" and art.begins_with("wr."):
 		var sz := Palette.region_size(art)
 		if int(roundf(absf(_g_rot.y) / (PI / 2.0))) % 2 == 1: sz = Vector2(sz.y, sz.x)
@@ -344,7 +345,7 @@ func _sync_node(id: int) -> void:
 		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
-	if k == "world_region": regions.sync(id, o); _tint_region(n, o)
+	if k == "world_region": regions.sync(id, o); _region_view(id); _tint_region(n, o)
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
@@ -583,6 +584,7 @@ func _click(sp: Vector2, add: bool) -> void:
 		"place":
 			_brush_last = at
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
+			elif art.begins_with("land."): place_land(art.trim_prefix("land."), at)
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
 		"terrain": _stroke_begin(g)
@@ -783,7 +785,7 @@ func _build_ui() -> void:
 	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones"]: _cat.add_item(c)
+	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones", "Land"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.fixed_icon_size = Vector2i(44, 44); _list.icon_mode = ItemList.ICON_MODE_LEFT; _list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
@@ -845,7 +847,7 @@ func _fill_files() -> void:
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else (Palette.REGIONS.keys() if _cat.selected == 4 else Palette.ZONES.keys()))))
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else (Palette.REGIONS.keys() if _cat.selected == 4 else (Palette.ZONES.keys() if _cat.selected == 5 else Palette.LAND.keys())))))
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
@@ -922,10 +924,10 @@ func terrain_cell_at(x: float, z: float) -> int:
 	return 0
 
 # A flat cell on the 128 m region grid under `at` (N in the terrain tool). Undoable.
-func new_terrain_cell(at: Vector3) -> int:
+func new_terrain_cell(at: Vector3, surface: String = "grass") -> int:
 	var cx := floorf(at.x / 128.0) * 128.0 + 64.0; var cz := floorf(at.z / 128.0) * 128.0 + 64.0
 	if terrain_cell_at(cx, cz) > 0: return 0
-	var ex := {"size": 128.0, "res": 1.0, "water": -1000.0, "deleted": false, "heights": TBrush.to_array(TBrush.flat())}
+	var ex := {"size": 128.0, "res": 1.0, "water": -1000.0, "deleted": false, "surface": surface, "heights": TBrush.to_array(TBrush.flat())}
 	return cmds.add({"kind": "terrain", "art": "terrain.cell", "pos": [cx, 0.0, cz], "pinned": true, "extra": ex})
 
 func _stroke_begin(g: Vector3) -> void:
@@ -985,6 +987,24 @@ func set_heat(on: bool) -> void:
 		if o["kind"] == "world_region" and nodes.has(id) and not _alias.has(id): _tint_region(nodes[id] as Node3D, o)
 	_paths_dirty = true; _drain(0.0); _refresh()
 
+# What the placeholder shows for a region, by what World says: loading (solid plate), loaded (outline only, the real content is there),
+# unavailable (outline + "placeholder, not imported yet" so it cannot be mistaken for the map).
+func _region_view(id: int) -> void:
+	var n: Node3D = nodes.get(id)
+	if n == null or n.get_child_count() < 3 or _alias.has(id): return
+	var st: String = regions.state.get(id, "")
+	if st == "": return                                      # no level (tests): leave the plate as it is
+	var box := n.get_child(0) as MeshInstance3D; var lab := n.get_child(1) as Label3D; var ol := n.get_child(2) as MeshInstance3D
+	var nm := (map.objects[id]["art"] as String).trim_prefix("wr.")
+	match st:
+		"loading": box.visible = true; ol.visible = false; lab.text = nm + "\nloading..."
+		"loaded": box.visible = false; ol.visible = true; lab.text = nm
+		_:
+			box.visible = false; ol.visible = true
+			lab.text = nm + ("\nREGION FAILED TO LOAD (see the log)" if regions.raw_state(id) == "failed" else "\nPLACEHOLDER: no map scene imported yet")
+
+func _on_region_state(id: int, _st: String) -> void: _region_view(id)
+
 func _tint_region(n: Node3D, o: Dictionary) -> void:
 	var mi := n.get_child(0) as MeshInstance3D if n.get_child_count() > 0 else null
 	if mi == null or not (mi.mesh is BoxMesh): return
@@ -992,7 +1012,9 @@ func _tint_region(n: Node3D, o: Dictionary) -> void:
 	if mat == null: return
 	if not n.has_meta("base_col"): n.set_meta("base_col", mat.albedo_color)
 	var c: Color = heat_color(float((o["extra"] as Dictionary).get("difficulty", 0.3))) if heat else (n.get_meta("base_col") as Color)
+	var oc: Color = Color(c.r, c.g, c.b, 1.0).lightened(0.2)
 	c.a = 0.45; mat.albedo_color = c
+	if n.get_child_count() > 2 and (n.get_child(2) as MeshInstance3D).material_override is StandardMaterial3D: ((n.get_child(2) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color = oc
 
 func set_difficulty(ids: Array, v: float) -> void:
 	for id: int in ids:
@@ -1057,3 +1079,11 @@ func extend_land(dir: Vector2i, from: Vector3) -> int:
 func _view_centre_ground() -> Vector3:
 	if not selected.is_empty(): return map.pos_of(selected[0])
 	return _ground_hit(get_viewport().get_visible_rect().size * 0.5)
+
+# "Land" palette entry: a flat walkable terrain cell of a ground type on the 128 m grid, or (when the cell exists) change its ground type.
+func place_land(surface: String, at: Vector3) -> int:
+	var cx := floorf(at.x / 128.0) * 128.0 + 64.0; var cz := floorf(at.z / 128.0) * 128.0 + 64.0
+	var ex_id := terrain_cell_at(cx, cz)
+	if ex_id == 0: return new_terrain_cell(at, surface)
+	var ex := (map.objects[ex_id]["extra"] as Dictionary).duplicate(true); ex["surface"] = surface; cmds.set_field(ex_id, "extra", ex)
+	return ex_id
