@@ -26,15 +26,22 @@ static func find(world: World3D, nav: Node, centre: Vector3, threat_dir: Vector3
 			var face_pt: Vector3 = lo.position
 			var spot := Vector3(face_pt.x - d.x * HUG, p.y, face_pt.z - d.z * HUG)     # right up against the obstacle, not floating 1 m off it
 			if nav != null and nav.get("ready_to_use"):
-				var on2: Vector3 = nav.call("snap", spot)
-				if Vector2(on2.x - spot.x, on2.z - spot.z).length() > 1.2: continue        # nowhere to stand near the obstacle (the mesh keeps ~0.7 m off walls): not a cover spot
-				spot = on2                                                              # the closest walkable point to the wall
+				var on2: Vector3 = nav.call("snap", spot)                              # the spot must be reachable on foot; the mesh margin is ignored for the final step
+				if Vector2(on2.x - spot.x, on2.z - spot.z).length() > 3.0: continue
+				spot.y = on2.y
 			var dup := false
 			for o in out:
 				if Vector2((o.pos as Vector3).x - spot.x, (o.pos as Vector3).z - spot.z).length() < 0.8: dup = true; break
 			if dup: continue
 			var hi := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, HIGH_Y, 0), p + Vector3(0, HIGH_Y, 0) + d * REACH, 1))
-			out.append({"pos": spot, "kind": &"high" if not hi.is_empty() else &"low", "dir": d})
+			# peek: is the obstacle's edge right beside this spot? If one side is open and the other is not, the unit leans out toward the open side
+			var lat := Vector3(-d.z, 0.0, d.x)                                         # to the right of facing (d x up)
+			var right_clear := space.intersect_ray(PhysicsRayQueryParameters3D.create(spot + lat * 0.9 + Vector3(0, LOW_Y, 0), spot + lat * 0.9 + Vector3(0, LOW_Y, 0) + d * REACH, 1)).is_empty()
+			var left_clear := space.intersect_ray(PhysicsRayQueryParameters3D.create(spot - lat * 0.9 + Vector3(0, LOW_Y, 0), spot - lat * 0.9 + Vector3(0, LOW_Y, 0) + d * REACH, 1)).is_empty()
+			var peek := 0.0
+			if right_clear and not left_clear: peek = 1.0
+			elif left_clear and not right_clear: peek = -1.0
+			out.append({"pos": spot, "kind": &"high" if not hi.is_empty() else &"low", "dir": d, "peek": peek})
 	return out
 
 # The candidate nearest to `p` within `max_d`, or an empty dictionary.
