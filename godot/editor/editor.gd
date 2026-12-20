@@ -10,6 +10,7 @@ const Thumbs := preload("res://editor/thumbs.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
+const LIVE := "res://editor/maps/live.json"      # the map the game loads at start; Ctrl+S writes it
 signal mode_changed(on: bool)
 
 var main: Node                         # main.gd (level, player); null in unit tests
@@ -60,6 +61,8 @@ func _ready() -> void:
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
+	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
+	if FileAccess.file_exists(LIVE): load_map(LIVE)      # the hand-built map is part of the game from the first frame
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
@@ -159,12 +162,19 @@ func snapv(v: Vector3) -> Vector3:
 
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
-	if map.path == "": map.path = MAPS + "map.json"
+	if map.path == "": map.path = LIVE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(map.path.get_base_dir()))
+	_self_saved = Time.get_ticks_msec()
 	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
 
 func load_map(p: String) -> bool:
 	var ok := map.load_file(p); selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear(); _rebuild_all(); return ok
+
+# A map file changed on disk (saved here, or edited by Claude and applied live): rebuild the objects in place, no restart.
+var _self_saved: int = 0
+func _on_data_reloaded(paths: Array) -> void:
+	if map.path != "" and paths.has(map.path) and Time.get_ticks_msec() - _self_saved > 3000: load_map(map.path)
+	elif map.path == "" and paths.has(LIVE): load_map(LIVE)
 
 func reload_if_changed() -> void:        # HQ item: auto-reload when the file changes on disk
 	if map.path != "" and FileAccess.file_exists(map.path):
@@ -215,7 +225,7 @@ func _sync_node(id: int) -> void:
 		return
 	var n: Node3D = nodes.get(id)
 	if n == null:
-		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
+		n = Palette.make_node(o["art"] as String, with_art, true); root.add_child(n); nodes[id] = n
 		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])

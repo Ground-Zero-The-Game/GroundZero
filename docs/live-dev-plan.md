@@ -14,3 +14,11 @@ A. Map Editor: data hot reload + "Reload data" key + save/reload map objects wit
 B. UI/CI: L1 patch pipeline + Update button resume (blocked on Cloudflare token for hosting).
 C. Debugger/HQ: Worker queue + request pickup loop (blocked on token).
 D. Move tuning knobs into data files, thread by thread (rule: any number a human might want to change lives in a .tres).
+
+## Layer 1, part A spec (Map Editor thread, Dec 20): data hot reload + live map
+**What a system does to take part:** read its numbers from a `.tres` (or JSON) through `ResourceLoader.load(path)` / the usual `preload`, then connect once: `main.data_reload.reloaded.connect(func(paths: Array) -> void: ...)` and re-read what it cached when its path is in `paths`. Nothing else.
+- **`DataReload` node** (`godot/editor/data_reload.gd`, child of main as `main.data_reload`). Dev builds only (`OS.has_feature("editor")`, debug build, or env `GZ_DEV=1`); a release export never polls.
+- **Watch:** a 1 Hz timer (not per frame) checks modification times of `.tres`, `.res` and `.json` files in the watched folders (default: weapons, enemies, player, atmosphere, rts, squad, editor/maps, editor/templates; others via `watch_dir(path)`), a slice of 60 files per tick. A changed `.tres` is reloaded with `CACHE_MODE_REPLACE` (existing references see the new values), then `reloaded(paths)` fires once per tick.
+- **Reload key:** action `reload_data` (default **F4**) and Pause > Debug "Reload data": reloads every watched resource, then emits `reloaded`.
+- **Live map (B):** the editor listens to the same signal. A changed map file (saved in the editor, or edited by Claude and applied by a patch) rebuilds the map objects in place, time-budgeted over frames; no restart, and play mode shows the objects too (solid, with their colliders). Ctrl+S in the editor writes `editor/maps/live.json`; the game loads it at start.
+- **Not in scope:** the Worker and the patch pipeline (layers 2 and 3). Ask Claude still writes local files only.

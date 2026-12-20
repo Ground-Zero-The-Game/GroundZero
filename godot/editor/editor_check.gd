@@ -79,6 +79,31 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")
+	# data hot reload (docs/live-dev-plan.md)
+	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
+	var rf := "user://dr_test/vals.json"; var rt := "user://dr_test/vals.tres"
+	FileAccess.open(rf, FileAccess.WRITE).store_string("{\"a\": 1}")
+	var tr := Resource.new(); tr.set_meta("v", 1); ResourceSaver.save(tr, rt)
+	dr.watch_dir("user://dr_test"); dr.poll(1000)
+	var got: Array = []; dr.reloaded.connect(func(p: Array) -> void: got.append_array(p))
+	OS.delay_msec(1100)
+	FileAccess.open(rf, FileAccess.WRITE).store_string("{\"a\": 2}")
+	var ch: Array = dr.poll(1000)
+	if not (rf in ch) or not (rf in got): f.append("editor: data reload did not notice a changed json file")
+	if dr.poll(1000).size() != 0: f.append("editor: data reload reported an unchanged file twice")
+	dr.reload_all()
+	if not (rt in got): f.append("editor: Reload data did not announce the .tres file")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(rf)); DirAccess.remove_absolute(ProjectSettings.globalize_path(rt)); DirAccess.remove_absolute(ProjectSettings.globalize_path("user://dr_test"))
+	dr.queue_free()
+	# live map: a changed map file is rebuilt in place
+	var lm := MapEditor.new(); lm.with_art = false; m.add_child(lm); lm.map.path = TMP
+	lm.map.add({"kind": "prop", "art": "prop.X", "pos": [1.0, 0.0, 1.0]}); lm.map.save(); lm._rebuild_all()
+	var other := MapEditor.new(); other.with_art = false; m.add_child(other); other.map.path = TMP
+	other.load_map(TMP); other.place("prop.Y", Vector3(2, 0, 2)); other.map.save()
+	lm._on_data_reloaded([TMP])
+	if lm.map.count() != 2 or lm.nodes.size() != 2: f.append("editor: live map reload did not pick up the edited file (%d objects, %d nodes)" % [lm.map.count(), lm.nodes.size()])
+	lm.queue_free(); other.queue_free()
 	# performance rules: idle editor does no per-frame work; a big map rebuilds over frames, not in one
 	await tree.process_frame; await tree.process_frame
 	if ed.is_processing(): f.append("editor: idle editor still processes every frame")
