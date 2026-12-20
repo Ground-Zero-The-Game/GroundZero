@@ -8,6 +8,7 @@ const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
 const AnimTune := preload("res://animation/tuning.gd")
 const Reactions := preload("res://animation/reactions.gd")
+const THUMB_CURL := 0.6
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -325,11 +326,12 @@ func _aim_and_camera(dt: float) -> void:
 	arms.follow_hand = maxf(arms.follow_hand, 1.0 - arms.hands_weight)             # the gun rides the clip's right hand
 	weapon.clip_driven = _os_clip == "melee" and _os_t > 0.0
 	if weapon.clip_driven: arms.follow_hand = 1.0      # a melee swing clip: the weapon follows its hand along the arc
-	arms.left_free = move_toward(arms.left_free, 1.0 if (weapon.clip_driven and weapon.stats.swing_time < 0.6) else 0.0, dt * 10.0)      # a light, one-handed blow: the left arm swings with the clip
+	arms.left_free = move_toward(arms.left_free, 1.0 if (weapon.stats.weapon_class == "melee" and not ClipTable.TWO_HANDED.has(String(weapon.stats.display_name))) else 0.0, dt * 10.0)      # a light, one-handed melee weapon: the left arm hangs or swings with the clip (it does not float beside the grip)
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	arms.anim_elbow = not fp
+	arms.thumb_curl = THUMB_CURL      # the thumb wraps over the grip (data: animation/tuning/tuning.json "grip")
 	weapon.scale = weapon.scale.lerp(Vector3.ONE * (0.85 if fp else 1.0), clampf(dt * 12.0, 0.0, 1.0))      # first person: a slimmer viewmodel
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
 	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
@@ -371,7 +373,7 @@ func _aim_and_camera(dt: float) -> void:
 	cam.position = target
 	weapon.aimed = aiming; weapon.braced = crouch
 	var rv := weapon.recoil.view()          # recoil lives in weapons/recoil.gd; the camera just follows it
-	cam.rotation = Vector3(rv.x, rv.y, 0.0)
+	cam.rotation = Vector3(rv.x, rv.y, 0.0) + (weapon.swing_cam() if fp else Vector3.ZERO)      # first person: the swing moves the view too (weapons/weapon.gd)
 	weapon.floor_y = global_position.y
 
 func fire() -> void:

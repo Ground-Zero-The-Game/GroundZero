@@ -61,6 +61,11 @@ func move(ids: Array, delta: Vector3) -> void:
 	for id: int in ids:
 		var old := ((map.call("get_obj", id) as Dictionary)["pos"] as Array).duplicate(); var p: Vector3 = (map.call("pos_of", id) as Vector3) + delta
 		map.call("set_field", id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
+		var ex: Dictionary = (map.call("get_obj", id) as Dictionary)["extra"]
+		if ex.has("pts"):                                 # roads, regions, zones, routes: the whole line moves with the object
+			var nex := ex.duplicate(true); var np: Array = []
+			for q: Array in (ex["pts"] as Array): np.append([q[0] + delta.x, q[1] + delta.z])
+			nex["pts"] = np; map.call("set_field", id, "extra", nex); grp.append(["set", id, "extra", ex, nex])
 	if not grp.is_empty(): cmds.group(grp)
 
 # axis: "yaw" (turn), "pitch" (lean forward/back), "roll" (lean sideways): fallen and leaning things. Regions only turn, in 90 degree steps.
@@ -91,13 +96,13 @@ func toggle_pin(ids: Array) -> void:
 	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
 
 # A road or region from clicked [x,z] points. Returns the new id, or 0 if there are too few points.
-func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "") -> int:
+func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "", lanes: int = 2) -> int:
 	var closed := tool == "region" or tool == "zone"
 	if pts.size() < (3 if closed else 2): return 0
 	var extra := {"pts": pts.duplicate()}
 	var art := tool + ".road"
 	match tool:
-		"road": extra["width"] = 6.0
+		"road": extra["lanes"] = float(lanes); extra["width"] = lanes * 5.0 + 10.0
 		"region": extra["biome"] = biome; art = "region." + biome
 		"zone": extra["value"] = value; extra["faction"] = faction; art = biome         # biome carries the zone type art key here, e.g. zone.turf
 		"route": extra["faction"] = faction; art = "route.scout"

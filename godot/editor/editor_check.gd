@@ -93,6 +93,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if float(ed.map.get_obj(fp)["pitch"]) != 0.0 or float(ed.map.get_obj(fp)["yaw"]) != 0.0: f.append("editor: reset rotation failed")
 	ed.cmds.undo()
 	if absf(float(ed.map.get_obj(fp)["pitch"]) - 1.3) > 0.01: f.append("editor: undo of reset rotation failed")
+	# roads: tiles along a polyline, junction snap, line pick, move shifts the line
+	var rtl := (load("res://editor/roads.gd") as GDScript).call("tiles", [[0.0, 0.0], [20.0, 0.0]], 2, true) as Array
+	if rtl.size() != 4 * 4: f.append("editor: a 20 m 2-lane road with sidewalks should be 16 tiles, got %d" % rtl.size())
+	ed.tool = "road"; ed._road_lanes = 3; ed.pts = [[500.0, 500.0], [540.0, 500.0]]; ed.finish_path()
+	var rid := 0
+	for oid: int in ed.map.objects: if ed.map.objects[oid]["kind"] == "road" and (ed.map.objects[oid]["extra"] as Dictionary).get("lanes", 0) == 3: rid = oid
+	if rid == 0 or int(ed._road_tiles.get(rid, 0)) != 8 * 3 + 16: f.append("editor: a 40 m 3-lane road should be 40 tiles, got %s" % ed._road_tiles.get(rid, 0))
+	var snapped := ed._road_snap(Vector3(543.0, 0.0, 497.0))                              # near the end of that road: snaps onto it
+	if absf(snapped.x - 540.0) > 0.01 or absf(snapped.z - 500.0) > 0.01: f.append("editor: road junction snap gave %s" % snapped)
+	ed.selected = [rid]; ed.move_selected(Vector3(10, 0, 0))
+	if absf(float(((ed.map.get_obj(rid)["extra"] as Dictionary)["pts"] as Array)[0][0]) - 510.0) > 0.01: f.append("editor: moving a road did not move its line")
+	ed.cmds.undo()
+	if absf(float(((ed.map.get_obj(rid)["extra"] as Dictionary)["pts"] as Array)[0][0]) - 500.0) > 0.01: f.append("editor: undo of a road move did not move the line back")
+	ed.selected = [rid]; ed.delete_selected()
+	if ed.map.objects.has(rid) or ed._road_tiles.has(rid) and ed.nodes.has(rid): f.append("editor: erasing a road failed")
 	# geography: adopt a city mountain, move it, undo restores it (only with the real city)
 	var gcity: Node = (m.get("level") as Node).get("city") as Node if m.get("level") else null
 	if gcity != null and gcity.get_node_or_null("Terrain") != null:
@@ -108,6 +123,24 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo()
 			if mt.global_position.distance_to(orig) > 0.1 or mt.visible: f.append("editor: undo did not put the mountain back (%s vs %s, visible %s)" % [mt.global_position, orig, mt.visible])
 		ed.main = null
+	# launch map: a fresh game start loads the saved map by itself (moved mountain, a road, two regions)
+	if gcity != null and gcity.get_node_or_null("Terrain") != null:
+		var mk := MapEditor.new(); mk.with_art = false; m.add_child(mk); mk.main = m; mk.geo = (load("res://editor/geo.gd") as GDScript).new(m)
+		var mt2 := gcity.find_children("*Mountain*", "MeshInstance3D", true, false)[1] as MeshInstance3D; var o2 := mt2.global_position
+		var gid2 := mk.adopt_node(mt2); mk.selected = [gid2]; mk.move_selected(Vector3(0, 12, 0))
+		mk.tool = "road"; mk.pts = [[600.0, 600.0], [640.0, 600.0]]; mk.finish_path()
+		mk.place("wr.blank_256", Vector3(2560, 0, 0)); mk.place("wr.forest_256", Vector3(2816, 0, 0))
+		mk.map.path = TMP; mk.map.save()
+		mk.geo.release_all(); mk.queue_free()
+		if mt2.global_position.distance_to(o2) > 0.1: f.append("editor: releasing the geography did not put the mountain back")
+		var ml := MapEditor.new(); ml.with_art = false; ml.launch_path = TMP; ml.main = m; m.add_child(ml)
+		for i in 5: await tree.process_frame
+		var kinds2 := {}
+		for oid: int in ml.map.objects: kinds2[ml.map.objects[oid]["kind"]] = int(kinds2.get(ml.map.objects[oid]["kind"], 0)) + 1
+		if kinds2.get("world_region", 0) != 2 or kinds2.get("road", 0) != 1 or kinds2.get("geo", 0) != 1: f.append("editor: the launch map did not load by itself (%s)" % kinds2)
+		if absf(mt2.global_position.y - (o2.y + 12.0)) > 0.1: f.append("editor: the launched map did not put the moved mountain in place (%s vs %s)" % [mt2.global_position, o2])
+		ml.geo.release_all(); ml.queue_free()
+		await tree.process_frame
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))

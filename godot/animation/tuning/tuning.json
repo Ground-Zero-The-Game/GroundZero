@@ -113,5 +113,14 @@
     "Melee_Swing_Light_B": 0.24,
     "Melee_Swing_Light_C": 0.41
   },
-  "_melee_contact": "seconds into each swing clip where the right hand moves fastest (the blow); the player speeds the clip so this lands when the weapon's strike fires. Measured with a hand-speed trace."
+  "_melee_contact": "seconds into each swing clip where the right hand moves fastest (the blow); the player speeds the clip so this lands when the weapon's strike fires. Measured with a hand-speed trace.",
+  "two_handed": [
+    "Fire axe",
+    "Bat",
+    "Crowbar",
+    "Metal bar",
+    "Claw hammer",
+    "Pipe wrench"
+  ],
+  "_two_handed": "melee weapons held with both hands (the left hand stays on the support point); every other melee weapon is one-handed and the left arm hangs or swings with the clip"
 }
