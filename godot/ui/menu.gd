@@ -16,6 +16,8 @@ var _squads: int = 1
 var _status: Label
 var _open: bool = true
 var _ready_to_play: bool = false
+var _cam: Camera3D                    # backdrop camera: slowly circles the survivor while the menu is up
+var _ang: float = 0.6
 
 static func wanted() -> bool:
 	return DisplayServer.get_name() != "headless" and OS.get_environment("GZ_NOMENU") == ""
@@ -26,7 +28,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
 	_root = Control.new(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.theme = UITheme.get_theme(); add_child(_root)
-	var dim := ColorRect.new(); dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.color = Color(0.05, 0.04, 0.03, 0.82); _root.add_child(dim)
+	var dim := ColorRect.new(); dim.set_anchors_preset(Control.PRESET_FULL_RECT); dim.color = Color(0.05, 0.04, 0.03, 0.55); _root.add_child(dim)
 	var panel := Widgets.panel(Vector2(440, 0)); panel.set_anchors_preset(Control.PRESET_CENTER); _root.add_child(panel)
 	var both := Widgets.vbox(); panel.add_child(both)
 	var box := Widgets.vbox(); box.add_theme_constant_override("separation", 10); both.add_child(box); _main_box = box
@@ -57,6 +59,23 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 # Called by main.gd once the world is ready: hold the game and let the player start.
+func _process(dt: float) -> void:
+	if not _open or not _root.visible: return
+	var p := get_parent().get("player") as Node3D
+	if p == null: return
+	if _cam == null:
+		_cam = Camera3D.new(); _cam.fov = 50.0; get_parent().add_child(_cam)
+	_ang += dt * 0.12
+	var c := p.global_position + Vector3(0, 1.1, 0)
+	_cam.global_position = c + Vector3(sin(_ang) * 4.6, 0.9, cos(_ang) * 4.6)
+	_cam.look_at(c, Vector3.UP); if not _cam.current: _cam.current = true
+
+func _end_backdrop() -> void:
+	if _cam != null:
+		var pl := get_parent().get("player") as Node
+		_cam.queue_free(); _cam = null
+		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).current = true
+
 func loaded() -> void:
 	_ready_to_play = true; _status.text = "v%s" % (get_parent().get("version") as String)
 	_play.disabled = false; _play.grab_focus()
@@ -78,7 +97,7 @@ func _start(load_save: bool = false) -> void:
 	if load_save: Save.apply(get_parent(), Save.read())
 	elif GameMode.creative: GameMode.apply(get_parent())
 	elif GameMode.survival: GameMode.apply_survival(get_parent())
-	_open = false; _root.visible = false; get_tree().paused = false; _hud_show(true)
+	_open = false; _root.visible = false; get_tree().paused = false; _hud_show(true); _end_backdrop()
 	var main := get_parent()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if (main.get("rts") as bool) else Input.MOUSE_MODE_CAPTURED
 
@@ -95,4 +114,4 @@ func _settings() -> void:
 
 # The settings panel was closed while the main menu is open: come back to the menu, still paused.
 func reshow() -> void:
-	_root.visible = true; _hud_show(false); get_tree().paused = _ready_to_play; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_root.visible = true; _hud_show(false); _ang = _ang; get_tree().paused = _ready_to_play; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

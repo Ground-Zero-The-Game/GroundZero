@@ -17,7 +17,7 @@ const ACTIONS := [
 	["edit_mode", "Map editor on / off", ["k:F10"]], ["edit_play", "Map editor: play from cursor", ["k:F9"]],
 	["capture_hide_ui", "Capture: hide / show all UI", ["k:F7"]], ["capture_shot", "Capture: save a screenshot", ["k:F6"]],
 ]
-const FIXED := [["Pause / settings", "Esc"], ["Mute", "M"], ["Controls hint on / off", "F1"], ["Performance overlay", "F3"], ["Bug report", "F8"]]
+const FIXED := [["Pause / settings", "Esc"], ["Mute", "M"], ["Controls hint on / off", "F1"], ["Hide the HUD (screenshots)", "F2"], ["Performance overlay", "F3"], ["Bug report", "F8"]]
 const PATH := "user://settings.cfg"
 static var _ready_done := false
 
