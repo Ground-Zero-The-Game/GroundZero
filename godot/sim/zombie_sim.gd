@@ -359,7 +359,7 @@ func shoot(from: Vector3, to: Vector3, damage: float) -> bool:
 					if yy < r.y[id] - 0.1 or yy > r.y[id] + 1.9: continue
 					if t < bt: bt = t; best = id
 	if best < 0: return false
-	if from.distance_to(Vector3(r.x[best], from.y, r.z[best])) < 90.0 and _actors.size() < (_st.get("sim_near_max") as int) + 8:
+	if from.distance_to(Vector3(r.x[best], from.y, r.z[best])) < 150.0 and _actors.size() < (_st.get("sim_near_max") as int) + 16:
 		_promote(best)                                                    # hit near enough to matter: it becomes a real zombie that flinches, bleeds and dies properly
 		var z := _actors.get(best) as Node
 		if z != null and is_instance_valid(z):
