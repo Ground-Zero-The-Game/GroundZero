@@ -751,8 +751,10 @@ func _init() -> void:
 			for i in range(1, pts.size()): plen += pts[i].distance_to(pts[i - 1])
 			if pts.size() < 4 or plen < a.distance_to(b) - 1.0 or plen > a.distance_to(b) * 1.5: fails.append("odd path across the city: %d points, %.0f m" % [pts.size(), plen])
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
-			var nx := lv.call("next_point", a, b) as Vector3
+			var nx := lv.call("next_point", a, b, 0.6, true) as Vector3      # forced: the crowd shortcut (clear line, frame budget) is checked below
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
+			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
 	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var zn := lv.get("zones") as RefCounted
