@@ -74,13 +74,16 @@ extends "res://core/character_stats.gd"
 @export var mutant_chance: float = 0.005           # about 1 in 200
 @export var mutant_max_alive: int = 3
 # Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
+# Specials (rare): optional keys: height = standing height in m (boss models are scaled to it, 1.73-1.88 like everyone), scream = seconds it screams (Actions "zombie_scream") the first time it sights prey,
+# burst = radius (m) of the gore pool when it dies and burst_noise = the sound-table noise that bursting makes (blobber).
 # Specials (rare): speed/size/strength/sight/hearing/night are genes; hp = health multiplier, resist = how much of a flinch it ignores (0..1),
 # alert = how much farther its sighting moan carries (screamer = whole street), tint = look of a mutant without boss art.
 @export var mutants: Dictionary = {
-	"brute": {"hp": 4.0, "resist": 0.8, "alert": 1.0, "speed": 0.8, "size": 1.25, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"brute": {"hp": 4.0, "resist": 0.8, "alert": 1.0, "height": 1.88, "scream": 1.4, "speed": 0.8, "size": 1.0, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
 	"sprinter": {"hp": 0.6, "resist": 0.0, "alert": 1.0, "speed": 1.6, "size": 1.0, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
 	"climber": {"hp": 1.6, "resist": 0.3, "alert": 1.0, "speed": 1.1, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
-	"screamer": {"hp": 0.8, "resist": 0.0, "alert": 3.0, "speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
+	"blobber": {"hp": 2.5, "resist": 0.5, "alert": 1.0, "height": 1.8, "burst": 1.6, "burst_noise": "glass", "speed": 0.6, "size": 1.0, "strength": 1.0, "sight": 0.9, "hearing": 1.0, "night": 1.0, "tint": Color(0.5, 0.6, 0.2, 0.35), "runner": false},
+	"screamer": {"hp": 0.8, "resist": 0.0, "alert": 3.0, "scream": 2.8, "speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
 # Light and night (brain step 3). Sight range is multiplied by sight_day by day and by sight_night * the zombie's night gene in the
 # dark (a lit target is seen as if it were lighter: up to lit_sight). Lights that make noise lure idle zombies at night.
 @export var sight_day: float = 1.0
@@ -89,7 +92,7 @@ extends "res://core/character_stats.gd"
 @export var light_lure_chance: float = 0.15      # per horde tick, per lure light that has been noisy lately, at full darkness
 @export var light_lure_radius: float = 30.0
 # Mutants wear a boss model (art keys chr.zombie.boss.*; they replace the zombie's own look). Missing entry = tinted normal zombie.
-@export var mutant_art: Dictionary = {"brute": "chr.zombie.boss.brute", "screamer": "chr.zombie.boss.blobber", "climber": "chr.zombie.boss.slobber", "sprinter": "chr.zombie.boss.wretch"}
+@export var mutant_art: Dictionary = {"brute": "chr.zombie.boss.brute", "blobber": "chr.zombie.boss.blobber", "climber": "chr.zombie.boss.slobber", "sprinter": "chr.zombie.boss.wretch"}
 # Street population (enemies/population.gd): zombies stream in and out around the player. All counts and radii here, one data file.
 @export var pop_enabled: bool = false     # replaced by the world sim (sim/zombie_sim.gd); kept for flat levels without a zone table
 @export var pop_cap: int = 50                 # most zombies alive at once (set by the graphics preset: Low 25 / Medium 50 / High 90)
