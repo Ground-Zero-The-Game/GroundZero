@@ -86,6 +86,21 @@ func spawn_squad(start: Vector3, weapon: Resource) -> void:
 	var pl := Pilot.new(); pl.setup(main, main.get("player") as Node3D)       # the player is a squad member in RTS mode
 	pilot = pl; units.append(pl)
 
+# Creative mode (ui/game_mode.gd): `n` more squads of 4, each standing round the player in its own ring, named like "Reyes 2".
+func spawn_extra_squads(n: int) -> void:
+	n = clampi(n, 0, 4)                                              # 16 extra units is the most the frame budget is meant for
+	var start: Vector3 = (main.get("player") as Node3D).global_position
+	var weapon := load("res://weapons/rifle.tres") as Resource
+	for sq in n:
+		var spots: Array[Vector3] = main.get("level").call("spawn_spots", start, 4, 5.0 + sq * 2.0, 12.0 + sq * 3.0, 0.6, 1.6)
+		for i in 4:
+			var u := Unit.new(); main.add_child(u)
+			u.global_position = spots[i] if i < spots.size() else start + Vector3(4.0 + sq * 2.0 + i * 1.5, 0.0, 4.0)
+			u.setup_unit(main, KEYS[i], "%s %d" % [NAMES[i], sq + 2], weapon, 80.0)
+			units.insert(maxi(units.size() - 1, 0), u)                          # the player's pilot stays last
+			(main.get("squad") as Array[Node3D]).append(u)
+			u.tree_exiting.connect(func() -> void: units.erase(u))
+
 func live_units() -> Array[Node3D]:
 	var fr := Engine.get_process_frames()
 	if fr == _live_frame: return _live_cache                          # several callers per frame share one scan

@@ -3,8 +3,9 @@ extends PanelContainer
 # formation and stance toggles on the right. Placeholder look (Rule 1): flat boxes, text icons.
 # It only reads the controller (rts.gd) and calls its order_* / set_* methods; no game logic here.
 const CLASS_ICON := {"melee": "MEL", "pistol": "PST", "rifle": "RIF", "shotgun": "SHG", "sniper": "SNP"}
-const COMMANDS := [["Atk-move", "F", &"amove"], ["Hold", "H", &"hold"], ["Stop", "X", &"stop"], ["Patrol", "P", &"patrol"], ["Ambush", "U", &"ambush"]]
+const COMMANDS := [["Atk-move", "F", &"amove", "cmd_attack_move"], ["Hold", "H", &"hold", "cmd_hold"], ["Stop", "X", &"stop", "cmd_stop"], ["Patrol", "P", &"patrol", "cmd_patrol"], ["Ambush", "U", &"ambush", "cmd_ambush"]]
 const STANCES := [["Aggressive", &"aggressive"], ["Defensive", &"defensive"], ["Hold fire", &"hold_fire"], ["Stealth", &"stealth"]]
+const Widgets := preload("res://ui/widgets.gd")          # shared icon set (ui/art/icons)
 const FORM_NAMES := {&"line": "Line", &"column": "Column", &"wedge": "Wedge", &"circle": "Circle"}
 const COL_ON := Color(0.35, 0.8, 0.4)
 const STANCE_DOT := {&"aggressive": Color(0.9, 0.3, 0.25), &"defensive": Color(0.9, 0.8, 0.3), &"hold_fire": Color(0.5, 0.6, 0.9), &"stealth": Color(0.6, 0.4, 0.8)}
@@ -23,12 +24,13 @@ func setup(c: Node) -> void:
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.08, 0.09, 0.08, 0.88); sb.border_color = Color(0.3, 0.32, 0.25); sb.set_border_width_all(2)
 	add_theme_stylebox_override("panel", sb)
 	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 18); add_child(row)
-	_card_box = HBoxContainer.new(); _card_box.add_theme_constant_override("separation", 6); row.add_child(_card_box)
+	var scroll := ScrollContainer.new(); scroll.custom_minimum_size = Vector2(620, 0); scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; row.add_child(scroll)   # many squads: scroll sideways
+	_card_box = HBoxContainer.new(); _card_box.add_theme_constant_override("separation", 6); scroll.add_child(_card_box)
 	var mid := VBoxContainer.new(); mid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(mid)
 	mid.add_child(_label("COMMANDS"))
 	var cmds := HBoxContainer.new(); mid.add_child(cmds)
 	for c2: Array in COMMANDS:
-		var b := _button("%s [%s]" % [c2[0], c2[1]]); b.pressed.connect(func() -> void: ctl.call("command_button", c2[2])); cmds.add_child(b)
+		var b := _button("[%s]" % c2[1], c2[3] as String); b.tooltip_text = c2[0] as String; b.pressed.connect(func() -> void: ctl.call("command_button", c2[2])); cmds.add_child(b)
 	var right := VBoxContainer.new(); row.add_child(right)
 	right.add_child(_label("FORMATION  (G cycles)"))
 	var fr := HBoxContainer.new(); right.add_child(fr)
@@ -37,19 +39,21 @@ func setup(c: Node) -> void:
 	right.add_child(_label("STANCE"))
 	var sr := HBoxContainer.new(); right.add_child(sr)
 	for s: Array in STANCES:
-		var b := _button(s[0] as String); b.pressed.connect(func() -> void: ctl.call("set_stance", s[1])); sr.add_child(b); _stance_btns[s[1]] = b
-	_crouch_btn = _button("Crouch [C]"); _crouch_btn.pressed.connect(func() -> void: ctl.call("toggle_crouch")); sr.add_child(_crouch_btn)
+		var b := _button("", "stance_" + String(s[1])); b.tooltip_text = s[0] as String; b.pressed.connect(func() -> void: ctl.call("set_stance", s[1])); sr.add_child(b); _stance_btns[s[1]] = b
+	_crouch_btn = _button("[C]", "stance_crouch"); _crouch_btn.tooltip_text = "Crouch"; _crouch_btn.pressed.connect(func() -> void: ctl.call("toggle_crouch")); sr.add_child(_crouch_btn)
 
 func _label(t: String) -> Label:
 	var l := Label.new(); l.text = t; l.add_theme_font_size_override("font_size", 11); l.modulate = Color(0.7, 0.72, 0.6); return l
 
-func _button(t: String) -> Button:
-	var b := Button.new(); b.text = t; b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", 12); return b
+func _button(t: String, icon_id: String = "") -> Button:
+	var b := Button.new(); b.text = t
+	if icon_id != "": b.icon = Widgets.icon_tex(icon_id); b.expand_icon = true; b.custom_minimum_size = Vector2(46, 36)
+	b.focus_mode = Control.FOCUS_NONE; b.add_theme_font_size_override("font_size", 12); return b
 
-func _class_icon(u: Node) -> String:
+func _class_of(u: Node) -> String:
 	var w: Variant = u.get("weapon")
-	if w == null or w.stats == null: return "---"
-	return CLASS_ICON.get(w.stats.weapon_class, "???") as String
+	if w == null or w.stats == null: return "rifle"
+	return w.stats.weapon_class as String
 
 func _make_card(u: Node3D) -> Dictionary:
 	var p := PanelContainer.new(); p.custom_minimum_size = Vector2(112, 96); p.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -59,7 +63,7 @@ func _make_card(u: Node3D) -> Dictionary:
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(face)
 	var info := VBoxContainer.new(); info.mouse_filter = Control.MOUSE_FILTER_IGNORE; top.add_child(info)
 	var nm := Label.new(); nm.text = u.get("unit_name") as String; nm.add_theme_font_size_override("font_size", 13); nm.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.add_child(nm)
-	var ic := Label.new(); ic.text = _class_icon(u); ic.add_theme_font_size_override("font_size", 11); ic.modulate = Color(0.8, 0.8, 0.5); ic.mouse_filter = Control.MOUSE_FILTER_IGNORE; info.add_child(ic)
+	var ic := Widgets.icon("cls_" + _class_of(u), 22, Color(0.9, 0.85, 0.55)); info.add_child(ic)
 	var hp := ProgressBar.new(); hp.custom_minimum_size = Vector2(96, 10); hp.show_percentage = false; hp.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(hp)
 	var bot := HBoxContainer.new(); bot.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(bot)
 	var dot := ColorRect.new(); dot.custom_minimum_size = Vector2(10, 10); dot.mouse_filter = Control.MOUSE_FILTER_IGNORE; bot.add_child(dot)

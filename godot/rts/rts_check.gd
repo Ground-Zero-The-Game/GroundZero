@@ -129,6 +129,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (fog.call("seen_at", far) as float) > 0.0 or (fog.call("explored_at", far) as bool): fails.append("rts fog: ground 150 m away is already revealed")
 	for z in m.get("zombies"):
 		if is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
+	# creative mode: extra squads spawn as selectable members; then remove them again so the rest of the check is unchanged
+	var n_before: int = (ctl.get("units") as Array).size()
+	ctl.call("spawn_extra_squads", 1)
+	var n_after: int = (ctl.get("units") as Array).size()
+	if n_after != n_before + 4: fails.append("rts: spawn_extra_squads(1) added %d units, want 4" % (n_after - n_before))
+	for k in range(n_after - 2, n_before - 2, -1):                  # the new units sit just before the pilot (last)
+		var xu: Node = (ctl.get("units") as Array)[k]
+		(m.get("squad") as Array).erase(xu); (ctl.get("units") as Array).erase(xu); xu.queue_free()
 	# order preview: a held right-click shows one ghost per selected unit; commit gives each a move order (facing and cover data on it)
 	var prev: Node = ctl.get("preview")
 	prev.call("begin", goal)
@@ -245,6 +253,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s, probe %s, blocked %.1f, moving %s, vel %s, floor %s)" % [vu.global_position, vdest, "empty" if vprobe.is_empty() else "ok", vu.get("_blocked"), vu.get("moving"), vu.get("velocity"), (vu as CharacterBody3D).is_on_floor()])
 		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
 		wallbody.queue_free()
+		# a nav link across a barrier: a unit at one end whose next waypoint is the other end gets a hop onto that far end
+		var lnav: Node = m.get("level").get("nav")
+		var lk_a: Vector3 = vstart.lerp(vdest, 0.45); var lk_b: Vector3 = vstart.lerp(vdest, 0.55)
+		(lnav.get("links") as Array).append({"a": lk_a, "b": lk_b, "cls": "vault"})
+		vu.global_position = lk_a + Vector3(0, 0.1, 0); vu.set("dest", lk_b)
+		var hop: Dictionary = vu.call("_link_hop")
+		if hop.is_empty() or (hop.land as Vector3).distance_to(lk_b) > 0.1: fails.append("rts: a unit at a nav link end heading for the other end got no hop")
+		(lnav.get("links") as Array).pop_back()
 	# ledge: a 0.43 m kerb is above a unit's step (0.4) and below the vault range (0.45): it used to wedge a unit for good
 	if vstart != Vector3.INF:
 		var ledge := StaticBody3D.new(); var lcs := CollisionShape3D.new(); var lbx := BoxShape3D.new(); lbx.size = Vector3(60.0, 0.43, 0.6)

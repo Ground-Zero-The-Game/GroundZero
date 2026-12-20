@@ -149,9 +149,28 @@ func _alive(t: Variant) -> bool: return t != null and is_instance_valid(t) and n
 
 # Hop or climb a barrier that is in the way (a barricade, a low wall, a car) when the walk is blocked, or the route around is
 # much longer than going over. The probe and the arc come from player/vault.gd; this only decides when to use them.
+# The nav mesh carries vault/climb links (world/nav_links.gd). When a unit stands at one end of a link and its next waypoint is the
+# other end, hop across with the same arc the player uses (player/vault.gd) instead of walking into the barrier and waiting to be blocked.
+func _link_hop() -> Dictionary:
+	var nav: Node = main.get("level").get("nav")
+	if nav == null or not nav.has_method("link_at"): return {}
+	var lk: Dictionary = nav.call("link_at", global_position, 1.0)
+	if lk.is_empty(): return {}
+	var to: Vector3 = lk.to
+	if Vector2(dest.x - to.x, dest.z - to.z).length() > 2.5: return {}      # not heading across this link
+	var cd: Dictionary = (Vault.CLASSES as Dictionary).get(lk.cls, Vault.CLASSES.vault)
+	var from := global_position
+	var apex := Vector3((from.x + to.x) * 0.5, maxf(from.y, to.y) + (cd.max_h as float) * 0.8 + (cd.arc as float), (from.z + to.z) * 0.5)
+	return {"cls": lk.cls, "start": from, "apex": apex, "land": to, "dur": cd.dur, "clip": cd.clip, "speed": cd.speed}
+
 func _try_vault(dt: float) -> void:
 	_vault_cd -= dt
 	if not moving or _vault_cd > 0.0 or not _vault.is_empty(): return
+	var lk := _link_hop()                                           # the route crosses one of World's vault/climb links: hop at once
+	if not lk.is_empty():
+		_vault = lk; _vt = 0.0; _blocked = 0.0
+		anim.play(lk.clip as String, 0.1); anim.speed_scale = lk.speed as float; action_lock = true
+		return
 	if velocity.length() < 1.2: _blocked += dt
 	else: _blocked = 0.0
 	var d := dest - global_position; d.y = 0.0
