@@ -228,6 +228,27 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
 		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
+# A big batch (the debug horde) is built a few per frame: no single frame may stall (the 150-zombie spawn was a 6.8 s freeze).
+func _big_spawn(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var before := {}
+	for z in (m.get("zombies") as Array): before[(z as Object).get_instance_id()] = true
+	var t0 := Time.get_ticks_usec()
+	var asked := m.call("spawn_zombies", 60, p.global_position, 10.0, 70.0) as int
+	var worst := (Time.get_ticks_usec() - t0) / 1000.0
+	var last := Time.get_ticks_usec()
+	for i in 900:
+		if (H.call("spawning") as int) == 0: break
+		await process_frame
+		var now := Time.get_ticks_usec(); worst = maxf(worst, (now - last) / 1000.0); last = now
+	var fresh: Array = []
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): fresh.append(z)
+	var made := fresh.size()
+	print("BIGSPAWN asked %d made %d, worst frame %.0f ms" % [asked, made, worst])
+	if asked >= 30 and made < asked - 5: fails.append("a big spawn asked for %d zombies but only %d appeared" % [asked, made])
+	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
+	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
+
 # Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
 func _heights(m: Node, p: Node3D) -> void:
 	var keys: Array[String] = []
@@ -1534,6 +1555,7 @@ func _init() -> void:
 	await _spawn_queue(m, p)
 	await _population(m, p)
 	await _heights(m, p)
+	await _big_spawn(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
