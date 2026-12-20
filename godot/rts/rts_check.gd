@@ -323,10 +323,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
 		else:
 			var cd := (pl2[0].pos as Vector3).distance_to(vdest)
-			if cd > (2.6 if OS.has_environment("GZ_NOCITY") == false else 1.4): fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
+			if cd > 1.1: fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
 			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
-			if not ((gh0 as MeshInstance3D).mesh is QuadMesh): fails.append("rts: the ghost is not a flat silhouette")
-			elif ((gh0 as MeshInstance3D).mesh as QuadMesh).size.y > 1.1: fails.append("rts: the ghost in cover is not the crouched silhouette")
+			var ghost_script: GDScript = load("res://rts/ghost.gd")
+			var gm: Mesh = (gh0 as MeshInstance3D).mesh
+			if gm == null or gm.get_surface_count() == 0: fails.append("rts: the ghost has no body mesh")
+			elif gm != ghost_script.call("mesh_for", &"crouch"): fails.append("rts: the ghost behind low cover is not the crouched body")
+			if (gh0 as MeshInstance3D).material_override != ghost_script.call("material"): fails.append("rts: ghosts do not share one material")
+			if (ghost_script.call("mesh_for", &"crouch") as Mesh).get_aabb().size.y > 1.2 or (ghost_script.call("mesh_for", &"stand") as Mesh).get_aabb().size.y < 1.6: fails.append("rts: ghost body heights are wrong (stand %.2f, crouch %.2f)" % [(ghost_script.call("mesh_for", &"stand") as Mesh).get_aabb().size.y, (ghost_script.call("mesh_for", &"crouch") as Mesh).get_aabb().size.y])
+			var pk_l: StringName = ghost_script.call("pose_of", true, &"high", -1.0)
+			if pk_l != &"peek_l": fails.append("rts: a corner on the left does not give the left peek pose")
 		pv2.call("cancel")
 		pv2.call("begin", click, false)
 		var pl3: Array = pv2.get("plan")
