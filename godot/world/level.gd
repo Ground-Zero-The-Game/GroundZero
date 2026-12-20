@@ -149,7 +149,7 @@ func perf() -> Dictionary:
 # Points to walk from one spot to another around buildings and cars; the straight line until the
 # navigation mesh is baked (a second or so after load) and in the flat test level.
 func path(from: Vector3, to: Vector3, mask: int = 3) -> PackedVector3Array: return nav.path(from, to, mask)
-func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3: return nav.next_point(from, to, reach)
+func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = false) -> Vector3: return nav.next_point(from, to, reach, force)
 
 func player_start() -> Vector3: return START
 
