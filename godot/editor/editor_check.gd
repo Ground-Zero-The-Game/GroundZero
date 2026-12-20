@@ -48,6 +48,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var sh1 := 0
 	for l in m.find_children("*", "Light3D", true, false): if not l.has_meta("lamp") and ((l as Light3D).shadow_enabled or ((l as Node3D).visible and not (l is DirectionalLight3D))): sh1 += 1
 	if sh0 != sh1: f.append("editor: leaving edit mode did not restore lights (%d -> %d)" % [sh0, sh1])
+	var hud_visible: bool = (m.get("hud_ui") as CanvasLayer).visible if m.get("hud_ui") is CanvasLayer else true
+	ed.set_ui_hidden(true)
+	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible: f.append("editor: capture hide did not hide the HUD")
+	ed.set_ui_hidden(false)
+	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible != hud_visible: f.append("editor: capture show did not restore the HUD")
 	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
