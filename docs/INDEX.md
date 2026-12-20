@@ -18,6 +18,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | World | DONE per Map Editor (f6e5f6da), to confirm |
 | Smoke flake "navigation mesh not ready after 30 s" | `bug-hunt.md` | Map Editor | DONE (smoke.gd now waits real time, 60 s) |
 | Jolt physics switch (`gz-jolt`) | `bug-hunt.md`, World notes | World | NEXT: Animation verified fast+city smoke and vault survey pass under Jolt; merge |
+| **TOP PRIORITY (user, Dec 20 night): editor regions show real content (not a square) in the real build; land/geography to build and spawn on (land tiles, terrain brush, Extend land, spawn point marker); cursor visible; Ctrl+Z must not move camera** | `map-editor.md`, backlog FRONT OF THE LINE | Map Editor + World · Regions | NOW |
 | Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | DONE for mountains, roads, launch map, Apocalypse + Town regions (screenshots in docs/shots/editor-*); NEXT region imports as REAL chunks placed inside the existing city map (user, Dec 20): Prison first (only a box now), Police Station, Woodland, Alpine, Forest (check whether Forest = Woodland or a separate pack); terrain brush (key 7) + difficulty heat overlay (H) DONE, not seen on screen; brush shows for real once World adds the terrain_cell node (contract in `map-editor.md`); water-level paint open |
 | Mixamo pipeline: user rigs each character, downloads ~1000 clips Without Skin into Drive `Mixamo/` | `mixamo-intake.md`, `animation-intake.md` | Animation (plan done), user supplies files | BLOCKED on user files |
 | Retarget/bending/sliding fixes | `animation-audit.md` | Animation | DONE, needs eyes in a build |
@@ -39,6 +40,8 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Dense street crowds, crowd tiers, perf rules | backlog S2, `performance-rules.md`, `optimization.md` | Zombies + World | NOW |
 | Reference skills (7 guides) | `reference-skills/README.md` | All | DONE (reference only) |
 | Tiny UFO easter egg | backlog A11 | Atmosphere | DONE (Debug toggle + button) |
+| Faster dev flow: quick test for data-only pushes, file ownership, split Zombies/World into two threads, Playtests folder | `dev-workflow.md` | HQ | DONE Dec 20 (new threads: Zombies · Behaviour, World · Systems) |
+| Body collision (soft separation, no physics; zombies vs zombies, player vs teammates, tiered, budgeted) | `design-body-collision.md` | Zombies · Spawning (grid + zombies), RTS (squad), Animation & Physics (player) | NEXT |
 | Dogs: companion dogs and zombie dogs (user: definitely in the game) | `design-dogs.md` | Zombies, RTS, Animation, World | DIRECTION (after Steam slice; Quaternius Husky/ShibaInu/Wolf available) |
 | Base building (B6), factions, vehicles, animals | backlog B6, `colony-design.md` | later | SHELVED |
 | Recheck `player/vault.gd` probes under Jolt (hit order, normals) | this row | Animation | BLOCKED on World `gz-jolt` reaching main |
