@@ -192,7 +192,21 @@ func _bosses(m: Node) -> void:
 	m.add_child(z); z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
 	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
+	var hb := ((z.get("model") as Node3D).scale.y) * (z.call("native_height") as float)
+	if hb < 1.7 or hb > 1.9: fails.append("brute height %.2f m is outside 1.73-1.88" % hb)
 	z.free()
+	H.set("force_mutant", "blobber")                                     # a blobber: boss model, own height, slow, bursts on death, scream/bite actions exist
+	var zb := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zb); zb.global_position = p.global_position + Vector3(80.0, 0.3, 10.0)
+	zb.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	if (zb.get("art") as String) != "chr.zombie.boss.blobber": fails.append("a blobber did not take the blobber model (%s)" % zb.get("art"))
+	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
+	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
+	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var Act = load("res://animation/actions.gd")
+	for k: String in ["zombie_scream", "zombie_bite"]:
+		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
+	zb.free()
 
 # Spawning over frames: 12 queued zombies all appear, and not all in one frame.
 func _spawn_queue(m: Node, p: Node3D) -> void:
