@@ -29,12 +29,22 @@ const KEEP_HANDS_DEFAULT := {
 const KEEP_HANDS_ROLES_DEFAULT := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
 # The live copies: the defaults above, with whatever animation/tuning.json says on top (see animation/tuning.gd; F4 reloads while playing).
 static var T: Dictionary = T_DEFAULT.duplicate(true)
+# Per-clip facts from the bake (animation/clip_meta.json): class, roles, move direction, gait, tags. Read before the name rules below, which stay for the older clips.
+const META_PATH := "res://animation/clip_meta.json"
+static var META: Dictionary = _load_meta()
+static func _load_meta() -> Dictionary:
+	if not FileAccess.file_exists(META_PATH): return {}
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(META_PATH))
+	return d as Dictionary if typeof(d) == TYPE_DICTIONARY else {}
+static func reload_meta() -> void: META = _load_meta()
+
 static var TWO_HANDED: Array = ["Fire axe", "Bat", "Crowbar", "Metal bar", "Claw hammer", "Pipe wrench"]      # melee weapons held with both hands (tuning.json "two_handed")
 static var MELEE_CONTACT: Dictionary = {}      # swing clip -> the second its blow lands (tuning.json "melee_contact")
 static var KEEP_HANDS: Dictionary = KEEP_HANDS_DEFAULT.duplicate(true)
 static var KEEP_HANDS_ROLES: Dictionary = KEEP_HANDS_ROLES_DEFAULT.duplicate(true)
 static func keep_hands(clip: String) -> Dictionary:
 	if KEEP_HANDS.has(clip): return KEEP_HANDS[clip]
+	if META.has(clip): return {}      # Mixamo clips from the Drive: the IK puts the hands on the gun, the clip does not carry it
 	for r: String in clip_roles(clip):
 		if KEEP_HANDS_ROLES.has(r): return KEEP_HANDS_ROLES[r]
 	return {}
@@ -47,7 +57,7 @@ const RECOIL_CLIP := "Rifle_Recoil"
 # Name -> roles per weapon class. A clip that fits several roles is used in all of them. A weapon class with no clip for a role falls
 # back to the rifle clip, then to the code version. Rules: "a+b" = both words appear, a "-x" word must NOT appear (names are lower case,
 # spaces and dashes count as "_").
-const CLASSES := ["rifle", "pistol", "shotgun", "smg", "bolt", "revolver", "melee", "unarmed"]
+const CLASSES := ["rifle", "pistol", "shotgun", "smg", "bolt", "revolver", "melee", "unarmed"]      # weapon classes; clips can also be class "injured", "zombie" or "farm" (clip_meta.json): never a fallback for anyone else
 const CLASS_WORDS := {
 	"smg": ["smg", "submachine"], "bolt": ["sniper", "bolt"], "revolver": ["revolver"], "pistol": ["pistol", "handgun"], "shotgun": ["shotgun"],
 	"rifle": ["rifle", "carbine"],
@@ -115,6 +125,7 @@ static func _norm(s: String) -> String:
 
 # Which weapon class a clip is for, from its name (no class word = "unarmed").
 static func clip_class(clip: String) -> String:
+	if META.has(clip): return (META[clip] as Dictionary).get("class", "unarmed") as String
 	var n := _norm(clip)
 	for c: String in ["smg", "bolt", "revolver", "pistol", "shotgun", "rifle", "melee"]:      # most specific first
 		for w: String in CLASS_WORDS[c]:
@@ -132,6 +143,7 @@ static func _rule(n: String, rule: String) -> bool:
 
 # Every role a clip name fits ([] = none).
 static func clip_roles(clip: String) -> Array:
+	if META.has(clip): return ((META[clip] as Dictionary).get("roles", []) as Array).duplicate()
 	var n := _norm(clip)
 	var out: Array = []
 	for role: String in ROLE_RULES.keys():
@@ -157,6 +169,36 @@ static func role_clips(names: Array, role: String, wclass: String, generic: bool
 			return found
 	return []
 
+# The clip for a gait and a move direction ("f", "fl", "fr", "l", "r", "b", "bl", "br"), by class with the same fallback as role_clips; "" when there is none.
+# Clips come from clip_meta.json (the Drive packs). `tag` ("arc", "crouch", ...) must be in the clip's tags when given; "no_arc" skips arcs.
+static func dir_clip(names: Array, gait: String, dir: String, wclass: String, tag: String = "") -> String:
+	var order: Array = [wclass, "rifle", "unarmed"]
+	if wclass == "melee": order = ["melee", "unarmed"]
+	elif wclass == "injured" or wclass == "zombie" or wclass == "farm": order = [wclass]
+	for c: String in order:
+		var found: Array = []
+		for n: String in names:
+			if not META.has(n): continue
+			var m: Dictionary = META[n]
+			if m.get("class", "") != c or m.get("gait", "") != gait or m.get("dir", "") != dir: continue
+			var tags: Array = m.get("tags", [])
+			if tag == "" and tags.has("arc"): continue
+			if tag != "" and not tags.has(tag): continue
+			if tag != "crouch" and tags.has("crouch"): continue
+			found.append(n)
+		if not found.is_empty():
+			found.sort()
+			return found[0] as String
+	return ""
+
+# Every clip of a class that has the role and the tag (any class order, no fallback): for pools (zombie, farm, taunts, kicks ...).
+static func tagged_clips(names: Array, role: String, wclass: String, tag: String = "") -> Array:
+	var out: Array = []
+	for n: String in names:
+		if clip_class(n) == wclass and clip_roles(n).has(role) and (tag == "" or ((META.get(n, {}) as Dictionary).get("tags", []) as Array).has(tag)): out.append(n)
+	out.sort()
+	return out
+
 # The weapon class key for a weapon's stats (weapon_class says "sniper"/"pistol"/"rifle"..., display names tell the SMG and revolver apart).
 static func class_of_weapon(display_name: String, weapon_class: String) -> String:
 	var d := display_name.to_lower()
@@ -167,7 +209,7 @@ static func class_of_weapon(display_name: String, weapon_class: String) -> Strin
 
 # Intake helpers (bake_anims.gd): decide from the file name how a new clip is baked.
 const LOOP_ROLES := ["idle", "walk", "run", "sprint", "crouch_idle", "crouch_walk", "strafe_l", "strafe_r", "strafe_back", "wounded", "carry", "flee"]
-const MOVE_ROLES := ["walk", "run", "sprint", "crouch_walk", "strafe_l", "strafe_r", "strafe_back", "wounded", "carry", "flee"]
+const MOVE_ROLES := ["walk", "run", "sprint", "crouch_walk", "move", "walk_arc", "run_arc", "strafe_pending", "strafe_l", "strafe_r", "strafe_back", "wounded", "carry", "flee", "crawl", "crawl_run"]
 static func is_loop(clip: String) -> bool:
 	if _norm(clip).contains("loop"): return true
 	for r: String in clip_roles(clip):
