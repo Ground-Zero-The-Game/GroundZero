@@ -33,3 +33,6 @@ extends Resource
 }
 @export var show_cover_markers: bool = false   # the blue/yellow shield icons on every cover spot while right-click is held: off (too cluttered); a debug switch
 @export var starting_squad: int = 4           # squad members at the start (0 for survival mode: you begin alone and recruit; backlog S1)
+@export var outpost_max: int = 10             # outpost upgrade levels
+@export var roof_faded_alpha: float = 0.15    # how visible roofs and upper floors stay while your people are inside (I5)
+@export var roof_fade_time: float = 0.3       # seconds a roof takes to fade in or out
