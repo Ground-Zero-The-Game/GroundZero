@@ -59,6 +59,7 @@ var loadout: Loadout                    # the guns carried (number keys); loaded
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
 var inventory: RefCounted               # the holder's inventory (the player's): the melee weapon in it hangs on the back
+var _gun_holsters := {}                 # WeaponStats -> the copy of that gun on the body
 var back_skeleton: Skeleton3D           # the holder's skeleton, for the back holster
 var _back_att: BoneAttachment3D
 var _back_vis: Node3D
@@ -184,6 +185,15 @@ func refresh_holster() -> void:
 			_back_vis = Art.visual(m.art_key); _back_att.add_child(_back_vis)
 			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot; _back_vis.scale = m.holster_scale
 	if _back_vis != null: _back_vis.visible = stats != _back_stats          # in hand = off the back
+	if loadout != null:      # guns that show on the body while not in hand (holster_show in their stats: rifle on the back, pistol on the thigh)
+		for g: WeaponStats in loadout.guns:
+			if not g.holster_show or g.weapon_class == "melee": continue
+			if not _gun_holsters.has(g):
+				var att := BoneAttachment3D.new(); att.bone_name = g.holster_bone; back_skeleton.add_child(att)
+				var vis := Art.visual(g.art_key); att.add_child(vis)
+				vis.position = g.holster_pos; vis.rotation = g.holster_rot; vis.scale = g.holster_scale
+				_gun_holsters[g] = vis
+			(_gun_holsters[g] as Node3D).visible = stats != g
 
 # Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
 func attach(a: Attachment) -> void:

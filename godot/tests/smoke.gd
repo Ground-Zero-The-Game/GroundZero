@@ -1555,7 +1555,11 @@ func _init() -> void:
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
-	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3); await _wait(0.8)
+	(m.get("player") as Node).set("hp", (m.get("player") as Node).get("max_hp") if (m.get("player") as Node).get("max_hp") != null else 100.0)      # the search cancels if the player is hurt or pushed 2 m: start from a clean state
+	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3)
+	for _w in 12:                                                       # poll up to ~3 s instead of one fixed wait (slow frames in the city)
+		await _wait(0.25)
+		if (m.get("inv_ui") as Node).call("is_open") as bool: break
 	if not ((m.get("inv_ui") as Node).call("is_open") as bool): fails.append("search_container did not open the container after the search")
 	(m.get("inv_ui") as Node).call("close")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores

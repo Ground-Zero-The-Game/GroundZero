@@ -55,7 +55,9 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var hit_layers: Array[SoundLayer] = []       # the blow landing on an enemy (empty = the synthesised thud)
 @export var holster_pos: Vector3 = Vector3(0.0, 0.0, 0.27)     # where it hangs on the back (Spine_03 bone space) while not in hand
 @export var holster_rot: Vector3 = Vector3(0.0, 0.0, 0.8)        # and how it is turned there (radians)
-@export var holster_scale: Vector3 = Vector3.ONE                # size of the back copy (1 = real size)
+@export var holster_scale: Vector3 = Vector3.ONE
+@export var holster_bone: String = "Spine_03"            # the bone the carried copy hangs on (UpperLeg_R for a sidearm on the thigh)
+@export var holster_show: bool = false                   # guns: show a copy on the body while it is not in hand (rifle on the back, pistol on the thigh)                # size of the back copy (1 = real size)
 @export var swing_cam_wind: Vector3 = Vector3(2.0, -1.5, -2.0)   # first person: camera pitch, yaw, roll (degrees) at the wind-up of a swing
 @export var swing_cam_hit: Vector3 = Vector3(-3.5, 1.5, 2.5)     # and at the moment the blow lands
 @export var swing_cam_scale: float = 1.0                         # heavier weapons shake the view more
