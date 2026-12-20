@@ -128,3 +128,4 @@ street_fog_night_min = 0.2
 street_fog_night_blue = 0.8
 street_fog_ref_m = 56.0
 fog_clear_m = 30.0
+fog_drift = 1.0

@@ -54,6 +54,7 @@ var fx: Node
 var ufo: Node
 var rtsmist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
+var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
 var fog_vis_eff: float = 40.0        # metres: eye-level visibility in the street fog right now (A12)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
@@ -440,6 +441,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BRACKETRIGHT: set_hour(hour + step)
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
 		KEY_APOSTROPHE: _cycle_weather()
+		KEY_F5: set_fog_level((fog_level + 2) % 3)         # debug: full -> light -> off -> full
 
 func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
 	for m: Dictionary in data.get("moods") as Array:
@@ -507,6 +509,7 @@ func _load_settings() -> void:
 	fog_mode = cf.get_value("atmosphere", "fog_mode", 0) as int
 	fog_look = cf.get_value("atmosphere", "fog_look", 0) as int
 	fog_dist = cf.get_value("atmosphere", "fog_dist", 1.0) as float
+	fog_level = clampi(cf.get_value("atmosphere", "fog_level", 2) as int, 0, 2)
 	_weird = cf.get_value("atmosphere", "weird", true) as bool
 	lamp_look = cf.get_value("atmosphere", "lamp_look", 0) as int
 	touched = absf(hour - (data.get("default_time") as float)) > 0.01 or auto_cycle
@@ -514,6 +517,7 @@ func _load_settings() -> void:
 func _save_settings() -> void:
 	var cf := ConfigFile.new(); cf.load(CFG)
 	cf.set_value("atmosphere", "hour", hour); cf.set_value("atmosphere", "auto", auto_cycle); cf.set_value("atmosphere", "minutes", cycle_minutes); cf.set_value("atmosphere", "motion", motion); cf.set_value("atmosphere", "reduce_motion", reduce_motion); cf.set_value("atmosphere", "fog_mode", fog_mode); cf.set_value("atmosphere", "fog_look", fog_look); cf.set_value("atmosphere", "fog_dist", fog_dist); cf.set_value("atmosphere", "weird", ufo.get("enabled") if ufo != null else true); cf.set_value("atmosphere", "lamp_look", lamp_look); cf.set_value("atmosphere", "auto_weather", weather.get("auto") if weather != null else false)
+	cf.set_value("atmosphere", "fog_level", fog_level)
 	cf.save(CFG)
 
 # Per-preset post effects (data: atmosphere.tres quality_env). Low drops volumetric fog, SSAO and SSIL, the costly ones;
@@ -529,7 +533,8 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	# cheap depth fog: opaque from fog end on, so what is farther can be culled; the camera far clip follows
 	var q := clampi(_quality, 0, 2)
 	var sf := data.get("street_fog") as float
-	var vis := (data.get("fog_visibility_m") as PackedFloat32Array)[q] * fog_dist
+	var lvm: float = [3.0, 1.8, 1.0][fog_level]          # off pushes the far plane out (the layer itself is switched off below)
+	var vis := (data.get("fog_visibility_m") as PackedFloat32Array)[q] * fog_dist * lvm
 	var end := (data.get("fog_end_by_quality") as PackedFloat32Array)[q] * fog_dist
 	if sf > 0.0: end = vis * (data.get("fog_backstop_mult") as float)
 	var cam := get_viewport().get_camera_3d()
@@ -539,20 +544,23 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if not wx.is_empty(): wmul = sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
 	if sf > 0.0: wmul = lerpf(1.0, wmul, 0.5)       # the street layer is already heavy: weather tightens it by half as much
 	end /= wmul
-	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
-	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, 0.08)
+	var snap := 1.0 if _far_in <= 0.0 else 0.08         # first frame or a fog level change: jump to the target, otherwise glide
+	fog_end_eff = lerpf(fog_end_eff, end, snap)
+	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, snap)
 	var rts_k := 1.0 - clampf((camy - 4.0) / maxf((data.get("street_fog_rts_height") as float) - 4.0, 1.0), 0.0, 1.0)   # 1 at street level, 0 high up (RTS)
-	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, _quality, touched])
+	var tt := Time.get_ticks_msec() * 0.001
+	var drift := (sin(tt * 0.07) + sin(tt * 0.031 + 1.3)) * 0.5 * eff_motion() * (data.get("fog_drift") as float)   # slow breathing of the low layer
+	var fsig := hash([snappedf(drift, 0.04), snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, fog_level, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
 	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0))
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
-	_env.fog_depth_begin = minf(data.get("fog_clear_m") as float, fog_end_eff * 0.5) if sf > 0.0 else fog_end_eff * (data.get("fog_start_share") as float)      # street fog: fully clear out to fog_clear_m, then it builds up
+	_env.fog_depth_begin = minf((data.get("fog_clear_m") as float) * lvm, fog_end_eff * 0.5) if sf > 0.0 else fog_end_eff * (data.get("fog_start_share") as float)      # street fog: fully clear out to fog_clear_m, then it builds up
 	_env.fog_depth_end = fog_end_eff
 	_env.fog_depth_curve = data.get("fog_curve") as float
-	if _far_in <= 0.0:
+	if true:
 		_far_in = 0.5
 		var main := get_parent()
 		main.set_meta("fog_end", fog_end_eff); main.set_meta("fog_visibility", fog_vis_eff)
@@ -562,16 +570,20 @@ func _apply_fog_look(wx: Dictionary) -> void:
 			if c != null: c.far = far
 		var pl := main.get("player") as Node
 		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = far
-	if sf > 0.0 and fog_mode != 1:
+	if sf > 0.0 and fog_mode != 1 and fog_level > 0:
 		# street layer: Godot's height fog, full from the ground to fog_dense_m, ramping to nothing at fog_top_m; the density
 		# is set so that at eye level the layer hides things at fog_vis_eff.
 		var top := data.get("fog_top_m") as float
 		var dense := data.get("fog_dense_m") as float
-		_env.fog_height = top
+		_env.fog_height = top + drift * 0.6
 		_env.fog_density = 1.0
-		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k
+		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k * (1.0 + drift * 0.5)
 	else:
 		_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
+
+func set_fog_level(l: int) -> void:
+	fog_level = clampi(l, 0, 2); _far_in = 0.0; _fog_sig = 0; _apply_quality_env(); _save_settings()
+	_label.text = "Fog: " + ["off", "light", "full"][fog_level]; _label.visible = true; _label_t = 2.0
 
 func apply_fog_mode() -> void:
 	_apply_quality_env()
@@ -583,7 +595,7 @@ func _apply_quality_env() -> void:
 	if fog_mode == 1 or fog_mode == 2: vol = false
 	elif fog_mode == 3: vol = true
 	_env.volumetric_fog_enabled = vol
-	_env.fog_enabled = fog_mode != 1
+	_env.fog_enabled = fog_mode != 1 and fog_level > 0
 	var vs := (data.get("vfog_volume_by_quality") as Array)[clampi(_quality, 0, 2)] as Vector2i
 	if vol: RenderingServer.environment_set_volumetric_fog_volume_size(maxi(vs.x, 24), maxi(vs.y, 24))
 	_env.ssao_enabled = qe.get("ssao", true) as bool
@@ -605,6 +617,9 @@ func _build_graphics_menu(box: VBoxContainer) -> void:
 	var ds := HSlider.new(); ds.min_value = 0.5; ds.max_value = 1.5; ds.step = 0.05; ds.value = fog_dist; ds.custom_minimum_size = Vector2(300, 24); box.add_child(ds)
 	var dupd := func() -> void: dl.text = "Fog distance: %d%% of the preset (%d m fully hidden)" % [int(round(fog_dist * 100.0)), int(fog_end_eff)]
 	dupd.call(); ds.value_changed.connect(func(v: float) -> void: fog_dist = v; dupd.call(); _save_settings())
+	var fgl := Label.new(); fgl.text = "Street fog"; box.add_child(fgl)
+	var fgb := OptionButton.new(); for n: String in ["Off", "Light", "Full"]: fgb.add_item(n)
+	fgb.selected = fog_level; box.add_child(fgb); fgb.item_selected.connect(func(i: int) -> void: set_fog_level(i))
 	var ll := Label.new(); ll.text = "Street lamp colour"; box.add_child(ll)
 	var lb := OptionButton.new(); for n: String in ["Blue-white", "Warm"]: lb.add_item(n)
 	lb.selected = lamp_look; box.add_child(lb); lb.item_selected.connect(func(i: int) -> void: lamp_look = i; recolor_lamps(); _save_settings())
