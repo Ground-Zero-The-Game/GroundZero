@@ -105,7 +105,7 @@ void vertex() {
 void fragment() {
 	float nd = dot(FRONT_FACING ? NORMAL : -NORMAL, normalize(sun_dir));
 	vec3 col = mix(vec3(0.07, 0.10, 0.20), vec3(0.95, 0.97, 1.0), smoothstep(-0.2, 0.5, nd));
-	ALBEDO = col; ALPHA = 0.7;
+	ALBEDO = col * 0.85; ALPHA = 0.55;
 }
 """
 const SHADER_ATMO := """
@@ -271,7 +271,7 @@ func _build_shards() -> ArrayMesh:
 		var layer := float(n % 2)
 		var cen := Vector3(rg.randf_range(-1, 1), rg.randf_range(-0.85, 0.85), rg.randf_range(-1, 1)).normalized()
 		var side := cen.cross(Vector3.UP if absf(cen.y) < 0.9 else Vector3.RIGHT).normalized(); var fwd := cen.cross(side)
-		var sz := rg.randf_range(0.04, 0.09); var alt := 1.085 + layer * 0.03
+		var sz := rg.randf_range(0.025, 0.055); var alt := 1.085 + layer * 0.03
 		var base := [cen * alt + side * sz, cen * alt - side * sz * 0.6 + fwd * sz * 0.8, cen * alt - side * sz * 0.6 - fwd * sz * 0.8]
 		var top: Vector3 = cen * (alt + sz * 0.45)
 		for k in 3:
