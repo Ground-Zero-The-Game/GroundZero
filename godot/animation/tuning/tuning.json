@@ -102,5 +102,16 @@
   "reactions": {
     "heavy_damage": 12.0,
     "speed": 1.4
-  }
+  },
+  "melee_contact": {
+    "Melee_Stab_Fencing": 0.51,
+    "Melee_Stab_Heavy": 0.88,
+    "Melee_Swing_Heavy_A": 1.11,
+    "Melee_Swing_Heavy_B": 0.84,
+    "Melee_Swing_Heavy_C": 0.97,
+    "Melee_Swing_Light_A": 0.34,
+    "Melee_Swing_Light_B": 0.24,
+    "Melee_Swing_Light_C": 0.41
+  },
+  "_melee_contact": "seconds into each swing clip where the right hand moves fastest (the blow); the player speeds the clip so this lands when the weapon's strike fires. Measured with a hand-speed trace."
 }

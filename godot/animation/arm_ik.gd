@@ -9,6 +9,7 @@ var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animati
 var spine_pitch: float = 0.0
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hands_weight: float = 1.0           # 1 = the IK pulls both hands onto the gun; 0 = the playing clip's own arm pose wins (clips flagged in clip_table.gd KEEP_HANDS)
+var left_free: float = 0.0              # 0..1: the left arm keeps the clip's own pose instead of reaching for the support point (one-handed melee swings)
 var recoil_clip: Animation = null      # an authored Rifle_Recoil clip, added on top of the pose (additive: its change from its first frame)
 var recoil_t: float = -1.0             # seconds into the recoil clip, < 0 = not playing
 var hide_head: bool = false
@@ -75,16 +76,18 @@ func _process_modification_with_delta(_delta: float) -> void:
 		ng.basis = Basis(Vector3.UP, -spine_yaw) * ng.basis
 		sk.set_bone_global_pose(n, ng)
 	var arm_bones: Array = _arm_bones(sk)
-	if hands_weight < 0.999:
+	var need_clip := hands_weight < 0.999 or left_free > 0.001
+	if need_clip:
 		_clip_rot.resize(arm_bones.size())
 		for k in arm_bones.size(): _clip_rot[k] = sk.get_bone_pose_rotation(arm_bones[k] as int)
 	if right_target != null: _solve(sk, "R", right_target)
 	if left_target != null: _solve(sk, "L", left_target)
-	if hands_weight < 0.999:      # blend from the clip's own arm pose (weight 0) to the IK pose (weight 1), bone by bone
+	if need_clip:      # blend from the clip's own arm pose (weight 0) to the IK pose (weight 1), bone by bone
 		var hw := clampf(hands_weight, 0.0, 1.0)
+		var lw := hw * (1.0 - clampf(left_free, 0.0, 1.0))      # the left arm can be freed on its own
 		for k in arm_bones.size():
 			var bi: int = arm_bones[k]
-			sk.set_bone_pose_rotation(bi, (_clip_rot[k] as Quaternion).slerp(sk.get_bone_pose_rotation(bi), hw))
+			sk.set_bone_pose_rotation(bi, (_clip_rot[k] as Quaternion).slerp(sk.get_bone_pose_rotation(bi), lw if (_arm_left[k] as bool) else hw))
 	if recoil_clip != null and recoil_t >= 0.0:
 		recoil_t += _delta
 		if recoil_t > recoil_clip.length: recoil_t = -1.0
@@ -95,6 +98,7 @@ func _process_modification_with_delta(_delta: float) -> void:
 		sk.set_bone_global_pose(hd, Transform3D(Basis().scaled(Vector3.ONE * 0.001), chest))
 
 var _arm_cache: Array = []
+var _arm_left: Array = []       # parallel to the arm bones: true for the left arm
 var _clip_rot: Array = []      # reused every frame, no allocation
 func _arm_bones(sk: Skeleton3D) -> Array:      # every bone below the shoulders (arms, hands, fingers)
 	if not _arm_cache.is_empty(): return _arm_cache
@@ -104,7 +108,9 @@ func _arm_bones(sk: Skeleton3D) -> Array:      # every bone below the shoulders 
 			var n := sk.get_bone_name(b)
 			if n == "Shoulder_L" or n == "Shoulder_R": break
 			b = sk.get_bone_parent(b)
-		if b >= 0 or sk.get_bone_name(i).begins_with("Shoulder_"): _arm_cache.append(i)
+		if b >= 0 or sk.get_bone_name(i).begins_with("Shoulder_"):
+			_arm_cache.append(i)
+			_arm_left.append(sk.get_bone_name(b if b >= 0 else i) == "Shoulder_L")
 	return _arm_cache
 
 # Additive recoil: for each rotation track of the clip, add its change since the first frame on top of the current pose.

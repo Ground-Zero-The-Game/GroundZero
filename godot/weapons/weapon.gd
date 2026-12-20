@@ -64,6 +64,7 @@ var _back_att: BoneAttachment3D
 var _back_vis: Node3D
 var _back_stats: WeaponStats
 var _prev_ranged: int = 0               # the gun slot to return to when the melee weapon is put away
+var clip_driven: bool = false           # set by the holder while an authored swing clip moves its hand: the swing offsets below shrink (animation/)
 var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
 var stamina: float = 1.0                # melee stamina pool 0..1: each swing spends melee_stamina, it refills over time
 var _q_shape: SphereShape3D
@@ -421,6 +422,7 @@ func _process(dt: float) -> void:
 			var k := smoothstep(0.0, 1.0, (u - stats.swing_hit_at) / (1.0 - stats.swing_hit_at))   # recover
 			sw_pos = stats.swing_hit_pos * (1.0 - k); sw_rot = stats.swing_hit_rot * (1.0 - k)
 		if u >= 1.0: _swing = -1.0
+		if clip_driven: sw_pos = Vector3.ZERO; sw_rot *= 0.35      # the holder's swing clip carries the hand along its own arc; only a little blade tilt stays
 	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back) + sw_pos)
 	# Convergence: whatever the pose, the barrel points at the crosshair point (hold offsets only move where the
 	# gun is, never where it points). Poses that want the muzzle off the aim (sprint carry, reload tilt) lower aim_weight.
