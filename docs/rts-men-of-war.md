@@ -12,3 +12,6 @@ User: "my most played video game, 10,000+ hours", "the way they did the RTS, it'
 - Move orders show a translucent soldier at the destination in the stance he will take, with facing; stance orders: stand/crouch/prone; fire arcs; ctrl-queued orders.
 - Garrisoning buildings, tracked ammo and resupply, individual soldier survival matters more than unit counts.
 Ideas for Ground Zero: ghost body at destination (in progress), direct control of any squad member (player already is a unit), personal inventories with ammo scarcity (fits E-ammo), per-soldier wounds.
+
+## Reference screenshot from the user (Dec 20): docs/reference/mow_ghost_line_cover.png
+(Private reference only, a frame from a YouTube Short of Men of War Assault Squad 2, do not ship.) Seen: a squad's order preview along a low wall/fence: about six small pale-white, flat-shaded, semi-transparent soldier bodies in a row, each crouched/low, evenly spaced along the fence line, all facing the same way, with one yellow marker at the end of the line (the order/handle). The ghosts are plain unlit white, no texture detail, readable against the dark ground and shadows. Matches the plan: body-shaped ghosts along the drawn line, snapped behind the cover, crouched.
