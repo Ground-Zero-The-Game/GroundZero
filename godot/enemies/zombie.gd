@@ -1,6 +1,7 @@
 extends "res://core/actor.gd"
 # Zombie: stands or strolls until it sees someone or hears a shot, goes to look, chases, winds up and hits,
 # gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
+const Actions := preload("res://animation/actions.gd")
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Horde := preload("res://enemies/horde.gd")
@@ -48,6 +49,7 @@ var last_known_age: float = 1e9        # seconds since
 var _heard_loud: float = 0.0           # loudness (m) of the noise it is going to; a quieter one heard soon after is ignored
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
+var _screamed: bool = false
 var _stagger: float = 0.0
 var _sway: float = 0.0
 
@@ -143,7 +145,9 @@ func native_height() -> float:
 # Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
 func _apply_genes() -> void:
 	var sz := genes["size"] as float
-	if not art.begins_with("chr.zombie.boss."):                           # every model is normalised to its picked height first (packs differ in native size), then the gene scales it (specials only)
+	var sh := _special("height", 0.0)
+	if sh > 0.0: sz *= sh / maxf(native_height(), 0.5)                    # a special with its own height: boss models are scaled to it too
+	elif not art.begins_with("chr.zombie.boss."):                         # every model is normalised to its picked height first (packs differ in native size), then the gene scales it (specials only)
 		var h := (get_meta("height") as float) if has_meta("height") else (genes.get("height", 1.8) as float)
 		sz *= h / maxf(native_height(), 0.5)
 	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
@@ -407,6 +411,10 @@ func _drop() -> void:
 
 func die() -> void:
 	say("death")
+	var burst := _special("burst", 0.0)
+	if burst > 0.0:                                                       # a blobber bursts: a big gore pool and a noise the others hear
+		Gore.of(main).call("pool", global_position, burst)
+		Horde.of(main).noise(String(stats.mutants[String(genes["mutant"])].get("burst_noise", "glass")), global_position, self)
 	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false; _hitbody.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
@@ -464,6 +472,9 @@ func _look_around() -> void:
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
 			say("runner" if runner else "moan")
+			var sc := _special("scream", 0.0)
+			if sc > 0.0 and not _screamed and not crawling and _kd == 0:       # specials scream once when they first sight prey (triggered action)
+				_screamed = true; _stagger = maxf(Actions.play(self, "zombie_scream"), sc); say("runner")
 			Horde.of(main).alert(global_position, stats.alert_radius * _special("alert", 1.0))       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
@@ -530,6 +541,8 @@ func _physics_process(dt: float) -> void:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
 			_look_around()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
+			if is_instance_valid(tgt) and not crawling and _kd == 0 and global_position.distance_to(tgt.global_position) < stats.attack_range * 1.6:
+				_stagger = Actions.play(self, "zombie_bite")                  # its prey is down: it feeds (triggered action)
 			_rest()
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
 		if not hunting and (state == &"chase" or state == &"attack"): _rest()
