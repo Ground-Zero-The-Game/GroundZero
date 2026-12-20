@@ -17,7 +17,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Weapons on body / melee / FP hands | `locked-weapons.md`, `animation-audit.md` | Weapons + Animation | DONE (back/thigh holster, grip, FP scale); user to judge |
 | Live development: data reload, Update button, Ask-Claude box | `live-dev-plan.md`, `updates.md`, `debugger.md` | Map Editor, UI, HQ | L1 data reload DONE; updater BLOCKED on Cloudflare hosting |
 | Cloudflare Worker + R2 (bug box, patches) | `debugger.md` | HQ/Debugger | BLOCKED: token in environment Network secrets, new session |
-| GitHub Actions billing (builds not starting since ~18:07 UTC Dec 20) | this file | User | BLOCKED: fix Billing & plans for the org |
+| GitHub Actions billing (builds stopped ~18:07 UTC Dec 20) | this file | User | DONE by making the repo public (user's decision, see CLAUDE.md); builds run again |
 | Steam page + 10 day plan | `steam-page-plan.md` | All threads, HQ | NOW (D1-D10, Dec 21-30) |
 | Gear screen (paperdoll) | backlog G1 | UI | steps 1+2 DONE; step 3 (backpack size/weight from the equipped pack) NEXT; vest/pants/boots meshes open |
 | Looting, buildings functional, doors, roofs | backlog I3, I4, I5, I6 | World + RTS | I5 DONE, I4 DONE (room-clear/loot on real containers and doors); I3/I6 doors/containers in bug list |
@@ -35,6 +35,8 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | UI open: key-cap icons in Controls tab; replace 7 code-drawn glyphs when a Drive pack has them (`missing-assets.md`); `slice_military.sh` owner = UI | `missing-assets.md` | UI | NEXT |
 | Atmosphere done list: A10 fog, S2 grey world 90%, Steam capture moods and forked lightning, Particle FX review, Sonniss Drive picks, perf sweep, live reload of atmosphere.tres | backlog A10, S2 | Atmosphere | DONE |
 | Atmosphere open: water mist/shoreline (needs POLYGON_Nature pulled), RTS ground-mist layer (with fog of war), photo mode (needs UI hook), wind sway (needs Flora/World to read `atmo_wind`), shader pre-warm unverified on a real GPU (needs user F3 reading) | backlog A10 | Atmosphere + UI + World | NEXT / BLOCKED on GPU |
+| Animation done list: melee swing clips driving the weapon (both views), melee/unarmed own pose clips, thumb wrap + left arm on one-handed weapons, FP hand scale 65%, rifle on back + pistol on thigh, pistol draw/holster clips, Mixamo retarget fix, measured foot speed, recruit gestures, `tuning.json` | `animation-audit.md` | Animation | DONE (user to judge in a build) |
+| CI Parse Error lines from Military Attachments; rifle FP walk/sprint hand off grip | `bug-hunt.md` | Animation | DONE (hand measured 0-2 cm; reopen only with a screenshot) |
 | Bug lists | `bug-hunt.md` | all, Atmosphere hunts | NOW |
 
 ## 2. Document map

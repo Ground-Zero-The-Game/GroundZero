@@ -44,6 +44,20 @@ func spawn_region(art: String, xform: Transform3D) -> int:
 	rec["path"] = def["scene"]; set_process(true)
 	return h
 
+# Zone cells for the far simulation (docs/world-sim.md): one per 64 m of the footprint, in world space, so the region joins the zone table the moment it is ready.
+# {id, region, center (world), size, difficulty (0 = inherit the region's), kind "region"}. Containers/interiors exist only for the start city so far.
+func zones_of(h: int) -> Array:
+	var rec: Dictionary = _r.get(h, {})
+	if rec.is_empty() or rec["state"] != "ready": return []
+	var sz: Array = (SCENES.get(rec["art"], {}) as Dictionary).get("size", [0.0, 0.0])
+	var out: Array = []; var n := 64.0
+	var nx := int(ceil(float(sz[0]) / n)); var nz := int(ceil(float(sz[1]) / n))
+	for ix in nx:
+		for iz in nz:
+			var local := Vector3(-float(sz[0]) * 0.5 + (ix + 0.5) * n, 0.0, -float(sz[1]) * 0.5 + (iz + 0.5) * n)
+			out.append({"id": "r%d_%d_%d" % [h, ix, iz], "region": h, "center": (rec["xform"] as Transform3D) * local, "size": n, "difficulty": 0, "kind": "region"})
+	return out
+
 func region_state(h: int) -> String: return (_r.get(h, {}) as Dictionary).get("state", "freed")
 func region_node(h: int) -> Node3D: return (_r.get(h, {}) as Dictionary).get("holder")
 func handles() -> Array: return _r.keys()
