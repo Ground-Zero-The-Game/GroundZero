@@ -8,6 +8,7 @@ const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
+const PalettePanel := preload("res://editor/palette_panel.gd")
 const Geo := preload("res://editor/geo.gd")
 const Roads := preload("res://editor/roads.gd")
 const LineTool := preload("res://editor/line_tool.gd")
@@ -50,7 +51,7 @@ var _drag: Dictionary = {}             # active drag: {axis, start, from:{id:pos
 var _ui: CanvasLayer
 var _status: Label
 var _info: Label
-var _list: ItemList
+var _pal: VBoxContainer
 var _thumbs: Thumbs
 var geo: Geo
 var _prev_mouse: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
@@ -67,8 +68,12 @@ var _clip: Dictionary = {}
 var _brush_last: Vector3 = Vector3(1e9, 0, 0)
 var _stage: HSlider
 var _file_name: LineEdit
-var _cat: OptionButton
-var _search: LineEdit
+var _dirty: bool = false               # edits since the last save / load
+var _discard_ok_until: int = 0         # second press of Load / Reload within 4 s confirms throwing edits away
+var _autosave_at: int = 0
+var _help: PanelContainer
+var _autosave_note: bool = false
+const AUTOSAVE := "user://editor_autosave.json"
 var _yaw: float = 0.0
 var _pitch: float = -0.5
 var _region_biome: String = "forest"
@@ -119,6 +124,7 @@ func set_active(on: bool) -> void:
 	elif main != null and _god_saved and not _playtest:           # leaving for real restores it; leaving for a play-test (F9) keeps it on
 		_set_god(_god_before); _god_saved = false
 	if on: set_process(true); _clear_test_zombies()
+	if on and _autosave_note: _autosave_note = false; _toast("A newer autosave exists (the editor closed with unsaved edits). Press Ctrl+Shift+R to restore it.")
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
 		var t := get_tree()
@@ -246,10 +252,11 @@ func save_map(name: String = "") -> bool:
 	if map.path == "": map.path = LIVE
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(map.path.get_base_dir()))
 	_self_saved = Time.get_ticks_msec()
-	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
+	var ok := map.save(); if ok: _dirty = false; DirAccess.remove_absolute(AUTOSAVE)
+	_toast("Saved " + map.path if ok else "Save failed"); return ok
 
 func load_map(p: String) -> bool:
-	var ok := map.load_file(p); selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear()
+	var ok := map.load_file(p); _dirty = false; selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear()
 	_resync_world(); _rebuild_all(); return ok
 
 # World's map_world.gd ignores a whole-file "load": make its nodes match the new objects (spawn new, free gone, re-apply geography).
@@ -280,6 +287,7 @@ var _mtime_seen: bool = false
 # ---------- scene nodes for objects ----------
 func _on_changed(id: int, op: String) -> void:
 	if op == "load": _rebuild_all(); return
+	_dirty = true
 	_sync_node(id)
 	_refresh()
 
@@ -364,7 +372,7 @@ func _build_road(id: int, o: Dictionary) -> void:
 
 func _build_line(id: int, o: Dictionary) -> void:
 	var ex: Dictionary = o["extra"]; var p := map.pos_of(id)
-	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y))
+	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y), int(ex.get("courses", 0)))
 	_road_tiles[id] = d["count"]
 	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 	var n := LineTool.LB.node(d, with_art); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
@@ -393,7 +401,7 @@ func _draw_all_paths() -> void:
 func _refresh() -> void:
 	selected = selected.filter(func(i: int) -> bool: return map.objects.has(i))
 	if _info: _info.text = _describe()
-	if _status: _status.text = "%s | snap %s | %d objects | %s%s" % [tool, "off" if Placement.SNAPS[pl.snap_i] == 0.0 else str(Placement.SNAPS[pl.snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else ""]
+	if _status: _status.text = "%s | snap %s | %d objects | %s%s | sel %d | (%.0f, %.0f)%s" % [tool, "off" if Placement.SNAPS[pl.snap_i] == 0.0 else str(Placement.SNAPS[pl.snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else "", selected.size(), cursor.x, cursor.z, "   * UNSAVED (autosaves every minute)" if _dirty else ""]
 	_draw_gizmo()
 
 func _describe() -> String:
@@ -423,6 +431,10 @@ func _process(dt: float) -> void:
 	if not active:
 		if _pending.is_empty() and not _paths_dirty and _geo_wait.is_empty(): set_process(false)     # idle: no per-frame work at all
 		return
+	if _dirty and Time.get_ticks_msec() > _autosave_at:
+		_autosave_at = Time.get_ticks_msec() + 60000
+		var af := FileAccess.open(AUTOSAVE, FileAccess.WRITE)
+		if af: af.store_string(map.to_text())
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
@@ -494,6 +506,10 @@ func _unhandled_input(e: InputEvent) -> void:
 		if k.ctrl_pressed and k.keycode == KEY_Z: (cmds.redo() if k.shift_pressed else cmds.undo()); _refresh()
 		elif k.ctrl_pressed and k.keycode == KEY_Y: cmds.redo(); _refresh()
 		elif k.ctrl_pressed and k.keycode == KEY_S: save_map()
+		elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_R: restore_autosave()
+		elif k.ctrl_pressed and k.keycode == KEY_A: selected.assign(pl_all()); _refresh(); _toast("Selected %d objects" % selected.size())
+		elif k.keycode == KEY_F1: _help.visible = not _help.visible
+		elif k.keycode == KEY_PERIOD or k.keycode == KEY_KP_PERIOD: focus_selected()
 		elif k.ctrl_pressed and k.keycode == KEY_D: duplicate_selected()
 		elif k.ctrl_pressed and k.keycode == KEY_C: _clip = pl.copy(selected); _toast("Copied %d object(s)" % selected.size())
 		elif k.ctrl_pressed and k.keycode == KEY_V and not _clip.is_empty(): selected = pl.paste(_clip, snapv(_ground_hit(get_viewport().get_mouse_position())), 0.0); _refresh()
@@ -527,10 +543,33 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_6: set_tool("route")
 		elif k.keycode == KEY_7: set_tool("terrain")
 		elif k.keycode == KEY_8: set_tool("line")
+		elif tool == "line" and lt.key(self, k.keycode): pass
 		elif k.keycode == KEY_N and tool == "terrain": new_terrain_cell(_ground_hit(get_viewport().get_mouse_position()))
 		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
 			var s: float = pl.snap_step()
 			move_selected(Vector3((1 if k.keycode == KEY_RIGHT else 0) - (1 if k.keycode == KEY_LEFT else 0), 0, (1 if k.keycode == KEY_DOWN else 0) - (1 if k.keycode == KEY_UP else 0)) * s)
+
+func pl_all() -> Array:
+	var out: Array = []
+	for id: int in map.objects: if _managed(map.objects[id]): out.append(id)
+	return out
+
+func focus_selected() -> void:                # '.' : fly the camera to look at the selection
+	if selected.is_empty(): _toast("Nothing selected to focus on (select something, then press .)"); return
+	var c := _gizmo_center(); var r := 6.0
+	for id in selected: if nodes.has(id): r = maxf(r, _radius(nodes[id]) * 2.5)
+	var back := -cam.global_basis.z
+	cam.global_position = c - back * r + (Vector3(0, r * 0.5, 0) if not topdown else Vector3.ZERO)
+	cam.look_at(c); _yaw = cam.rotation.y; _pitch = cam.rotation.x
+
+func confirm_discard() -> bool:               # Load / Reload / Open: false (and a message) the first time when there are unsaved edits
+	if not _dirty or Time.get_ticks_msec() < _discard_ok_until: return true
+	_discard_ok_until = Time.get_ticks_msec() + 4000; _toast("Unsaved changes would be lost. Press the button again within 4 s to discard them, or Ctrl+S to save first."); return false
+
+func restore_autosave() -> void:
+	if not FileAccess.file_exists(AUTOSAVE): _toast("No autosave found"); return
+	if map.from_text(FileAccess.get_file_as_string(AUTOSAVE)): _dirty = true; _toast("Autosave restored. Ctrl+S to keep it")
+	else: _toast("Autosave file is damaged")
 
 func set_topdown(on: bool) -> void:
 	topdown = on
@@ -787,7 +826,7 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
 	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
-	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
+	top.add_child(Widgets.button("Load", func() -> void: if confirm_discard(): load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
 	var tm := OptionButton.new()
 	for mname: String in TBrush.MODES: tm.add_item(mname)
@@ -799,24 +838,21 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
 	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
-	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones", "Land"]: _cat.add_item(c)
-	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
-	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
-	_list = ItemList.new(); _list.fixed_icon_size = Vector2i(44, 44); _list.icon_mode = ItemList.ICON_MODE_LEFT; _list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
+	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)
 	var fr := HBoxContainer.new(); v.add_child(fr)
 	_file_name = LineEdit.new(); _file_name.placeholder_text = "map name"; _file_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fr.add_child(_file_name)
 	fr.add_child(Widgets.button("Save as", func() -> void: if _file_name.text.strip_edges() != "": save_map(_file_name.text.strip_edges()); _fill_files()))
 	var lr := HBoxContainer.new(); v.add_child(lr)
 	_file_pick = OptionButton.new(); _file_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lr.add_child(_file_pick)
-	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0: load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
+	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0 and confirm_discard(): load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
 	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -190; bot.offset_bottom = -30; bot.offset_left = 310; bot.offset_right = -310; rootc.add_child(bot)
 	var bv := HBoxContainer.new(); bot.add_child(bv)
 	_ask = TextEdit.new(); _ask.placeholder_text = "Ask Claude / note text (type, or Windows voice typing: Win+H)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
 	var bb := VBoxContainer.new(); bv.add_child(bb)
 	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
-	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "": load_map(map.path)))
+	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "" and confirm_discard(): load_map(map.path)))
 	var right := Widgets.panel(Vector2(220, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
@@ -854,27 +890,20 @@ func _build_ui() -> void:
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
 	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED))
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
+	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom, T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
+	rootc.add_child(_help)
+	if FileAccess.file_exists(AUTOSAVE) and FileAccess.get_modified_time(AUTOSAVE) > FileAccess.get_modified_time(map.path if map.path != "" else LIVE): _autosave_note = true
 	_fill_list(); _fill_files()
 
 func _fill_files() -> void:
 	_file_pick.clear()
 	for f in DirAccess.get_files_at(MAPS): if f.ends_with(".json"): _file_pick.add_item(f.get_basename())
 
-func _fill_list() -> void:
-	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else (Palette.REGIONS.keys() if _cat.selected == 4 else (Palette.ZONES.keys() if _cat.selected == 5 else Palette.LAND.keys())))))
-	for k: String in src:
-		if q == "" or q in k.to_lower():
-			var i := _list.add_item(k)
-			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr.") and not Palette.ZONES.has(k): _thumbs.request(k)
-			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
-			elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
+func _fill_list() -> void: if _pal: _pal.fill()
 
-func _on_thumb(key: String, tex: Texture2D) -> void:
-	for i in _list.item_count:
-		if _list.get_item_text(i) == key: _list.set_item_icon(i, tex); return
+func _on_thumb(key: String, tex: Texture2D) -> void: if _pal: _pal.on_thumb(key, tex)
 
-# "Ask Claude": writes one request folder. The game holds no Claude or GitHub key; a later step sends these through the bug-report Worker route.
 func send_request() -> String:
 	var dir := "user://claude_requests/req_" + Time.get_datetime_string_from_system().replace(":", "-").replace("T", "_")
 	DirAccess.make_dir_recursive_absolute(dir)

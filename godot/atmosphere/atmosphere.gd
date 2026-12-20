@@ -13,6 +13,7 @@ const Windows := preload("res://atmosphere/windows.gd")
 const AmbientFx := preload("res://atmosphere/fx.gd")
 const Ufo := preload("res://atmosphere/ufo.gd")
 const RtsMist := preload("res://atmosphere/rtsmist.gd")
+const WaterMist := preload("res://atmosphere/watermist.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -53,6 +54,7 @@ var skyfx: Node
 var fx: Node
 var ufo: Node
 var rtsmist: Node
+var watermist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
@@ -107,6 +109,7 @@ func _ready() -> void:
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
 	rtsmist = RtsMist.new(); add_child(rtsmist); rtsmist.call("setup", data, self)
+	watermist = WaterMist.new(); add_child(watermist); watermist.call("setup", data, self)
 	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
@@ -168,13 +171,25 @@ func _on_data_reload(paths: Array) -> void:
 	for p in paths: if String(p).contains("atmosphere/"): hit = true
 	if not hit: return
 	data = ResourceLoader.load(DATA_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
-	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist]:
+	if biome != null: set_biome(biome)
+	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist, watermist]:
 		if n != null: n.set("data", data)
 	_build_keys()
 	_env_sig = 0; _fog_sig = 0; _last_em = -1.0
 	recolor_lamps(); _apply_quality_env(); _apply()
 	if weather != null: weather.set("names", (data.get("weathers") as Dictionary).keys())
 	print("GZ atmosphere: data reloaded")
+
+# Biome hook (World): one profile per map. Overrides the global look with the biome's data; a null look restores atmosphere.tres.
+var biome: Resource
+func set_biome(look: Resource) -> void:
+	biome = look
+	if look != null:
+		if (look.get("default_time") as float) >= 0.0: data.set("default_time", look.get("default_time"))
+		if not (look.get("weather_weights") as Dictionary).is_empty(): data.set("weather_weights", look.get("weather_weights"))
+		if (look.get("fog_visibility_m") as PackedFloat32Array).size() == 3: data.set("fog_visibility_m", look.get("fog_visibility_m"))
+		if (look.get("fog_clear_m") as float) >= 0.0: data.set("fog_clear_m", look.get("fog_clear_m"))
+	_env_sig = 0; _fog_sig = 0; _far_in = 0.0; _apply()
 
 func eff_motion() -> float:      # what drifting things multiply their speed by (Reduce motion pins it near zero)
 	return data.get("reduce_motion_factor") as float if reduce_motion else motion
@@ -238,6 +253,7 @@ func _apply() -> void:
 	if not touched: return                      # default hour, clock never moved: the level's own look stays exactly as it is
 	_fog_colour(s)
 	if not wx.is_empty(): _weather_mod(s, wx)
+	if biome != null: _biome_grade(s)
 	var esig := hash([s, snappedf(skyfx.get("dome_weight") as float, 0.01) if skyfx != null else 1.0, _quality])
 	if esig == _env_sig: return                     # same look as last frame: skip every environment, light and material write
 	_env_sig = esig
@@ -283,6 +299,13 @@ func _fog_colour(s: Dictionary) -> void:
 		if (data.get("street_fog") as float) > 0.0: target.s *= 1.0 - (data.get("street_fog_desat") as float)      # heavy street fog is grey, not vivid blue
 		s[f] = target.lerp(c, keep)
 	if fog_look >= 2 and s.has("sky"): s["sky"] = (s["fog_color"] as Color).lerp(s["sky"] as Color, 0.25)
+
+func _biome_grade(s: Dictionary) -> void:      # the biome's colour grade on top of time of day and weather
+	s["sat"] = (s["sat"] as float) * (biome.get("sat_mult") as float)
+	s["contrast"] = (s["contrast"] as float) * (biome.get("contrast_mult") as float)
+	s["exposure"] = (s["exposure"] as float) * (biome.get("exposure_mult") as float)
+	var ft := biome.get("fog_tint") as Color
+	if ft.a > 0.0 and s.has("fog_color"): s["fog_color"] = (s["fog_color"] as Color).lerp(Color(ft.r, ft.g, ft.b, 1.0), ft.a)
 
 func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	var g := wx["grey"] as float; var fl := weather.get("flash") as float

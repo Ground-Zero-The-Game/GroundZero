@@ -192,7 +192,21 @@ func _bosses(m: Node) -> void:
 	m.add_child(z); z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
 	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
+	var hb := ((z.get("model") as Node3D).scale.y) * (z.call("native_height") as float)
+	if hb < 1.7 or hb > 1.9: fails.append("brute height %.2f m is outside 1.73-1.88" % hb)
 	z.free()
+	H.set("force_mutant", "blobber")                                     # a blobber: boss model, own height, slow, bursts on death, scream/bite actions exist
+	var zb := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zb); zb.global_position = p.global_position + Vector3(80.0, 0.3, 10.0)
+	zb.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	if (zb.get("art") as String) != "chr.zombie.boss.blobber": fails.append("a blobber did not take the blobber model (%s)" % zb.get("art"))
+	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
+	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
+	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var Act = load("res://animation/actions.gd")
+	for k: String in ["zombie_scream", "zombie_bite"]:
+		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
+	zb.free()
 
 # Spawning over frames: 12 queued zombies all appear, and not all in one frame.
 func _spawn_queue(m: Node, p: Node3D) -> void:
@@ -804,6 +818,35 @@ func _init() -> void:
 	w.call("press_key", 1); await _wait(0.9)
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
+	w.call("switch_to", 0); await _wait(1.0)
+	w.call("press_key", 1)
+	var mdr_seen: Array = []
+	for mdr_i in 60:
+		await _wait(0.016)
+		var mdr_c := String((p.get("anim") as AnimationPlayer).current_animation)
+		if mdr_seen.is_empty() or mdr_seen[-1] != mdr_c: mdr_seen.append(mdr_c)
+	var mdr_hit := false
+	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
+	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s" % [mdr_seen])
+	await _wait(0.5); w.call("switch_to", 0); await _wait(1.0)
+	# one sling system for the rifle and the melee weapon: put away = it hangs exactly where it did (no drift, no re-snap), drawn = it is in the hand and the copy is hidden
+	var sl_rifle: Node3D = null; var sl_stats: Resource = null
+	for sl_k in (w.get("_slung") as Dictionary).keys():
+		if (sl_k as Resource).get("display_name") == "Rifle": sl_stats = sl_k; sl_rifle = ((w.get("_slung") as Dictionary)[sl_k] as Dictionary)["vis"]
+	if sl_rifle == null: fails.append("no rifle copy on the body when it is put away")
+	else:
+		w.call("switch_to", 1); await _wait(0.9)      # the pistol in hand: the rifle hangs on the back
+		var sl_t0 := sl_rifle.transform
+		if not sl_rifle.visible: fails.append("the rifle is not on the back while the pistol is in hand")
+		await _wait(1.0)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle moved while hanging")
+		w.call("switch_to", 0); await _wait(0.9)
+		if sl_rifle.visible or w.get("stats") != sl_stats: fails.append("drawing the rifle did not take it off the back into the hand")
+		w.call("switch_to", 1); await _wait(0.9); w.call("switch_to", 0); await _wait(0.9)
+		w.call("switch_to", 1); await _wait(0.9)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle did not return to the same spot after a draw and stow")
+		w.call("switch_to", 0); await _wait(0.9)
 	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
 	var einv: RefCounted = m.get("player_inv")
 	einv.call("add", "axe", 1)
@@ -886,7 +929,7 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Pistol_Draw")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
@@ -964,6 +1007,17 @@ func _init() -> void:
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
 		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
+		var bl := load("res://atmosphere/biomes/temperate.tres") as Resource          # biome hook for World
+		if bl == null or bl.get("id") != "temperate": fails.append("temperate biome profile does not load")
+		else:
+			atmo.call("set_biome", bl)
+			if absf((atmo.get("data").get("fog_clear_m") as float) - 30.0) > 0.01: fails.append("biome fog_clear_m not applied")
+			atmo.call("set_biome", null)
+		atmo.set("_quality", 1)                                                       # water mist: any node named Water gets mist sheets
+		var wt := MeshInstance3D.new(); wt.name = "Water"; var wpm := PlaneMesh.new(); wpm.size = Vector2(20, 20); wt.mesh = wpm; m.add_child(wt)
+		await process_frame
+		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
+		wt.queue_free()
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:

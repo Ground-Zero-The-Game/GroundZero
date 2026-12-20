@@ -70,11 +70,11 @@ void fragment() {
 	float nd = dot(N, sun);
 	float day = smoothstep(-0.10, 0.38, nd);
 	float fres = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
-	float glint = pow(max(dot(reflect(-sun, N), VIEW), 0.0), 110.0) * day;                               // sun glint
+	float glint = pow(max(dot(reflect(-sun, N), VIEW), 0.0), 200.0) * day;                               // sun glint
 	float moon = pow(max(dot(reflect(-normalize(vec3(0.5, 0.4, 0.75)), N), VIEW), 0.0), 40.0) * (1.0 - day) * 0.25;     // faint moonlit sheen on the night side
-	vec3 tint = mix(vec3(0.02, 0.10, 0.22), vec3(0.08, 0.30, 0.52), day);
-	ALBEDO = tint + vec3(1.0, 0.95, 0.85) * glint * 0.8 + vec3(0.45, 0.6, 0.9) * (moon + fres * 0.35);
-	ALPHA = clamp(0.20 + fres * 0.45 + glint * 0.8 + moon, 0.0, 0.95);
+	vec3 tint = mix(vec3(0.015, 0.08, 0.19), mix(vec3(0.03, 0.17, 0.38), vec3(0.10, 0.38, 0.55), fres * 1.6), day);      // deeper blue facing us, lighter toward the limb
+	ALBEDO = tint + vec3(1.0, 0.95, 0.85) * glint * 0.4 + vec3(0.45, 0.6, 0.9) * (moon + fres * 0.40);
+	ALPHA = clamp(0.30 + fres * 0.40 + glint * 0.5 + moon, 0.0, 0.95);
 }
 """
 const SHADER_CLOUDS := """
@@ -105,7 +105,7 @@ void vertex() {
 void fragment() {
 	float nd = dot(FRONT_FACING ? NORMAL : -NORMAL, normalize(sun_dir));
 	vec3 col = mix(vec3(0.07, 0.10, 0.20), vec3(0.95, 0.97, 1.0), smoothstep(-0.2, 0.5, nd));
-	ALBEDO = col; ALPHA = 0.7;
+	ALBEDO = col * 0.85; ALPHA = 0.55;
 }
 """
 const SHADER_ATMO := """
@@ -119,9 +119,10 @@ void fragment() {
 	float thin = pow(v, 8.0);                                                                            // thin bright layer hugging the limb
 	float sd = dot(normalize(NORMAL), normalize(sun_dir));
 	vec3 tint = mix(vec3(0.14, 0.38, 0.95), vec3(0.50, 0.76, 1.0), smoothstep(0.0, 0.8, sd));
-	tint = mix(tint, vec3(1.0, 0.55, 0.3), exp(-pow(sd / 0.2, 2.0)) * 0.4);
+	tint = mix(tint, vec3(1.0, 0.55, 0.3), exp(-pow(sd / 0.3, 2.0)) * 0.3);
 	float k = 0.4 + 0.6 * smoothstep(-0.7, 0.3, sd);
-	vec3 c = tint * (broad * 0.9 + thin * 1.1) * k * fade;
+	float mid = pow(v, 4.5);
+	vec3 c = (tint * (broad * 0.9 + thin * 1.3) + vec3(0.10, 0.30, 0.95) * mid * 0.35) * k * fade;      // richer: a saturated mid layer under the bright limb line
 	ALBEDO = c; ALPHA = clamp(broad * 0.9 + thin, 0.0, 1.0) * k * fade;
 }
 """
@@ -270,7 +271,7 @@ func _build_shards() -> ArrayMesh:
 		var layer := float(n % 2)
 		var cen := Vector3(rg.randf_range(-1, 1), rg.randf_range(-0.85, 0.85), rg.randf_range(-1, 1)).normalized()
 		var side := cen.cross(Vector3.UP if absf(cen.y) < 0.9 else Vector3.RIGHT).normalized(); var fwd := cen.cross(side)
-		var sz := rg.randf_range(0.04, 0.09); var alt := 1.085 + layer * 0.03
+		var sz := rg.randf_range(0.025, 0.055); var alt := 1.085 + layer * 0.03
 		var base := [cen * alt + side * sz, cen * alt - side * sz * 0.6 + fwd * sz * 0.8, cen * alt - side * sz * 0.6 - fwd * sz * 0.8]
 		var top: Vector3 = cen * (alt + sz * 0.45)
 		for k in 3:
