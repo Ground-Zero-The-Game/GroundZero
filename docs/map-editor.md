@@ -85,3 +85,6 @@ Object `kind: "world_region"`, `art: "wr.<name>"` (data table `Palette.REGIONS`:
 - **Play here (F9):** drops the player at the cursor and spawns N test zombies (top bar spinner, default 6, 0 = none) 10-25 m around it; F9/F10 returns to the editor and removes exactly those zombies.
 - **Zone (key 5), Route (key 6):** world-sim data (docs/world-sim.md). `kind:"zone"`, art `zone.density_low|density_high|turf|safe`, polygon in `extra.pts`, `extra.value` 0..1 (density/danger), `extra.faction`. `kind:"route"`, art `route.scout`, polyline in `extra.pts`, `extra.faction`. Lone-NPC spots are markers `spawn.lone_npc`. Value and faction come from the two inspector fields. All saved with the map like any object.
 - **Slots:** the stage slider also recolours the preview (empty grey, half yellow, full green, broken red) from 4 shared materials.
+
+## Hooking painted zones to world/zones.gd (for World)
+`world/zones.gd` is a 64 m cell grid (`density`, `turf`). Painted `zone` polygons are the editor's authoring form: to apply one, take every cell whose centre is inside `extra.pts` and set `density = extra.value * 2` for `zone.density_*` or `turf = faction id of extra.faction` for `zone.turf`; `zone.safe` sets density 0. Scout routes (`route`) are polylines of [x,z] for the NPC job `scout`; `spawn.lone_npc` markers are lone-NPC spots. The editor never touches zones.gd.

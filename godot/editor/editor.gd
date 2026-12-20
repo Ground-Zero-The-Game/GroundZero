@@ -561,6 +561,7 @@ func _fill_list() -> void:
 			var i := _list.add_item(k)
 			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr.") and not Palette.ZONES.has(k): _thumbs.request(k)
 			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
+			elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
 
 func _on_thumb(key: String, tex: Texture2D) -> void:
 	for i in _list.item_count:

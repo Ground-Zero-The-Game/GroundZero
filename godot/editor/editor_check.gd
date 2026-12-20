@@ -2,6 +2,7 @@ extends RefCounted
 # Smoke checks for the map editor (docs/map-editor.md): place/delete through editor code, undo/redo, save+reload identical,
 # pinned survives a regenerate, edit mode toggles headless.
 const MapEditor := preload("res://editor/editor.gd")
+const Palette := preload("res://editor/palette.gd")
 const TMP := "user://editor_check.json"
 
 func run(tree: SceneTree, m: Node) -> Array[String]:
@@ -72,6 +73,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for oid: int in ed.map.objects: zk[ed.map.objects[oid]["kind"]] = ed.map.objects[oid]
 	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
+	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")
 	# performance rules: idle editor does no per-frame work; a big map rebuilds over frames, not in one
 	await tree.process_frame; await tree.process_frame
 	if ed.is_processing(): f.append("editor: idle editor still processes every frame")
