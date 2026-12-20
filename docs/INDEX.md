@@ -17,7 +17,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Weapons on body / melee / FP hands | `locked-weapons.md`, `animation-audit.md` | Weapons + Animation | DONE (back/thigh holster, grip, FP scale); user to judge |
 | Live development: data reload, Update button, Ask-Claude box | `live-dev-plan.md`, `updates.md`, `debugger.md` | Map Editor, UI, HQ | L1 data reload DONE; updater BLOCKED on Cloudflare hosting |
 | Cloudflare Worker + R2 (bug box, patches) | `debugger.md` | HQ/Debugger | BLOCKED: token in environment Network secrets, new session |
-| GitHub Actions billing (builds not starting since ~18:07 UTC Dec 20) | this file | User | BLOCKED: fix Billing & plans for the org |
+| GitHub Actions billing (builds stopped ~18:07 UTC Dec 20) | this file | User | DONE by making the repo public (user's decision, see CLAUDE.md); builds run again |
 | Steam page + 10 day plan | `steam-page-plan.md` | All threads, HQ | NOW (D1-D10, Dec 21-30) |
 | Gear screen (paperdoll) | backlog G1 | UI | steps 1+2 DONE; step 3 (backpack size/weight from the equipped pack) NEXT; vest/pants/boots meshes open |
 | Looting, buildings functional, doors, roofs | backlog I3, I4, I5, I6 | World + RTS | I5 DONE, I4 DONE (room-clear/loot on real containers and doors); I3/I6 doors/containers in bug list |
