@@ -1794,6 +1794,9 @@ func _init() -> void:
 	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
 	if gl == null: fails.append("menu has no globe")
 	else:
+		var gp := load("res://ui/globe_planet.gd") as GDScript
+		var lf: float = gp.call("land_fraction", gp.call("load_data"))      # the globe's elevation grid must ship and look like Earth
+		if lf < 0.2 or lf > 0.45: fails.append("globe land mask missing or wrong (land fraction %.2f)" % lf)
 		var rg := gl.get("regions") as Array
 		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
 		var nreg := 0

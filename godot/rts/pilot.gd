@@ -36,9 +36,13 @@ func _get_hp() -> float: return player.get("hp") as float
 func _set_hp(v: float) -> void: player.set("hp", v)
 func _get_dead() -> bool: return player.get("dead") as bool
 func _get_weapon() -> Node: return player.get("weapon") as Node
+var _show_ring: bool = false      # the selection ring belongs to the RTS view only: on the player's own feet in first / third person it is just a big green hoop
+func show_ring(on: bool) -> void:
+	_show_ring = on
+	if _ring != null: _ring.visible = selected and on
 func _set_selected(v: bool) -> void:
 	selected = v
-	if _ring != null: _ring.visible = v
+	if _ring != null: _ring.visible = v and _show_ring
 
 func order(c: Dictionary) -> void:
 	if dead: return
