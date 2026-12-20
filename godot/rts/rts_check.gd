@@ -475,6 +475,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 						if (ops[pick_name].level as int) != 2: fails.append("rts: ordering an outpost again did not upgrade it")
 						for _u in 12: ctl.call("order_building", pick_name, &"outpost")
 						if (ops[pick_name].level as int) != 10: fails.append("rts: outpost level is not capped at 10 (%d)" % (ops[pick_name].level as int))
+						# save/load round trip through real JSON: the claim, its level and the building's state survive
+						var saved: Dictionary = JSON.parse_string(JSON.stringify(ctl.call("to_data")))
+						ctl.call("from_data", {})
+						if not (ctl.get("outposts") as Dictionary).is_empty(): fails.append("rts: loading an empty state kept the old outposts")
+						ctl.call("from_data", saved)
+						var ops2: Dictionary = ctl.get("outposts")
+						if not ops2.has(pick_name) or (ops2[pick_name].level as int) != 10 or (ops2[pick_name].pos as Vector3).distance_to(ops[pick_name].pos) > 0.05: fails.append("rts: the outpost did not survive a save/load round trip")
+						elif not ((ctl.get("building_state") as Dictionary).get(pick_name, {}) as Dictionary).get("barricaded", false): fails.append("rts: the building state did not survive a save/load round trip")
 					var inv: Object = m.get("player_inv")
 					if m.get("level").get("containers") != null:
 						var any_state := false
