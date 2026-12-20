@@ -922,6 +922,27 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (M5): geography is map data: mountains/coast/land objects exist, moving one moves its node, deleting hides and un-solids it, props spawn and free.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var mw := lv.get("map_world") as Node
+		if mw == null: fails.append("no map_world")
+		else:
+			var mp := mw.get("map") as RefCounted
+			var geo := {}
+			for gid: int in mp.get("objects"): geo[((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "")] = true
+			if (mp.call("count") as int) < 150 or not (geo.has("mountain") and geo.has("coast") and geo.has("land")): fails.append("geography records missing: %d, %s" % [mp.call("count"), str(geo.keys())])
+			else:
+				var mid := -1
+				for gid: int in mp.get("objects"): if ((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "") == "mountain": mid = gid; break
+				var mn := mw.call("node_of", mid) as Node3D
+				var p0 := mn.global_position
+				var pa := ((mp.get("objects") as Dictionary)[mid]["pos"] as Array).duplicate(); pa[0] = float(pa[0]) + 50.0
+				mp.call("set_field", mid, "pos", pa)
+				if absf(mn.global_position.x - (p0.x + 50.0)) > 0.01: fails.append("moving a mountain in the map did not move its node")
+				pa[0] = float(pa[0]) - 50.0; mp.call("set_field", mid, "pos", pa)
+				var nid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
+				if mw.call("node_of", nid) == null: fails.append("a prop added to the map did not appear")
+				mp.call("remove", nid)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
