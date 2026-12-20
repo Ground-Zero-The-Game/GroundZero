@@ -14,7 +14,7 @@ var ctl: Node
 var main: Node
 var id: int = 0
 var building: String = ""
-var kind: StringName = &"clear"     # clear | loot | barricade
+var kind: StringName = &"clear"     # clear | loot | barricade | outpost (= barricade, then the radio table)
 var units: Array[Node3D] = []
 var rooms: Array[Vector3] = []      # visiting order, nearest next
 var room_order: Array[Vector3] = [] # rooms cleared so far, in the order they were cleared (smoke reads this)
@@ -124,7 +124,7 @@ func _room_jobs(room: Vector3) -> Array[Dictionary]:
 		var spot := room + Vector3(cos(a), 0, sin(a)) * 1.6
 		if nav != null: spot = nav.call("snap", spot)
 		if kind != &"clear": out.append({"kind": "container", "pos": spot})
-	if kind == &"barricade":
+	if kind == &"barricade" or kind == &"outpost":
 		for k in 2:
 			var a2 := TAU * (k * 0.5 + 0.25 + 0.13 * _i)
 			var slot := room + Vector3(cos(a2), 0, sin(a2)) * 2.0
@@ -165,8 +165,9 @@ func _finish_room() -> void:
 		var st: Dictionary = ctl.get("building_state").get(building, {"cleared": false, "looted": false, "barricaded": false, "rooms": []})
 		st.cleared = true
 		if kind != &"clear": st.looted = true
-		if kind == &"barricade": st.barricaded = true
+		if kind == &"barricade" or kind == &"outpost": st.barricaded = true
 		ctl.get("building_state")[building] = st
+		if kind == &"outpost": ctl.call("establish_outpost", building, rooms[0])
 		for u in units: u.call("order", Cmd.stop())
 		done = true; return
 	_enter_room()
