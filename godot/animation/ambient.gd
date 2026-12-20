@@ -5,9 +5,9 @@ const ClipTable := preload("res://animation/clip_table.gd")
 
 # The idle pool of each state: clips whose name holds one of these words (any gun class; armed idles also join "alert").
 const STATE_WORDS := {
-	"relaxed": ["relaxed", "lean", "stretch", "talk", "look_around", "idle_1", "idle_2", "idle_3", "breathing", "casual", "happy"],
+	"relaxed": ["relaxed", "lean", "stretch", "talk", "look_around", "idle_1", "idle_2", "idle_3", "breathing", "casual", "happy", "idle_looking"],
 	"alert":   ["alert", "scan", "ready", "watch", "guard", "look_around", "rifle_idle_1", "pistol_idle_1"],
-	"wounded": ["wounded", "injured", "limp", "hurt", "shuffle", "sway", "drunk", "pain", "zombie"],
+	"wounded": ["wounded", "injured", "limp", "hurt", "shuffle", "sway", "drunk", "pain"],
 	"tired":   ["tired", "yawn", "exhaust", "rubbing", "sway", "drunk", "weary"],
 	"afraid":  ["scared", "afraid", "fear", "cower", "panic", "shielding", "terrified", "shy"],
 	"bored":   ["bored", "impatient", "look_around", "check", "rubbing", "kick", "waiting", "fidget"],
@@ -26,7 +26,14 @@ const AMBIENT := {
 	"eat":      {"words": ["eat_", "eating"],                     "state": "relaxed", "trigger": "hunger_need",           "dur": [0.0, 0.0],   "loop": false},
 	"talk":     {"words": ["talk", "talking", "conversation"],   "state": "relaxed", "trigger": "near_other_npc",        "dur": [8.0, 25.0],  "loop": true},
 	"look":     {"words": ["look_", "looking", "scan"],    "state": "alert",   "trigger": "idle_long",             "dur": [0.0, 0.0],   "loop": false},
-	"work":     {"words": ["work", "repair", "hammer", "craft"], "state": "relaxed", "trigger": "work_order",            "dur": [10.0, 30.0], "loop": true},
+	"work":     {"words": ["work", "repair", "hammer", "craft", "farm_dig", "farm_plant", "farm_pull", "farm_pick", "farm_water", "farm_cow"], "state": "relaxed", "trigger": "work_order",            "dur": [10.0, 30.0], "loop": true},
+	"harvest":  {"words": ["farm_pick"],                         "state": "relaxed", "trigger": "harvest_job",           "dur": [0.0, 0.0],   "loop": false},
+	"plant":    {"words": ["farm_plant", "farm_dig"],            "state": "relaxed", "trigger": "planting_job",          "dur": [0.0, 0.0],   "loop": false},
+	"weed":     {"words": ["farm_pull"],                         "state": "relaxed", "trigger": "weeding_job",           "dur": [0.0, 0.0],   "loop": false},
+	"water":    {"words": ["farm_watering"],                     "state": "relaxed", "trigger": "watering_job",          "dur": [0.0, 0.0],   "loop": false},
+	"milk":     {"words": ["farm_cow"],                          "state": "relaxed", "trigger": "animal_job",            "dur": [0.0, 0.0],   "loop": false},
+	"dump":     {"words": ["wheelbarrow_dump"],                  "state": "relaxed", "trigger": "haul_job",              "dur": [0.0, 0.0],   "loop": false},
+	"taunt":    {"words": ["taunt"],                             "state": "bored",   "trigger": "challenge_or_win",      "dur": [0.0, 0.0],   "loop": false},
 	"dance":    {"words": ["dance", "dancing"],                  "state": "relaxed", "trigger": "celebration",           "dur": [10.0, 40.0], "loop": true},
 	"cheer":    {"words": ["cheer", "celebrat", "victory"],      "state": "relaxed", "trigger": "win_or_kill",           "dur": [0.0, 0.0],   "loop": false},
 	"cry":      {"words": ["cry", "sob", "grief"],               "state": "afraid",  "trigger": "friend_died",           "dur": [10.0, 30.0], "loop": true},
@@ -55,8 +62,9 @@ static func _has(name: String, words: Array) -> bool:
 static func pool(names: Array, state: String, wclass: String, base: String = "") -> Array:
 	var out: Array = []
 	for n: String in names:
-		if n == base or not ClipTable.clip_roles(n).has("idle") and not _has(n, STATE_WORDS.get(state, [])): continue
 		var cls := ClipTable.clip_class(n)
+		if cls == "zombie" or cls == "farm": continue      # a zombie's or a farmer's clips are never a person's idle
+		if n == base or not ClipTable.clip_roles(n).has("idle") and not _has(n, STATE_WORDS.get(state, [])): continue
 		if _has(n, STATE_WORDS.get(state, [])) or (state == "alert" and cls == wclass and wclass != "unarmed"): out.append(n)
 	out.sort()
 	return out

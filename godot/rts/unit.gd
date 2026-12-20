@@ -16,6 +16,7 @@ var queue: Array[Dictionary] = []   # shift-queued orders behind it
 var _walk := Walker.new()
 var stance: StringName = &"defensive"   # aggressive (chases), defensive (fires at will, holds its post), hold_fire
 var crouched: bool = false
+var follow: bool = false              # third person: walks after the player when left behind (recruits; rts.tres follow_dist / follow_close)
 var post: Vector3 = Vector3.ZERO     # where it stands when idle; defensive and aggressive units walk back to it
 var stats: Resource
 var _ring: MeshInstance3D
@@ -297,6 +298,15 @@ func _idle(dt: float) -> void:
 		else: moving = false
 		return
 	if tg != null: moving = false; return                 # shooting from its post
+	if follow and not (main.get("rts") as bool):         # left behind in third person: the post moves up next to the player
+		var pl := main.get("player") as Node3D
+		if pl != null and not (pl.get("dead") as bool):
+			var off := global_position - pl.global_position; off.y = 0.0
+			if off.length() > (stats.get("follow_dist") as float):
+				var side := off.normalized() if off.length() > 0.1 else Vector3.BACK
+				var np := pl.global_position + side * (stats.get("follow_close") as float)
+				if np.distance_to(post) > 2.0: _returning = false                 # the old walk led to the old post: plan a new one
+				post = np
 	if Vector2(post.x - global_position.x, post.z - global_position.z).length() <= (stats.get("post_slack") as float) * (0.3 if _returning else 1.0):
 		_returning = false; moving = false; return
 	if not _returning: _returning = true; _walk.plan(nav, global_position, post)

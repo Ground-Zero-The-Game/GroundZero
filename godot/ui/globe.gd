@@ -27,7 +27,9 @@ void fragment() {
 	float night = 1.0 - smoothstep(-0.05, 0.3, nd);
 	float city = step(0.5, COLOR.a) * step(distance(UV, vec2(0.333)), 0.17);                  // warm dot in the middle of flagged land faces
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	ALBEDO = COLOR.rgb * (0.30 + 0.85 * lit) + vec3(1.0, 0.72, 0.32) * city * night * 1.6 + vec3(0.18, 0.45, 1.0) * rim * 0.6;
+	float term = exp(-pow(nd / 0.16, 2.0)) * 0.18;                                          // warm sunset band along the terminator (Atmosphere)
+	float rimlit = 0.35 + 0.65 * smoothstep(-0.5, 0.4, nd);                                  // rim glow strongest on the sunny side
+	ALBEDO = COLOR.rgb * (0.30 + 0.85 * lit) + vec3(1.0, 0.72, 0.32) * city * night * 1.6 + vec3(1.0, 0.5, 0.25) * term * (1.0 - step(0.8, COLOR.r + COLOR.g)) + vec3(0.18, 0.45, 1.0) * rim * 0.6 * rimlit;
 }
 """
 const SHADER_CLOUD := """
@@ -43,9 +45,14 @@ const SHADER_ATMO := """
 shader_type spatial;
 render_mode unshaded, blend_add, cull_front, depth_draw_never;
 uniform float fade = 1.0;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
 void fragment() {
 	float a = pow(clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0), 2.6);
-	ALBEDO = vec3(0.16, 0.42, 0.95) * a * 1.3 * fade;
+	float sd = dot(normalize(NORMAL), normalize(sun_dir));
+	vec3 tint = mix(vec3(0.16, 0.42, 0.95), vec3(0.55, 0.78, 1.0), smoothstep(0.0, 0.8, sd));         // paler toward the sun
+	tint = mix(tint, vec3(1.0, 0.55, 0.3), exp(-pow(sd / 0.2, 2.0)) * 0.45);                             // warm where day turns to night
+	a *= 0.45 + 0.55 * smoothstep(-0.7, 0.3, sd);
+	ALBEDO = tint * a * 1.3 * fade;
 	ALPHA = a * fade;
 }
 """

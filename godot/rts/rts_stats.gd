@@ -36,3 +36,5 @@ extends Resource
 @export var outpost_max: int = 10             # outpost upgrade levels
 @export var roof_faded_alpha: float = 0.15    # how visible roofs and upper floors stay while your people are inside (I5)
 @export var roof_fade_time: float = 0.3       # seconds a roof takes to fade in or out
+@export var follow_dist: float = 8.0         # a following unit (a recruit) left this far behind the player in third person walks after them
+@export var follow_close: float = 3.0        # and stops this near

@@ -4,7 +4,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "idle"
+      "idle",
+      "carry_idle"
     ],
     "tags": [
       "box"
@@ -15,7 +16,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "box"
@@ -26,7 +28,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "box"
@@ -38,7 +41,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk_arc"
+      "walk_arc",
+      "carry_walk"
     ],
     "tags": [
       "box",
@@ -61,7 +65,9 @@
     "gait": "",
     "roles": [
       "dig",
-      "work"
+      "work",
+      "place",
+      "repair"
     ],
     "tags": []
   },
@@ -70,7 +76,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "idle"
+      "idle",
+      "carry_idle"
     ],
     "tags": [
       "holding"
@@ -81,7 +88,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "holding"
@@ -92,7 +100,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "holding"
@@ -103,7 +112,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "holding"
@@ -126,7 +136,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -136,7 +147,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -146,7 +158,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -156,7 +169,8 @@
     "gait": "",
     "roles": [
       "plant",
-      "work"
+      "work",
+      "place"
     ],
     "tags": []
   },
@@ -166,7 +180,8 @@
     "gait": "",
     "roles": [
       "plant",
-      "work"
+      "work",
+      "place"
     ],
     "tags": []
   },
@@ -205,7 +220,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "dump"
+      "dump",
+      "put_down"
     ],
     "tags": [
       "wheelbarrow"
@@ -227,7 +243,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -238,7 +255,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -249,7 +267,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -260,7 +279,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -592,6 +612,7 @@
   },
   "Melee_Standing_Melee_Attack_360_High": {
     "class": "melee",
+    "contact": 1.07,
     "dir": "",
     "gait": "",
     "roles": [
@@ -605,6 +626,7 @@
   },
   "Melee_Standing_Melee_Attack_360_Low": {
     "class": "melee",
+    "contact": 0.3,
     "dir": "",
     "gait": "",
     "roles": [
@@ -618,6 +640,7 @@
   },
   "Melee_Standing_Melee_Attack_Backhand": {
     "class": "melee",
+    "contact": 1.1,
     "dir": "",
     "gait": "",
     "roles": [
@@ -630,11 +653,13 @@
   },
   "Melee_Standing_Melee_Attack_Downward": {
     "class": "melee",
+    "contact": 0.83,
     "dir": "",
     "gait": "",
     "roles": [
       "melee",
-      "attack"
+      "attack",
+      "hammer"
     ],
     "tags": [
       "downward"
@@ -642,6 +667,7 @@
   },
   "Melee_Standing_Melee_Attack_Horizontal": {
     "class": "melee",
+    "contact": 1.0,
     "dir": "",
     "gait": "",
     "roles": [
@@ -654,6 +680,7 @@
   },
   "Melee_Standing_Melee_Attack_Kick_1": {
     "class": "melee",
+    "contact": 0.57,
     "dir": "",
     "gait": "",
     "roles": [
@@ -666,6 +693,7 @@
   },
   "Melee_Standing_Melee_Attack_Kick_2": {
     "class": "melee",
+    "contact": 0.5,
     "dir": "",
     "gait": "",
     "roles": [
@@ -678,6 +706,7 @@
   },
   "Melee_Standing_Melee_Combo_Attack_1": {
     "class": "melee",
+    "contact": 2.13,
     "dir": "",
     "gait": "",
     "roles": [
@@ -690,6 +719,7 @@
   },
   "Melee_Standing_Melee_Combo_Attack_2": {
     "class": "melee",
+    "contact": 2.5,
     "dir": "",
     "gait": "",
     "roles": [
@@ -702,6 +732,7 @@
   },
   "Melee_Standing_Melee_Combo_Attack_3": {
     "class": "melee",
+    "contact": 1.03,
     "dir": "",
     "gait": "",
     "roles": [
@@ -714,6 +745,7 @@
   },
   "Melee_Standing_Melee_Run_Jump_Attack": {
     "class": "melee",
+    "contact": 1.7,
     "dir": "",
     "gait": "",
     "roles": [
@@ -1473,7 +1505,7 @@
     "arc": "",
     "class": "rifle",
     "dir": "f",
-    "gait": "run",
+    "gait": "",
     "roles": [
       "move"
     ],
@@ -1483,7 +1515,7 @@
     "arc": "",
     "class": "rifle",
     "dir": "b",
-    "gait": "run",
+    "gait": "",
     "roles": [
       "move"
     ],
@@ -1594,7 +1626,9 @@
     "roles": [
       "crouch_walk"
     ],
-    "tags": []
+    "tags": [
+      "crouch"
+    ]
   },
   "Rifle_Walk_Crouching_Forward_Left": {
     "arc": "",
@@ -2009,6 +2043,7 @@
   },
   "Zombie_Attack": {
     "class": "zombie",
+    "contact": 1.0,
     "dir": "",
     "gait": "",
     "roles": [

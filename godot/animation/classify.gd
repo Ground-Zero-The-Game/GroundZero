@@ -66,17 +66,22 @@ static func classify(pack: String, title: String) -> Dictionary:
 	# ---- farm ----
 	if cls == "farm":
 		for tag: String in ["box", "holding", "wheelbarrow", "kneeling"]: if _has(t, tag): tags.append(tag)
-		if _has(t, "idle"): roles = ["idle"]
+		if _has(t, "idle"):
+			roles = ["idle"]
+			if _any(t, ["box", "holding"]): roles = ["idle", "carry_idle"]
 		elif _any(t, ["walk"]):
 			roles = ["walk"]; gait = "walk"; dir = "f"
 			if _has(t, "arc"): roles = ["walk_arc"]; tags.append("arc")
-		elif _has(t, "turn"): roles = ["turn"]
-		elif _has(t, "dump"): roles = ["dump"]
+			if _any(t, ["box", "holding", "wheelbarrow"]): roles.append("carry_walk")
+		elif _has(t, "turn"):
+			roles = ["turn"]
+			if _any(t, ["box", "holding", "wheelbarrow"]): roles.append("carry_turn")
+		elif _has(t, "dump"): roles = ["dump", "put_down"]
 		elif _has(t, "milking"): roles = ["milk", "work"]
-		elif _has(t, "dig"): roles = ["dig", "work"]
-		elif _has(t, "pick"): roles = ["harvest", "work"]
+		elif _has(t, "dig"): roles = ["dig", "work", "place", "repair"]
+		elif _has(t, "pick"): roles = ["harvest", "work", "pickup"]
 		elif _has(t, "pull"): roles = ["pull", "work"]
-		elif _has(t, "plant"): roles = ["plant", "work"]
+		elif _has(t, "plant"): roles = ["plant", "work", "place"]
 		elif _has(t, "watering"): roles = ["water", "work"]
 		return {"class": cls, "roles": roles, "dir": dir, "gait": gait, "tags": tags}
 	# ---- movement ----
@@ -102,7 +107,7 @@ static func classify(pack: String, title: String) -> Dictionary:
 			if dir == "l": roles.append("strafe_l")
 			elif dir == "r": roles.append("strafe_r")
 			elif dir == "b": roles.append("strafe_back")
-			if crouch and dir != "f": tags.append("crouch")
+		if crouch: tags.append("crouch")
 		if cls == "injured": roles.append("wounded")
 		return {"class": cls, "roles": roles, "dir": dir, "gait": gait, "tags": tags, "arc": arc}
 	# ---- the rest ----
@@ -137,6 +142,7 @@ static func classify(pack: String, title: String) -> Dictionary:
 	elif _has(t, "attack"):
 		roles = ["melee", "attack"]
 		for tag: String in ["kick", "combo", "360", "high", "low", "downward", "horizontal", "backhand", "jump"]: if _has(t, tag): tags.append(tag)
+		if _has(t, "downward"): roles.append("hammer")      # an overhead blow also does for hammering planks and stakes
 	elif _has(t, "jump"):
 		roles = ["jump"]
 		if _any(t, ["forward", "running"]):

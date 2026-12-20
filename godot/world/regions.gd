@@ -9,6 +9,7 @@ extends Node
 # The navmesh of each region is baked on its own footprint, so neighbours join along their shared edge (map edge_connection_margin 1 m).
 # Zone/container data for pack-map regions is NOT built yet (only the start city has it): see docs/world-layout.md.
 
+const KitRegion := preload("res://world/kit_region.gd")
 const Nav := preload("res://world/nav.gd")
 const Batch := preload("res://world/batch.gd")
 
@@ -18,6 +19,7 @@ signal region_ready(h: int)
 const SCENES := {
 	"wr.city": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
 	"wr.apocalypse": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
+	"wr.prison": {"kit": "prison", "size": [256.0, 256.0]},          # generated from the Prison kit pieces (world/kit_region.gd)
 	"wr.town": {"scene": "res://Assets/PolygonTown/Scenes/Demo.tscn", "size": [384.0, 384.0]},
 }
 const EDGE_MARGIN := 1.0
@@ -39,6 +41,9 @@ func spawn_region(art: String, xform: Transform3D) -> int:
 	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null}
 	_r[h] = rec
 	var def: Dictionary = SCENES.get(art, {})
+	if def.has("kit"):
+		if DirAccess.open((KitRegion.PACK.get(def["kit"], "") as String) + "FBX") == null: rec["state"] = "missing"; return h      # kit not sliced here (tools/slice_kit.sh)
+		rec["kit"] = def["kit"]; rec["path"] = ""; rec["step"] = 1; set_process(true); return h
 	if def.is_empty() or not ResourceLoader.exists(def["scene"] as String):
 		rec["state"] = "missing"; return h                      # a blank/biome plate or a pack that is not imported: the editor keeps its footprint plate
 	ResourceLoader.load_threaded_request(def["scene"] as String)
@@ -96,8 +101,10 @@ func _process(_dt: float) -> void:
 			1:                                                   # instantiate on a worker thread (nodes are not in the tree yet), then add them in one step
 				if not rec.has("tid"):
 					var ps := rec["scene"] as PackedScene
+					var kit := rec.get("kit", "") as String
+					var ksz := float(((SCENES.get(rec["art"], {}) as Dictionary).get("size", [256.0]) as Array)[0])
 					rec["tid"] = WorkerThreadPool.add_task(func() -> void:
-						var n := ps.instantiate()
+						var n: Node = KitRegion.build(kit, ksz) if kit != "" else ps.instantiate()
 						for c in n.find_children("*", "", true, false):          # the demo's own camera, sky and sun (by type: their names differ per pack) would take over the game's
 							if c is Camera3D or c is WorldEnvironment or c is DirectionalLight3D or c is AudioListener3D: c.get_parent().remove_child(c); c.free()
 						rec["inst"] = n)
