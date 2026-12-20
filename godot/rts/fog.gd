@@ -31,7 +31,6 @@ func setup(c: Node, m: Node) -> void:
 	_tex = ImageTexture.create_from_image(_img)
 	_mat = ShaderMaterial.new(); _mat.shader = SHADER
 	_mat.set_shader_parameter("mask", _tex); _mat.set_shader_parameter("map_size", MAP_SIZE); _mat.set_shader_parameter("map_origin", MAP_ORIGIN)
-	_mat.set_shader_parameter("compat", RenderingServer.get_current_rendering_method() == "gl_compatibility")
 	_quad = MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2, 2); _quad.mesh = qm
 	_quad.material_override = _mat; _quad.extra_cull_margin = 16384.0; _quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_quad.visible = false

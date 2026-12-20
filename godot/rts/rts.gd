@@ -9,6 +9,7 @@ const Fog := preload("res://rts/fog.gd")
 const Buildings := preload("res://rts/building.gd")
 const Job := preload("res://rts/job.gd")
 const Recruit := preload("res://rts/recruit.gd")
+const Widgets := preload("res://ui/widgets.gd")
 const Roofs := preload("res://rts/roofs.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
@@ -431,6 +432,29 @@ func enemy_points() -> Array[Vector3]:
 		if is_instance_valid(z) and not (z.get("dead") as bool): out.append(z.global_position)
 	return out
 
+# Pause menu > Debug tab hook (ui/pause.gd calls build_menu on its siblings): one click to switch the fog of war off and on.
+func build_menu(box: VBoxContainer) -> void:
+	box.add_child(Widgets.toggle("RTS fog of war", fog_enabled, func(on: bool) -> void: set_fog(on)))
+
+func set_fog(on: bool) -> void:
+	fog_enabled = on
+	if not active: return
+	if on: fog.enter()
+	else: fog.leave()
+
+# Zombies that get a red dot: everything in the fog-visible area, plus every zombie the game actually draws (a horde body that another
+# system woke and showed must not go without a dot). Zombies hidden by fog or asleep stay hidden.
+func _marker_points() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	var horde: Node = main.get_node_or_null("Horde")
+	if horde != null and horde.has_method("positions"):
+		for p: Vector3 in enemy_points(): if fog.seen_at(p) > 0.5: out.append(p)
+		return out
+	for z in main.get("zombies"):
+		if not is_instance_valid(z) or (z.get("dead") as bool): continue
+		if fog.seen_at(z.global_position) > 0.5 or (z as Node3D).is_visible_in_tree(): out.append(z.global_position)
+	return out
+
 # Which radial option the mouse points at (up = Loot, left = Clear, right = Barricade), or &"" inside the dead centre.
 func _radial_pick(p: Vector2) -> StringName:
 	var d := p - _radial_at
@@ -453,8 +477,8 @@ func draw_overlay(c: Control) -> void:
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
-	for zp3 in enemy_points():                                  # from 55 m a zombie is a few pixels in muted colours: mark each one
-		if _cam().is_position_behind(zp3) or fog.seen_at(zp3) <= 0.5: continue        # fog: only what the squad can see
+	for zp3 in _marker_points():                                # from 55 m a zombie is a few pixels in muted colours: mark each one
+		if _cam().is_position_behind(zp3): continue
 		var zp := _cam().unproject_position(zp3 + Vector3(0, 0.3, 0))
 		c.draw_circle(zp, 6.0, Color(0.9, 0.12, 0.1, 0.75)); c.draw_arc(zp, 6.0, 0.0, TAU, 14, Color(0, 0, 0, 0.8), 1.5)
 	for u in live_units():
