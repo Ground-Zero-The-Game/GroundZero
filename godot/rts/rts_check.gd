@@ -413,7 +413,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			var pick_name := ""; var pick_n := 99
 			for bn: String in bl.call("names"):
 				var rn := ((bl.call("get_building", bn) as Dictionary).rooms as Array).size()
-				if rn >= 2 and rn < pick_n: pick_n = rn; pick_name = bn
+				var sweep_o: Object = m.get("level").get("sweep")
+				var has_cont := sweep_o == null                       # with World's sweep data the test building must hold a real container
+				if sweep_o != null:
+					for sr: Dictionary in sweep_o.call("rooms", bn): if not (sr.containers as Array).is_empty(): has_cont = true
+				if has_cont and rn >= 2 and rn < pick_n: pick_n = rn; pick_name = bn
 			if pick_name == "": fails.append("rts: no building with 2+ walkable rooms")
 			else:
 				var bdata: Dictionary = bl.call("get_building", pick_name)
@@ -454,7 +458,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 						for _u in 12: ctl.call("order_building", pick_name, &"outpost")
 						if (ops[pick_name].level as int) != 10: fails.append("rts: outpost level is not capped at 10 (%d)" % (ops[pick_name].level as int))
 					var inv: Object = m.get("player_inv")
-					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
+					if m.get("level").get("containers") != null:
+						var any_state := false
+						for lg: Dictionary in (ctl.get("loot_log") as Array): if lg.has("container") and m.get("level").get("containers").call("state_of", lg.container) != "closed": any_state = true
+						if not any_state: fails.append("rts: no real container was marked searched")
+					elif inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
 	# live tuning: a changed rts.tres value reaches the running game through data_reload.reloaded (fog grid depends on fog_cell)
 	var dr: Node = m.get("data_reload")
