@@ -201,9 +201,9 @@ func _tick_flashes(dt: float) -> void:
 	while i < _flashes.size():
 		var f: Array = _flashes[i]
 		f[1] = (f[1] as float) + dt
-		var mi := f[0] as MeshInstance3D
-		if not is_instance_valid(mi) or (f[1] as float) >= (f[2] as float):
-			if is_instance_valid(mi): mi.visible = false
+		var mi: MeshInstance3D = (f[0] as MeshInstance3D) if is_instance_valid(f[0]) else null      # check before casting: the cast itself raises on a freed node
+		if mi == null or (f[1] as float) >= (f[2] as float):
+			if mi != null: mi.visible = false
 			_flashes.remove_at(i); continue
 		mi.scale = (f[3] as Vector3) * lerpf(1.0, 0.35, (f[1] as float) / (f[2] as float))
 		i += 1
