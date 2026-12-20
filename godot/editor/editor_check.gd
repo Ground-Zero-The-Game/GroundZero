@@ -182,6 +182,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if absf(ln.global_position.y - (lo.y + 7.0)) > 0.05: f.append("editor: moving a landmark did not move the mountain node (%s vs %s)" % [ln.global_position, lo])
 				we.cmds.undo()
 				if ln.global_position.distance_to(lo) > 0.05: f.append("editor: undo did not put the mountain back")
+			# the editor's own overlays follow the shared map too (a region plate, a road)
+			var plate := we.place("wr.forest_256", Vector3(5000, 0, 0))
+			if not we.nodes.has(plate): f.append("editor: with the shared map the editor did not get change notifications (no region plate)")
+			we.selected.clear(); we.selected.append(plate); we.delete_selected()
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
