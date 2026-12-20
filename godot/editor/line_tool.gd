@@ -3,6 +3,7 @@ extends RefCounted
 # right-click or Esc cancels; press near the end of an old line to extend it. All the shape logic lives in line_build.gd.
 const LB := preload("res://editor/line_build.gd")
 var profile := "sandbag"
+var courses := 0                                                      # 0 = the profile's own height
 var draw: LB.Draw
 var preview: Node3D
 var _extend_id := 0
@@ -44,7 +45,7 @@ func commit(ed: Node, pts: Array, ext: int = 0, y: float = 0.0, prof: String = "
 	var pr := prof if prof != "" else profile
 	var sd := hash([roundi(float(pts[0][0]) * 10.0), roundi(float(pts[0][1]) * 10.0)])
 	if ext > 0 and ed.map.objects.has(ext): sd = int((ed.map.objects[ext]["extra"] as Dictionary).get("seed", sd))
-	var o := {"kind": "line_build", "art": "line." + pr, "pos": [pts[0][0], y, pts[0][1]], "extra": {"pts": pts, "profile": pr, "seed": sd}, "pinned": true}
+	var o := {"kind": "line_build", "art": "line." + pr, "pos": [pts[0][0], y, pts[0][1]], "extra": {"pts": pts, "profile": pr, "seed": sd, "courses": courses}, "pinned": true}
 	if ext > 0 and ed.map.objects.has(ext):
 		var old: Dictionary = ed.map.remove(ext)
 		var nid: int = ed.map.add(o)
@@ -64,7 +65,17 @@ func _show(ed: Node, y: float, force: bool) -> void:
 	_t = now; _clear()
 	var seed := hash([roundi(float(draw.raw[0][0]) * 10.0), roundi(float(draw.raw[0][1]) * 10.0)])
 	if _extend_id > 0 and ed.map.objects.has(_extend_id): seed = int((ed.map.objects[_extend_id]["extra"] as Dictionary).get("seed", seed))
-	last_data = LB.build(draw.raw, profile, seed, ground_fn(ed, y))
+	last_data = LB.build(draw.raw, profile, seed, ground_fn(ed, y), courses)
 	preview = LB.node(last_data, ed.with_art); (preview.get_node("Collision") as StaticBody3D).collision_layer = 0     # the preview must not catch the cursor ray
 	ed.add_child(preview)
 	if ed._status: ed._status.text = "line: %d bags%s" % [last_data["count"], " (cap reached)" if last_data["truncated"] else ""]
+
+# [ and ] lower/raise the wall (courses), \ cycles sandbag / jersey / wire. Returns true when the key was used.
+func key(ed: Node, code: int) -> bool:
+	if code == KEY_BRACKETLEFT or code == KEY_BRACKETRIGHT:
+		courses = clampi((courses if courses > 0 else LB.heights(profile)) + (1 if code == KEY_BRACKETRIGHT else -1), 1, 6)
+	elif code == KEY_BACKSLASH:
+		var names: Array = LB.PROFILES.keys(); profile = names[(names.find(profile) + 1) % names.size()]; courses = 0
+	else: return false
+	if ed._status: ed._status.text = "line: %s, %d courses" % [profile, courses if courses > 0 else LB.heights(profile)]
+	return true
