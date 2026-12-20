@@ -60,3 +60,13 @@ Seamless 3 s equal-power crossfaded loops (`*_loop.ogg`, next to the originals i
 
 ## Particle textures (not audio): godot/atmosphere/fx/
 `PolygonParticles_Smoke_01.png`, `_Soft_Spot.png`, `_Sparkle.png` come from POLYGON Particle FX (Synty, licensed, private repo only), unpacked from `synty/_source-zips/POLYGON_Particle_FX_SourceFiles_v2.zip`. Used by `godot/atmosphere/fx.gd` (fire, smoke, embers, ash). Never publish.
+
+## Melee sounds (Weapons, Dec 20) - Sonniss GDC 2026 Game Audio Bundle (royalty-free for games; raw files stay private)
+Used in `godot/weapons/audio/melee/` (cut and normalised from the bundle files, mono 44.1 kHz):
+- `swing_blade.wav`: bundle 2, DDUMAIS "METLFric SWING SCRAPE Swift Melee Weapon Swing With A Long Blade 14".
+- `swing_heavy_1/2.wav`: bundle 2, DDUMAIS "SWSH SWING IMPACTS Quick Heavy Weapon Swing To Thud Impact Var 01" (first two swings).
+- `metal_hit_1.wav`: bundle 2, DDUMAIS "METLImpt METAL SWING HIT Weapon Swing To Metallic Body Impact And Resonant Tail 01".
+- `body_hit_1-4.wav`: bundle 1, 344 Audio Cinematic Fight Vol 1 "FGHTImpt 4 x Punch, Body 02" (the four punches). `body_hit_5.wav`: bundle 2, ESM "FGHTImpt Combat Punch Impact Light Hit Delay Crunchy Vintage Quick Smack 05".
+- `wood_hit_1/2.wav`: bundle 1, 344 Audio Historical Weapons Vol 2 "WEAPBlnt Spear And Stick Impact, Wooden MKH 2".
+The bundles hold no gun, shell or casing recordings (checked all five); guns still use the Snake pack.
+

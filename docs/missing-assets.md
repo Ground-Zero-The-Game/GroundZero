@@ -30,7 +30,7 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | model | sledgehammer | melee weapons (HQ list) | Weapons | open | not in the packs checked out here (construction pack has hammers); no stand-in, claw hammer used instead |
 | model | real gun meshes for rifle, pistol, shotgun (Military pack look) | weapons | Weapons | in-drive | Military pack meshes are registered as `gun.rifle.mil`, `gun.pistol.mil`, `gun.shotgun.mil`, not yet swapped in (needs hold-point tuning); the Apocalypse guns are the stand-ins |
 | model | gun attachments: scopes, grips, lasers (muzzle suppressor exists) | weapons | Weapons | in-drive | Apocalypse and Military packs have SM_Wep_Mod_Attach_* parts; only the suppressor is wired (`weapons/attachment.gd`) |
-| sound | melee swing whoosh and body hit thud | melee | Weapons | placeholder | synthesised in `weapons/fx.gd` (noise sweep, low sine drop); real recordings wanted |
+| sound | melee swing whoosh and body hit thud | melee | Weapons | done | Sonniss GDC 2026 files in `weapons/audio/melee` (see audio-sources.md); the synthesised ones remain only as a fallback for weapons without sound data |
 | sound | casing bounce (brass tink), hit-marker tick and kill thud | guns | Weapons | placeholder | synthesised in `weapons/fx.gd` |
 | sound | per-gun reload and draw sounds for pistol, SMG, revolver, bolt rifle, shotgun pump | guns | Weapons | placeholder | rifle/AK clips and the pistol clips from the Snake pack are reused for several guns (`weapons/audio`) |
 | sound | suppressed shot per calibre | guns | Weapons | placeholder | filtered from the 7.62 and .22 recordings (the pack has none) |
