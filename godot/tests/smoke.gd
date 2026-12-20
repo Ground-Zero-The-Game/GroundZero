@@ -1373,6 +1373,10 @@ func _init() -> void:
 	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
+	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
+	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3); await _wait(0.8)
+	if not ((m.get("inv_ui") as Node).call("is_open") as bool): fails.append("search_container did not open the container after the search")
+	(m.get("inv_ui") as Node).call("close")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
