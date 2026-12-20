@@ -2,7 +2,7 @@ extends RefCounted
 # Art name -> PackedScene. Names are Synty prefab names (SM_Prop_Barricade_03, SM_Bld_House_01) or core/art.gd keys (prop.crate).
 # The prefab folders are indexed once, lazily, by file name; the first hit wins (Apocalypse, then Town, then Military).
 const Art := preload("res://core/art.gd")
-const ROOTS := ["res://Assets/Synty/PolygonApocalypse/Prefabs", "res://Assets/Synty/PolygonTown/Prefabs", "res://Assets/Synty/PolygonMilitary/Prefabs"]
+const ROOTS := ["res://Assets/Synty/PolygonApocalypse/Prefabs", "res://Assets/Synty/PolygonTown/Prefabs", "res://Assets/PolygonTown/Prefabs", "res://Assets/Synty/PolygonMilitary/Prefabs"]
 static var _index := {}
 static var _built := false
 
