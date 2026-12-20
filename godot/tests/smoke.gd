@@ -660,6 +660,18 @@ func _init() -> void:
 	w.call("press_key", 1); await _wait(0.9)
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
+	var einv: RefCounted = m.get("player_inv")
+	einv.call("add", "axe", 1)
+	var ai := -1
+	for sl in (einv.get("slots") as Array).size():
+		if ((einv.get("slots") as Array)[sl] as Dictionary)["id"] == "axe": ai = sl
+	if ai >= 0:
+		einv.call("equip", ai); await _wait(0.2)
+		w.call("press_key", 1); await _wait(0.9)
+		if str((w.get("stats") as Resource).get("display_name")) != "Fire axe": fails.append("key 2 did not draw the melee weapon equipped in the gear screen (%s)" % (w.get("stats") as Resource).get("display_name"))
+		w.call("press_key", 1); await _wait(0.9)
+		einv.call("unequip", "melee"); await _wait(0.2)
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():
