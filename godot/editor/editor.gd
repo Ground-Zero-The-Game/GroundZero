@@ -9,6 +9,7 @@ const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
 const Geo := preload("res://editor/geo.gd")
 const Roads := preload("res://editor/roads.gd")
+const RegionLoader := preload("res://editor/region_loader.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
@@ -46,6 +47,7 @@ var _info: Label
 var _list: ItemList
 var _thumbs: Thumbs
 var geo: Geo
+var regions: Node
 var _file_pick: OptionButton
 var _ask: TextEdit
 var _tpl_yaw: float = 0.0
@@ -74,6 +76,7 @@ func _ready() -> void:
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
 	geo = Geo.new(main)
+	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
 	if FileAccess.file_exists(launch_path): load_map(launch_path)      # the hand-built map is part of the game from the first frame
 	elif launch_path == LIVE and FileAccess.file_exists(OLD_LIVE): load_map(OLD_LIVE)
@@ -228,7 +231,7 @@ var _pending: Array = []
 var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
-	geo.release_all()
+	geo.release_all(); regions.release_all()
 	nodes.clear(); _paths_dirty = true
 	_pending = map.objects.keys()
 	if _pending.size() <= 300: _drain(1e9)
@@ -255,7 +258,7 @@ func _sync_node(id: int) -> void:
 		else: _geo_wait.append(id); set_process(true)
 		return
 	if o.is_empty():
-		geo.release(id)
+		geo.release(id); regions.release(id)
 		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 		return
 	var k := o["kind"] as String
@@ -269,6 +272,7 @@ func _sync_node(id: int) -> void:
 		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
+	if k == "world_region": regions.sync(id, o)
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)

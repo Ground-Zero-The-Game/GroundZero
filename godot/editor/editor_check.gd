@@ -96,6 +96,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	# roads: tiles along a polyline, junction snap, line pick, move shifts the line
 	var rtl := (load("res://editor/roads.gd") as GDScript).call("tiles", [[0.0, 0.0], [20.0, 0.0]], 2, true) as Array
 	if rtl.size() != 4 * 4: f.append("editor: a 20 m 2-lane road with sidewalks should be 16 tiles, got %d" % rtl.size())
+	# sanity (no screenshot needed): the piece really is a 5 m tile with its origin at a corner, and the lane tiles of a 20 m road tile its rectangle exactly
+	var Rd: GDScript = load("res://editor/roads.gd")
+	var rp := (load(Rd.BASE + "SM_Env_Road_01.tscn") as PackedScene).instantiate() as MeshInstance3D
+	var pa := rp.get_aabb(); rp.free()
+	if absf(pa.size.x - 5.0) > 0.05 or absf(pa.size.z - 5.0) > 0.05 or absf(pa.position.x) > 0.05 or absf(pa.position.z + 5.0) > 0.05: f.append("editor: the road piece is not a 5 m tile with its origin at the corner x 0..5, z -5..0 (aabb %s): tile placement is off" % pa)
+	var lane_box := AABB(); var any_lane := false
+	for t: Dictionary in (Rd.call("tiles", [[0.0, 0.0], [20.0, 0.0]], 2, false) as Array):
+		var tb: AABB = (Rd.call("tile_xform", t) as Transform3D) * pa
+		lane_box = tb if not any_lane else lane_box.merge(tb); any_lane = true
+	if absf(lane_box.size.x - 20.0) > 0.1 or absf(lane_box.size.z - 10.0) > 0.1 or absf(lane_box.get_center().x - 10.0) > 0.1 or absf(lane_box.get_center().z) > 0.1: f.append("editor: lane tiles of a 20 m, 2-lane road cover %s, expected 20 x 10 centred on (10, 0)" % lane_box)
 	ed.tool = "road"; ed._road_lanes = 3; ed.pts = [[500.0, 500.0], [540.0, 500.0]]; ed.finish_path()
 	var rid := 0
 	for oid: int in ed.map.objects: if ed.map.objects[oid]["kind"] == "road" and (ed.map.objects[oid]["extra"] as Dictionary).get("lanes", 0) == 3: rid = oid
@@ -141,6 +151,22 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if absf(mt2.global_position.y - (o2.y + 12.0)) > 0.1: f.append("editor: the launched map did not put the moved mountain in place (%s vs %s)" % [mt2.global_position, o2])
 		ml.geo.release_all(); ml.queue_free()
 		await tree.process_frame
+	# a placed region really spawns its content, moves with the object and frees with it (the second Apocalypse city)
+	if gcity != null:
+		var rg := MapEditor.new(); rg.with_art = false; m.add_child(rg)
+		var rid2 := rg.place("wr.apocalypse", Vector3(3000, 0, 0))
+		for i in 240:                                              # up to 60 s of real time: the load runs on a thread
+			await tree.create_timer(0.25).timeout
+			if rg.regions.state.get(rid2, "") != "loading": break
+		if rg.regions.state.get(rid2, "") != "loaded": f.append("editor: a placed region did not load its content (state %s)" % rg.regions.state.get(rid2, "?"))
+		else:
+			var hh: Node3D = rg.regions.holders[rid2]
+			if hh.global_position.distance_to(Vector3(3000, 0, 0)) > 0.1 or hh.get_child_count() < 10: f.append("editor: the loaded region is not at its object's place or is empty (%s, %d children)" % [hh.global_position, hh.get_child_count()])
+			rg.selected = [rid2]; rg.move_selected(Vector3(256, 0, 0)); rg.rotate_selected(0.1)
+			if hh.global_position.distance_to(Vector3(3256, 0, 0)) > 0.1 or absf(hh.rotation.y - PI / 2.0) > 0.01: f.append("editor: moving or turning the region object did not move its content (%s, yaw %s)" % [hh.global_position, hh.rotation.y])
+			rg.delete_selected(); await tree.process_frame
+			if rg.regions.holders.has(rid2): f.append("editor: deleting a region object did not free its content")
+		rg.queue_free()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
