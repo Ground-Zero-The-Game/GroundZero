@@ -55,3 +55,10 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | sound | UFO hum | weird sky event | Atmosphere | placeholder | generated sine with tremolo (`ufo_hum.ogg`) |
 | model | real footprint (metres) of the pack maps used as world regions: Town, Prison, Police Station, Woodland, Alpine | map editor, `Palette.REGIONS` | Map Editor | open | sizes in the table are guesses; measure each pack map scene (AABB) once it is imported and put the numbers in the table; the FBX-only packs (prison, police, woodland, alpine) are not imported into godot/ yet |
 | note | Drive check (Dec 20) for sky, weather, water, audio packs | Atmosphere | Atmosphere | open | the 40 Drive zips have no sky/weather/rain/audio pack; Particle FX (already used) is the only effects pack. POLYGON_Nature (`1ckyNI1SXPTizd9hnvyKd1botJnm8v2KW`) may hold water/cloud meshes: not downloaded yet, check before building water mist |
+| animation | rifle room-clear sweep, stack-at-door crouch wait, door kick | squad clears buildings (`rts/job.gd`) | RTS | requested | rows in `docs/animation-wishlist.md`; stand-ins: Actions.play `open_door` for "clear!" |
+| animation | open drawer/cabinet (low/mid/high) and rummage | squad loot (`rts/job.gd`) | RTS | requested | stand-ins: Actions.play `loot_low/mid/high` (crouch, rubbing eyes, grab) |
+| animation | hammer a plank onto a window frame | squad barricade | RTS | requested | stand-in: `hammer` (a sword swing) |
+| animation | stealth takedown: quiet strike from behind, struggle from the front | RTS stealth takedown order | RTS | open | stand-in: `stealth_kill` (a sword swing); takedown is instant at 1.5-3.5 m |
+| model | wooden plank / board for window and door barricades, in 2 stages (half, full) | barricade order (`RTS.slot_planked`) | RTS | placeholder | art key `prop.planks`: a brown box |
+| model | melee weapon models (knife, bat, machete) with `weapon_class = melee` | RTS takedown prefers a melee unit | RTS | open | no melee weapon `.tres` exists yet; takedown uses the nearest unit |
+| sound | hammering on wood, drawer opening, door kick | squad building jobs | RTS | open | silent today |
