@@ -423,6 +423,7 @@ func _can_see(t: Node3D) -> bool:
 	if dk > 0.0: mult = maxf(mult, lerpf(mult, stats.lit_sight, horde.light_at(t.global_position) as float))   # a lit target is seen from further
 	var vis: Variant = t.get("visibility_mult")                         # stealth stance: a sneaking target is harder to see (squad / RTS units expose this)
 	if vis != null: mult *= clampf(vis as float, 0.05, 3.0)
+	if main.has_meta("fog_visibility"): mult = minf(mult, maxf((main.get_meta("fog_visibility") as float) * 1.3 / maxf(stats.sight_range, 1.0), 0.2))    # street fog: it cannot notice what it cannot see
 	if dist > stats.sight_range * (genes["sight"] as float) * mult: return false
 	d.y = 0.0
 	if dist > stats.feel_range and (-global_basis.z).dot(d.normalized()) < cos(deg_to_rad(stats.sight_fov * 0.5)): return false

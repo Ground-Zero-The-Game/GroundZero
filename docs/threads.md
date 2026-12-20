@@ -164,3 +164,5 @@ First slice: real RTS camera on the Tab view (pan, zoom, rotate), a squad of 4 s
 - Data: `ui/regions.json` (regions: pin lat/lon, free/paid, locked, news, areas with offsets, maps with size small/medium/huge, recipe). Hot reload through `main.data_reload` (watches `res://ui`). Every map button loads the starter map until the generator exists; `New random map` carries a visible, editable seed (signal `start_map(region, map, seed)`).
 - Cost: 2 3D draw calls (planet + atmosphere, own SubViewport), pins/news are flat Controls; the game world's 3D is switched off while the menu is up (`disable_3d`). Look knobs for Atmosphere: shader uniforms `clouds`, `sun_dir`, atmosphere `fade`.
 - Godot mapping later: same data, a `Control` scene with a SubViewport; the generator hooks in at `start_map`.
+## Menu (new, Dec 20)
+Session `GZ · Godot · Menu` (session_01E8CLRyCAtjFGjdfbk25uu5), branch `gz-menu`. Owns the home menu globe (`docs/design-globe-dlc.md`), `ui/regions.json`; works together with UI (menu files, Synty UI look) and Atmosphere (globe look, glow, clouds).

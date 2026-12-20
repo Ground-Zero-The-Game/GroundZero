@@ -55,6 +55,7 @@ var ufo: Node
 var rtsmist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
+var fog_vis_eff: float = 40.0        # metres: eye-level visibility in the street fog right now (A12)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
 var fog_look: int = 0                # 0 auto (blue; warm gold at golden hour), 1 blue, 2 white, 3 grey
 var motion: float = 0.25             # Calm slider: 0 still .. 1 lively
@@ -222,7 +223,10 @@ func _apply() -> void:
 	lamp_level = s.get("lamp", 0.0) as float
 	if _halo_mat != null:
 		_halo_mat.set_shader_parameter("lamps_on", lamp_level)
-		_halo_mat.set_shader_parameter("size_mult", 1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0))
+		var sfk := data.get("street_fog") as float
+		_halo_mat.set_shader_parameter("size_mult", (1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0)) * (1.0 + sfk * (data.get("lamp_fog_size") as float) * 0.5))
+		_halo_mat.set_shader_parameter("glow_mult", 1.0 + sfk * (data.get("lamp_fog_glow") as float))
+		_halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0) if sfk > 0.0 else (data.get("halo_max_dist") as float))
 	var wx: Dictionary = weather.get("cur") as Dictionary if weather != null else {}
 	if weather != null:
 		var em := 1.0 + clampf((lamp_level - 0.4) / 0.6, 0.0, 1.0) * ((data.get("emission_night") as float) - 1.0)   # golden hour stays 1
@@ -269,11 +273,13 @@ func _fog_colour(s: Dictionary) -> void:
 		if not s.has(f): continue
 		var c := s[f] as Color
 		var v := clampf(maxf(c.v, 0.1) * (1.0 if f == "fog_color" else 1.1), 0.1, 0.95)
+		if (data.get("street_fog") as float) > 0.0 and f == "fog_color": v = maxf(v, (data.get("street_fog_night_min") as float))   # a dense fog never goes black: it catches the lamp light
 		var target: Color
 		match fog_look:
 			2: target = Color.from_hsv(0.58, 0.05, clampf(v * 1.25, 0.1, 0.97))                  # soft white mist
 			3: target = Color.from_hsv(0.6, 0.13, clampf(v * 0.95, 0.08, 0.8))                    # cool light grey
 			_: target = Color.from_hsv(hue + (0.03 if hour > 18.5 or hour < 6.0 else 0.0), sat * (0.8 if f == "vfog_albedo" else 1.0), v)   # vibrant blue (violet-ish after dusk)
+		if (data.get("street_fog") as float) > 0.0: target.s *= 1.0 - (data.get("street_fog_desat") as float)      # heavy street fog is grey, not vivid blue
 		s[f] = target.lerp(c, keep)
 	if fog_look >= 2 and s.has("sky"): s["sky"] = (s["fog_color"] as Color).lerp(s["sky"] as Color, 0.25)
 
@@ -282,6 +288,9 @@ func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	for f: String in ["sun_color", "fill_color", "fog_color", "vfog_albedo", "ambient_color", "dome"]:
 		if not s.has(f): continue
 		var c := s[f] as Color; var lum := c.get_luminance(); s[f] = c.lerp(Color(lum, lum, lum), g)
+	if (data.get("street_fog") as float) > 0.0 and s.has("lamp"):       # at night the street fog turns lamp-blue instead of grey-brown
+		var nb := Color.from_hsv(0.6, 0.6, (data.get("street_fog_night_min") as float) * 1.5)
+		s["fog_color"] = (s["fog_color"] as Color).lerp(nb, clampf(s["lamp"] as float, 0.0, 1.0) * (data.get("street_fog_night_blue") as float))
 	s["sun_energy"] = (s["sun_energy"] as float) * (wx["sun"] as float)
 	s["dome"] = (s["dome"] as Color) * (1.0 - 0.55 * g)
 	if s.has("fill_energy"): s["fill_energy"] = (s["fill_energy"] as float) * lerpf(1.0, wx["sun"] as float, 0.4) + fl * 5.0
@@ -435,7 +444,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
 	for m: Dictionary in data.get("moods") as Array:
 		if m["name"] == mood:
-			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float); _save_settings()
+			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float)
+			if m.has("lamp_look") and lamp_look != int(m["lamp_look"]): lamp_look = int(m["lamp_look"]); recolor_lamps()
+			_save_settings()
 			_label.text = mood; return true
 	return false
 
@@ -517,14 +528,24 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	_env.fog_height = data.get("mist_height") as float
 	# cheap depth fog: opaque from fog end on, so what is farther can be culled; the camera far clip follows
 	var q := clampi(_quality, 0, 2)
+	var sf := data.get("street_fog") as float
+	var vis := (data.get("fog_visibility_m") as PackedFloat32Array)[q] * fog_dist
 	var end := (data.get("fog_end_by_quality") as PackedFloat32Array)[q] * fog_dist
+	if sf > 0.0: end = vis * (data.get("fog_backstop_mult") as float)
 	var cam := get_viewport().get_camera_3d()
-	if cam != null: end += maxf(cam.global_position.y - 4.0, 0.0) * (data.get("fog_height_scale") as float)
-	if not wx.is_empty(): end /= sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
+	var camy := cam.global_position.y if cam != null else 1.7
+	if cam != null: end += maxf(camy - 4.0, 0.0) * (data.get("fog_height_scale") as float)
+	var wmul := 1.0
+	if not wx.is_empty(): wmul = sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
+	if sf > 0.0: wmul = lerpf(1.0, wmul, 0.5)       # the street layer is already heavy: weather tightens it by half as much
+	end /= wmul
 	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
-	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(m, 0.02), fog_mode, _quality, touched])
+	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, 0.08)
+	var rts_k := 1.0 - clampf((camy - 4.0) / maxf((data.get("street_fog_rts_height") as float) - 4.0, 1.0), 0.0, 1.0)   # 1 at street level, 0 high up (RTS)
+	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
+	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0))
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
@@ -534,14 +555,22 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if _far_in <= 0.0:
 		_far_in = 0.5
 		var main := get_parent()
-		main.set_meta("fog_end", fog_end_eff)
+		main.set_meta("fog_end", fog_end_eff); main.set_meta("fog_visibility", fog_vis_eff)
 		var far := maxf(fog_end_eff * (data.get("far_margin") as float), 60.0)
 		for cn: String in ["rts_cam"]:
 			var c := main.get(cn) as Camera3D
 			if c != null: c.far = far
 		var pl := main.get("player") as Node
 		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = far
-	_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
+	if sf > 0.0 and fog_mode != 1:
+		# street layer: Godot's height fog, full from the ground to fog_dense_m, ramping to nothing at fog_top_m; the density
+		# is set so that at eye level the layer hides things at fog_vis_eff.
+		var top := data.get("fog_top_m") as float
+		var dense := data.get("fog_dense_m") as float
+		_env.fog_height = top
+		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k
+	else:
+		_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
 
 func apply_fog_mode() -> void:
 	_apply_quality_env()
