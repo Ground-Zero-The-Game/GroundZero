@@ -187,12 +187,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if not we.nodes.has(plate): f.append("editor: with the shared map the editor did not get change notifications (no region plate)")
 			we.selected.clear(); we.selected.append(plate); we.delete_selected()
 			# BH9: a region placed LIVE in the shared editor gets a World handle at once and its content appears when ready (the town: about 4 s)
+			we.set_active(true)                                  # edit mode PAUSES the game: a region must still load (it stayed a flat plate before)
 			var live_id := we.place("wr.town", Vector3(4000, 0, 0))
 			if not we.regions._handles.has(live_id): f.append("editor: a region placed live got no World handle at placement (BH9)")
 			else:
-				for i in 240:
-					await tree.create_timer(0.25).timeout
-					if we.regions.state.get(live_id, "") != "loading": break
+				var rt0 := Time.get_ticks_msec()                     # real time: the load runs on threads, and a paused game runs very many frames per second
+				while Time.get_ticks_msec() - rt0 < 120000 and we.regions.state.get(live_id, "") == "loading": await tree.create_timer(0.25).timeout
 				var lst: String = we.regions.state.get(live_id, "?")
 				if we.regions.raw_state(live_id) == "missing": print("note: the Town pack is not in this checkout (region state missing): live-placement load check skipped")
 				elif lst != "loaded": f.append("editor: the live-placed town region did not load (state %s)" % lst)
@@ -200,6 +200,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var lh: Node3D = we.regions.holders.get(live_id)
 					if lh == null or lh.get_child_count() < 5: f.append("editor: the live-placed town region has no content")
 			we.selected.clear(); we.selected.append(live_id); we.delete_selected()
+			we.set_active(false)
 			# terrain: a cell made in the shared editor becomes real ground (mesh + collider) that a stroke raises; water; undo
 			var warm := we.new_terrain_cell(Vector3(2600, 0, 960)); await tree.create_timer(1.0).timeout; we.cmds.undo(); await tree.create_timer(0.3).timeout      # BH12 (World): the FIRST terrain cell of a session has no ground collider; every later one does. A throwaway cell works around it here
 			var tc := we.new_terrain_cell(Vector3(1900, 0, 960))
