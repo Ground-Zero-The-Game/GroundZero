@@ -223,7 +223,10 @@ func _apply() -> void:
 	lamp_level = s.get("lamp", 0.0) as float
 	if _halo_mat != null:
 		_halo_mat.set_shader_parameter("lamps_on", lamp_level)
-		_halo_mat.set_shader_parameter("size_mult", 1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0))
+		var sfk := data.get("street_fog") as float
+		_halo_mat.set_shader_parameter("size_mult", (1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0)) * (1.0 + sfk * (data.get("lamp_fog_size") as float) * 0.5))
+		_halo_mat.set_shader_parameter("glow_mult", 1.0 + sfk * (data.get("lamp_fog_glow") as float))
+		_halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0) if sfk > 0.0 else (data.get("halo_max_dist") as float))
 	var wx: Dictionary = weather.get("cur") as Dictionary if weather != null else {}
 	if weather != null:
 		var em := 1.0 + clampf((lamp_level - 0.4) / 0.6, 0.0, 1.0) * ((data.get("emission_night") as float) - 1.0)   # golden hour stays 1
@@ -270,6 +273,7 @@ func _fog_colour(s: Dictionary) -> void:
 		if not s.has(f): continue
 		var c := s[f] as Color
 		var v := clampf(maxf(c.v, 0.1) * (1.0 if f == "fog_color" else 1.1), 0.1, 0.95)
+		if (data.get("street_fog") as float) > 0.0 and f == "fog_color": v = maxf(v, (data.get("street_fog_night_min") as float))   # a dense fog never goes black: it catches the lamp light
 		var target: Color
 		match fog_look:
 			2: target = Color.from_hsv(0.58, 0.05, clampf(v * 1.25, 0.1, 0.97))                  # soft white mist
@@ -284,6 +288,9 @@ func _weather_mod(s: Dictionary, wx: Dictionary) -> void:
 	for f: String in ["sun_color", "fill_color", "fog_color", "vfog_albedo", "ambient_color", "dome"]:
 		if not s.has(f): continue
 		var c := s[f] as Color; var lum := c.get_luminance(); s[f] = c.lerp(Color(lum, lum, lum), g)
+	if (data.get("street_fog") as float) > 0.0 and s.has("lamp"):       # at night the street fog turns lamp-blue instead of grey-brown
+		var nb := Color.from_hsv(0.6, 0.6, (data.get("street_fog_night_min") as float) * 1.5)
+		s["fog_color"] = (s["fog_color"] as Color).lerp(nb, clampf(s["lamp"] as float, 0.0, 1.0) * (data.get("street_fog_night_blue") as float))
 	s["sun_energy"] = (s["sun_energy"] as float) * (wx["sun"] as float)
 	s["dome"] = (s["dome"] as Color) * (1.0 - 0.55 * g)
 	if s.has("fill_energy"): s["fill_energy"] = (s["fill_energy"] as float) * lerpf(1.0, wx["sun"] as float, 0.4) + fl * 5.0
@@ -437,7 +444,9 @@ func _unhandled_input(e: InputEvent) -> void:
 func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
 	for m: Dictionary in data.get("moods") as Array:
 		if m["name"] == mood:
-			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float); _save_settings()
+			auto_cycle = false; weather.call("set_weather", m["weather"]); set_hour(m["hour"] as float)
+			if m.has("lamp_look") and lamp_look != int(m["lamp_look"]): lamp_look = int(m["lamp_look"]); recolor_lamps()
+			_save_settings()
 			_label.text = mood; return true
 	return false
 
@@ -536,6 +545,7 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
+	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0))
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
