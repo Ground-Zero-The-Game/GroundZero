@@ -88,3 +88,7 @@ extends Resource
 @export var weather_weights: Dictionary = {}   # how often each weather comes up (auto weather and the starting weather); mostly grey, clear is rare
 @export var auto_every: Vector2 = Vector2(120.0, 300.0)   # seconds between auto weather changes
 @export var shaft_strength: float = 0.35    # brightness of the sun shaft quads
+# RTS ground mist (rtsmist.gd)
+@export var rts_mist_by_quality: PackedFloat32Array = PackedFloat32Array([0.0, 0.28, 0.38])
+@export var rts_mist_min_height: float = 14.0   # only while the camera is at least this high (RTS view)
+@export var rts_mist_y: float = 2.5
