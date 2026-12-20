@@ -9,9 +9,23 @@ var snap_i: int = 3
 func _init(m: RefCounted, c: RefCounted) -> void: map = m; cmds = c
 
 func is_region(id: int) -> bool: return (map.call("get_obj", id) as Dictionary).get("kind", "") == "world_region"
-func snap_region(v: Vector3) -> Vector3:
+# World grid (128 m), then edge snapping: within EDGE_SNAP metres a region's side lines up flush against another region's side
+# (or its centre/edge lines up along the other axis). `id` = the region being dragged (0 = the ghost, `size` is its footprint).
+const EDGE_SNAP := 40.0
+func snap_region(v: Vector3, id: int = 0, size: Vector2 = Vector2.ZERO) -> Vector3:
 	var g := 128.0
-	return Vector3(snappedf(v.x, g), v.y, snappedf(v.z, g))
+	var out := Vector3(snappedf(v.x, g), v.y, snappedf(v.z, g))
+	if id > 0: size = region_rect(id).size
+	if size == Vector2.ZERO: return out
+	var h := size * 0.5; var bx := EDGE_SNAP; var bz := EDGE_SNAP
+	for oid: int in (map.get("objects") as Dictionary):
+		if oid == id or not is_region(oid): continue
+		var r := region_rect(oid); var c := r.get_center()
+		for cx: float in [r.end.x + h.x, r.position.x - h.x, c.x, r.position.x + h.x, r.end.x - h.x]:
+			if absf(v.x - cx) < bx: bx = absf(v.x - cx); out.x = cx
+		for cz: float in [r.end.y + h.y, r.position.y - h.y, c.y, r.position.y + h.y, r.end.y - h.y]:
+			if absf(v.z - cz) < bz: bz = absf(v.z - cz); out.z = cz
+	return out
 
 func snapv(v: Vector3) -> Vector3:
 	var s: float = SNAPS[snap_i]

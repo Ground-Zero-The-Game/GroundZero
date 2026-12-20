@@ -266,6 +266,7 @@ func _heights(m: Node, p: Node3D) -> void:
 		if z == null: continue
 		var h := (z.call("native_height") as float) * (z.get("model") as Node3D).scale.y
 		lo = minf(lo, h); hi = maxf(hi, h)
+		if (z.get("genes") as Dictionary)["mutant"] != &"": z.queue_free(); continue        # specials (brute, boss...) are allowed to differ, by data
 		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
@@ -327,7 +328,7 @@ func _world_sim(m: Node, p: Node3D) -> void:
 	sim.set("force", true)
 	var st := load("res://enemies/zombie.tres") as Resource
 	var n0 := sim.call("records_alive") as int
-	if n0 < 500: fails.append("the world sim has only %d zombie records (expected hundreds)" % n0)
+	if n0 < 1500: fails.append("the world sim has only %d zombie records (expected thousands)" % n0)
 	await _wait(2.0)
 	var near_max := st.get("sim_near_max") as int
 	if (sim.call("actor_count") as int) > near_max: fails.append("more sim actors than sim_near_max")
@@ -379,6 +380,13 @@ func _genes(m: Node) -> void:
 	H.set("mutants_alive", st.get("mutant_max_alive"))
 	for i in 400:
 		if (H.call("roll_genes", st) as Dictionary)["mutant"] != &"": fails.append("a mutant rolled beyond the cap"); return
+	H.set("mutants_alive", 0)
+	H.set("force_mutant", "brute")                                      # a special reads as one: a brute is tall and tough, a screamer carries its moan far
+	var bz := m.call("spawn_zombie_at", (m.get("player") as Node3D).global_position + Vector3(0, -60, 0)) as Node3D
+	if bz != null:
+		if (bz.get("hp") as float) < (st.get("max_hp") as float) * 3.0: fails.append("a brute is not tough (hp %.0f)" % (bz.get("hp") as float))
+		if (bz.call("native_height") as float) * (bz.get("model") as Node3D).scale.y < 2.0 and not (bz.get("art") as String).begins_with("chr.zombie.boss."): fails.append("a brute is not taller than a regular zombie")
+		bz.queue_free()
 	H.set("mutants_alive", 0)
 	for z: Node3D in (m.get("zombies") as Array):
 		if is_instance_valid(z) and (z.get("genes") as Dictionary).is_empty(): fails.append("a spawned zombie has no genes"); return
