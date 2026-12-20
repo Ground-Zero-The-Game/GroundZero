@@ -104,6 +104,13 @@ func _build_tables() -> void:
 			_zdensity.append(0.25 + 0.75 * float(((i * 73856093) ^ (i * 19349663)) & 0xFFFF) / 65535.0)
 var _zdensity: Array[float] = []
 
+# Throw the records away and make them again (a different density, a new level, or the scale measurements).
+func regenerate(per_zone: int = -1) -> void:
+	if per_zone >= 0: _st.set("sim_per_zone", per_zone)
+	for zid in _zlist.size(): _zlist[zid].resize(0)
+	r = Records.new()
+	_generate()
+
 func _generate() -> void:
 	var per := _st.get("sim_per_zone") as int
 	var hp := _st.get("max_hp") as float
