@@ -58,12 +58,17 @@ func toggle_pin(ids: Array) -> void:
 	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
 
 # A road or region from clicked [x,z] points. Returns the new id, or 0 if there are too few points.
-func path_object(tool: String, pts: Array, biome: String = "forest") -> int:
-	if pts.size() < (3 if tool == "region" else 2): return 0
+func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "") -> int:
+	var closed := tool == "region" or tool == "zone"
+	if pts.size() < (3 if closed else 2): return 0
 	var extra := {"pts": pts.duplicate()}
-	if tool == "road": extra["width"] = 6.0
-	else: extra["biome"] = biome
-	return cmds.add({"kind": tool, "art": tool + "." + (biome if tool == "region" else "road"), "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
+	var art := tool + ".road"
+	match tool:
+		"road": extra["width"] = 6.0
+		"region": extra["biome"] = biome; art = "region." + biome
+		"zone": extra["value"] = value; extra["faction"] = faction; art = biome         # biome carries the zone type art key here, e.g. zone.turf
+		"route": extra["faction"] = faction; art = "route.scout"
+	return cmds.add({"kind": tool, "art": art, "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
 
 # ---- templates: a named group of objects with offsets (bases, sandbags beside a tower...). Also reused by the map generator and colony builder.
 const TPL_DIR := "res://editor/templates/"

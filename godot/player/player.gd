@@ -209,7 +209,7 @@ func _one_shot(key: String) -> void:
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
 	var still := v.length() < 0.1
-	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
+	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0 or weapon.is_firing()): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
 		if _os_t > 0.0 and not (not still and _os_clip != "start_run") and not (_os_clip == "start_run" and (sprint or crouch or aiming)): return
@@ -228,7 +228,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var authored := ""
 	if still and not fp and not crouch:
 		if weapon.is_reloading(): authored = _cls_clip("reload")
-		elif aiming or _hot > 0.0: authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
+		elif aiming or _hot > 0.0 or weapon.is_firing(): authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
 	weapon.reload_by_clip = authored != "" and weapon.is_reloading()
 	if authored != "":
 		_was_still = true
@@ -241,7 +241,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if still:
 		_was_still = true
 		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
-		if aiming or _hot > 0.0 or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
+		if aiming or _hot > 0.0 or weapon.is_firing() or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
 			_idle_t = 0.0; _idle_clip_t = 0.0
 			play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 		_idle_t += dt; _idle_clip_t += dt
@@ -271,7 +271,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
 	if d == "F":
 		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; var ctc := _role("crouch_walk", ct.clip as String); play(ctc, minf(sp / _ref(ctc, ct.ref as float), ct.max_scale as float)); return
-		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
+		if aiming or _hot > 0.0 or weapon.is_firing(): var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
 		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; var lcc := _role("walk" if gait == "Walk" else "run", lc.clip as String); play(lcc, sp / _ref(lcc, lc.ref as float)); return
 	var sk := {"L": "strafe_l", "R": "strafe_r", "B": "strafe_back"}.get(d, "") as String      # a strafe clip made for this gun class beats the generic Synty ones
 	if sk != "":

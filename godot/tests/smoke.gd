@@ -1328,7 +1328,7 @@ func _init() -> void:
 	hud.call("subtitle", "[Test]", 0.2); hud.call("item_prompt", "rifle", 1); hud.call("picked_up", "water", 2)      # HUD extras: captions, item popups, log, objectives
 	var objs: RefCounted = hud.get("objectives"); objs.call("add", "t1", "Test", "", 2); objs.call("progress", "t1", 2)
 	if (objs.call("active") as Array).any(func(o: Dictionary) -> bool: return o["id"] == "t1"): fails.append("objective did not complete at its goal")
-	hud.call("item_prompt", "", 0)
+	hud.call("item_prompt", "", 0); hud.call("set_status", "status_bleeding", true); hud.call("set_status", "status_bleeding", false)
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")

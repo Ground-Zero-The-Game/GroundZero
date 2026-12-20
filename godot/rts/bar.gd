@@ -80,9 +80,9 @@ func _card_input(u: Node3D, e: InputEvent) -> void:
 
 func refresh() -> void:
 	var units: Array = ctl.get("units")
-	for u: Node3D in units:
+	for u in units:
 		if is_instance_valid(u) and not _cards.has(u): _cards[u] = _make_card(u)
-	for u: Node3D in _cards.keys():
+	for u in _cards.keys():
 		if not is_instance_valid(u): (_cards[u].panel as Node).queue_free(); _cards.erase(u); continue
 		var c: Dictionary = _cards[u]
 		var dead := u.get("dead") as bool

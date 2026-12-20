@@ -23,6 +23,8 @@ var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
 var _delay: float = 0.0
+var _pressing: bool = false          # the final step of a cover move: walk straight onto the cover spot (the mesh keeps ~0.7 m off walls)
+var _press_t: float = 0.0
 var _tier: int = 0                  # animation level of detail by distance to the camera: 0 full rate, 1 about 20 Hz, 2 about 8 Hz
 var _tier_t: float = 0.0
 var _anim_acc: float = 0.0
@@ -77,7 +79,7 @@ func end_ambush() -> void:
 	cmd = Cmd.hold()
 
 func _begin(c: Dictionary) -> void:
-	cmd = c; forced_tgt = null; _atk_t = 0.0; _delay = c.get("delay", 0.0) as float
+	cmd = c; forced_tgt = null; _atk_t = 0.0; _pressing = false; _delay = c.get("delay", 0.0) as float
 	if _ambushing and c.type != Cmd.AMBUSH: end_ambush(); cmd = c
 	match c.type:
 		Cmd.MOVE, Cmd.ATTACK_MOVE:
@@ -201,7 +203,13 @@ func _physics_process(dt: float) -> void:
 		match cmd.type:
 			Cmd.MOVE:
 				if _delay > 0.0: _delay -= dt; moving = false                 # stealth squads leave one at a time
+				elif _pressing:                                                 # last step into cover: straight to the exact spot, ignoring the mesh margin
+					_press_t -= dt
+					dest = cmd.pos as Vector3; moving = true
+					if Vector2(global_position.x - dest.x, global_position.z - dest.z).length() < 0.25 or _press_t <= 0.0: _pressing = false; _next_order()
 				elif _walk.tick(nav, global_position, dt): dest = _walk.dest; moving = true
+				elif cmd.get("cover", false) and not _pressing and Vector2(global_position.x - (cmd.pos as Vector3).x, global_position.z - (cmd.pos as Vector3).z).length() > 0.3 and Vector2(global_position.x - (cmd.pos as Vector3).x, global_position.z - (cmd.pos as Vector3).z).length() < 3.2:
+					_pressing = true; _press_t = 1.6
 				else: _next_order()
 			Cmd.ATTACK_MOVE:
 				if _alive(tgt): moving = false                        # something in sight: stop and shoot it
@@ -280,10 +288,10 @@ func _idle(dt: float) -> void:
 func _separate() -> void:
 	var r: float = stats.get("avoid_radius") as float
 	var push := Vector3.ZERO
-	for o: Node3D in main.get("rts_ctl").get("units"):
+	for o in main.get("rts_ctl").get("units"):
 		if o == self or not is_instance_valid(o) or (o.get("dead") as bool): continue
-		var d := global_position - o.global_position; d.y = 0.0
-		var l := d.length()
+		var d: Vector3 = global_position - (o as Node3D).global_position; d.y = 0.0
+		var l: float = d.length()
 		if l < r:
 			push += (d / l if l > 0.05 else Vector3(randf() - 0.5, 0, randf() - 0.5).normalized()) * (1.0 - l / r)
 	avoid = push * (stats.get("avoid_speed") as float) if not dead else Vector3.ZERO
