@@ -702,6 +702,8 @@ func _init() -> void:
 			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
+			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
+			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
@@ -1383,6 +1385,10 @@ func _init() -> void:
 	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
+	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
+	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3); await _wait(0.8)
+	if not ((m.get("inv_ui") as Node).call("is_open") as bool): fails.append("search_container did not open the container after the search")
+	(m.get("inv_ui") as Node).call("close")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])

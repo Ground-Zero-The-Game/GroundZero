@@ -9,6 +9,7 @@ extends CanvasLayer
 #   picked_up(item_id, count)                         "+2 Bottle of water" toast in the item's rarity colour
 #   subtitle(text, secs = 1.6)                        sound caption, e.g. "[Gunshot]" (Settings > Sound captions); same text extends, not repeats
 #   objectives                                        ui/objectives.gd: add(id, title, desc, goal), progress(id, n), complete(id); O toggles the list
+#   search_begin(title) / search_progress(0..1) / search_end()   the "Searching <container>..." bar (ui/inv_ui.gd search_container drives it)
 #   L opens the message log (every toast of this session)
 # Settings used: crosshair (0 Cross, 1 Dot, 2 Off), hint (compact controls line). Both live in ui/settings.gd.
 const UITheme := preload("res://ui/theme.gd")
@@ -59,6 +60,9 @@ var _obj_shown: bool = true
 var _sub: Label
 var _sub_t: float = 0.0
 var _item_tip: Label
+var _search_box: VBoxContainer
+var _search_label: Label
+var _search_bar: ProgressBar
 var _vignette: ColorRect
 var _vig_t: float = 0.0
 var _mark_t: float = 0.0
@@ -118,6 +122,11 @@ func _ready() -> void:
 	_log_panel = Widgets.panel(Vector2(420, 0)); _log_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT); _log_panel.position = Vector2(16, -160); _log_panel.visible = false
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _log_label = Widgets.label("", 14); _log_panel.add_child(_log_label); root.add_child(_log_panel)
 	minimap = Minimap.new(); root.add_child(minimap); minimap.setup(get_parent())
+	# search progress (centre, under the prompt)
+	_search_box = VBoxContainer.new(); _search_box.set_anchors_preset(Control.PRESET_CENTER); _search_box.position = Vector2(-130, 120); _search_box.custom_minimum_size = Vector2(260, 0)
+	_search_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _search_box.visible = false; root.add_child(_search_box)
+	_search_label = Widgets.label("", 18, UITheme.C_ACCENT); _search_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _search_box.add_child(_search_label)
+	_search_bar = Widgets.progress(UITheme.C_ACCENT, Vector2(260, 12)); _search_box.add_child(_search_bar)
 	# damage feedback: screen-edge flash + direction arcs
 	_vignette = ColorRect.new(); _vignette.set_anchors_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_vignette.color = Color(0.7, 0.05, 0.03, 0.0); root.add_child(_vignette)
@@ -177,6 +186,12 @@ func _refresh_objectives() -> void:
 		lines.append("> %s%s%s" % [o["title"], c, ("\n    " + (o["desc"] as String)) if o["desc"] != "" else ""])
 	_obj_label.text = "OBJECTIVES  (O)\n" + "\n".join(lines) if not lines.is_empty() else ""
 	_obj_panel.visible = _obj_shown and not lines.is_empty()
+
+func search_begin(title: String) -> void:
+	_search_label.text = "Searching %s..." % title; _search_bar.value = 0.0; _search_box.visible = true; prompt("")
+
+func search_progress(f: float) -> void: _search_bar.value = clampf(f, 0.0, 1.0)
+func search_end() -> void: _search_box.visible = false
 
 func prompt(text: String) -> void:
 	if _prompt.text != text: _prompt.text = text

@@ -70,3 +70,8 @@ for k, (src, w, h) in {"mm_btn": (MM + "Button_07.png", 128, 64)}.items():
     if not os.path.exists(src): print("MISSING", k, src); continue
     Image.open(src).convert("RGBA").resize((w, h), Image.LANCZOS).save(f"{FR}/{k}.png", optimize=True)
 print("modern menus sprites")
+
+# Mouse cursor (Modern Menus pointer, 32 px)
+cur = ROOT + "/synty/interface-modern-menus/Sprites/Cursors/SPR_ModernMenus_Cursor_Pointer_01.png"
+if os.path.exists(cur): Image.open(cur).convert("RGBA").resize((32, 32), Image.LANCZOS).save(f"{FR}/cursor_pointer.png", optimize=True)
+print("cursor")
