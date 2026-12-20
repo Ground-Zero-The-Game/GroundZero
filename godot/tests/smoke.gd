@@ -947,7 +947,8 @@ func _init() -> void:
 	if lv != null:
 		var nv := lv.get("nav") as Node
 		var nt := 0.0
-		while OS.has_environment("GZ_NOCITY") == false and not (nv.get("ready_to_use") as bool) and nt < 30.0: await _wait(0.5); nt += 0.5
+		var nt0 := Time.get_ticks_msec()          # real time, not frames: the bake runs on a thread, so a fast machine (more frames per second) must not give up early
+		while OS.has_environment("GZ_NOCITY") == false and not (nv.get("ready_to_use") as bool) and (Time.get_ticks_msec() - nt0) < 60000: await _wait(0.5); nt += 0.5
 		var a := Vector3(-40.0, 0.0, 78.0); var b := Vector3(60.0, 0.0, -60.0)
 		var pts := lv.call("path", a, b) as PackedVector3Array
 		if OS.has_environment("GZ_NOCITY"):
