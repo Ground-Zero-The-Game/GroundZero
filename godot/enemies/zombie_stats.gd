@@ -86,3 +86,19 @@ extends "res://core/character_stats.gd"
 @export var light_lure_radius: float = 30.0
 # Mutants wear a boss model (art keys chr.zombie.boss.*; they replace the zombie's own look). Missing entry = tinted normal zombie.
 @export var mutant_art: Dictionary = {"brute": "chr.zombie.boss.brute", "screamer": "chr.zombie.boss.blobber", "climber": "chr.zombie.boss.slobber", "sprinter": "chr.zombie.boss.wretch"}
+# Street population (enemies/population.gd): zombies stream in and out around the player. All counts and radii here, one data file.
+@export var pop_enabled: bool = true
+@export var pop_cap: int = 50                 # most zombies alive at once (set by the graphics preset: Low 25 / Medium 50 / High 90)
+@export var pop_ring_min: float = 30.0        # never spawn closer than this to the player...
+@export var pop_ring_share: float = 0.9       # ...nor further than this share of the fog end (they appear inside the fog, so no pop-in)
+@export var pop_despawn_share: float = 1.15   # a street zombie further than this share of the fog end (and not hunting) is removed
+@export var pop_cell: float = 48.0            # metres: density is rolled per cell of this size, so some streets are crowded and some are not
+@export var pop_density: Vector2 = Vector2(0.15, 1.0)    # density multiplier range per cell
+@export var pop_local_max: int = 10           # zombies within 25 m of a spawn point at density 1: more than this scaled by density stops spawning
+@export var pop_group_chance: float = 0.35    # chance a spawn is a standing group
+@export var pop_group_size: Vector2i = Vector2i(3, 6)
+@export var pop_wander_chance: float = 0.5    # of single spawns, the share that wander (the rest stand)
+@export var pop_tick: float = 0.35            # seconds between population decisions (one group per tick at most)
+@export var pop_start_delay: float = 3.0
+# Melee and other non-gun hits (take_hit): knockback above this knocks the zombie down.
+@export var melee_knockdown: float = 5.0

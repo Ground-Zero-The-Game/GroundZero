@@ -22,6 +22,7 @@ var _dark: float = 0.0
 var _lights := {}                      # id -> {"pos": Vector3, "radius": m, "strength": 0..1, "lure": bool, "node": Node3D or null}
 var _light_id: int = 0
 var _recent: Array = []                # recent noises: [pos, time]
+var _pop: Node
 var stat_n: int = 0
 var stat_ms: float = 0.0               # cost of the last tick, for F3
 
@@ -152,12 +153,19 @@ func _run() -> void:
 		elif not (z.get("dead") as bool): live.append(z as Node3D)
 		i -= 1
 	stat_n = live.size()
+	if _pop == null: _pop = (load("res://enemies/population.gd") as GDScript).call("of", main) as Node      # the street population starts with the horde manager
 	var mc := 0
 	for z: Node3D in live: if (z.get("genes") as Dictionary).get("mutant", &"") != &"": mc += 1
 	mutants_alive = mc
 	var pp := pl.global_position
 	var cam := get_viewport().get_camera_3d()             # the ACTIVE camera (RTS or player): in_view below is about what it sees
 	var rts := (main.get("rts") as bool)                   # RTS view: everything is small on screen, so every zombie takes the cheap tier (slow animation, no shadow) but is still drawn
+	var refs: Array = []                                                  # places that keep zombies awake besides the player (beyond the fog from ALL of them a zombie sleeps)
+	if rts and cam != null:
+		var fwd := -cam.global_basis.z
+		refs.append(cam.global_position + fwd * (cam.global_position.y / maxf(-fwd.y, 0.05)) if fwd.y < -0.05 else cam.global_position)   # where the RTS camera looks at the ground
+	for u in (main.get("squad") as Array):
+		if is_instance_valid(u) and not (u.get("dead") as bool): refs.append((u as Node3D).global_position)
 	var keyed: Array = []                                                 # [distance squared, zombie], nearest first after the sort
 	keyed.resize(live.size())
 	for k in live.size(): keyed[k] = [live[k].global_position.distance_squared_to(pp), live[k]]
@@ -167,7 +175,9 @@ func _run() -> void:
 		var z := keyed[rank][1] as Node3D
 		var p := z.global_position
 		var in_view := cam == null or cam.is_position_in_frustum(p + Vector3(0, 1.0, 0))
-		z.call("apply_tier", rank, 1e4 if rts else sqrt(keyed[rank][0] as float), in_view)
+		var dmin := sqrt(keyed[rank][0] as float)                         # how close the nearest thing that matters is: the player, the RTS view, any squad member
+		for q in refs: dmin = minf(dmin, p.distance_to(q as Vector3))
+		z.call("apply_tier", rank, 1e4 if rts else sqrt(keyed[rank][0] as float), in_view, dmin)
 		var key := Vector2i(int(floorf(p.x / CELL)), int(floorf(p.z / CELL)))
 		if grid.has(key): (grid[key] as Array).append(z)
 		else: grid[key] = [z]

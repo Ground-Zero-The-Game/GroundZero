@@ -442,6 +442,8 @@ Direction per thread (no work now, just design for it):
 ### S1 note: zombie difficulty (user, Dec 19)
 Zombies should be genuinely hard, not fodder. Final difficulty is decided together with melee and weapons: tune zombie health/speed/damage/numbers only once melee and the gun set are in, then balance them against each other. Until then build the spawning and keep the numbers in one data file so they are easy to change.
 
+- **Zombie population and tuning (Zombies thread, Dec 19, built):** `enemies/population.gd` streams street zombies in and out around the player (spawn out of sight inside the fog, density per 48 m cell, wanderers and standing groups, cap per graphics preset, `horde(pos, count)` hook). **Difficulty tuning lives in ONE data file: `godot/enemies/zombie.tres`** (script `zombie_stats.gd`): health (`max_hp`), speed (`walk_speed`, `run_speed`, runner share/speed), damage (`attack_damage`, interval, range, wind-up), sight and hearing (`sight_range`, `sight_fov`, `sight_night`, noise radii in `sound_table.tres`), genes and mutant chances, and the population (`pop_cap`, `pop_density`, groups, wander share, ring radii). Make them harder there once melee and weapons are in.
+
 ## P-vault. Vault over barricades and fences (user, Dec 19)
 Player (and squad) must be able to vault low obstacles: barricades, fences, low walls, cars' hoods where sensible. Check what works today (`player/vault.gd`, nav_links vault), find which obstacles are not vaultable, make fences/barricades/sandbags tagged vaultable (height limit, climb for tall ones), zombies can't vault the player's barricades the same way (their own rule). Owners: Animation (player vault), World (tags on fences/barricades, nav_links), RTS (squad vault).
 

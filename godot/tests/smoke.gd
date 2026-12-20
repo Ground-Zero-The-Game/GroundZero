@@ -91,12 +91,14 @@ func _measure_hunch() -> void:
 func _posture(z: Node3D) -> void:
 	if z.get("crawling") as bool: return
 	if (z.get("_kd") as int) > 0 or (z.get("dead") as bool): return
-	_zsk = z.get("skeleton") as Skeleton3D
-	_fwd = 99.0                                                 # not measured yet (a far zombie updates its skeleton only a few times a second)
-	_zsk.skeleton_updated.connect(_measure_hunch)
-	await _wait(0.6)
-	_zsk.skeleton_updated.disconnect(_measure_hunch)
-	if _fwd != 99.0 and _fwd < 0.08: fails.append("zombie stands upright like a person (head %.2f m ahead of hips)" % _fwd)
+	var pl := (z.get("main") as Node).get("player") as Node3D                   # the posture modifiers only run for visible, nearby zombies: put it by the player, facing away
+	z.global_position = pl.global_position - pl.global_basis.z * 2.5 + Vector3(0, 0.3, 0); z.look_at(z.global_position - pl.global_basis.z, Vector3.UP)      # in front of the camera (the posture only runs for what is seen), facing away
+	z.set("state", &"idle"); (z.get("genes") as Dictionary)["sight"] = 0.05
+	await _wait(0.5)
+	# The posture is the pose modifier's hunch (a nearby squad member may be shooting the zombie, which straightens the bones for a moment,
+	# so the bones themselves are not a stable thing to measure): it must be on and bent forward.
+	var pose := z.get("pose") as Node
+	if not (pose.get("active") as bool) or (pose.get("hunch") as float) < 0.25: fails.append("zombie stands upright like a person (posture modifier %s, hunch %.2f)" % [pose.get("active"), pose.get("hunch")])
 
 # Light and night: at night a lit target is seen from further than an unlit one; by day the difference is small.
 func _night(m: Node, p: Node3D) -> void:
@@ -221,6 +223,54 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 	var pool := z.get("_idle_pool") as Array
 	if pool.is_empty(): fails.append("a zombie's idle-variation pool is empty (expected at least the shuffle clip)")
 	elif (z.get("anim") as AnimationPlayer).current_animation == "Sway_Drunk_Loop" and not (dir.call("playing") as bool) and (dir.get("last") as String) == "": fails.append("a standing zombie never started an idle variation")
+
+# Street population, take_hit and sleeping beyond the fog.
+func _population(m: Node, p: Node3D) -> void:
+	var st := load("res://enemies/zombie.tres") as Resource
+	var pop := (load("res://enemies/population.gd") as GDScript).call("of", m) as Node
+	m.set_meta("fog_end", 120.0)
+	var cap0 := st.get("pop_cap") as int
+	var live := func() -> int: return pop.call("alive_count") as int
+	var base: int = live.call()
+	st.set("pop_cap", base + 8); st.set("pop_start_delay", 0.0); st.set("pop_tick", 0.1); pop.set("force", true); pop.set("_age", 99.0)
+	await _wait(8.0)
+	var added: int = (live.call() as int) - base
+	var made := 0; var too_close := 0
+	for z in (m.get("zombies") as Array):
+		if is_instance_valid(z) and (z as Node).has_meta("pop"):
+			made += 1
+			if (z as Node3D).global_position.distance_to(p.global_position) < (st.get("pop_ring_min") as float) - 1.0: too_close += 1
+	if made < 1: fails.append("the street population spawned nothing in 8 s (last decision: %s)" % pop.get("last_decision"))
+	if (live.call() as int) > base + 8 + 1: fails.append("the street population passed its cap: %d alive, cap %d" % [live.call(), base + 8])
+	if too_close > 0: fails.append("%d street zombies spawned closer than the minimum distance" % too_close)
+	# despawn: a street zombie 400 m away (beyond 1.15 x fog) that is not hunting is removed
+	var far_z: Node3D = null
+	for z in (m.get("zombies") as Array):
+		if is_instance_valid(z) and (z as Node).has_meta("pop") and not (z.get("dead") as bool):
+			far_z = z as Node3D; far_z.global_position = p.global_position + Vector3(400.0, 0.3, 0.0); z.set("state", &"idle"); z.set("tgt", null); break
+	await _wait(1.6)
+	if (pop.get("despawned") as int) < 1: fails.append("a street zombie far behind was not removed (zombie %s, state %s, valid %s, dist %.0f, fog %s, force %s, age %s, pending %d, player dead %s, paused %s)" % [far_z, far_z.get("state") if is_instance_valid(far_z) else "-", is_instance_valid(far_z), far_z.global_position.distance_to(p.global_position) if is_instance_valid(far_z) else -1.0, m.get_meta("fog_end", -1), pop.get("force"), pop.get("_age"), (pop.get("_pending") as Array).size(), p.get("dead"), str(m.get_tree().paused)])
+	pop.set("force", false); st.set("pop_cap", cap0)
+	# sleeping beyond the fog: far from everything it sleeps (not drawn, no AI); near it is awake
+	var zs: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
+	if not zs.is_empty():
+		var z := zs[0] as Node3D
+		z.global_position = p.global_position + Vector3(-600.0, 0.3, 0.0)
+		await _wait(0.6)
+		if not (z.get("_asleep") as bool) or z.visible: fails.append("a zombie 600 m away (fog 120 m) was not asleep")
+		z.global_position = p.global_position + Vector3(10.0, 0.3, 0.0)
+		await _wait(0.6)
+		if (z.get("_asleep") as bool) or not z.visible: fails.append("a zombie 10 m away was asleep")
+		# melee hit interface
+		z.set("hp", 3.0); z.set("state", &"idle")
+		(z.get("genes") as Dictionary)["sight"] = 0.05
+		z.call("take_hit", 1.0, Vector3(1, 0, 0), 0.0, null)
+		if absf((z.get("hp") as float) - 2.0) > 0.01: fails.append("take_hit(1) left hp %s, wanted 2" % z.get("hp"))
+		z.call("take_hit", 1.0, Vector3(1, 0, 0), 9.0, null)
+		if (z.get("_kd") as int) < 1: fails.append("a big knockback did not knock the zombie down")
+		z.call("take_hit", 100.0, Vector3(1, 0, 0), 0.0, null)
+		if not (z.get("dead") as bool): fails.append("take_hit did not kill a zombie")
+		z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
@@ -1192,6 +1242,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _population(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
 	_bosses(m)

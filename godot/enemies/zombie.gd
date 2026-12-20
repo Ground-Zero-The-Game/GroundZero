@@ -127,7 +127,7 @@ func say(key: String) -> void:
 # Called by the horde manager every 0.2 s: rank 0 is the zombie nearest the player.
 var crowd_push: Vector3 = Vector3.ZERO  # set by the horde manager: away from neighbours that are too close
 var _solid: bool = true
-func apply_tier(rank: int, d: float, in_view: bool) -> void:
+func apply_tier(rank: int, d: float, in_view: bool, d_interest: float = 0.0) -> void:
 	lod = 3
 	for i in 3:
 		if d < stats.lod_dist[i]: lod = i; break
@@ -137,10 +137,21 @@ func apply_tier(rank: int, d: float, in_view: bool) -> void:
 	if want != _shadow:
 		_shadow = want
 		for mi in _meshes: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if want else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var fog := main.get_meta("fog_end", 1e9) as float                    # beyond the fog nothing can be seen: no AI, no animation, no physics, not drawn
+	_sleep(d_interest > fog and not in_view)
+	var modifiers_on := lod < 3 and not _asleep                          # off screen or far: no posture/IK modifiers either
+	if pose != null and pose.active != modifiers_on: pose.active = modifiers_on; if arms != null: arms.active = modifiers_on and _stagger <= 0.0
 	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
 	if solid != _solid:
 		_solid = solid
 		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)
+
+var _asleep: bool = false
+func _sleep(on: bool) -> void:
+	if on == _asleep or dead: return
+	_asleep = on
+	set_process(not on); set_physics_process(not on); visible = not on
+	if not on: _acc = 1.0                                                 # catch the animation up in one step
 
 func _process(dt: float) -> void:
 	if _frozen: return
@@ -214,6 +225,22 @@ func zone_at(pos: Vector3, dir: Vector3) -> StringName:
 func hit(dmg: float, head: bool = false, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
 	if pos == Vector3.INF: hit_zone(&"head" if head else &"torso", dmg); return
 	hit_zone(zone_at(pos, dir), dmg, pos, dir)
+
+# Melee and any other non-gun hit. dir: the way the blow travels (from the attacker). knockback: metres per second shoved along dir
+# (above stats.melee_knockdown it also knocks the zombie down). source: the attacker (it becomes noisy: nearby zombies notice).
+# pos: where it landed (optional; without it the blow hits the torso). Health, flinch, stagger, limb loss and death are the same as for bullets.
+func take_hit(damage: float, dir: Vector3, knockback: float = 0.0, source: Object = null, pos: Vector3 = Vector3.INF) -> void:
+	if dead: return
+	var d := Vector3(dir.x, 0.0, dir.z).normalized()
+	var at := pos if pos != Vector3.INF else global_position + Vector3(0, 1.2, 0)
+	var z := zone_at(at, dir) if pos != Vector3.INF else &"torso"
+	if knockback >= stats.melee_knockdown and _kd == 0 and not crawling: _burst += stats.knockdown          # a big shove: down he goes (counted before the hit so its reaction knocks down)
+	hit_zone(z, damage, at, dir)
+	if dead: return
+	velocity += d * knockback
+	if source is Node3D:                                                       # the attacker is now a target and a noise
+		Horde.of(main).noise("melee", (source as Node3D).global_position, source)
+		if tgt == null and state != &"chase" and state != &"attack": state = &"chase"; tgt = source as Node3D; goal = tgt.global_position
 
 # zone: "head", "torso", "arm_l", "arm_r", "leg_l", "leg_r". pos/dir: where the shot landed and its direction.
 func hit_zone(zone: StringName, dmg: float, pos: Vector3 = Vector3.INF, dir: Vector3 = Vector3.ZERO) -> void:
@@ -392,7 +419,7 @@ func _rest() -> void:
 func _physics_process(dt: float) -> void:
 	if lod > 1:                                                           # far zombies think and move at a lower rate
 		_ptick += 1
-		var every := 2 if lod == 2 else 4
+		var every := 2 if lod == 2 else 6                               # mid: 30 Hz; far or off screen: 10 Hz
 		if _ptick % every != 0: return
 		dt *= every
 	apply_gravity(dt)
@@ -509,5 +536,5 @@ func _physics_process(dt: float) -> void:
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
-	step_up(dt)
+	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
 	move_and_slide()
