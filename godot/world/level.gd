@@ -124,7 +124,10 @@ func _process(dt: float) -> void:
 	if _occ_t <= 0.0 and not occluders.is_empty():
 		_occ_t = 0.2
 		var pl := get_parent().get("player") as Node3D if get_parent() != null else null
-		if pl != null:
+		var rts_on := get_parent() != null and (get_parent().get("rts") as bool)
+		if rts_on:                      # the RTS view looks down into buildings whose roof is faded: a box occluder inside would hide what is there
+			for o in occluders: (o["node"] as OccluderInstance3D).visible = false
+		elif pl != null:
 			var p := pl.global_position
 			for o in occluders:       # the player's own building (and the roof it stands on) must not occlude from inside
 				var bx := (o["box"] as AABB).grow(1.5)
