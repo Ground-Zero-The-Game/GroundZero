@@ -55,6 +55,7 @@ var ufo: Node
 var rtsmist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
+var fog_vis_eff: float = 40.0        # metres: eye-level visibility in the street fog right now (A12)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
 var fog_look: int = 0                # 0 auto (blue; warm gold at golden hour), 1 blue, 2 white, 3 grey
 var motion: float = 0.25             # Calm slider: 0 still .. 1 lively
@@ -274,6 +275,7 @@ func _fog_colour(s: Dictionary) -> void:
 			2: target = Color.from_hsv(0.58, 0.05, clampf(v * 1.25, 0.1, 0.97))                  # soft white mist
 			3: target = Color.from_hsv(0.6, 0.13, clampf(v * 0.95, 0.08, 0.8))                    # cool light grey
 			_: target = Color.from_hsv(hue + (0.03 if hour > 18.5 or hour < 6.0 else 0.0), sat * (0.8 if f == "vfog_albedo" else 1.0), v)   # vibrant blue (violet-ish after dusk)
+		if (data.get("street_fog") as float) > 0.0: target.s *= 1.0 - (data.get("street_fog_desat") as float)      # heavy street fog is grey, not vivid blue
 		s[f] = target.lerp(c, keep)
 	if fog_look >= 2 and s.has("sky"): s["sky"] = (s["fog_color"] as Color).lerp(s["sky"] as Color, 0.25)
 
@@ -517,12 +519,21 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	_env.fog_height = data.get("mist_height") as float
 	# cheap depth fog: opaque from fog end on, so what is farther can be culled; the camera far clip follows
 	var q := clampi(_quality, 0, 2)
+	var sf := data.get("street_fog") as float
+	var vis := (data.get("fog_visibility_m") as PackedFloat32Array)[q] * fog_dist
 	var end := (data.get("fog_end_by_quality") as PackedFloat32Array)[q] * fog_dist
+	if sf > 0.0: end = vis * (data.get("fog_backstop_mult") as float)
 	var cam := get_viewport().get_camera_3d()
-	if cam != null: end += maxf(cam.global_position.y - 4.0, 0.0) * (data.get("fog_height_scale") as float)
-	if not wx.is_empty(): end /= sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
+	var camy := cam.global_position.y if cam != null else 1.7
+	if cam != null: end += maxf(camy - 4.0, 0.0) * (data.get("fog_height_scale") as float)
+	var wmul := 1.0
+	if not wx.is_empty(): wmul = sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
+	if sf > 0.0: wmul = lerpf(1.0, wmul, 0.5)       # the street layer is already heavy: weather tightens it by half as much
+	end /= wmul
 	fog_end_eff = lerpf(fog_end_eff, end, 0.08)
-	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(m, 0.02), fog_mode, _quality, touched])
+	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, 0.08)
+	var rts_k := 1.0 - clampf((camy - 4.0) / maxf((data.get("street_fog_rts_height") as float) - 4.0, 1.0), 0.0, 1.0)   # 1 at street level, 0 high up (RTS)
+	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
@@ -534,14 +545,22 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if _far_in <= 0.0:
 		_far_in = 0.5
 		var main := get_parent()
-		main.set_meta("fog_end", fog_end_eff)
+		main.set_meta("fog_end", fog_end_eff); main.set_meta("fog_visibility", fog_vis_eff)
 		var far := maxf(fog_end_eff * (data.get("far_margin") as float), 60.0)
 		for cn: String in ["rts_cam"]:
 			var c := main.get(cn) as Camera3D
 			if c != null: c.far = far
 		var pl := main.get("player") as Node
 		if pl != null and pl.get("cam") != null: (pl.get("cam") as Camera3D).far = far
-	_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
+	if sf > 0.0 and fog_mode != 1:
+		# street layer: Godot's height fog, full from the ground to fog_dense_m, ramping to nothing at fog_top_m; the density
+		# is set so that at eye level the layer hides things at fog_vis_eff.
+		var top := data.get("fog_top_m") as float
+		var dense := data.get("fog_dense_m") as float
+		_env.fog_height = top
+		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k
+	else:
+		_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
 
 func apply_fog_mode() -> void:
 	_apply_quality_env()
