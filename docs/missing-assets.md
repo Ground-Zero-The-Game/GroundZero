@@ -32,3 +32,4 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | model | flame and smoke meshes | fires | Atmosphere | in-drive | `SM_Flame_FX.fbx`, `SM_Particle_Smoke_01.fbx` in the Particle FX pack; not swapped in yet (billboard particles work) |
 | sound | real distant gunfire, city hum, dog bark (CC0), thunder, rain on roofs | ambience | Atmosphere | placeholder | gunfire/hum/rain/thunder are ffmpeg-generated or Sonniss slices (`godot/atmosphere/audio`); dog bark skipped (only CC-BY found) |
 | sound | UFO hum | weird sky event | Atmosphere | placeholder | generated sine with tremolo (`ufo_hum.ogg`) |
+| note | Drive check (Dec 20) for sky, weather, water, audio packs | Atmosphere | Atmosphere | open | the 40 Drive zips have no sky/weather/rain/audio pack; Particle FX (already used) is the only effects pack. POLYGON_Nature (`1ckyNI1SXPTizd9hnvyKd1botJnm8v2KW`) may hold water/cloud meshes: not downloaded yet, check before building water mist |
