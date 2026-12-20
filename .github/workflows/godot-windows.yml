@@ -25,6 +25,7 @@ jobs:
             synty/city-zombies-fbx
             synty/boss-zombies-fbx
             synty/military-godot
+            synty/town-godot
           sparse-checkout-cone-mode: true
       - name: Install Godot + export templates
         run: |
