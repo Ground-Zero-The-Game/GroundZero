@@ -67,6 +67,7 @@ func _finish_city() -> void:
 		print("GZ level: ", n, " clutter props placed in ", Time.get_ticks_msec() - t, " ms")
 		extra.append(clutter)
 		await get_tree().physics_frame       # the new colliders must be in the physics world before the bake reads them
+	if containers != null: print("GZ level: ", containers.prune_floating(), " containers have no floor and are disabled")
 	nav.baked.connect(_make_links, CONNECT_ONE_SHOT)
 	nav.start(city, extra)
 
