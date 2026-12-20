@@ -8,6 +8,7 @@ var p: CharacterBody3D
 var fails: Array[String] = []
 var spikes: int = 0
 var worst_ms: float = 0.0
+var step: String = ""
 
 func _init() -> void:
 	m = (load("res://main.tscn") as PackedScene).instantiate()
@@ -22,7 +23,7 @@ func _wait(s: float) -> void:
 		var now := Time.get_ticks_usec()
 		var ms := float(now - last) / 1000.0; last = now
 		worst_ms = maxf(worst_ms, ms)
-		if ms > 250.0: spikes += 1
+		if ms > 250.0: spikes += 1; print("PT spike ", snappedf(ms, 1.0), " ms during: ", step)
 		t += float(Engine.get_process_frames() * 0) + 1.0 / 60.0
 
 func _tap(action: String) -> void:       # press + release the action's first key through the real input path
@@ -45,9 +46,11 @@ func _run() -> void:
 	await _wait(2.0)
 	print("PT start ", p.global_position)
 	var w := p.get("weapon") as Node
+	if OS.has_environment("PT_FP"): p.set("fp", true)      # run the whole thing in first person
 	# 1. walk four legs, sprinting, checking we actually move and are not stuck or falling out of the world
 	var total := 0.0
 	for leg in 4:
+		step = "walk leg %d" % leg
 		p.set("yaw", float(leg) * PI * 0.5)
 		var from := p.global_position
 		Input.action_press("move_fwd"); Input.action_press("sprint")
@@ -66,15 +69,19 @@ func _run() -> void:
 	Input.action_release("crouch"); await _wait(0.5)
 	# 3. weapons 1-5: switch, fire, reload; ammo should drop on fire
 	for k in 5:
+		step = "equip weapon %d" % (k + 1)
 		await _tap("weapon_%d" % (k + 1)); await _wait(1.2)
+		step = "fire/reload weapon %d" % (k + 1)
 		var a0 := w.get("ammo") as int
 		p.call("fire"); await _wait(0.4)
 		print("PT weapon key ", k + 1, " slot ", w.get("slot"), " ammo ", a0, " -> ", w.get("ammo"))
 		await _tap("reload"); await _wait(1.5)
 	# 4. melee (key 2) swings
+	step = "melee"
 	await _tap("weapon_2"); await _wait(1.0)
 	for i in 3: p.call("fire"); await _wait(0.6)
 	# 5. view toggles: FP, TP, RTS
+	step = "view toggles"
 	var fp0 := p.get("fp") as bool
 	await _tap("view"); await _wait(0.5)
 	if (p.get("fp") as bool) == fp0: _fail("view key did not toggle first/third person")
@@ -85,15 +92,19 @@ func _run() -> void:
 	var q := PhysicsRayQueryParameters3D.create(p.global_position + Vector3(0, 1.6, 0), cam.global_position, 1)
 	var hit := space.intersect_ray(q)
 	if not hit.is_empty(): print("PT note: third-person camera is behind geometry at ", hit.get("collider"), " (clipping?)")
+	step = "rts on"
 	m.call("toggle_rts"); await _wait(1.5)
+	step = "rts off"
 	if not (m.get("rts") as bool): _fail("Tab did not enter the RTS view")
 	m.call("toggle_rts"); await _wait(1.0)
 	# 6. pause menu
+	step = "pause menu"
 	var pm := m.get("pause_menu") as Node
 	pm.call("set_paused", true); await _wait(0.5)
 	if not self.paused: _fail("pause menu did not pause")
 	pm.call("set_paused", false); await _wait(0.5)
 	# 7. damage and death
+	step = "damage and death"
 	p.call("damage", 30.0); await _wait(1.0)
 	p.call("damage", 1.0e6); await _wait(2.0)
 	if not (p.get("dead") as bool): _fail("player did not die from lethal damage")
