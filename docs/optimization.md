@@ -64,3 +64,7 @@ Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for i
 ### RTS roofs fade (I5)
 `rts/roofs.gd`: a building is split once, on first use, into storey parts + roof by triangle height (shared vertex arrays). Scan 4 Hz over ~30 buildings (box test), tweens only on change; fading parts use transparent material copies, solid parts keep the opaque path. Needs `world/batch.gd` to keep whole buildings unmerged and `world/interiors.gd` to drop the duplicate building shell in each dressing group (it was drawn twice).
 - Data hot reload (editor/data_reload.gd): dev builds only; one 1 Hz timer, 60 file-time checks per tick (about 0.1 ms), no per-frame work; release exports never start it.
+
+## World: region load hitches (BH10, Dec 20)
+Before: a city region stalled frames of 240 ms (instantiate + clean-up), 1,480 ms (batching) and 170 ms (navmesh parse), 1.9 s in all.
+After: the scene is instantiated and stripped on a worker thread, `Batch` runs in 4 ms slices (`Batch.begin/step`, `run()` is the same work in one go), adding the nodes and the collider clean-up are separate frames. Worst frames: 56 / 33 / 75 / 174 ms (the navmesh parse, one main-thread call). `GZ_REGIONTIME=1` prints any region step over 20 ms.
