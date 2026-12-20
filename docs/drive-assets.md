@@ -51,3 +51,12 @@ Packs on the Drive (Dec 20, 40 zips). Ones already unpacked in `synty/` are the 
 | POLYGON_Valentines_SourceFiles_v1.zip | `1nVqanmbNmihMEO6HULx59V8A6sVdTRKL` |
 | POLYGON_Viking_Realm_SourceFiles_v3.zip | `1ZBuyctYYQST0L9TJA6j7O6UMMvgtuP-T` |
 | POLYGON_Vikings_Source_Files_v3.zip | `1QkDcCytjgcVHBFBu5FAbv_ZF0hqEINM_` |
+
+## Sound folder (Ground Zero/Sound), Drive ids (HQ, Dec 20)
+Sonniss GDC 2026 Game Audio Bundle (royalty-free for games; raw files stay private, never in the Patch or public site; see docs/audio-sources.md):
+- 16khMGJF-gABaMnS-DT_CXpDqaCRllpuA  Sonniss.com-GDC2026-GameAudioBundle1of5.zip
+- 1kx0JEpGax2ibBa92alRScvK1HgmKyeC8  ...Bundle2of5.zip
+- 1uDTeEiTjs36mN-3nzBzXOqbOyiRSaAzH  ...Bundle3of5.zip
+- 1qvrfqYLOHy0MRKSw3ksU2PVPdNKPB05I  ...Bundle4of5.zip
+- 1PmDmAfRnGtHXzVGZEJoYpE22FJ9sOEw4  ...Bundle5of5.zip
+Zips are large: unzip into a scratch dir, search file names (rain, thunder, dog, bark, city, ambience, gun, melee, zombie, footstep, door, impact), copy only the few files you use into the game folder, delete the rest.
