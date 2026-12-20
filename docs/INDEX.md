@@ -19,7 +19,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Cloudflare Worker + R2 (bug box, patches) | `debugger.md` | HQ/Debugger | BLOCKED: token in environment Network secrets, new session |
 | GitHub Actions billing (builds not starting since ~18:07 UTC Dec 20) | this file | User | BLOCKED: fix Billing & plans for the org |
 | Steam page + 10 day plan | `steam-page-plan.md` | All threads, HQ | NOW (D1-D10, Dec 21-30) |
-| Gear screen (paperdoll) | backlog G1 | UI | NOW |
+| Gear screen (paperdoll) | backlog G1 | UI | steps 1+2 DONE; step 3 (backpack size/weight from the equipped pack) NEXT; vest/pants/boots meshes open |
 | Looting, buildings functional, doors, roofs | backlog I3, I4, I5, I6 | World + RTS | I5 DONE, I4 DONE (room-clear/loot on real containers and doors); I3/I6 doors/containers in bug list |
 | Outposts, recruiting, survival start | backlog S1, `rts-men-of-war.md` | RTS | outpost claim/upgrade DONE, recruit prototype DONE; S1 DIRECTION |
 | RTS line-draw / cover-ghost polish | backlog R2, R6 | RTS | built; DONE unless the user reports defects |
@@ -28,9 +28,13 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Design feel (no parkour, squads on foot, scarce ammo) | backlog "Design feel" | HQ | DIRECTION |
 | Dense street crowds, crowd tiers, perf rules | backlog S2, `performance-rules.md`, `optimization.md` | Zombies + World | NOW |
 | Reference skills (7 guides) | `reference-skills/README.md` | All | DONE (reference only) |
-| Tiny UFO easter egg | backlog A11 | Atmosphere | NEXT (low) |
+| Tiny UFO easter egg | backlog A11 | Atmosphere | DONE (Debug toggle + button) |
 | Base building (B6), factions, vehicles, animals | backlog B6, `colony-design.md` | later | SHELVED |
 | Recheck `player/vault.gd` probes under Jolt (hit order, normals) | this row | Animation | BLOCKED on World `gz-jolt` reaching main |
+| UI done list: search/loot progress bar, Steam UI items (menu backdrop, F2 hide HUD, shots), Drive-pack restyle, save of looted containers + door states, Creative mode, accessibility (UI scale, colour-blind markers, sound captions) | backlog G1, I3, C1, `steam-page-plan.md` | UI | DONE |
+| UI open: key-cap icons in Controls tab; replace 7 code-drawn glyphs when a Drive pack has them (`missing-assets.md`); `slice_military.sh` owner = UI | `missing-assets.md` | UI | NEXT |
+| Atmosphere done list: A10 fog, S2 grey world 90%, Steam capture moods and forked lightning, Particle FX review, Sonniss Drive picks, perf sweep, live reload of atmosphere.tres | backlog A10, S2 | Atmosphere | DONE |
+| Atmosphere open: water mist/shoreline (needs POLYGON_Nature pulled), RTS ground-mist layer (with fog of war), photo mode (needs UI hook), wind sway (needs Flora/World to read `atmo_wind`), shader pre-warm unverified on a real GPU (needs user F3 reading) | backlog A10 | Atmosphere + UI + World | NEXT / BLOCKED on GPU |
 | Bug lists | `bug-hunt.md` | all, Atmosphere hunts | NOW |
 
 ## 2. Document map
