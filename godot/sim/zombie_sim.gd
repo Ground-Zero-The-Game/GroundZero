@@ -61,6 +61,7 @@ func _ready() -> void:
 	_keys.assign(Render.crowd_keys())
 	_build_tables()
 	render = Render.new(); add_child(render)
+	render.h_min = _st.get("height_min") as float; render.h_max = _st.get("height_max") as float
 	_generate()
 	await render.build_mesh(load("res://core/art.gd") as GDScript)          # chunks wait for the baked mesh
 	_ready_ok = true
@@ -123,6 +124,7 @@ func _generate() -> void:
 			var p := _node_pos[nid]
 			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
 			r.t_next[id] = rng.randf_range(0.0, 3.0)
+			r.height[id] = rng.randf_range(_st.get("height_min") as float, _st.get("height_max") as float)
 			r.mode[id] = Records.IDLE if rng.randf() < idle_share else Records.WANDER
 			_zlist[zid].append(id)
 		_znext[zid] = rng.randf_range(0.0, 2.0)
@@ -270,6 +272,7 @@ func _promote(id: int) -> void:
 	var z := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
 	_main.add_child(z)
 	z.global_position = Vector3(r.x[id], r.y[id] + 0.2, r.z[id])
+	z.set_meta("height", r.height[id])     # the same height the crowd draws it at
 	z.call("setup", _main, _st, _keys[r.variant[id]])
 	z.set("hp", r.hp[id])
 	z.rotation.y = r.yaw[id] + PI

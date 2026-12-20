@@ -138,6 +138,30 @@ func prune_floating() -> int:
 		if hit.is_empty(): c["disabled"] = true; n += 1
 	return n
 
+# Where to stand to search a container, and which way to face (for squad units walking there): a navmesh spot 0.9 m from the
+# furniture on the open side. Needs the navmesh; cached. state_of: closed (never searched), searched, empty, disabled.
+var _stand := {}
+func stand_of(id: int) -> Dictionary:
+	if _stand.has(id): return _stand[id]
+	var c := list[id]; var p := c["pos"] as Vector3
+	var nav: Node = main.get("level").get("nav")
+	var best := p; var bd := 1e9
+	for k in 8:
+		var a := TAU * k / 8.0
+		var q := p + Vector3(cos(a), 0.0, sin(a)) * 0.9
+		var on: Vector3 = nav.call("snap", q) if nav.get("ready_to_use") else q
+		var d := Vector2(on.x - q.x, on.z - q.z).length()
+		if d < bd: bd = d; best = on
+	var res := {"spot": best, "face": atan2(-(p.x - best.x), -(p.z - best.z))}
+	if nav.get("ready_to_use"): _stand[id] = res
+	return res
+
+func state_of(id: int) -> String:
+	var c := list[id]
+	if c.get("disabled", false) as bool: return "disabled"
+	if not (c["searched"] as bool): return "closed"
+	return "empty" if inventory_of(id).slots.is_empty() else "searched"
+
 # For the far simulation (docs/world-sim.md): contents as plain data, and a way to write them back.
 func contents(id: int) -> Dictionary:
 	var out := {}

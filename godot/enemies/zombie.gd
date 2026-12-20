@@ -94,9 +94,23 @@ func _setup_lod() -> void:
 			else: n.queue_free()
 	_acc = randf() * 0.05; _ptick = randi() % 3
 
+# The model's standing height in its bind pose (metres), measured once per art key.
+static var _native := {}
+func native_height() -> float:
+	if _native.has(art): return _native[art] as float
+	var h := 0.0
+	for mi: MeshInstance3D in _meshes:
+		if mi.mesh != null: h = maxf(h, mi.mesh.get_aabb().size.y)
+	if h < 0.5: h = 1.8
+	_native[art] = h
+	return h
+
 # Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
 func _apply_genes() -> void:
 	var sz := genes["size"] as float
+	if not art.begins_with("chr.zombie.boss."):                           # every model is normalised to its picked height first (packs differ in native size), then the gene scales it (specials only)
+		var h := (get_meta("height") as float) if has_meta("height") else (genes.get("height", 1.8) as float)
+		sz *= h / maxf(native_height(), 0.5)
 	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
 	if (genes["mutant"] as StringName) != &"" and not art.begins_with("chr.zombie.boss."):
 		var mat := StandardMaterial3D.new(); mat.albedo_color = genes["tint"] as Color

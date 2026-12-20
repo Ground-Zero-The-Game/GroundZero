@@ -28,7 +28,7 @@ void vertex() {
 	v.x += sin(t * 2.1) * sway * v.y * 0.5;
 	v.z += sin(t * 1.7 + 1.3) * sway * v.y * 0.35;
 	float walk = clamp(TIME - INSTANCE_CUSTOM.z, 0.0, 6.0);
-	v += vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) * walk;
+	v += vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) * walk / MODEL_MATRIX[0][0];
 	VERTEX = v; NORMAL = n;
 }
 void fragment() {
@@ -59,6 +59,10 @@ static func crowd_keys() -> Array[String]:      # the City zombies the crowd bak
 	for k in VARIANTS: out.append("chr.zombie.city." + (stems[(k * 2) % stems.size()] as String))
 	return out
 var meshes: Array[Mesh] = []
+var mesh_h: Array[float] = []                  # each baked mesh's native standing height
+var h_min: float = 1.73
+var h_max: float = 1.88
+static func height_of(seed_: int, lo: float, hi: float) -> float: return lo + (hi - lo) * float(seed_ & 0xFFFF) / 65535.0
 func build_mesh(art: GDScript) -> void:            # a coroutine: the skeleton's pose reaches the rendering server one frame after the animation sets it
 	var keys := crowd_keys()
 	for k in VARIANTS:
@@ -69,6 +73,7 @@ func build_mesh(art: GDScript) -> void:            # a coroutine: the skeleton's
 		else:
 			var cap := CapsuleMesh.new(); cap.radius = 0.3; cap.height = 1.7; cap.radial_segments = 6; cap.rings = 2
 			meshes.append(cap)
+	for m in meshes: mesh_h.append(maxf(m.get_aabb().size.y, 0.5))
 	mesh = meshes[0]
 
 func _bake(art: GDScript, key: String) -> ArrayMesh:
@@ -101,6 +106,7 @@ func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, cen
 	for id in ids: if acts[id] == 0: counts[vars[id] % VARIANTS] += 1
 	var xs := r.get("x") as PackedFloat32Array; var ys := r.get("y") as PackedFloat32Array; var zs := r.get("z") as PackedFloat32Array
 	var vxs := r.get("vx") as PackedFloat32Array; var vzs := r.get("vz") as PackedFloat32Array; var yaws := r.get("yaw") as PackedFloat32Array
+	var hts := r.get("height") as PackedFloat32Array
 	var tnow := fmod(now, 3600.0)
 	drawn = 0
 	for slot in VARIANTS:
@@ -126,7 +132,8 @@ func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, cen
 		for id in ids:
 			if acts[id] != 0 or vars[id] % VARIANTS != slot: continue
 			var o := i * FLOATS
-			buf[o] = 1.0; buf[o + 5] = 1.0; buf[o + 10] = 1.0                       # identity basis: yaw is done in the shader
+			var sc := hts[id] / (mesh_h[slot] if slot < mesh_h.size() else 1.8)
+			buf[o] = sc; buf[o + 5] = sc; buf[o + 10] = sc                          # uniform scale = the record's own height; yaw is done in the shader
 			buf[o + 3] = xs[id]; buf[o + 7] = ys[id]; buf[o + 11] = zs[id]
 			buf[o + 12] = vxs[id]; buf[o + 13] = vzs[id]; buf[o + 14] = tnow
 			buf[o + 15] = float(vars[id] & 15) + clampf(yaws[id] / TAU, 0.0, 0.99)
