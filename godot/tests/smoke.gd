@@ -1007,7 +1007,7 @@ func _init() -> void:
 				var tc_wait := 0.0
 				while not (lv.get("nav").call("settled") as bool) and tc_wait < 60.0: await _wait(1.0); tc_wait += 1.0      # the cover/uncover rebakes the navmesh: let it finish before the checks that walk it
 	# World (M5): regions are real, movable scenes with their own navmesh; a plate with no pack map stays "missing".
-	if lv != null:
+	if lv != null and not OS.has_environment("GZ_SKIPREG"):      # GZ_SKIPREG=1: leave out the region checks (bisecting flakes)
 		var reg_blank: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(5000, 0, 0)))
 		if (lv.call("region_state", reg_blank) as String) != "missing": fails.append("a blank region should be 'missing' (no scene), got " + str(lv.call("region_state", reg_blank)))
 		lv.call("free_region", reg_blank)
@@ -1025,16 +1025,21 @@ func _init() -> void:
 				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
 				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
 			lv.call("free_region", reg_city)
-			var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
-			reg_t = 0.0
-			while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+			if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://Assets/PolygonTown")) and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://../synty/town-godot")):
+				print("SMOKE: town pack not sliced, running tools/slice_town.sh"); OS.execute("bash", [ProjectSettings.globalize_path("res://tools/slice_town.sh")], [], true)      # a fresh container: copy the slice (the import happens on the next run.sh)
+			var town_ok := ResourceLoader.exists("res://Assets/PolygonTown/Scenes/Demo.tscn")
+			if not town_ok and not OS.has_environment("CI"): print("SMOKE: SKIP town region (Town pack not sliced/imported here: run godot/setup.sh)")
 			else:
-				await _wait(4.0)
-				var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
-				if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
-				if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
-			lv.call("free_region", reg_town)
+				var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
+				reg_t = 0.0
+				while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+				if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+				else:
+					await _wait(4.0)
+					var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+					if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
+					if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
+				lv.call("free_region", reg_town)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
