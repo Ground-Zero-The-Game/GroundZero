@@ -3,6 +3,16 @@ extends RefCounted
 # (Moves into core/art.gd when World's note fixes the key vocabulary.) Markers (spawn, loot) are plain coloured boxes, no art.
 const BASE := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
 const MARKERS := {"spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2), "slot.window_planks": Color(0.6, 0.45, 0.25), "slot.door_barricade": Color(0.5, 0.35, 0.2), "slot.sandbag_line": Color(0.75, 0.68, 0.45), "note.pin": Color(1.0, 0.25, 0.85)}      # note.pin: a note for Claude, text in extra.text
+# World regions ("wr.<name>"): a whole pack map or biome chunk placed, moved and rotated as ONE unit on the world grid (docs/map-editor.md, M4).
+# Data only: footprint size in metres (x, z), colour and, later, the scene to stream in when the region is near. The editor draws a flat plate + label, never the full scene.
+const REGION_GRID := 128.0
+const REGIONS := {
+	"wr.city": {"size": [300.0, 300.0], "color": Color(0.5, 0.5, 0.6), "scene": "city"},
+	"wr.blank_256": {"size": [256.0, 256.0], "color": Color(0.4, 0.6, 0.4)},
+	"wr.blank_512": {"size": [512.0, 512.0], "color": Color(0.4, 0.5, 0.6)},
+	"wr.forest_256": {"size": [256.0, 256.0], "color": Color(0.2, 0.5, 0.25)},
+	"wr.alpine_512": {"size": [512.0, 512.0], "color": Color(0.8, 0.85, 0.9)},
+}
 static var _cache: Dictionary = {}
 
 static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" or "bld"
@@ -16,6 +26,7 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 	out.sort(); _cache[key] = out; return out
 
 static func kind_of(art: String) -> String:
+	if REGIONS.has(art) or art.begins_with("wr."): return "world_region"
 	if MARKERS.has(art): return art.get_slice(".", 0)
 	return "building" if art.begins_with("bld.") else "prop"
 
@@ -26,6 +37,7 @@ static func scene_path(art: String) -> String:
 
 # One node for an art key: the Synty scene (physics stripped) or, for markers and anything missing, a coloured box.
 static func make_node(art: String, with_art: bool = true) -> Node3D:
+	if art.begins_with("wr."): return _region_plate(art)
 	var p := scene_path(art)
 	if with_art and p != "" and ResourceLoader.exists(p):
 		var n := (load(p) as PackedScene).instantiate() as Node3D
@@ -38,3 +50,17 @@ static func _strip(n: Node) -> void:
 	for c in n.get_children():
 		if c is CollisionObject3D: c.queue_free()
 		else: _strip(c)
+
+static func region_size(art: String) -> Vector2:
+	var sz := (REGIONS.get(art, {"size": [256.0, 256.0]}) as Dictionary)["size"] as Array
+	return Vector2(sz[0], sz[1])
+
+# One flat box and one label: two draw calls per region, however large the pack map is.
+static func _region_plate(art: String) -> Node3D:
+	var sz := region_size(art); var root := Node3D.new()
+	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(sz.x, 0.4, sz.y)
+	var mat := StandardMaterial3D.new(); mat.albedo_color = ((REGIONS.get(art, {}) as Dictionary).get("color", Color(0.5, 0.5, 0.5)) as Color); mat.albedo_color.a = 0.45
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; b.material = mat
+	m.mesh = b; m.position.y = 0.2; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m)
+	var l := Label3D.new(); l.text = art.trim_prefix("wr."); l.font_size = 256; l.pixel_size = 0.05; l.rotation.x = -PI / 2.0; l.position.y = 0.6; l.no_depth_test = true; root.add_child(l)
+	return root

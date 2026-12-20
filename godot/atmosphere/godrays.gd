@@ -12,6 +12,8 @@ var dust: GPUParticles3D
 var _dust_mat: ShaderMaterial
 var _quality: int = -1
 var _g: Dictionary = {}
+var _last_dust: Color = Color(0, 0, 0, -1)
+var _last_speed: float = -1.0
 var amount: float = 0.0              # 0..1 how strong the rays are right now (for tests and tuning)
 
 func setup(d: Resource, a: Node) -> void:
@@ -67,10 +69,12 @@ func _process(_dt: float) -> void:
 		_mat.set_shader_parameter("strength", amount * (data.get("godray_strength") as float))
 		_mat.set_shader_parameter("tint", key.light_color.lerp(Color(1.0, 0.5, 0.22), 0.6))
 		rays.global_position = cam.global_position - cam.global_transform.basis.z * 1.0
-	dust.speed_scale = 0.1 + 0.9 * (atmo.call("eff_motion") as float)
+	var sp := 0.1 + 0.9 * (atmo.call("eff_motion") as float)
+	if absf(sp - _last_speed) > 0.005: _last_speed = sp; dust.speed_scale = sp
 	var dust_on := (g.get("dust", 0) as int) > 0 and (0.25 + 0.75 * low) * energy * clear > 0.05
 	dust.emitting = dust_on
 	if dust_on:
 		dust.global_position = cam.global_position + Vector3(0, 2.0, 0)
 		var c := key.light_color.lerp(Color(1.0, 0.8, 0.5), 0.4)
-		(dust.process_material as ParticleProcessMaterial).color = Color(c.r, c.g, c.b, (0.25 + 0.75 * low) * energy * clear * (data.get("dust_alpha") as float))
+		var dc := Color(c.r, c.g, c.b, snappedf((0.25 + 0.75 * low) * energy * clear * (data.get("dust_alpha") as float), 0.02))
+		if dc != _last_dust: _last_dust = dc; (dust.process_material as ParticleProcessMaterial).color = dc

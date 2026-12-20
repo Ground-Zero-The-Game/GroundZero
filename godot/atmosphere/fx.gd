@@ -9,6 +9,8 @@ var atmo: Node
 var _fires: Array[Dictionary] = []     # {node, pos, light, phase}
 var _lights: Array[OmniLight3D] = []
 var _columns: Array[GPUParticles3D] = []
+var _last_dark: float = -1.0
+var _last_motion: float = -1.0
 var _ash: GPUParticles3D
 var _debris: GPUParticles3D          # leaves and paper blown along by atmo_wind
 var _quality: int = -1
@@ -125,12 +127,13 @@ func _process(dt: float) -> void:
 		if node.visible: near.append({"d": d, "f": f})
 	near.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return (a["d"] as float) < (b["d"] as float))
 	var dark := 1.0 - 0.75 * (atmo.get("lamp_level") as float)        # unshaded smoke would glow grey at night: darken it with the light
-	_mat_smoke.albedo_color = Color(dark, dark, dark, 1.0)
+	if absf(dark - _last_dark) > 0.01: _last_dark = dark; _mat_smoke.albedo_color = Color(dark, dark, dark, 1.0)
 	var m := atmo.call("eff_motion") as float
-	_ash.speed_scale = 0.1 + 0.9 * m; _debris.speed_scale = 0.1 + 0.9 * m
-	for f in _fires:
-		for k in ["smoke"]: ((f["node"] as Node3D).get_node(k) as GPUParticles3D).speed_scale = 0.5 + 0.5 * m
-	for c in _columns: c.speed_scale = 0.1 + 0.9 * m
+	if absf(m - _last_motion) > 0.005:                      # speed scales only when the Calm setting changes
+		_last_motion = m
+		_ash.speed_scale = 0.1 + 0.9 * m; _debris.speed_scale = 0.1 + 0.9 * m
+		for f in _fires: ((f["node"] as Node3D).get_node("smoke") as GPUParticles3D).speed_scale = 0.5 + 0.5 * m
+		for c in _columns: c.speed_scale = 0.1 + 0.9 * m
 	var t := Time.get_ticks_msec() * 0.001
 	for i in _lights.size():
 		var o := _lights[i]

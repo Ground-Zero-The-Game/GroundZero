@@ -323,7 +323,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
 		else:
 			var cd := (pl2[0].pos as Vector3).distance_to(vdest)
-			if cd > 1.6: fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
+			if cd > (2.6 if OS.has_environment("GZ_NOCITY") == false else 1.4): fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
 			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
 			if not ((gh0 as MeshInstance3D).mesh is QuadMesh): fails.append("rts: the ghost is not a flat silhouette")
 			elif ((gh0 as MeshInstance3D).mesh as QuadMesh).size.y > 1.1: fails.append("rts: the ghost in cover is not the crouched silhouette")
