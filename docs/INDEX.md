@@ -28,6 +28,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Reference skills (7 guides) | `reference-skills/README.md` | All | DONE (reference only) |
 | Tiny UFO easter egg | backlog A11 | Atmosphere | NEXT (low) |
 | Base building (B6), factions, vehicles, animals | backlog B6, `colony-design.md` | later | SHELVED |
+| Recheck `player/vault.gd` probes under Jolt (hit order, normals) | this row | Animation | BLOCKED on World `gz-jolt` reaching main |
 | Bug lists | `bug-hunt.md` | all, Atmosphere hunts | NOW |
 
 ## 2. Document map
