@@ -87,3 +87,4 @@ extends Resource
 @export var ufo_every: Vector2 = Vector2(900.0, 2700.0)   # seconds between weird sky events (only fire at dusk/night in clear sky)
 @export var weather_weights: Dictionary = {}   # how often each weather comes up (auto weather and the starting weather); mostly grey, clear is rare
 @export var auto_every: Vector2 = Vector2(120.0, 300.0)   # seconds between auto weather changes
+@export var shaft_strength: float = 0.35    # brightness of the sun shaft quads
