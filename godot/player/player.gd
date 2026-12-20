@@ -201,7 +201,7 @@ func _one_shot(key: String) -> void:
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
 	var still := v.length() < 0.1
-	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading()): _os_t = 0.0      # aiming or reloading cuts the idle fidget at once
+	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
 		if _os_t > 0.0 and not (not still and _os_clip != "start_run") and not (_os_clip == "start_run" and (sprint or crouch or aiming)): return
@@ -220,7 +220,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var authored := ""
 	if still and not fp and not crouch:
 		if weapon.is_reloading(): authored = _cls_clip("reload")
-		elif aiming: authored = _cls_clip("aim")
+		elif aiming or _hot > 0.0: authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
 	weapon.reload_by_clip = authored != "" and weapon.is_reloading()
 	if authored != "":
 		_was_still = true
@@ -233,6 +233,9 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if still:
 		_was_still = true
 		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
+		if aiming or _hot > 0.0 or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
+			_idle_t = 0.0; _idle_clip_t = 0.0
+			play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 		_idle_t += dt; _idle_clip_t += dt
 		var fid: Dictionary = ClipTable.T.fidget
 		var limit: float = fid.after_s_hurt if hp < stats.max_hp * (fid.hurt_below as float) else fid.after_s
