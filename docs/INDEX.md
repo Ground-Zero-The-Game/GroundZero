@@ -7,6 +7,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 ## 1. Open asks (user, newest first)
 | Ask | Where written | Owner | Status |
 |---|---|---|---|
+| God mode (invincible player and squad) while in the editor / developer mode, plus a Debug menu toggle | this row | Map Editor (hook), Weapons/Zombies (damage path) | NOW |
 | Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | NOW (mountains, roads, launch map, Apocalypse region done; Town, Police, Woodland imports NEXT) |
 | Mixamo pipeline: user rigs each character, downloads ~1000 clips Without Skin into Drive `Mixamo/` | `mixamo-intake.md`, `animation-intake.md` | Animation (plan done), user supplies files | BLOCKED on user files |
 | Retarget/bending/sliding fixes | `animation-audit.md` | Animation | DONE, needs eyes in a build |
