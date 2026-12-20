@@ -6,6 +6,8 @@ For the user: this is the shopping list for Mixamo (free, FBX Binary, Without Sk
 
 We already have the Pro Rifle Pack (idle, walk, run, sprint, start run, crouch walk, shoot, death, hit, grab/put back rifle, a few more: 59 clips total, see `godot/animation/intake_report.md`).
 
+Animation also reads `docs/missing-assets.md` (the one shared list for every kind of asset): any row there of kind "animation" is copied or moved here so the user sees one clip list. As of Dec 20 that list has no animation rows.
+
 ## P1: squad building orders (I4) and roofs (I6)
 - "kick door" / "door breach" / "open door" (kick, push, open slowly)
 - "rifle sweep" / "room clear" / "rifle low ready walk" (walking with gun raised, checking corners, 90 degree turns)
