@@ -185,7 +185,7 @@ func update_from(main: Node, dt: float) -> void:
 	_count_t -= dt                                  # counting zombies walks the whole horde: 4 times a second is plenty
 	if _count_t <= 0.0:
 		_count_t = 0.25; _alive = 0
-		for z: Node in (main.get("zombies") as Array):
+		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
 	var alive := _alive
 	var fp := p.get("fp") as bool
@@ -219,7 +219,7 @@ func update_from(main: Node, dt: float) -> void:
 	# damage: any hp drop flashes the edge and points at the nearest zombie within 4 m
 	if _last_hp >= 0.0 and hp < _last_hp - 0.01 and not dead:
 		var best: Node3D = null; var bd := 16.0
-		for z: Node in (main.get("zombies") as Array):
+		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool):
 				var d := (z as Node3D).global_position.distance_squared_to((p as Node3D).global_position)
 				if d < bd: bd = d; best = z as Node3D
