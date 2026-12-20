@@ -10,7 +10,20 @@ const T := {
 	"loot_high":   {"role": "loot", "clip": "Grab_Rifle_From_Back", "speed": 1.5, "dur": 1.9, "hand": "high", "note": "reach up to a high shelf"},
 	"search_body": {"role": "search", "clip": "Idle_Crouching",       "speed": 1.0, "dur": 2.5, "hand": "low",  "note": "kneel over a body"},
 	"open_door":   {"role": "open_door", "clip": "Grab_Rifle_From_Back", "speed": 2.0, "dur": 1.0, "hand": "mid",  "note": "reach and push a door"},
-	"hammer":      {"role": "hammer", "clip": "Attack_LightCombo01A", "speed": 0.8, "dur": 1.6, "hand": "mid",  "note": "nail a plank (sword swing as a stand-in)"},
+	"hammer":      {"role": "hammer", "cls": "melee", "clip": "Attack_LightCombo01A", "speed": 1.0, "dur": 1.6, "hand": "mid",  "note": "nail a plank or drive a stake: the axe pack's overhead blow"},
+	# builders (docs/design-procedural-barricades.md): pick up a sandbag, carry it, put it down, dig / stack it
+	"pickup":      {"role": "pickup", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.2, "dur": 2.0, "hand": "low", "note": "bend down and pick something up (Farm_Pick_Fruit x3)"},
+	"carry_idle":  {"role": "carry_idle", "cls": "farm", "clip": "Idle_Standing", "speed": 1.0, "dur": 3.0, "hand": "mid", "note": "stand holding a load (loops)"},
+	"carry_walk":  {"role": "carry_walk", "cls": "farm", "clip": "Walk_F", "speed": 1.0, "dur": 3.0, "hand": "mid", "note": "walk holding a load (Farm_Holding_Walk, box, wheelbarrow; loops, scale by speed / its meta speed)"},
+	"place":       {"role": "place", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.2, "dur": 2.5, "hand": "low", "note": "crouch and set / plant it down (Farm_Plant_A_Plant, plant tree, dig and plant)"},
+	"put_down":    {"role": "put_down", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 2.0, "hand": "low", "note": "tip a load out (wheelbarrow dump)"},
+	# zombies (the Zombies thread calls these): Actions.play(zombie, "zombie_scream") returns how long it lasts
+	"zombie_scream":    {"role": "roar", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 2.8, "hand": "mid", "note": "scream when it spots you (Zombie_Scream)"},
+	"zombie_bite":      {"role": "bite", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "feeding (Zombie_Biting x2)"},
+	"zombie_neck_bite": {"role": "bite_kill", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 4.0, "hand": "mid", "note": "the kill on a grabbed victim (Zombie_Neck_Bite)"},
+	"zombie_crawl":     {"role": "crawl", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 5.0, "hand": "low", "note": "dragging itself along (Zombie_Crawl, loops; scale by speed / its meta speed)"},
+	"zombie_crawl_run": {"role": "crawl_run", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 1.0, "hand": "low", "note": "a fast crawl (Zombie_Running_Crawl, loops)"},
+	"repair":      {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "dig / stack / pack earth (Farm_Dig_And_Plant_Seeds)"},
 	"stealth_kill": {"role": "melee", "clip": "Attack_LightCombo01A", "speed": 1.4, "dur": 1.0, "hand": "mid",  "note": "quick strike from behind"},
 }
 
@@ -22,6 +35,12 @@ static func play(actor: Object, key: String, wclass: String = "unarmed") -> floa
 	var r: Dictionary = T[key]
 	var names: Array = []
 	for n in a.get_animation_list(): names.append(String(n))
+	if r.has("cls"):      # clips of one class the packs made for this job (farm: builders and carriers; melee: the overhead blow)
+		var l := ClipTable.class_clips(names, r.role as String, r.cls as String)
+		if not l.is_empty():
+			var c := l[randi() % l.size()] as String
+			a.play(c, 0.15); a.speed_scale = r.speed as float
+			return minf(a.get_animation(c).length / (r.speed as float), 99.0) if not r.has("max") else minf(a.get_animation(c).length / (r.speed as float), r.max as float)
 	var clip := ClipTable.role_clip(names, r.get("role", "") as String, wclass) if r.has("role") else ""      # an uploaded clip for the job beats the placeholder
 	var own := clip != "" and (ClipTable.clip_class(clip) == wclass or ClipTable.clip_class(clip) == "unarmed")      # not another class's clip by fallback (a rifle fidget is not a body search)
 	a.play(clip if own else r.clip as String, 0.15)
