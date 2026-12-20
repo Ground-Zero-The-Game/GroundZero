@@ -812,6 +812,12 @@ func _init() -> void:
 	for fs_n: String in ["Walk_F", "Run_F", "Sprint_F", "Walk_BckStrafeB", "Walk_FwdStrafeL", "Run_FwdStrafeR", "Crouch_FwdStrafeF", "Rifle_Run", "Walk_With_Rifle"]:
 		var fs_sp: float = fs_lib.get_animation(fs_n).get_meta("speed", -1.0) if fs_lib.has_animation(fs_n) else -2.0
 		if fs_sp < 0.8 or fs_sp > 9.0: fails.append("clip %s has no sane foot speed (%.2f): its feet would slide" % [fs_n, fs_sp])
+	# builder actions (animation/actions.gd): pick up, carry, place and hammer play the packs' clips
+	var ba := load("res://animation/actions.gd") as GDScript
+	for ba_k: String in ["pickup", "carry_walk", "place", "put_down", "hammer", "zombie_scream", "zombie_bite", "zombie_neck_bite", "zombie_crawl", "zombie_crawl_run"]:
+		var ba_secs := ba.call("play", p, ba_k) as float
+		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
+		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
