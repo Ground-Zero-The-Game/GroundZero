@@ -40,7 +40,7 @@ func _ready() -> void:
 	_status = Widgets.label("Loading...", UITheme.FS_SMALL, Color(1, 1, 1, 0.35)); box.add_child(_status)
 	box.add_child(_gap(34))
 	_cont = _item("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
-	_play = _item("Play", func() -> void: globe.go_region(globe.facing_region()), "Turn the globe to a region, pick a map"); _play.disabled = true; box.add_child(_play)
+	_play = _item("Play", func() -> void: globe.go_region("midwest" if globe.region_index("midwest") >= 0 else globe.facing_region()), "Go to the launch region and pick a map"); _play.disabled = true; box.add_child(_play)
 	box.add_child(_item("Creative", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
 	_upd = _item("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here", 40); _upd.visible = false; box.add_child(_upd)
 	box.add_child(_item("Settings", _settings))
@@ -77,7 +77,8 @@ func _end_backdrop() -> void:
 
 # Called by main.gd once the world is ready: hold the game and let the player start.
 func loaded() -> void:
-	_ready_to_play = true; _status.text = "v%s" % str(get_parent().get("version"))
+	_ready_to_play = true; var ver := str(get_parent().get("version")) if get_parent().get("version") != null else FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	_status.text = ("v" + ver) if ver != "" and ver != "<null>" else ""
 	_play.disabled = false; _play.grab_focus()
 	if Save.exists() and not Save.read().is_empty(): _cont.disabled = false; _cont.tooltip_text = "Load your last save"; _cont.grab_focus()
 	if _open: get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

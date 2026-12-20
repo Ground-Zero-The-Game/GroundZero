@@ -43,13 +43,16 @@ class Pin extends Control:
 	var text := ""
 	var hot := false
 	func _init() -> void:
-		custom_minimum_size = Vector2(24, 24); size = Vector2(24, 24); mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(34, 34); size = Vector2(34, 34); mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_entered.connect(func() -> void: hot = true; queue_redraw()); mouse_exited.connect(func() -> void: hot = false; queue_redraw())
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons), tinted by state
-		var c := col.lightened(0.35) if hot else col
-		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(0, 0, 24, 24), false, c)
-		if text != "": draw_string(get_theme_default_font(), Vector2(28, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FS_SMALL, UITheme.C_TEXT if hot else UITheme.C_MUTED.lightened(0.25))
+	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons) on a soft dark halo, tinted by state
+		var c := col.lightened(0.45) if hot else col.lightened(0.25)
+		for i in 4: draw_circle(Vector2(17, 17), 18.0 - i * 3.5, Color(0.02, 0.03, 0.06, 0.16 + i * 0.07))
+		draw_arc(Vector2(17, 17), 14.0, 0, TAU, 28, Color(1, 1, 1, 0.55 if hot else 0.28), 1.5)
+		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(5, 5, 24, 24), false, c)
+		if text != "": draw_string_outline(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.02, 0.03, 0.06, 0.9))
+		if text != "": draw_string(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE if hot else Color(1, 1, 1, 0.92))
 
 class Stars extends Control:
 	func _draw() -> void:
@@ -233,11 +236,11 @@ func _layout() -> void:
 
 func _apply() -> void:
 	var z := zoom
-	var hs := _halfh * 0.78
+	var hs := _halfh * 0.60
 	var sc := lerpf(hs, ZOOM_R, z)
 	var rot := Basis(Vector3.RIGHT, _lat) * Basis(Vector3.UP, -_lon)
 	_pivot.basis = rot.scaled(Vector3(sc, sc, sc))
-	_pivot.position = Vector3(lerpf(_halfw * 0.50, _halfw * 0.36, z), lerpf(-_halfh * 0.36, 0.0, z), -ZOOM_R * z)
+	_pivot.position = Vector3(lerpf(_halfw * 0.52, _halfw * 0.36, z), lerpf(-_halfh * 0.26, 0.0, z), -ZOOM_R * z)
 	_planet.set_zoom(z)
 	var cp := _cam.position; var pp := _pivot.position
 	var show_regions := state == S.HOME or (state != S.REGION and z < 0.6)
@@ -250,7 +253,7 @@ func _apply() -> void:
 		var wp := _pivot.basis * ((p["dir"] as Vector3) * float(p["r"])) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
-		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(12, 23)
+		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(17, 30)
 	var e := zoom
 	_news_card.position = Vector2(lerpf(size.x * 0.44, size.x - _news_card.size.x - 40.0, e), 36.0)
 	_news_card.modulate.a = 1.0

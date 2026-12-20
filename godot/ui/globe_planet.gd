@@ -70,11 +70,11 @@ void fragment() {
 	float nd = dot(N, sun);
 	float day = smoothstep(-0.10, 0.38, nd);
 	float fres = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
-	float glint = pow(max(dot(reflect(-sun, N), VIEW), 0.0), 110.0) * day;                               // sun glint
+	float glint = pow(max(dot(reflect(-sun, N), VIEW), 0.0), 140.0) * day * 0.8;                               // sun glint
 	float moon = pow(max(dot(reflect(-normalize(vec3(0.5, 0.4, 0.75)), N), VIEW), 0.0), 40.0) * (1.0 - day) * 0.25;     // faint moonlit sheen on the night side
 	vec3 tint = mix(vec3(0.02, 0.10, 0.22), vec3(0.08, 0.30, 0.52), day);
-	ALBEDO = tint + vec3(1.0, 0.95, 0.85) * glint * 0.8 + vec3(0.45, 0.6, 0.9) * (moon + fres * 0.35);
-	ALPHA = clamp(0.20 + fres * 0.45 + glint * 0.8 + moon, 0.0, 0.95);
+	ALBEDO = tint + vec3(1.0, 0.95, 0.85) * glint * 0.45 + vec3(0.45, 0.6, 0.9) * (moon + fres * 0.35);
+	ALPHA = clamp(0.20 + fres * 0.45 + glint * 0.35 + moon, 0.0, 0.9);
 }
 """
 const SHADER_CLOUDS := """
