@@ -39,7 +39,7 @@ extends "res://core/character_stats.gd"
 @export var wander_pace: float = 0.55    # share of its speed when just strolling
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
-@export var runner_speed: float = 4.4
+@export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
 @export var walk_clip_speed: float = 1.45  # ground speed the Walk_F clip is made for
 @export var run_clip_speed: float = 2.6
 # Posture and gait (radians; (min, max) pairs are rolled once per zombie).

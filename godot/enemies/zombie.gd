@@ -574,7 +574,7 @@ func _physics_process(dt: float) -> void:
 		elif state == &"attack": face(d, dt, 8.0)
 		if not crawling:
 			if v.length() > 0.1:
-				if pace > 2.4: play("Run_F", pace * step / stats.run_clip_speed)
+				if pace > 2.4: play("Run_F", clampf(pace * step / stats.run_clip_speed, 0.5, 1.6))     # fast but never a blur
 				else: play("Walk_F", pace * step / stats.walk_clip_speed)
 			elif state == &"idle" and not crawling and _kd == 0 and lod <= 2: _idle_variation(dt)   # standing around: now and then a different idle
 			elif state != &"attack": _idle_dir.cancel(); play("Sway_Drunk_Loop")          # the swipe clip plays through an attack
