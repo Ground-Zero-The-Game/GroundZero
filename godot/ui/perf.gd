@@ -34,7 +34,7 @@ func _process(dt: float) -> void:
 	if _acc < 0.5: return
 	var main := get_parent()
 	var alive := 0; var tier := [0, 0, 0, 0]
-	for z: Node in (main.get("zombies") as Array):
+	for z in (main.get("zombies") as Array):
 		if is_instance_valid(z) and not (z.get("dead") as bool): alive += 1; tier[z.get("lod") as int] += 1
 	var f := 1.0 / float(_n)
 	var horde := get_tree().get_first_node_in_group("horde")
