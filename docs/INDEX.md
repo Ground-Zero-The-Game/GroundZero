@@ -8,7 +8,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Ask | Where written | Owner | Status |
 |---|---|---|---|
 | God mode (player + squad invincible in editor/play-test; F11, Pause > Debug toggle, GOD MODE tag) | CLAUDE notes | Map Editor + UI | DONE |
-| Procedural drag-to-build barricades (sandbags first; fences, wire, barriers, TRENCHES like Defilade later; trenches need World's terrain node) | `design-procedural-barricades.md`, backlog | Map Editor (tool + generator), RTS (in-game), Animation, World | NOW (editor slice first) |
+| Procedural drag-to-build barricades (sandbags first; fences, wire, barriers, TRENCHES like Defilade later; trenches need World's terrain node) | `design-procedural-barricades.md`, backlog | Sandbags thread (`gz-sandbags`, tool + generator), RTS (in-game), Animation, World | NOW (own thread since Dec 20) |
 | A12 Street-level heavy fog (to 1.8 m) that hides distance and saves performance (cull/tiers past the fog end) | `design-street-fog.md`, backlog A12 | Atmosphere (look), World (culling), Zombies (tiers) | NOW |
 | Global-scale bases/factories, bridge/tunnel links, sea and ships (user sketch) | `design-global-bases.md`, `design-military-contact.md` | HQ (design), later World/RTS/Map Editor | DIRECTION |
 | The globe: continents as generated maps, shipping between factory cities, regions as ~$5 DLC (8+ regions, 2-3 free); the globe is also the HOME MENU with pins and a news feed (cheap slice version possible) | `design-globe-dlc.md` | HQ (design), later World/Map Editor/UI/RTS | DIRECTION |
@@ -18,7 +18,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | World | DONE per Map Editor (f6e5f6da), to confirm |
 | Smoke flake "navigation mesh not ready after 30 s" | `bug-hunt.md` | Map Editor | DONE (smoke.gd now waits real time, 60 s) |
 | Jolt physics switch (`gz-jolt`) | `bug-hunt.md`, World notes | World | NEXT: Animation verified fast+city smoke and vault survey pass under Jolt; merge |
-| Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | DONE for mountains, roads, launch map, Apocalypse + Town regions (screenshots in docs/shots/editor-*); NEXT Police, Woodland imports; terrain brush (key 7) + difficulty heat overlay (H) DONE, not seen on screen; brush shows for real once World adds the terrain_cell node (contract in `map-editor.md`); water-level paint open |
+| Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | DONE for mountains, roads, launch map, Apocalypse + Town regions (screenshots in docs/shots/editor-*); NEXT Prison (user is using it, only a box now), Police, Woodland imports; terrain brush (key 7) + difficulty heat overlay (H) DONE, not seen on screen; brush shows for real once World adds the terrain_cell node (contract in `map-editor.md`); water-level paint open |
 | Mixamo pipeline: user rigs each character, downloads ~1000 clips Without Skin into Drive `Mixamo/` | `mixamo-intake.md`, `animation-intake.md` | Animation (plan done), user supplies files | BLOCKED on user files |
 | Retarget/bending/sliding fixes | `animation-audit.md` | Animation | DONE, needs eyes in a build |
 | Boss zombies get their own animations later | `zombie-horde.md`, backlog Special zombies | Zombies + Animation | DIRECTION |
@@ -39,6 +39,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Dense street crowds, crowd tiers, perf rules | backlog S2, `performance-rules.md`, `optimization.md` | Zombies + World | NOW |
 | Reference skills (7 guides) | `reference-skills/README.md` | All | DONE (reference only) |
 | Tiny UFO easter egg | backlog A11 | Atmosphere | DONE (Debug toggle + button) |
+| Dogs: companion dogs and zombie dogs (user: definitely in the game) | `design-dogs.md` | Zombies, RTS, Animation, World | DIRECTION (after Steam slice; Quaternius Husky/ShibaInu/Wolf available) |
 | Base building (B6), factions, vehicles, animals | backlog B6, `colony-design.md` | later | SHELVED |
 | Recheck `player/vault.gd` probes under Jolt (hit order, normals) | this row | Animation | BLOCKED on World `gz-jolt` reaching main |
 | UI done list: search/loot progress bar, Steam UI items (menu backdrop, F2 hide HUD, shots), Drive-pack restyle, save of looted containers + door states, Creative mode, accessibility (UI scale, colour-blind markers, sound captions) | backlog G1, I3, C1, `steam-page-plan.md` | UI | DONE |
