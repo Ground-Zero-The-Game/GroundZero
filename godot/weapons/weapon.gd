@@ -122,9 +122,15 @@ func press_key(k: int) -> void:
 		if i < 0: return
 		if slot == i: switch_to(_prev_ranged)
 		else: switch_to(i)
-	else:
-		var gi := 0 if k == 0 else k - 1
-		if gi < loadout.guns.size() and loadout.guns[gi].weapon_class == "melee" and slot == gi: switch_to(_prev_ranged)
+	else:      # keys 1, 3, 4, 5: the locked launch guns (rifle, pistol, shotgun, bolt rifle); further keys fall back to the loadout order
+		var gi := 0
+		if not loadout.launch_guns.is_empty():
+			var li := 0 if k == 0 else k - 1
+			if li >= loadout.launch_guns.size(): return
+			gi = loadout.guns.find(loadout.launch_guns[li])
+		else: gi = 0 if k == 0 else k - 1
+		if gi < 0 or gi >= loadout.guns.size(): return
+		if loadout.guns[gi].weapon_class == "melee" and slot == gi: switch_to(_prev_ranged)
 		else: switch_to(gi)
 
 # The first melee weapon in the inventory (null when there is none or no inventory: NPCs).
