@@ -126,6 +126,7 @@ func recruit(spec: Dictionary) -> Node3D:
 func dismiss(u: Node3D) -> void:
 	if u == pilot or not is_instance_valid(u): return
 	units.erase(u); (main.get("squad") as Array[Node3D]).erase(u)
+	_live_frame = -1
 	_say("%s left your squad." % u.get("unit_name"))
 	u.queue_free()
 
@@ -133,6 +134,7 @@ func dismiss(u: Node3D) -> void:
 func start_alone() -> void:
 	for u in units.duplicate():
 		if u != pilot and is_instance_valid(u): units.erase(u); (main.get("squad") as Array[Node3D]).erase(u); u.queue_free()
+	_live_frame = -1                                                   # the unit list changed: drop this frame's cache
 	select([pilot])
 	recruiting.spawn_rare(recruiting.rules.get("spawn_count") as int)
 	_say("You are alone. Find survivors: walk up to one and hold E.")
