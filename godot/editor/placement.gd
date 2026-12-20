@@ -19,8 +19,11 @@ func snapv(v: Vector3) -> Vector3:
 func snap_step() -> float: return maxf(SNAPS[snap_i], 0.25)
 func cycle_snap() -> void: snap_i = (snap_i + 1) % SNAPS.size()
 
-func place(art: String, kind: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0, extra: Dictionary = {}) -> int:
-	return cmds.add({"kind": kind, "art": art, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "scale": scl, "pinned": true, "extra": extra})
+func place(art: String, kind: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0, extra: Dictionary = {}, pitch: float = 0.0, roll: float = 0.0) -> int:
+	var o := {"kind": kind, "art": art, "pos": [pos.x, pos.y, pos.z], "yaw": yaw, "scale": scl, "pinned": true, "extra": extra}
+	if pitch != 0.0: o["pitch"] = pitch
+	if roll != 0.0: o["roll"] = roll
+	return cmds.add(o)
 
 func delete(ids: Array) -> void:
 	var grp: Array = []
@@ -46,10 +49,26 @@ func move(ids: Array, delta: Vector3) -> void:
 		map.call("set_field", id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
 	if not grp.is_empty(): cmds.group(grp)
 
-func rotate(ids: Array, rad: float) -> void:
+# axis: "yaw" (turn), "pitch" (lean forward/back), "roll" (lean sideways): fallen and leaning things. Regions only turn, in 90 degree steps.
+func rotate(ids: Array, rad: float, axis: String = "yaw") -> void:
 	for id: int in ids:
-		var step := signf(rad) * PI / 2.0 if is_region(id) else rad                    # world regions turn in 90 degree steps
-		cmds.set_field(id, "yaw", float((map.call("get_obj", id) as Dictionary)["yaw"]) + step)
+		if is_region(id):
+			if axis == "yaw": cmds.set_field(id, "yaw", float((map.call("get_obj", id) as Dictionary)["yaw"]) + signf(rad) * PI / 2.0)
+			continue
+		cmds.set_field(id, axis, float((map.call("get_obj", id) as Dictionary).get(axis, 0.0)) + rad)
+func reset_rotation(ids: Array) -> void:
+	var grp: Array = []
+	for id: int in ids:
+		var o: Dictionary = map.call("get_obj", id)
+		for a: String in ["yaw", "pitch", "roll"]:
+			var old: float = float(o.get(a, 0.0))
+			if old != 0.0 and not (is_region(id) and a != "yaw"): map.call("set_field", id, a, 0.0); grp.append(["set", id, a, old, 0.0])
+	if not grp.is_empty(): cmds.group(grp)
+func lift(ids: Array, dy: float) -> void:                  # free height
+	move(ids, Vector3(0, dy, 0))
+# Copy / paste: the clipboard is a template (offsets from the centre), pasted as one undo step with its rotation kept.
+func copy(ids: Array) -> Dictionary: return template_of(ids, "clipboard")
+func paste(clip: Dictionary, pos: Vector3, yaw: float = 0.0) -> Array[int]: return place_template(clip, pos, yaw)
 func scale_by(ids: Array, f: float) -> void:
 	for id: int in ids:
 		if is_region(id): continue                                                      # footprints are real metres: never scaled
