@@ -75,3 +75,12 @@ print("modern menus sprites")
 cur = ROOT + "/synty/interface-modern-menus/Sprites/Cursors/SPR_ModernMenus_Cursor_Pointer_01.png"
 if os.path.exists(cur): Image.open(cur).convert("RGBA").resize((32, 32), Image.LANCZOS).save(f"{FR}/cursor_pointer.png", optimize=True)
 print("cursor")
+
+# Key prompts (Modern Menus, Core/Icons_Input_MouseKeyboard): white glyphs shown next to rebindable keys in Settings > Controls
+KP = ROOT + "/synty/interface-modern-menus/Core/Icons_Input_MouseKeyboard/ICON_Input_PC_"
+for k, n in {"key_mouse_left": "Mouse_Left", "key_mouse_right": "Mouse_Right", "key_mouse_middle": "Mouse_Middle", "key_tab": "Tab", "key_space": "Space", "key_enter": "Enter"}.items():
+    src = KP + n + "_Clean.png"
+    if os.path.exists(src):
+        im = Image.open(src).convert("RGBA"); im.thumbnail((64, 64), Image.LANCZOS); im.save(f"{R}/{k}.png", optimize=True)
+    else: print("MISSING", k, src)
+print("key prompts")

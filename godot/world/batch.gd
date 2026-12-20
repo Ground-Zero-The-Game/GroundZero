@@ -15,55 +15,110 @@ const NEAR_NOSHADOW := 0.5     # props smaller than this cast no shadow: they ar
 
 # Returns {"before": mesh instances, "batched": hidden originals, "chunks": multimeshes made}.
 static func run(root: Node, into: Node3D) -> Dictionary:
-	var groups := {}
-	var total := 0
-	var stack: Array[Node] = [root]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		stack.append_array(n.get_children())
-		if not (n is MeshInstance3D): continue
-		var mi := n as MeshInstance3D
-		total += 1
-		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null: continue
-		if String(mi.name).begins_with("SM_Bld_Door") or String(mi.name).contains("Diner_Door") or mi.has_meta("geo"): continue      # doors swing or break, geography is edited in the map editor: they stay nodes (world/containers.gd, map_world.gd)
-		if _is_real_building(mi): continue                                      # whole buildings stay nodes: the RTS thread cuts their roof away (rts/roofs.gd)
-		var gt := mi.global_transform
-		if gt.basis.determinant() < 0.0: continue
-		var key := str(mi.mesh.get_rid().get_id()) + "|" + str(mi.material_override.get_rid().get_id() if mi.material_override else 0) \
-			+ "|" + str(mi.cast_shadow) + "|" + str(mi.layers) + "|" + str(mi.gi_mode)
-		for s in mi.mesh.get_surface_count():       # the prefabs set their materials as per-surface overrides
-			var o := mi.get_surface_override_material(s)
-			if o != null: key += "|s%d:%d" % [s, o.get_rid().get_id()]
-		var rng := _clutter(mi, gt)
-		var cell := CELL if rng.is_empty() else rng[2] as float
-		key += "|%d,%d,%d" % [floori(gt.origin.x / cell), floori(gt.origin.z / cell), rng[0] if not rng.is_empty() else -1]
-		if not groups.has(key): groups[key] = []
-		(groups[key] as Array).append(mi)
-	var batched := 0; var chunks := 0
-	var made := {}
-	var leftovers: Array = []
-	for key in groups:
-		var list: Array = groups[key]
-		if list.size() < MIN_GROUP:
-			for mi in list: leftovers.append(mi)
-			continue
-		var first := list[0] as MeshInstance3D
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _mesh_with_materials(first, made)
-		mm.instance_count = list.size()
-		for i in list.size(): mm.set_instance_transform(i, (list[i] as MeshInstance3D).global_transform)
-		var inst := MultiMeshInstance3D.new()
-		inst.multimesh = mm
-		inst.material_override = first.material_override
-		if _keep_far(first): inst.set_meta("keep_far", true)       # land, mountains and the like are never hidden by fog distance
-		inst.cast_shadow = first.cast_shadow; inst.layers = first.layers; inst.gi_mode = first.gi_mode
-		_apply_range(inst, first, first.global_transform)
-		into.add_child(inst)
-		for mi in list: (mi as MeshInstance3D).visible = false
-		batched += list.size(); chunks += 1
-	var merged := _merge(leftovers, into)
-	return {"before": total, "batched": batched, "chunks": chunks, "merged": leftovers.size(), "merged_meshes": merged}
+	var job := begin(root, into)
+	while not step(job, 1 << 60): pass
+	return job["result"]
+
+# The same work in slices, so a region that streams in does not stall a frame: `step(job, budget_us)` does at most about budget_us of work
+# and returns true when finished (job["result"] is then the dictionary run() returns). Phases: 0 collect, 1 multimeshes, 2 gather singles, 3 commit merged meshes.
+static func begin(root: Node, into: Node3D) -> Dictionary:
+	return {"into": into, "phase": 0, "stack": [root] as Array[Node], "groups": {}, "total": 0, "keys": [], "i": 0, "made": {}, "leftovers": [], "batched": 0, "chunks": 0,
+		"buckets": {}, "bkeys": [], "merged": 0, "result": {}}
+
+static func step(job: Dictionary, budget_us: int) -> bool:
+	var t0 := Time.get_ticks_usec()
+	var into := job["into"] as Node3D
+	match int(job["phase"]):
+		0:
+			var stack: Array = job["stack"]; var groups: Dictionary = job["groups"]
+			while not stack.is_empty():
+				if Time.get_ticks_usec() - t0 > budget_us: return false
+				var n: Node = stack.pop_back()
+				stack.append_array(n.get_children())
+				if not (n is MeshInstance3D): continue
+				var mi := n as MeshInstance3D
+				job["total"] = (job["total"] as int) + 1
+				if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null: continue
+				if String(mi.name).begins_with("SM_Bld_Door") or String(mi.name).contains("Diner_Door") or mi.has_meta("geo"): continue      # doors swing or break, geography is edited in the map editor
+				if _is_real_building(mi): continue                                      # whole buildings stay nodes: the RTS thread cuts their roof away (rts/roofs.gd)
+				var gt := mi.global_transform
+				if gt.basis.determinant() < 0.0: continue
+				var key := str(mi.mesh.get_rid().get_id()) + "|" + str(mi.material_override.get_rid().get_id() if mi.material_override else 0) \
+					+ "|" + str(mi.cast_shadow) + "|" + str(mi.layers) + "|" + str(mi.gi_mode)
+				for s in mi.mesh.get_surface_count():       # the prefabs set their materials as per-surface overrides
+					var o := mi.get_surface_override_material(s)
+					if o != null: key += "|s%d:%d" % [s, o.get_rid().get_id()]
+				var rng := _clutter(mi, gt)
+				var cell := CELL if rng.is_empty() else rng[2] as float
+				key += "|%d,%d,%d" % [floori(gt.origin.x / cell), floori(gt.origin.z / cell), rng[0] if not rng.is_empty() else -1]
+				if not groups.has(key): groups[key] = []
+				(groups[key] as Array).append(mi)
+			job["keys"] = groups.keys(); job["i"] = 0; job["phase"] = 1
+		1:
+			var keys: Array = job["keys"]; var groups: Dictionary = job["groups"]; var made: Dictionary = job["made"]; var leftovers: Array = job["leftovers"]
+			while int(job["i"]) < keys.size():
+				if Time.get_ticks_usec() - t0 > budget_us: return false
+				var list: Array = groups[keys[int(job["i"])]]; job["i"] = int(job["i"]) + 1
+				if list.size() < MIN_GROUP:
+					for mi in list: leftovers.append(mi)
+					continue
+				var first := list[0] as MeshInstance3D
+				var mm := MultiMesh.new()
+				mm.transform_format = MultiMesh.TRANSFORM_3D
+				mm.mesh = _mesh_with_materials(first, made)
+				mm.instance_count = list.size()
+				for i in list.size(): mm.set_instance_transform(i, (list[i] as MeshInstance3D).global_transform)
+				var inst := MultiMeshInstance3D.new()
+				inst.multimesh = mm
+				inst.material_override = first.material_override
+				if _keep_far(first): inst.set_meta("keep_far", true)       # land, mountains and the like are never hidden by fog distance
+				inst.cast_shadow = first.cast_shadow; inst.layers = first.layers; inst.gi_mode = first.gi_mode
+				_apply_range(inst, first, first.global_transform)
+				into.add_child(inst)
+				for mi in list: (mi as MeshInstance3D).visible = false
+				job["batched"] = (job["batched"] as int) + list.size(); job["chunks"] = (job["chunks"] as int) + 1
+			job["i"] = 0; job["phase"] = 2
+		2:
+			# What cannot be a MultiMesh (a mesh that occurs once in its chunk) is merged instead: all such surfaces that share a
+			# material, a chunk and a range class become one static mesh, one draw call. Colliders stay on the original nodes.
+			var list: Array = job["leftovers"]; var buckets: Dictionary = job["buckets"]
+			while int(job["i"]) < list.size():
+				if Time.get_ticks_usec() - t0 > budget_us: return false
+				var mi := list[int(job["i"])] as MeshInstance3D; job["i"] = int(job["i"]) + 1
+				var gt := mi.global_transform
+				var rng := _clutter(mi, gt)
+				var cell := MERGE_CELL if rng.is_empty() else minf(rng[2] as float, MERGE_CELL)
+				for s in mi.mesh.get_surface_count():
+					var mat: Material = mi.get_surface_override_material(s)
+					if mat == null: mat = mi.mesh.surface_get_material(s)
+					if mi.material_override != null: mat = mi.material_override
+					if mat == null: continue
+					var key := "%d|%d,%d|%d|%d|%d" % [mat.get_rid().get_id(), floori(gt.origin.x / cell), floori(gt.origin.z / cell), rng[0] if not rng.is_empty() else -1, mi.cast_shadow, mi.layers]
+					if not buckets.has(key):
+						var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_material(mat)
+						buckets[key] = {"st": st, "rng": rng, "keep": _keep_far(mi), "shadow": mi.cast_shadow, "layers": mi.layers, "n": 0}
+					var b: Dictionary = buckets[key]
+					(b["st"] as SurfaceTool).append_from(mi.mesh, s, gt)
+					b["n"] = (b["n"] as int) + 1
+				mi.visible = false
+			job["bkeys"] = buckets.keys(); job["i"] = 0; job["phase"] = 3
+		3:
+			var bkeys: Array = job["bkeys"]; var buckets: Dictionary = job["buckets"]
+			while int(job["i"]) < bkeys.size():
+				if Time.get_ticks_usec() - t0 > budget_us: return false
+				var b: Dictionary = buckets[bkeys[int(job["i"])]]; job["i"] = int(job["i"]) + 1
+				var mesh := (b["st"] as SurfaceTool).commit()
+				if mesh == null or mesh.get_surface_count() == 0: continue
+				var inst := MeshInstance3D.new(); inst.mesh = mesh
+				inst.cast_shadow = b["shadow"] as GeometryInstance3D.ShadowCastingSetting; inst.layers = b["layers"] as int
+				if b["keep"] as bool: inst.set_meta("keep_far", true)
+				var rng: Array = b["rng"]
+				if not rng.is_empty():
+					inst.visibility_range_end = (rng[1] as float) + (rng[2] as float) * 0.7; inst.visibility_range_end_margin = 10.0
+				into.add_child(inst); job["merged"] = (job["merged"] as int) + 1
+			job["result"] = {"before": job["total"], "batched": job["batched"], "chunks": job["chunks"], "merged": (job["leftovers"] as Array).size(), "merged_meshes": job["merged"]}
+			job["phase"] = 4
+	return int(job["phase"]) >= 4
 
 # A whole building (not a door, sign or porch piece): big in plan and tall. About 130 of these stay individual nodes so a roof can fade.
 static func _is_real_building(mi: MeshInstance3D) -> bool:
@@ -109,39 +164,3 @@ static func _mesh_with_materials(mi: MeshInstance3D, made: Dictionary) -> Mesh:
 			if o != null: copy.surface_set_material(s, o)
 		made[key] = copy
 	return made[key]
-
-# What cannot be a MultiMesh (a mesh that occurs once in its chunk) is merged instead: all such surfaces that share a
-# material, a chunk and a range class become one static mesh, one draw call. Colliders stay on the original nodes.
-static func _merge(list: Array, into: Node3D) -> int:
-	var buckets := {}
-	for it in list:
-		var mi := it as MeshInstance3D
-		var gt := mi.global_transform
-		var rng := _clutter(mi, gt)
-		var cell := MERGE_CELL if rng.is_empty() else minf(rng[2] as float, MERGE_CELL)
-		for s in mi.mesh.get_surface_count():
-			var mat: Material = mi.get_surface_override_material(s)
-			if mat == null: mat = mi.mesh.surface_get_material(s)
-			if mi.material_override != null: mat = mi.material_override
-			if mat == null: continue
-			var key := "%d|%d,%d|%d|%d|%d" % [mat.get_rid().get_id(), floori(gt.origin.x / cell), floori(gt.origin.z / cell), rng[0] if not rng.is_empty() else -1, mi.cast_shadow, mi.layers]
-			if not buckets.has(key):
-				var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_material(mat)
-				buckets[key] = {"st": st, "rng": rng, "keep": _keep_far(mi), "shadow": mi.cast_shadow, "layers": mi.layers, "n": 0}
-			var b: Dictionary = buckets[key]
-			(b["st"] as SurfaceTool).append_from(mi.mesh, s, gt)
-			b["n"] = (b["n"] as int) + 1
-		mi.visible = false
-	var made := 0
-	for key in buckets:
-		var b: Dictionary = buckets[key]
-		var mesh := (b["st"] as SurfaceTool).commit()
-		if mesh == null or mesh.get_surface_count() == 0: continue
-		var inst := MeshInstance3D.new(); inst.mesh = mesh
-		inst.cast_shadow = b["shadow"] as GeometryInstance3D.ShadowCastingSetting; inst.layers = b["layers"] as int
-		if b["keep"] as bool: inst.set_meta("keep_far", true)
-		var rng: Array = b["rng"]
-		if not rng.is_empty():
-			inst.visibility_range_end = (rng[1] as float) + (rng[2] as float) * 0.7; inst.visibility_range_end_margin = 10.0
-		into.add_child(inst); made += 1
-	return made

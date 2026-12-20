@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 mkdir -p Assets/Synty
 [ -e Assets/Synty/PolygonApocalypse ] || ln -s ../../../synty/apocalypse-godot/Assets/Synty/PolygonApocalypse Assets/Synty/PolygonApocalypse
 [ -e Assets/Synty/PolygonMilitary ] || { [ -d ../synty/military-godot ] && ./tools/slice_military.sh; } || true      # a slice (copy), not a link: importing through a link rewrites the pack's own mesh files
+[ -e Assets/PolygonTown ] || { [ -d ../synty/town-godot ] && ./tools/slice_town.sh; } || true      # the Town map (a region), sliced like the Military pack
 [ -e CityZombies ] || ln -s ../synty/city-zombies-fbx CityZombies
 [ -e BossZombies ] || ln -s ../synty/boss-zombies-fbx BossZombies
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}

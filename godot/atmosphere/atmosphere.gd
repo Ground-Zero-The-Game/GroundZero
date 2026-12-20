@@ -12,6 +12,7 @@ const Skyfx := preload("res://atmosphere/skyfx.gd")
 const Windows := preload("res://atmosphere/windows.gd")
 const AmbientFx := preload("res://atmosphere/fx.gd")
 const Ufo := preload("res://atmosphere/ufo.gd")
+const RtsMist := preload("res://atmosphere/rtsmist.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -51,6 +52,7 @@ var godrays: Node
 var skyfx: Node
 var fx: Node
 var ufo: Node
+var rtsmist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
@@ -102,6 +104,7 @@ func _ready() -> void:
 	ambient = Ambient.new(); add_child(ambient); ambient.call("setup", data, self)
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
+	rtsmist = RtsMist.new(); add_child(rtsmist); rtsmist.call("setup", data, self)
 	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
@@ -163,7 +166,7 @@ func _on_data_reload(paths: Array) -> void:
 	for p in paths: if String(p).contains("atmosphere/"): hit = true
 	if not hit: return
 	data = ResourceLoader.load(DATA_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
-	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo]:
+	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist]:
 		if n != null: n.set("data", data)
 	_build_keys()
 	_env_sig = 0; _fog_sig = 0; _last_em = -1.0

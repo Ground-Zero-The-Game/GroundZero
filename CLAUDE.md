@@ -157,3 +157,9 @@ Every thread follows docs/performance-rules.md from the start: budgets, tiering,
 
 ## Reference skills (user, Dec 20)
 `docs/reference-skills/` holds six outside guides the user chose (Steam publishing, FPS shooter, performance, headless testing, survival crafting, save systems). Read the one for your topic before you start work on it; see its README. They are reference only and never override this file.
+
+## Notes index (user, Dec 20)
+All notes and open user asks are tracked in `docs/INDEX.md`. When the user gives a new idea, HQ adds a row there in the same turn; when you finish something, tell HQ so the row flips to DONE. Read it before asking HQ what is pending.
+
+## Repo visibility (user decision, Dec 20 ~20:38 UTC)
+The user made the GroundZero repo PUBLIC (free GitHub Actions builds) after being warned twice that it holds Synty/Polyart files whose licences do not allow public sharing. His typed words: "I'm keeping it public". He owns the risk; do not nag or flip it. Still in force: never put secrets, tokens or API keys in the repo (HQ scanned: clean), game never holds a token, update patch (.pck) contains no Synty/Polyart/Sonniss/Mixamo (tests/patch_check.gd), and new raw paid-pack files should be added only when needed.

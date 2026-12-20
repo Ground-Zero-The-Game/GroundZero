@@ -1,5 +1,9 @@
 # Ground Zero backlog (from the user, Dec 17)
 
+## Design note: Military contact, Black Hawk drop (user, Dec 20)
+Direction only, after the Steam slice. See `docs/design-military-contact.md`: early helicopter tease cutscene on a map trigger, soldier favour unlocks airstrikes/advisors, soldiers in a squad give better tactics (all-soldier squads best).
+
+
 ## FRONT OF THE LINE (user, Dec 20): the editor builds the real launch map
 **Top priority, ahead of everything except horde/zombie fixes.** Owner: Map Editor (editor tools) + World (data/streaming).
 - **Move mountains** in the editor (select, drag, rotate, scale; also hills, coast, lake, landmarks).
