@@ -672,6 +672,17 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# live data: a changed weapons/*.tres is picked up (the muzzle point moves with the data, ammo is kept)
+	var dr: Object = m.get("data_reload")
+	if dr == null: fails.append("main has no data_reload")
+	else:
+		w.call("switch_to", 0); await _wait(0.8)
+		var rs := w.get("stats") as Resource
+		var old_muzzle: Vector3 = rs.get("muzzle"); var ammo_keep := w.get("ammo") as int
+		rs.set("muzzle", old_muzzle + Vector3(0, 0, -0.1))
+		dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
+		if ((w.get("muzzle") as Node3D).position.z - (old_muzzle.z - 0.1)) > 0.001 or (w.get("ammo") as int) != ammo_keep: fails.append("a weapon data reload did not move the muzzle or lost ammo")
+		rs.set("muzzle", old_muzzle); dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
 	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
 	w.call("switch_to", 0); await _wait(0.8)
 	var back_vis: Node3D = w.get("_back_vis")
@@ -984,6 +995,7 @@ func _init() -> void:
 			for l: Dictionary in lk: kinds[l["cls"]] = true
 			if not kinds.has("vault") or not kinds.has("climb"): fails.append("nav links should include vault and climb classes: %s" % str(kinds.keys()))
 			if ((lv.get("nav") as Node).call("link_at", (lk[0] as Dictionary)["a"]) as Dictionary).is_empty(): fails.append("link_at finds no link at a link's own end")
+		if ((lv.get("nav") as Node).get("polygons") as int) < 55000: fails.append("navmesh lacks the upper floors and roofs: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 		if ((lv.get("nav") as Node).get("polygons") as int) < 10000: fails.append("navmesh too small with clutter: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 	# World (I1): city buildings are furnished, with room tags the loot system can read.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
