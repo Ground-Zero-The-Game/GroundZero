@@ -163,3 +163,6 @@ All notes and open user asks are tracked in `docs/INDEX.md`. When the user gives
 
 ## Repo visibility (user decision, Dec 20 ~20:38 UTC)
 The user made the GroundZero repo PUBLIC (free GitHub Actions builds) after being warned twice that it holds Synty/Polyart files whose licences do not allow public sharing. His typed words: "I'm keeping it public". He owns the risk; do not nag or flip it. Still in force: never put secrets, tokens or API keys in the repo (HQ scanned: clean), game never holds a token, update patch (.pck) contains no Synty/Polyart/Sonniss/Mixamo (tests/patch_check.gd), and new raw paid-pack files should be added only when needed.
+
+## Dev workflow
+Test rules, file ownership and the Playtests folder: `docs/dev-workflow.md` (data-only pushes run the fast test; code runs the city smoke once before merging).
