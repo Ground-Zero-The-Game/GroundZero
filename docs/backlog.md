@@ -468,3 +468,16 @@ Rules: one world-sim module owns the records (`sim/`), no per-record scripts; de
 
 ## G1. Gear screen (paperdoll) — owner: UI (Characters/Weapons assist)
 User, Dec 20 (typed): "Get it started." Classic looter pause-menu screen: your character in 3D, spin him with the mouse, inventory/backpack grid beside him, drag gear onto slots: helmet, armour/vest, outfit (top), pants, boots, backpack, primary gun, melee, sidearm. Equipped pieces show on the 3D model (Synty modular parts). Stats/weight panel. Works in survival and creative. Data-driven (items in .tres, slot names in one file). Perf: render the preview in a small SubViewport only while the screen is open. Step 1: screen + spin + slots + equip/unequip for guns and melee (ties to the melee-on-back job). Step 2: armour/clothing swapping on the model. Step 3: backpack size/weight. Missing assets go in docs/missing-assets.md.
+
+## Design feel (user, Dec 20; DIRECTION ONLY, not a task, no parkour)
+Squads move down the streets; no parkour. Ammo is scarce and costs something, so every street is a risk. Squads are mixed: e.g. 3 melee fighters + 2 gunners; you hand the gunners the ammo and spend it carefully while melee handles the rest. Keep this in mind for weapons, ammo and squad data; do not build it as a separate feature now.
+
+## Progression vision + zone difficulty (user, Dec 20; DIRECTION ONLY, not built yet)
+**Journey (the arc of one playthrough):**
+1. Spawn alone in a small, easy starter town. Survive, loot, expand a little.
+2. Explore to the next town or a city. Meet survivors, help them, bring them on to your team.
+3. Find a city with a faction. Fight that faction. You build a base by now.
+4. The military arrives: tanks, helicopters. Late-game war.
+**Zone difficulty:** every part of the map has a difficulty level (entry/easy, mid, hard, late). Harder zones = more and tougher zombies, special zombies, better loot, factions/military. The better equipped your squad, the harder the zones you can enter. Spawn is always entry level. Data-driven (a difficulty value per world region/zone, ties to world_region objects and `docs/world-sim.md` zones); the stitched launch map (M4) should be laid out as a ramp from starter town outward.
+**Loop:** ammo/food come from clearing houses (some ammo, some food per house); send melee crews to clear houses for ammo, you lose a few people, that is the risk; mixed melee + gun squads (see "Design feel").
+**For the Steam page:** only step 1-2 are in the slice (small town, survivors, recruiting); faction, base war and the military are "coming soon". Owners later: World (zone data), Zombies (spawn by zone difficulty), RTS (recruit), Bases/Factions (shelved until base building matures), Vehicles/Air (military).

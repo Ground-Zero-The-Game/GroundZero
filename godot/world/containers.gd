@@ -32,7 +32,7 @@ const TIER_MAX := {"low": 1, "mid": 2, "high": 3}
 const EMPTY_CHANCE := 0.22
 
 var list: Array[Dictionary] = []                   # every container record
-var doors: Array[Dictionary] = []                  # barricaded doors: {id, node, pos, broken}; E breaks one open
+var doors: Array[Dictionary] = []                  # every door: {id, node, pos, state (closed|open|locked|broken), broken, pivot, hinge}; E opens/closes/breaks
 var _near_door := -1
 var _inv := {}                                     # id -> Inventory (made when first searched)
 var main: Node
@@ -55,8 +55,11 @@ func build(interiors: Node, city: Node, main_node: Node) -> int:
 				list.append({"id": list.size(), "kind": "furniture", "name": _label(String(c.name)), "pos": (c as Node3D).global_position, "building": b["name"],
 					"tag": c.get_meta("room"), "tier": b["tier"], "hand": hand, "searched": false})
 	for d in city.get_node("Buildings").get_children():
-		if String(d.name).begins_with("SM_Bld_Door_Barricaded") and d is Node3D:
-			doors.append({"id": doors.size(), "node": d, "pos": (d as Node3D).global_position, "broken": false})
+		if (String(d.name).begins_with("SM_Bld_Door") or String(d.name).contains("Diner_Door")) and d is Node3D:
+			var barr := String(d.name).begins_with("SM_Bld_Door_Barricaded")
+			var rec := {"id": doors.size(), "node": d, "pos": (d as Node3D).global_position, "broken": false, "state": "locked" if barr else "closed", "pivot": null, "sign": 0.0}
+			doors.append(rec)
+			if not barr: _make_hinge(rec)
 	var bodies := city.get_node_or_null("DeadBodies")
 	if bodies != null:
 		for n in bodies.get_children():
@@ -145,21 +148,70 @@ func search_now(id: int, into: Inventory) -> int:
 		if left > 0: break
 	return moved
 
-# --- barricaded doors: breaking one removes its mesh and collider and asks the navmesh to bake again ---
+# --- doors (I6). A plain door hangs on a pivot at its hinge edge and swings 90 degrees: closed, open; its collider moves with
+# it, so it blocks when shut and not when open, and the navmesh is baked again a moment after any change. A barricaded
+# door is locked: it can only be broken (mesh and collider gone). Zombies/squad: door_state(id), open_door(id, from_pos),
+# close_door(id), break_door(id), nearest_door(pos).
+const SWING := PI * 0.5
+
+func _make_hinge(d: Dictionary) -> void:
+	var n := d["node"] as Node3D
+	var box := AABB(); var first := true
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var b := (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
+		if first: box = b; first = false
+		else: box = box.merge(b)
+	if first: return
+	var along_x := box.size.x >= box.size.z                       # the wide direction of the leaf
+	var hinge := Vector3(box.position.x if along_x else box.get_center().x, box.position.y, box.get_center().z if along_x else box.position.z)
+	var pv := Node3D.new(); pv.name = "Hinge_" + String(n.name)
+	n.get_parent().add_child(pv); pv.global_position = hinge
+	n.reparent(pv, true)
+	d["pivot"] = pv; d["hinge"] = hinge; d["leaf_dir"] = Vector3(1, 0, 0) if along_x else Vector3(0, 0, 1)
+	d["pos"] = hinge + (d["leaf_dir"] as Vector3) * (box.size.x if along_x else box.size.z) * 0.5
+
+func door_state(id: int) -> String: return doors[id]["state"] as String
+
 func nearest_door(from: Vector3, r: float = REACH + 0.4) -> int:
 	var best := -1; var bd := r
 	for d in doors:
-		if d["broken"] as bool: continue
+		if d["state"] == "broken": continue
 		var p := d["pos"] as Vector3
 		if absf(p.y - from.y) > MAX_DY: continue
 		var dd := Vector2(p.x - from.x, p.z - from.z).length()
 		if dd < bd: bd = dd; best = d["id"] as int
 	return best
 
+func _swing(d: Dictionary, target: float, instant: bool) -> void:
+	var pv := d["pivot"] as Node3D
+	if pv == null: return
+	if instant: pv.rotation.y = target
+	else: create_tween().tween_property(pv, "rotation:y", target, 0.35)
+	var nav: Node = main.get("level").get("nav") if main != null and main.get("level") != null else null
+	if nav != null: nav.call("mark_dirty")
+
+# Opens a closed door so that it swings away from `from_pos` (the one who opens it). Returns false for locked/broken/open doors.
+func open_door(id: int, from_pos: Vector3, instant: bool = false) -> bool:
+	var d := doors[id]
+	if d["state"] != "closed" or d["pivot"] == null: return false
+	var hinge := d["hinge"] as Vector3; var w := d["leaf_dir"] as Vector3
+	var best := SWING; var bd := -1.0
+	for sg in [SWING, -SWING]:                                    # the swing that puts the free end of the leaf further from the opener
+		var end := hinge + w.rotated(Vector3.UP, sg)
+		var dd := Vector2(end.x - from_pos.x, end.z - from_pos.z).length()
+		if dd > bd: bd = dd; best = sg
+	d["sign"] = best; d["state"] = "open"
+	_swing(d, best, instant); return true
+
+func close_door(id: int, instant: bool = false) -> bool:
+	var d := doors[id]
+	if d["state"] != "open": return false
+	d["state"] = "closed"; _swing(d, 0.0, instant); return true
+
 func break_door(id: int) -> void:
 	var d := doors[id]
-	if d["broken"] as bool: return
-	d["broken"] = true
+	if d["state"] == "broken": return
+	d["state"] = "broken"; d["broken"] = true
 	var n := d["node"] as Node3D
 	n.visible = false
 	for c in n.find_children("*", "CollisionObject3D", true, false):
@@ -167,12 +219,23 @@ func break_door(id: int) -> void:
 	var nav: Node = main.get("level").get("nav")
 	if nav != null: nav.call("mark_dirty")
 
-func break_with(id: int, actor: Node) -> void:        # the player's version: the action first
+func door_prompt(id: int) -> String:
+	match doors[id]["state"]:
+		"closed": return "[E] Open the door"
+		"open": return "[E] Close the door"
+		"locked": return "[E] Break the barricaded door"
+	return ""
+
+func use_door(id: int, actor: Node) -> void:           # the player's version: the action first, then the change
 	if _busy: return
 	_busy = true
 	var secs := Actions.play(actor, "open_door")
-	await get_tree().create_timer(maxf(secs * 0.8, 0.5)).timeout
-	break_door(id); _busy = false
+	await get_tree().create_timer(maxf(secs * 0.6, 0.4)).timeout
+	match doors[id]["state"]:
+		"closed": open_door(id, (actor as Node3D).global_position)
+		"open": close_door(id)
+		"locked": break_door(id)
+	_busy = false
 
 # Player: the loot action, then the panel.
 func search(id: int, actor: Node) -> void:
@@ -190,7 +253,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("interact") and (_near >= 0 or _near_door >= 0) and not _busy:
 		var pl := main.get("player") as Node
 		if pl == null: return
-		if _near_door >= 0: break_with(_near_door, pl)
+		if _near_door >= 0: use_door(_near_door, pl)
 		else: search(_near, pl)
 		get_viewport().set_input_as_handled()
 
@@ -212,7 +275,7 @@ func _process(dt: float) -> void:
 		if dd < dc: _near = -1
 		else: _near_door = -1
 	if _near_door >= 0:
-		hud.call("prompt", "[E] Break the barricaded door"); _prompting = true
+		hud.call("prompt", door_prompt(_near_door)); _prompting = true
 	elif _near >= 0:
 		var c := list[_near]
 		var empty := (c["searched"] as bool) and inventory_of(_near).slots.is_empty()

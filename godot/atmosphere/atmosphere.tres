@@ -81,7 +81,10 @@ moods = [
 {"name": "Overcast Gloom", "hour": 14.0, "weather": "overcast"},
 {"name": "Stormy Night", "hour": 23.0, "weather": "storm"},
 {"name": "Burning Dusk", "hour": 19.5, "weather": "clear"},
-{"name": "Foggy Dawn", "hour": 5.8, "weather": "fog"}
+{"name": "Foggy Dawn", "hour": 5.8, "weather": "fog"},
+{"name": "Rainy Dusk", "hour": 19.0, "weather": "light_rain"},
+{"name": "Rainy Day", "hour": 14.0, "weather": "light_rain"},
+{"name": "Storm Dusk", "hour": 19.5, "weather": "storm"}
 ]
 dome_fade = 1.0
 weather_transition = 25.0

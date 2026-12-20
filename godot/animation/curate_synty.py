@@ -5,7 +5,7 @@ import tempfile,zipfile,sys
 ROOT=os.path.dirname(os.path.abspath(__file__))
 ZIPS=os.path.join(ROOT,'..','..','synty','_source-zips')
 S=tempfile.mkdtemp(prefix='gzcurate_')
-for name,z in (('idles','ANIMATION_Idles_SourceFiles_v3.zip'),('emotes','ANIMATION_Emotes_And_Taunts_SourceFiles_v1.zip')):
+for name,z in (('sword','ANIMATION_Sword_Combat_SourceFiles_v5.zip'),('idles','ANIMATION_Idles_SourceFiles_v3.zip'),('emotes','ANIMATION_Emotes_And_Taunts_SourceFiles_v1.zip')):
     zipfile.ZipFile(os.path.join(ZIPS,z)).extractall(os.path.join(S,name))
 M=[ # (target name, source stem w/o A_POLY_ and _Masc, pack)
 ("Relaxed_ArmsFolded_Casual_Loop","IDL_ArmsFolded_Casual_Loop","idles"),
@@ -77,6 +77,12 @@ M=[ # (target name, source stem w/o A_POLY_ and _Masc, pack)
 ("Roar_High","EMOT_Aggressive_Roar_High","emotes"),
 ("Roar_Low","EMOT_Aggressive_Roar_Low","emotes"),
 ]
+SW=[ # melee body clips from the sword pack (plain, not RootMotion): (target name, exact source file)
+("Melee_Swing_Light_A","A_Attack_LightCombo01A_Sword"),("Melee_Swing_Light_B","A_Attack_LightCombo01B_Sword"),("Melee_Swing_Light_C","A_Attack_LightCombo01C_Sword"),
+("Melee_Swing_Heavy_A","A_Attack_HeavyCombo01A_Sword"),("Melee_Swing_Heavy_B","A_Attack_HeavyCombo01B_Sword"),("Melee_Swing_Heavy_C","A_Attack_HeavyCombo01C_Sword"),
+("Melee_Stab_Heavy","A_Attack_HeavyStab01_Sword"),("Melee_Stab_Fencing","A_Attack_LightFencing01_Sword"),
+("Melee_Draw","A_Draw_Sword_Masc"),("Melee_Holster","A_Sheathe_Sword_Masc"),
+]
 dst=os.path.join(ROOT,'src_synty','curated')
 os.makedirs(dst,exist_ok=True)
 ok=0
@@ -85,3 +91,9 @@ for tgt,stem,pack in M:
     if not f: print("MISSING",stem); continue
     shutil.copy(f[0],'%s/A_%s_Masc.fbx'%(dst,tgt)); ok+=1
 print("copied",ok,"of",len(M))
+
+for tgt,src in SW:
+    f=glob.glob('%s/sword/**/%s.fbx'%(S,src),recursive=True)
+    if not f: print("MISSING",src); continue
+    shutil.copy(f[0],'%s/A_%s_Masc.fbx'%(dst,tgt)); ok+=1
+print("sword clips done")

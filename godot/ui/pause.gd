@@ -38,6 +38,7 @@ var view_distance: float:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 10
+	UITheme.apply_cursor()
 	_ensure_buses()
 	panel = PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER)
 	panel.custom_minimum_size = Vector2(520, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_upd.visible = false; box.add_child(_upd)
 	var up := get_parent().get("updater") as Node
 	if up != null: up.connect("changed", _sync_update)
+	box.add_child(Widgets.button("Gear  (I)", func() -> void: set_paused(false); (get_parent().get("gear_ui") as Node).call("open")))
 	var row := HBoxContainer.new(); box.add_child(row)
 	var resume := Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)); resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(resume)
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
@@ -186,7 +188,7 @@ func _save_game() -> void:
 func _test_crate() -> void:
 	var inv := Inventory.new(); inv.max_slots = 20; inv.max_weight = 0.0
 	for it: Array in [["water", 3], ["scrap", 12], ["rifle", 1], ["vest", 1], ["backpack", 1], ["painkillers", 2], ["radio", 1], ["ammo_762", 5]]: inv.add(it[0] as String, it[1] as int)
-	set_paused(false); get_parent().get("inv_ui").call("open_container", "Kitchen cabinet", inv)
+	set_paused(false); get_parent().get("inv_ui").call("search_container", "Kitchen cabinet", inv, 1.5)
 
 func _spawn_test_zombies() -> void:
 	var main := get_parent()

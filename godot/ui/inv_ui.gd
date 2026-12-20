@@ -25,7 +25,8 @@ func is_open() -> bool: return _open
 
 # Gear changed: a weapon item puts that gun in the player's hands (via weapons/loadout.tres); head/body/back are only stored for now.
 func apply_equipment(slot: String, id: String) -> void:
-	if slot != "weapon" or id == "": return
+	if id == "" or not (slot in ["gun", "melee", "sidearm"]): return
+	if slot == "melee": return                                # the melee weapon goes on the back (weapons/weapon.gd refresh_holster); key 2 draws it
 	var gun := Items.def(id).get("gun", "") as String
 	var p := get_parent().get("player") as Node
 	if gun == "" or p == null: return
@@ -66,6 +67,26 @@ func close() -> void:
 	var main := get_parent()
 	if not get_tree().paused and not (main.get("rts") as bool): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+# Loot flow: a "Searching <title>..." bar fills over `secs`, then the container panel opens. Walking away (> 2 m) or being hurt cancels it.
+# World/RTS call this when the player presses E on a container (or a squad member finishes the animation: they call open_container directly).
+var _search_tween: Tween
+func search_container(title: String, inv: Inventory, secs: float = 1.5) -> void:
+	cancel_search()
+	var hud := get_parent().get("hud_ui") as Node
+	var p := get_parent().get("player") as Node3D
+	var start := p.global_position; var hp0 := p.get("hp") as float
+	hud.call("search_begin", title)
+	_search_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_search_tween.tween_method(func(f: float) -> void:
+		hud.call("search_progress", f)
+		if p.global_position.distance_to(start) > 2.0 or (p.get("hp") as float) < hp0 - 0.01: cancel_search(), 0.0, 1.0, secs)
+	_search_tween.tween_callback(func() -> void: hud.call("search_end"); open_container(title, inv))
+
+func cancel_search() -> void:
+	if _search_tween != null and _search_tween.is_valid():
+		_search_tween.kill(); (get_parent().get("hud_ui") as Node).call("search_end")
+	_search_tween = null
+
 func open_container(title: String, inv: Inventory) -> void:
 	if container != null: container.changed.disconnect(_refresh)
 	container = inv; _title = title; inv.changed.connect(_refresh); open()
@@ -74,7 +95,7 @@ func _on_equipped(slot: String, id: String) -> void: apply_equipment(slot, id)
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		if e.is_action_pressed("inventory") and not get_tree().paused: toggle(); get_viewport().set_input_as_handled()
+		if e.is_action_pressed("inventory") and not get_tree().paused and _open: toggle(); get_viewport().set_input_as_handled()      # the Gear screen (ui/gear_ui.gd) takes I when no container is open
 		elif (e as InputEventKey).keycode == KEY_ESCAPE and _open: close(); get_viewport().set_input_as_handled()
 
 # --- drawing the lists (only when something changed; never per frame) --------------------

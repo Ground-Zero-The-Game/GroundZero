@@ -64,3 +64,6 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | model | wooden plank / board for window and door barricades, in 2 stages (half, full) | barricade order (`RTS.slot_planked`) | RTS | placeholder | art key `prop.planks`: a brown box |
 | model | melee weapon models (knife, bat, machete) with `weapon_class = melee` | RTS takedown prefers a melee unit | RTS | open | no melee weapon `.tres` exists yet; takedown uses the nearest unit |
 | sound | hammering on wood, drawer opening, door kick | squad building jobs | RTS | open | silent today |
+| icon | outfit (jacket), pants (cargo pants) item icons | gear screen / inventory | UI | placeholder | both use the generic `armor` glyph; need clothing icons from a Drive pack |
+| model | modular character parts (helmet, vest, jacket, pants, boots, backpack) that show on the 3D figure | gear screen step 2 | UI | open | Synty character kits (Characters thread); gear screen currently shows the base soldier only |
+| animation | a calm idle for the gear-screen figure (no rifle) | gear screen | UI | placeholder | plays `Rifle_Idle`; want a relaxed standing idle |
