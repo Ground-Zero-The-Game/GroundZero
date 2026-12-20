@@ -47,3 +47,5 @@ No gun (rifle/pistol) or zombie animation pack here yet.
 | interface-military-combat-hud | INTERFACE Military Combat HUD | UI sprites: icons (inventory, status, stats, map, special, weapons, resources), HUD, FX. Badges, weapon mods, samples and controller prompts left out for size. |
 
 Left in Drive, not unpacked (not needed yet): Modern Menus, Sci-Fi/Pirate/Samurai/Viking/etc packs, Town v8, Nature, Tropical Jungle, Palm City, Cyber City, the two Animation packs (Base Locomotion, Idles). Ask HQ to pull any of them.
+
+| interface-modern-menus | Synty INTERFACE Modern Menus (SourceFiles v1): Sprites (ModernMenus shapes/buttons/panels, Icons_ModernMenus_Flat, General, FX, Fonts, Cursors) + keyboard/mouse prompts (Core/Icons_Input_MouseKeyboard). Removed: FBX, Textures, the coloured Icons_ModernMenus set (38 MB), console/gamepad icons. Pulled Dec 20 from the Drive "Ground Zero" folder for the UI thread. Private; never in the patch or on the public site. |
