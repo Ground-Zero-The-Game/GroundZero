@@ -13,3 +13,9 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | icon | crouch stance, stop command | HUD, RTS bar | UI | placeholder | code-drawn glyphs `stance_crouch`, `cmd_stop` |
 | icon | bandage (distinct from medkit) | inventory | UI | placeholder | reuses the medkit icon |
 | font | Oxanium (military HUD pack) | all UI | UI | open | pack ships it in `synty/interface-military-combat-hud/SourceFiles/Fonts`; not wired yet, UI uses Inter |
+| sound | zombie voices: groan, idle moan, alert/scream, attack grunt, pain, death, crawl rasp, mutant roars | zombie voices (`enemies/zombie_sounds.tres`) | Zombies | placeholder | CC0 clips from freesound/opengameart recorded in `docs/audio-sources.md`; replace with a Drive sound pack |
+| sound | flesh/bone impact and limb-tear sounds | shot reactions, dismemberment | Zombies | open | reuses the gun impact set |
+| animation | zombie shamble walk, run, crawl, lunge, bite, climb, get up, door pound, deaths | all zombies | Zombies | requested | humans' Walk_F/Run_F plus a procedural hunch and bone springs; rows in `docs/animation-wishlist.md` P2 |
+| animation | boss smash, charge, throw, big roar, walk | Boss Zombies pack | Zombies | open | bosses reuse the zombie clips scaled up |
+| model | crowd zombie in several poses / vertex-animation texture | far crowd (`sim/crowd_render.gd`) | Zombies | placeholder | one baked City zombie in a walking pose, shader sway; wants a baked walk cycle in a vertex-animation texture |
+| model | zombie colour variants (skin/clothes) | City zombies | Zombies | open | only `PolygonZombie_Texture_01_A.png` is used; Alts 02-04 exist in the pack and are not wired |
