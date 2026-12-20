@@ -34,7 +34,7 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 	var out: Array = []
 	for f0 in DirAccess.get_files_at(BASE + dir):
 		var f := f0.trim_suffix(".remap")                 # an exported build lists scenes as "<name>.tscn.remap"
-		if f.ends_with(".tscn") and f.begins_with(pre): out.append(kind + "." + f.trim_prefix(pre).trim_suffix(".tscn"))
+		if f.ends_with(".tscn") and f.begins_with(pre): out.append(f.trim_suffix(".tscn"))       # Synty prefab names (SM_Prop_Crate_01): World's art catalog resolves them, so the game spawns them too
 	out.sort(); _cache[key] = out; return out
 
 static func kind_of(art: String) -> String:
@@ -42,9 +42,12 @@ static func kind_of(art: String) -> String:
 	if art.begins_with("zone."): return "zone"
 	if art.begins_with("route."): return "route"
 	if MARKERS.has(art): return art.get_slice(".", 0)
-	return "building" if art.begins_with("bld.") else "prop"
+	return "building" if (art.begins_with("bld.") or art.begins_with("SM_Bld_")) else "prop"
 
 static func scene_path(art: String) -> String:
+	if art.begins_with("SM_Prop_"): return BASE + "Props/" + art + ".tscn"
+	if art.begins_with("SM_Bld_"): return BASE + "Buildings/" + art + ".tscn"
+	if art.begins_with("SM_Veh_"): return BASE + "Vehicles/" + art + ".tscn"
 	if art.begins_with("prop."): return BASE + "Props/SM_Prop_" + art.trim_prefix("prop.") + ".tscn"
 	if art.begins_with("bld."): return BASE + "Buildings/SM_Bld_" + art.trim_prefix("bld.") + ".tscn"
 	return ""
