@@ -48,9 +48,9 @@ weathers = {
 }
 thunder = {"files": ["res://atmosphere/audio/sonniss/sfx_thunder_rumble.ogg", "res://atmosphere/audio/thunder_1.ogg", "res://atmosphere/audio/thunder_2.ogg"], "db": -2.0}
 godray_by_quality = Array[Dictionary]([
-{"samples": 0, "dust": 0},
-{"samples": 8, "dust": 60},
-{"samples": 14, "dust": 160}
+{"samples": 0, "dust": 0, "shafts": 0},
+{"samples": 0, "dust": 60, "shafts": 4},
+{"samples": 10, "dust": 160, "shafts": 5}
 ])
 godray_strength = 1.3
 dust_alpha = 0.9
@@ -103,3 +103,4 @@ far_margin = 1.15
 ufo_every = Vector2(900, 2700)
 weather_weights = {"clear": 0.1, "overcast": 0.4, "light_rain": 0.25, "fog": 0.15, "storm": 0.1}
 auto_every = Vector2(120, 300)
+shaft_strength = 1.4
