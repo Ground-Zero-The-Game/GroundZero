@@ -609,7 +609,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for ru: Node3D in ctl.get("units"): if ru.has_meta("recruit_art_key"): rj = ru
 	if rj == null: fails.append("rts: no recruited unit to test following and fighting")
 	else:
-		var rwalk: Array[Vector3] = [] if not (m.get("level").get("nav").get("ready_to_use") as bool) else _open_walk(m, plr2.global_position, 25.0)
+		var rwalk: Array[Vector3] = []
+		if OS.has_environment("GZ_NOCITY") or (m.get("level").get("nav").get("ready_to_use") as bool): rwalk = _open_walk(m, plr2.global_position, 25.0)
 		if rwalk.is_empty(): fails.append("rts: no open walk for the recruit follow check")
 		else:
 			for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
