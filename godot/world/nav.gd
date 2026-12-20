@@ -124,10 +124,11 @@ func _line_clear(from: Vector3, to: Vector3) -> bool:
 	return w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(lo, lo2, 1)).is_empty()
 
 # The next spot to head for on the way to `to`: the first path point further than `reach` away.
-func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3:
+func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = false) -> Vector3:     # force: always a real path (tests, tools)
 	if not ready_to_use: return to
-	if _line_clear(from, to): _c += 1; return to
-	if _spent_us > BUDGET_US: _sk += 1; return to
+	if not force:
+		if _line_clear(from, to): _c += 1; return to
+		if _spent_us > BUDGET_US: _sk += 1; return to
 	var t0 := Time.get_ticks_usec()
 	var p := path(from, to)
 	var dt_us := Time.get_ticks_usec() - t0
