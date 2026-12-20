@@ -32,3 +32,4 @@ extends Resource
 	"default": [["scrap", 1, 2], ["beans", 1, 1]],
 }
 @export var show_cover_markers: bool = false   # the blue/yellow shield icons on every cover spot while right-click is held: off (too cluttered); a debug switch
+@export var starting_squad: int = 4           # squad members at the start (0 for survival mode: you begin alone and recruit; backlog S1)
