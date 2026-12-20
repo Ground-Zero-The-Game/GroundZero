@@ -118,6 +118,13 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+## Body collision hook (docs/design-body-collision.md). The sim/ grid reads body_pos()/body_radius, then calls push_out() with a metres-per-second push (never a rigid body).
+const BODY_RADIUS := 0.35
+var body_radius := BODY_RADIUS
+var body_push := Vector3.ZERO
+func body_pos() -> Vector3: return global_position
+func push_out(v: Vector3) -> void: body_push += Vector3(v.x, 0.0, v.z).limit_length(4.0)   # capped so a crowd can never fling or trap the player
+
 func _physics_process(dt: float) -> void:
 	if dead:
 		apply_gravity(dt); velocity.x = 0.0; velocity.z = 0.0; move_and_slide()
@@ -165,6 +172,8 @@ func _physics_process(dt: float) -> void:
 			_vault = vo2; _vault_t = 0.0; _vault_mask = collision_mask; collision_mask = 0
 		else: velocity.y = stats.jump_speed
 	step_up(dt)
+	if body_push != Vector3.ZERO:      # soft push-out from the shared body grid; goes through move_and_slide so walls/doors/stairs still stop it
+		velocity.x += body_push.x; velocity.z += body_push.z; body_push = Vector3.ZERO
 	move_and_slide()
 	_air = 0.0 if is_on_floor() else _air + dt
 	sprinting = sprint

@@ -111,3 +111,4 @@ extends Resource
 @export var street_fog_ref_m: float = 56.0         # visibility at which the layer density is the baseline (1.0); density scales with ref / visibility
 @export var fog_clear_m: float = 30.0              # street fog: nothing is fogged inside this distance; it builds up from here to fog_visibility_m (thick wall)
 @export var fog_drift: float = 1.0                # how much the street fog layer slowly breathes (height and density), scaled by the Calm slider
+@export var water_mist_by_quality: PackedFloat32Array = PackedFloat32Array([0.0, 0.35, 0.5])   # opacity of the mist sheets over water planes (Low off)

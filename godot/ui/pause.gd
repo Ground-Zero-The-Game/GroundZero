@@ -42,7 +42,7 @@ func _ready() -> void:
 	UITheme.apply_cursor()
 	_ensure_buses()
 	panel = PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(520, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
+	panel.custom_minimum_size = Vector2(640, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
 	var box := Widgets.vbox(); panel.add_child(box)
 	var title := Widgets.label("PAUSED", UITheme.FS_TITLE, UITheme.C_ACCENT); title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
 	var quit := Widgets.button("Quit game", func() -> void: Save.save(get_parent()); get_tree().quit(), "Saves, then quits"); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
 	_apply_all()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 600)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(640, 620)) * 0.5
 
 func _apply_gfx() -> void: _apply_all()      # kept for tests/smoke.gd
 
@@ -153,7 +153,7 @@ func _build_gameplay(b: VBoxContainer) -> void:
 	b.add_child(xh); _syncers.append(func() -> void: xh.selected = settings.v["crosshair"] as int)
 	_slider(b, "UI scale", "ui_scale", 0.8, 1.6, "%d%%", 100.0)
 	_check(b, "Colour-blind safe markers", "colorblind"); _check(b, "Sound captions (subtitles)", "subtitles"); _check(b, "Minimap in RTS view", "minimap")
-	_check(b, "Compass strip", "compass"); _check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
+	_check(b, "Compass strip", "compass"); _check(b, "Show F1 controls cue", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
 func _build_debug(b: VBoxContainer) -> void:

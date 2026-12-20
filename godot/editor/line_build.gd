@@ -19,6 +19,16 @@ const PROFILES := {
 		"tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
 		"cover": "low", "cost_per_bag": {"sandbags": 1},
 	},
+	# Jersey concrete barrier: long along the piece's z. One course by default (stacking = more courses).
+	"jersey": {
+		"piece": "SM_Prop_Barrier_Concrete_01", "along": "z", "bag": Vector3(1.99, 0.9, 0.54), "step": 0.9, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.01, "pos_jit": 0.01, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "high", "cost_per_bag": {"concrete": 1},
+	},
+	# Wired barricade (fence): 3.1 m sections, 1.3 m high.
+	"wire": {
+		"piece": "SM_Prop_Barricade_Wired_01", "along": "x", "bag": Vector3(3.1, 1.31, 0.7), "step": 1.31, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.02, "pos_jit": 0.02, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "low", "cost_per_bag": {"wire": 1},
+	},
 }
 const MAX_BAGS := 900                             # hard cap per structure (performance rule); the result says truncated
 const MIN_STEP := 0.3                             # resample distance of the smoothed path
@@ -26,6 +36,12 @@ const COLLIDE_STEP := 1.5                         # one box per this much of pat
 
 static func profile(name: String) -> Dictionary: return PROFILES.get(name, PROFILES["sandbag"])
 static func heights(name: String) -> int: return (profile(name)["rows"] as Array).size()
+# courses > 0 overrides the profile's height: the first rows keep the pyramid base, extra courses are one bag across
+static func rows_for(pf: Dictionary, courses: int) -> Array:
+	var rows: Array = (pf["rows"] as Array).duplicate()
+	if courses <= 0: return rows
+	while rows.size() < courses: rows.append(1)
+	return rows.slice(0, courses)
 
 # ---------- path ----------
 # Chaikin corner cutting on the raw points, then resampled evenly. Mouse wobble disappears, long straight runs stay straight.
@@ -70,8 +86,8 @@ static func _at(p: Array, cum: PackedFloat32Array, s: float) -> Array:
 # ground: Callable(x: float, z: float) -> float. Default flat at 0. Returns pure data:
 # {name, pts (smoothed Vector2s), bags [{pos Vector3, yaw, pitch, scale Vector3, tint, course}], boxes [{centre Vector3, yaw, size Vector3}],
 #  nav [PackedVector2Array quad], count, length, truncated, cost}
-static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: Callable = Callable()) -> Dictionary:
-	var pf := profile(name); var rows: Array = pf["rows"]; var bag: Vector3 = pf["bag"]
+static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: Callable = Callable(), courses: int = 0) -> Dictionary:
+	var pf := profile(name); var rows: Array = rows_for(pf, courses); var bag: Vector3 = pf["bag"]
 	var out := {"name": name, "pts": [], "bags": [], "boxes": [], "nav": [], "count": 0, "length": 0.0, "truncated": false, "cost": {}}
 	var p := smooth(raw)
 	if p.size() < 2: return out
@@ -101,9 +117,9 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 				var y0: float = gy.call(e0.x, e0.y); var y1: float = gy.call(e1.x, e1.y)
 				var yb := minf(y0, y1) + c * float(pf["step"]) - 0.02
 				var pitch := atan2(y1 - y0, bag.x * 0.8)
-				var yaw := atan2(-t.y, t.x) + rng.randf_range(-1, 1) * float(pf["yaw_jit"])
+				var yaw := atan2(-t.y, t.x) + (PI * 0.5 if pf.get("along", "x") == "z" else 0.0) + rng.randf_range(-1, 1) * float(pf["yaw_jit"])
 				var sq := 1.0 - rng.randf() * float(pf["squash"]); var sj := float(pf["scale_jit"])
-				bags.append({"pos": Vector3(q.x, yb, q.y), "yaw": yaw, "pitch": pitch if absf(pitch) < 0.6 else 0.0, "course": c,
+				bags.append({"pos": Vector3(q.x, yb, q.y), "yaw": yaw, "pitch": pitch if absf(pitch) < 0.6 else 0.0, "course": c, "zlong": pf.get("along", "x") == "z",
 					"scale": Vector3(1.0 + rng.randf_range(-sj, sj), sq, 1.0 + rng.randf_range(-sj, sj)), "tint": rng.randi() % (pf["tints"] as Array).size()})
 	out["bags"] = bags; out["count"] = bags.size()
 	var cost := {}
@@ -158,7 +174,8 @@ static func node(data: Dictionary, with_art: bool = true) -> Node3D:
 	return root
 
 static func bag_xform(b: Dictionary) -> Transform3D:
-	var bs := Basis(Vector3.UP, float(b["yaw"])) * Basis(Vector3(0, 0, 1), -float(b["pitch"])) * Basis.from_scale(b["scale"])
+	var tilt := Basis(Vector3(1, 0, 0), -float(b["pitch"])) if b.get("zlong", false) else Basis(Vector3(0, 0, 1), float(b["pitch"]))      # lift the +path end
+	var bs := Basis(Vector3.UP, float(b["yaw"])) * tilt * Basis.from_scale(b["scale"])
 	return Transform3D(bs, b["pos"])
 
 # ---------- one continuous drag ----------

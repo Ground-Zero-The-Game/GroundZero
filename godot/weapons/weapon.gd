@@ -59,7 +59,7 @@ var loadout: Loadout                    # the guns carried (number keys); loaded
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
 var inventory: RefCounted               # the holder's inventory (the player's): the melee weapon in it hangs on the back
-var _gun_holsters := {}                 # WeaponStats -> the copy of that gun on the body
+var _slung := {}                        # WeaponStats -> {att, vis}: the copy of each carried weapon on the body (refresh_holster)
 var back_skeleton: Skeleton3D           # the holder's skeleton, for the back holster
 var _back_att: BoneAttachment3D
 var _back_vis: Node3D
@@ -176,24 +176,25 @@ func Items_gun(id: String) -> WeaponStats:
 # (Re)builds the back copy: call when the inventory changed or the weapon in hand changed. Not per frame.
 func refresh_holster() -> void:
 	if back_skeleton == null: return
+	# One system for everything carried on the body while it is not in hand: the melee weapon from the inventory and every gun with holster_show (rifle on the back, pistol on the
+	# thigh). Each takes its bone and offset from its own stats (holster_bone / pos / rot / scale), is built once and only shown or hidden: it stays exactly where it hangs.
+	var want: Array = []
 	var m := _find_melee()
-	if m != _back_stats:
-		_back_stats = m
-		if _back_att != null: _back_att.queue_free(); _back_att = null; _back_vis = null
-		if m != null:
-			_back_att = BoneAttachment3D.new(); _back_att.bone_name = "Spine_03"; back_skeleton.add_child(_back_att)
-			_back_vis = Art.visual(m.art_key); _back_att.add_child(_back_vis)
-			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot; _back_vis.scale = m.holster_scale
-	if _back_vis != null: _back_vis.visible = stats != _back_stats          # in hand = off the back
-	if loadout != null:      # guns that show on the body while not in hand (holster_show in their stats: rifle on the back, pistol on the thigh)
+	if m != null: want.append(m)
+	if loadout != null:
 		for g: WeaponStats in loadout.guns:
-			if not g.holster_show or g.weapon_class == "melee": continue
-			if not _gun_holsters.has(g):
-				var att := BoneAttachment3D.new(); att.bone_name = g.holster_bone; back_skeleton.add_child(att)
-				var vis := Art.visual(g.art_key); att.add_child(vis)
-				vis.position = g.holster_pos; vis.rotation = g.holster_rot; vis.scale = g.holster_scale
-				_gun_holsters[g] = vis
-			(_gun_holsters[g] as Node3D).visible = stats != g
+			if g.holster_show and g.weapon_class != "melee" and not want.has(g): want.append(g)
+	for k: Variant in _slung.keys():      # a melee weapon that left the inventory
+		if not want.has(k):
+			((_slung[k] as Dictionary).att as Node).queue_free(); _slung.erase(k)
+	for g: WeaponStats in want:
+		if not _slung.has(g):
+			var att := BoneAttachment3D.new(); att.bone_name = g.holster_bone; back_skeleton.add_child(att)
+			var vis := Art.visual(g.art_key); att.add_child(vis)
+			vis.position = g.holster_pos; vis.rotation = g.holster_rot; vis.scale = g.holster_scale
+			_slung[g] = {"att": att, "vis": vis}
+		((_slung[g] as Dictionary).vis as Node3D).visible = stats != g          # in hand = off the body
+	_back_stats = m; _back_vis = ((_slung[m] as Dictionary).vis as Node3D) if m != null and _slung.has(m) else null      # (the melee copy, for the tests and the gear screen)
 
 # Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
 func attach(a: Attachment) -> void:

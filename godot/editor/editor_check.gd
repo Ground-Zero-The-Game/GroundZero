@@ -398,6 +398,17 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if ed.map.count() != lnb: f.append("line: undo did not remove the line")
 	lt2.press(ed, Vector3(710, 0, 710), false); lt2.move(ed, Vector3(715, 0, 710)); lt2.cancel()
 	if ed.map.count() != lnb or lt2.drawing(): f.append("line: cancel left something behind")
+	var h2 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 2); var h4 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 4)
+	var hy2 := 0.0; var hy4 := 0.0
+	for bg: Dictionary in h2["bags"]: hy2 = maxf(hy2, (bg["pos"] as Vector3).y)
+	for bg: Dictionary in h4["bags"]: hy4 = maxf(hy4, (bg["pos"] as Vector3).y)
+	if h4["count"] <= h2["count"] or hy4 < hy2 + 0.3: f.append("line: courses option did not change the wall height (%d vs %d bags)" % [h2["count"], h4["count"]])
+	var jb := LB.build([[0.0, 0.0], [10.0, 0.0]], "jersey", 1, func(x: float, _z: float) -> float: return x * 0.1)
+	if jb["count"] < 4 or jb["count"] > 6 or (jb["boxes"][0]["size"] as Vector3).y < 0.85: f.append("line: jersey barrier wrong (%d pieces)" % jb["count"])
+	var jx := LB.bag_xform(jb["bags"][-1]); var ax := jx.basis.z                 # the piece's long axis (z) must run along the path (+x) and rise with the slope
+	if absf(ax.x) < 0.9 or ax.y < 0.03: f.append("line: jersey piece not along the path or not tilted up the slope (%s)" % ax)
+	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
+	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f
