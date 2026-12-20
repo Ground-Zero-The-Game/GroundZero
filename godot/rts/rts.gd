@@ -461,7 +461,7 @@ func leave() -> void:
 # --- per frame: camera, HUD -----------------------------------------------------------
 func _process(dt: float) -> void:
 	if _job != null and _job.tick(dt):
-		_say("%s done: %d rooms %s." % ["Building", _job.room_order.size(), {&"clear": "cleared", &"loot": "cleared and searched", &"barricade": "cleared, searched and boarded up"}.get(_job.kind, "worked")])
+		_say("%s done: %d rooms %s." % ["Building", _job.room_order.size(), {&"clear": "cleared", &"loot": "cleared and searched", &"barricade": "cleared, searched and boarded up", &"outpost": "claimed as an outpost"}.get(_job.kind, "worked")])
 		_job = null
 	if not active: return
 	var v := Vector2.ZERO
