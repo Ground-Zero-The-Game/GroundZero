@@ -68,3 +68,17 @@ static func _region_plate(art: String) -> Node3D:
 	m.mesh = b; m.position.y = 0.2; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m)
 	var l := Label3D.new(); l.text = art.trim_prefix("wr."); l.font_size = 256; l.pixel_size = 0.05; l.rotation.x = -PI / 2.0; l.position.y = 0.6; l.no_depth_test = true; root.add_child(l)
 	return root
+
+# Zones, regions, routes and markers have no model: their thumbnail is a small colour swatch (cached, no rendering, works headless).
+static func swatch_color(art: String) -> Color:
+	if ZONES.has(art): return ZONES[art]
+	if MARKERS.has(art): return MARKERS[art]
+	if REGIONS.has(art): return (REGIONS[art] as Dictionary)["color"]
+	return Color(0, 0, 0, 0)
+static func swatch(art: String) -> Texture2D:
+	var key := "sw." + art
+	if _cache.has(key): return _cache[key]
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8); img.fill(Color(0.1, 0.1, 0.1))
+	img.fill_rect(Rect2i(3, 3, 42, 42), swatch_color(art))
+	if art.begins_with("zone.") or art.begins_with("route."): img.fill_rect(Rect2i(14, 14, 20, 20), Color(0.1, 0.1, 0.1, 0.35))      # hollow centre: an area, not a thing
+	var t := ImageTexture.create_from_image(img); _cache[key] = t; return t
