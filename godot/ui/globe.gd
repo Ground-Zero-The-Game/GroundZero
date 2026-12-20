@@ -63,15 +63,13 @@ class Pin extends Control:
 	var text := ""
 	var hot := false
 	func _init() -> void:
-		custom_minimum_size = Vector2(22, 30); size = Vector2(22, 30); mouse_filter = Control.MOUSE_FILTER_STOP
+		custom_minimum_size = Vector2(24, 24); size = Vector2(24, 24); mouse_filter = Control.MOUSE_FILTER_STOP
 		mouse_entered.connect(func() -> void: hot = true; queue_redraw()); mouse_exited.connect(func() -> void: hot = false; queue_redraw())
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	func _draw() -> void:
+	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons), tinted by state
 		var c := col.lightened(0.35) if hot else col
-		draw_line(Vector2(3, 29), Vector2(3, 3), Color(0.9, 0.9, 0.9), 2.0)
-		draw_colored_polygon(PackedVector2Array([Vector2(4, 3), Vector2(20, 8), Vector2(4, 14)]), c)
-		draw_circle(Vector2(3, 29), 3.0, c)
-		if text != "": draw_string(get_theme_default_font(), Vector2(26, 14), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.95, 0.93, 0.85, 1.0) if hot else Color(0.82, 0.8, 0.74, 0.95))
+		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(0, 0, 24, 24), false, c)
+		if text != "": draw_string(get_theme_default_font(), Vector2(28, 17), text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FS_SMALL, UITheme.C_TEXT if hot else UITheme.C_MUTED.lightened(0.25))
 
 class Stars extends Control:
 	func _draw() -> void:
@@ -105,6 +103,8 @@ var _pivot: Node3D
 var _atmo_mat: ShaderMaterial
 var _planet_mat: ShaderMaterial
 var _clouds: MeshInstance3D
+var _cloud_mat: ShaderMaterial
+var _sun_a: float = 0.0
 var _land: Image
 var _news_card: PanelContainer
 var _news_box: VBoxContainer
@@ -125,14 +125,14 @@ func _ready() -> void:
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
 	_planet_mat = ShaderMaterial.new(); var sp := Shader.new(); sp.code = SHADER_PLANET; _planet_mat.shader = sp
 	var planet := MeshInstance3D.new(); planet.mesh = _build_planet(4); planet.material_override = _planet_mat; planet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(planet)
-	var cm := ShaderMaterial.new(); var sc := Shader.new(); sc.code = SHADER_CLOUD; cm.shader = sc
+	var cm := ShaderMaterial.new(); var sc := Shader.new(); sc.code = SHADER_CLOUD; cm.shader = sc; _cloud_mat = cm
 	_clouds = MeshInstance3D.new(); _clouds.mesh = _build_clouds(); _clouds.material_override = cm; _clouds.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(_clouds)
 	var sph2 := SphereMesh.new(); sph2.radius = 1.12; sph2.height = 2.24; sph2.radial_segments = 48; sph2.rings = 24
 	_atmo_mat = ShaderMaterial.new(); var sa := Shader.new(); sa.code = SHADER_ATMO; _atmo_mat.shader = sa
 	var atmo := MeshInstance3D.new(); atmo.mesh = sph2; atmo.material_override = _atmo_mat; atmo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _pivot.add_child(atmo)
 	var drag := Control.new(); drag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); drag.mouse_filter = Control.MOUSE_FILTER_STOP; drag.gui_input.connect(_drag_input); add_child(drag)
 	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(420, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_news_card.add_theme_stylebox_override("panel", UITheme.box(Color(0.05, 0.07, 0.11, 0.86), Color(0.20, 0.32, 0.50), 1, 14))
+	_news_card.add_theme_stylebox_override("panel", UITheme.frame_box("dogear", Color(0.05, 0.08, 0.13, 0.88)))
 	_news_box = VBoxContainer.new(); _news_box.add_theme_constant_override("separation", 6); _news_card.add_child(_news_box); add_child(_news_card)
 	_region_panel = PanelContainer.new(); _region_panel.custom_minimum_size = Vector2(400, 0); _region_panel.add_theme_stylebox_override("panel", UITheme.art_panel()); _region_panel.visible = false
 	_rbox = VBoxContainer.new(); _rbox.add_theme_constant_override("separation", 7); _region_panel.add_child(_rbox); add_child(_region_panel)
@@ -166,8 +166,8 @@ func region_index(id: String) -> int:
 func _add_pin(ri: int, kind: String, nm: String, lat: float, lon: float, locked: bool) -> void:
 	var pn := Pin.new(); pn.visible = false
 	var r := regions[ri] as Dictionary
-	pn.col = UITheme.C_GOOD if not locked else (Color(0.95, 0.75, 0.25) if not bool(r.get("free", true)) else Color(0.55, 0.55, 0.6))
-	if kind == "area" and locked: pn.col = Color(0.55, 0.55, 0.6)
+	pn.col = UITheme.good() if not locked else (UITheme.C_WARN if not bool(r.get("free", true)) else UITheme.C_MUTED)
+	if kind == "area" and locked: pn.col = UITheme.C_MUTED
 	pn.text = nm
 	var la := deg_to_rad(lat); var lo := deg_to_rad(lon)
 	pins.append({"node": pn, "dir": Vector3(cos(la) * sin(lo), sin(la), cos(la) * cos(lo)), "kind": kind, "region": ri, "locked": locked, "name": nm})
@@ -207,6 +207,9 @@ func state_name() -> String: return ["home", "zooming in", "region", "zooming ou
 # Advances the machine; _process calls it, smoke calls it directly.
 func tick(dt: float) -> void:
 	_clouds.rotate_y(dt * 0.03)
+	_sun_a = fmod(_sun_a + dt * TAU / 90.0, TAU)                  # day/night sweep: one lap in 90 s so the night-side city lights come round
+	var sd := Vector3(-sin(_sun_a) * 0.9, 0.3, cos(_sun_a) * 0.9 + 0.1).normalized()
+	_planet_mat.set_shader_parameter("sun_dir", sd); _atmo_mat.set_shader_parameter("sun_dir", sd); _cloud_mat.set_shader_parameter("sun_dir", sd)
 	match state:
 		S.HOME:
 			_idle += dt
@@ -272,7 +275,7 @@ func _apply() -> void:
 		var wp := _pivot.basis * ((p["dir"] as Vector3) * LAND_R) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
-		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(3, 29)
+		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(12, 23)
 	var e := zoom
 	_news_card.position = Vector2(lerpf(size.x * 0.44, size.x - _news_card.size.x - 40.0, e), 36.0)
 	_news_card.modulate.a = 1.0
@@ -342,7 +345,14 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 	var tris := _icosphere(subdiv)
 	var verts := PackedVector3Array(); var cols := PackedColorArray(); var uvs := PackedVector2Array(); var norms := PackedVector3Array()
 	var bary := [Vector2(1, 0), Vector2(0, 1), Vector2(0, 0)]
+	var raised := {}                                       # vertices touching a land face are raised together, so the mesh stays closed (no dark coast gaps)
 	var i := 0
+	while i < tris.size():
+		var cn := (tris[i] + tris[i + 1] + tris[i + 2]).normalized()
+		if _is_land(asin(cn.y), atan2(cn.x, cn.z)):
+			for k in 3: raised[Vector3i((tris[i + k] * 4096.0).round())] = true
+		i += 3
+	i = 0
 	while i < tris.size():
 		var a := tris[i]; var b := tris[i + 1]; var c := tris[i + 2]; i += 3
 		var cen := (a + b + c).normalized()
@@ -359,10 +369,12 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 			elif h < 0.9: col = Color(0.42, 0.36, 0.22)
 			else: col = Color(0.50, 0.46, 0.34)
 			col.a = 1.0 if (h > 0.86 and al < deg_to_rad(62.0)) else 0.0        # alpha = "has city lights"
-			a *= LAND_R; b *= LAND_R; c *= LAND_R
 		else:
 			col = Color(0.03, 0.11, 0.30).lerp(Color(0.05, 0.18, 0.42), h) if absf(lat) < deg_to_rad(72.0) else Color(0.75, 0.85, 0.92)
 			col.a = 0.0
+		if raised.has(Vector3i((a * 4096.0).round())): a *= LAND_R
+		if raised.has(Vector3i((b * 4096.0).round())): b *= LAND_R
+		if raised.has(Vector3i((c * 4096.0).round())): c *= LAND_R
 		var nrm := (b - a).cross(c - a).normalized()
 		for k in 3: norms.append(nrm); cols.append(col); uvs.append(bary[k])
 		verts.append(a); verts.append(c); verts.append(b)      # Godot front faces are clockwise
