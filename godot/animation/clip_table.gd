@@ -2,7 +2,7 @@ extends RefCounted
 # Which clip plays in which situation, as data. The player reads this; to change a look, change a row here.
 # loop rows: "clip" plays (speed scaled by ground speed / "ref" m/s when "ref" is set).
 # one-shot rows: "clip" plays once from "from" seconds for at most "max_s" seconds, at "speed", then locomotion resumes.
-const T := {
+const T_DEFAULT := {
 	"idle":      {"clips": ["Rifle_Idle", "Rifle_Idle_1"], "loops": [3, 1]},        # variants alternate: 3 loops of the first, 1 of the second
 	"crouch_idle": {"clip": "Idle_Crouching"},
 	"fidget":    {"role": "search", "clip": "Rifle_Rubbing_Eyes", "after_s": 10.0, "after_s_hurt": 4.0, "hurt_below": 0.35, "speed": 1.0, "max_s": 1.8, "from": 0.0},
@@ -19,14 +19,18 @@ const T := {
 
 # Clips whose authored arm pose wins: while one plays, arm_ik.gd does not pull the hands onto the gun (the gun follows the clip's right hand instead).
 # "in"/"out": seconds to blend from the code pose to the clip's hands and back. Authored in Blender (see synty/blender-pack/README.md).
-const KEEP_HANDS := {
+const KEEP_HANDS_DEFAULT := {
 	"Rifle_Aim":    {"in": 0.12, "out": 0.15},
 	"Rifle_Reload": {"in": 0.15, "out": 0.20},
 }
 # Authored clips the game uses in place of the code versions when they exist in polygon_anims.res (falls back to code when absent):
 #   Rifle_Aim (standing, aiming, third person)   Rifle_Reload (while the weapon reloads, third person)   Rifle_Recoil (added on top after each shot)
 # Any clip that fits one of these ROLES also keeps its hands (an authored aim/reload of any gun class): role -> blend times
-const KEEP_HANDS_ROLES := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
+const KEEP_HANDS_ROLES_DEFAULT := {"aim": {"in": 0.12, "out": 0.15}, "reload": {"in": 0.15, "out": 0.20}}
+# The live copies: the defaults above, with whatever animation/tuning.json says on top (see animation/tuning.gd; F4 reloads while playing).
+static var T: Dictionary = T_DEFAULT.duplicate(true)
+static var KEEP_HANDS: Dictionary = KEEP_HANDS_DEFAULT.duplicate(true)
+static var KEEP_HANDS_ROLES: Dictionary = KEEP_HANDS_ROLES_DEFAULT.duplicate(true)
 static func keep_hands(clip: String) -> Dictionary:
 	if KEEP_HANDS.has(clip): return KEEP_HANDS[clip]
 	for r: String in clip_roles(clip):
