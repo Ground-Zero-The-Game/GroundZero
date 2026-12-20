@@ -9,6 +9,7 @@ const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Items := preload("res://ui/items.gd")
 const Inventory := preload("res://ui/inventory.gd")
+const Visuals := preload("res://ui/gear_visuals.gd")
 signal equipped(slot: String, id: String)
 signal dropped(id: String, n: int)
 var player_inv: Inventory
@@ -25,6 +26,7 @@ func is_open() -> bool: return _open
 
 # Gear changed: a weapon item puts that gun in the player's hands (via weapons/loadout.tres); head/body/back are only stored for now.
 func apply_equipment(slot: String, id: String) -> void:
+	_show_worn()
 	if id == "" or not (slot in ["gun", "melee", "sidearm"]): return
 	if slot == "melee": return                                # the melee weapon goes on the back (weapons/weapon.gd refresh_holster); key 2 draws it
 	var gun := Items.def(id).get("gun", "") as String
@@ -36,6 +38,13 @@ func apply_equipment(slot: String, id: String) -> void:
 	if lo == null: return
 	var i := (lo.get("guns") as Array).find(load(gun))
 	if i >= 0: w.call("switch_to", i)
+
+# The live player wears what the inventory says (helmet, pack, armour, outfit body): ui/gear_visuals.gd.
+func _show_worn() -> void:
+	var p := get_parent().get("player") as Node
+	if p == null or player_inv == null: return
+	var sk := p.get("skeleton") as Skeleton3D
+	if sk != null: Visuals.apply(sk.get_parent(), player_inv.equipment)
 
 func setup(inv: Inventory) -> void:
 	player_inv = inv; inv.changed.connect(_refresh); equipped.connect(_on_equipped)

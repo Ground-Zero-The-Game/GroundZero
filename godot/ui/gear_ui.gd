@@ -7,6 +7,7 @@ const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Items := preload("res://ui/items.gd")
 const Slots := preload("res://ui/gear_slots.gd")
+const Visuals := preload("res://ui/gear_visuals.gd")
 const Art := preload("res://core/art.gd")
 const CELL := 64
 var _open := false
@@ -19,6 +20,7 @@ var _grid: GridContainer
 var _stats: Label
 var _detail: Label
 var _built := false
+var _figure: Node3D
 
 func is_open() -> bool: return _open
 
@@ -62,7 +64,7 @@ func _build_preview() -> void:
 	var sun := DirectionalLight3D.new(); sun.rotation = Vector3(-0.7, 0.6, 0); sun.light_color = Color(1.0, 0.88, 0.7); sun.light_energy = 1.4; _vp.add_child(sun)
 	var cam := Camera3D.new(); cam.fov = 28.0; cam.position = Vector3(0, 1.05, 3.6); cam.rotation = Vector3(-0.04, 0, 0); _vp.add_child(cam)
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
-	var model := Art.visual("chr.player"); model.rotation.y = 0.0; _pivot.add_child(model)       # same character as the game; at rotation 0 it faces the camera (-Z forward)
+	var model := Art.visual("chr.player"); model.rotation.y = 0.0; _pivot.add_child(model); _figure = model       # same character as the game; at rotation 0 it faces the camera (-Z forward)
 	var ap := AnimationPlayer.new(); model.add_child(ap)
 	ap.add_animation_library("", load(Art.ANIMS) as AnimationLibrary)
 	if ap.has_animation("Rifle_Idle"): ap.play("Rifle_Idle")
@@ -77,6 +79,7 @@ func open() -> void:
 	if not _built: _build_preview()
 	_open = true; _panel.visible = true; _vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	var inv := _inv(); if not inv.changed.is_connected(_refresh): inv.changed.connect(_refresh)
+	Visuals.apply(_figure, _inv().get("equipment") as Dictionary)
 	_refresh(); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func close() -> void:
@@ -94,6 +97,7 @@ func _unhandled_input(e: InputEvent) -> void:
 # --- slots and pack (rebuilt on change only) -------------------------------------------------------
 func _refresh() -> void:
 	if not _open: return
+	Visuals.apply(_figure, _inv().get("equipment") as Dictionary)       # the figure follows every equip change
 	for box: Node in [_left, _right, _grid]:
 		for c in box.get_children(): box.remove_child(c); c.queue_free()
 	var inv := _inv()
