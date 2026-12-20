@@ -672,6 +672,15 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# fire rate must not depend on the frame time: 2 s of held trigger at 60 FPS = about 2 / interval shots
+	w.call("switch_to", 0); await _wait(0.8); w.set("ammo", 30); w.set("_cool", 0.0)
+	_shots = 0; w.connect("fired", _count_shot)
+	for fr_i in 120:
+		p.call("fire"); await physics_frame
+	w.disconnect("fired", _count_shot)
+	var fr_expect := 2.0 / ((w.get("stats") as Resource).get("fire_interval") as float)
+	if absf(float(_shots) - fr_expect) > 2.5: fails.append("held trigger for 120 frames fired %d shots, expected about %.1f" % [_shots, fr_expect])
+	w.set("ammo", 30)
 	# live data: a changed weapons/*.tres is picked up (the muzzle point moves with the data, ammo is kept)
 	var dr: Object = m.get("data_reload")
 	if dr == null: fails.append("main has no data_reload")
