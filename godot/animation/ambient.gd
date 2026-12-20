@@ -69,6 +69,17 @@ static func ambient_clip(names: Array, key: String) -> String:
 		if _has(n, AMBIENT[key].words as Array): return n
 	return ""
 
+# A gesture for talking and recruiting: a random clip of the action ("beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm").
+# Returns the clip name ("" when none exists). Callers play it and wait for its length.
+static func gesture_clip(names: Array, key: String, rng: RandomNumberGenerator = null) -> String:
+	if not AMBIENT.has(key): return ""
+	var l: Array = []
+	for n: String in names:
+		if _has(n, AMBIENT[key].words as Array): l.append(n)
+	if l.is_empty(): return ""
+	l.sort()
+	return l[(rng.randi() if rng != null else randi()) % l.size()] as String
+
 # One per character. tick() says when to start a variation; cancel() cuts it at once (orders, alerts, damage, moving).
 class Director extends RefCounted:
 	var rng := RandomNumberGenerator.new()

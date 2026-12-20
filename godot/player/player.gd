@@ -1,10 +1,12 @@
 extends "res://core/actor.gd"
 # The player: input, movement, third/first person camera, aiming and the held weapon.
 const Weapon := preload("res://weapons/weapon.gd")
+const Ambient := preload("res://animation/ambient.gd")
 const CharacterStats := preload("res://core/character_stats.gd")
 const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
+const AnimTune := preload("res://animation/tuning.gd")
 const Reactions := preload("res://animation/reactions.gd")
 const EYE := 1.62
 const EYE_CROUCH := 1.12
@@ -54,6 +56,7 @@ var _fp_phase: float = 0.0
 
 func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	main = m; stats = s; hp = s.max_hp
+	AnimTune.apply(); AnimTune.watch(m)      # animation numbers from animation/tuning/tuning.json, reloaded on F4
 	make_body("chr.player", 4, 1)
 	pivot = Node3D.new(); pivot.position.y = EYE; add_child(pivot)
 	cam = Camera3D.new(); cam.fov = 70.0; cam.near = 0.06; cam.far = 1500.0; pivot.add_child(cam); cam.current = true
@@ -377,6 +380,15 @@ func fire() -> void:
 # The body of a melee swing: an authored swing clip (the Synty sword-combat set) so the hips and shoulders turn and the feet step; the arms
 # still follow the weapon's own swing through the arm IK. Light blows cycle A/B/C, a heavy weapon chops, a knife stabs. Third person, standing still.
 var _melee_n: int = 0
+# A hand gesture to a survivor or the squad ("beckon", "wave", "nod", "point"...): plays on the body, any weapon, standing still, third person. Moving cuts it.
+func gesture(key: String) -> void:
+	if fp or crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5 or weapon.is_firing() or weapon.is_reloading(): return
+	var names: Array = []
+	for n: Variant in anim.get_animation_list(): names.append(String(n))
+	var c: String = Ambient.gesture_clip(names, key)
+	if c == "": return
+	_os_clip = "gesture"; _os_t = anim.get_animation(c).length
+	anim.play(c, 0.15); anim.seek(0.0, true); anim.speed_scale = 1.0
 func _melee_body() -> void:
 	if fp or crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5: return
 	var l := _roles("melee", [], false)

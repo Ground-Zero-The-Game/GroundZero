@@ -3,10 +3,10 @@ extends RefCounted
 # an actor that is off screen or far away stops animating and stops running arm IK and the ambient idle pool; arm IK also stops for
 # unarmed actors and for armed ones beyond IK_RANGE. From the RTS camera (high up) only the screen test applies.
 #   var lod := AnimLod.new()  ...  in _physics_process:  lod.tick(self, dt);  if lod.ambient_ok: ...
-const CHECK := 0.3          # seconds between looks
-const ANIM_RANGE := 110.0   # metres from a ground-level camera beyond which the clip stops
-const IK_RANGE := 40.0      # metres beyond which the hands are no longer pulled onto the gun
-const NEAR_ALWAYS := 10.0   # closer than this the actor animates even just off screen (it is about to come into view)
+static var CHECK := 0.3          # seconds between looks
+static var ANIM_RANGE := 110.0   # metres from a ground-level camera beyond which the clip stops
+static var IK_RANGE := 40.0      # metres beyond which the hands are no longer pulled onto the gun
+static var NEAR_ALWAYS := 10.0   # closer than this the actor animates even just off screen (it is about to come into view)
 var ambient_ok := true
 var animating := true
 var _t := randf() * CHECK     # actors check at different moments, not all in one frame

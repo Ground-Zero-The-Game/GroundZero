@@ -10,8 +10,8 @@ const HIT := {
 	"arm":   ["Hit_Shoulder_{Z}_React", "Hit_{Z}_Stagger"],
 	"leg":   ["Hit_{S}_React", "Hit_{S}_Stagger"],
 }
-const HEAVY_DAMAGE := 12.0       # a hit this big staggers, a smaller one flinches
-const SPEED := 1.4               # hit clips play fast: a flinch, not a performance
+static var HEAVY_DAMAGE := 12.0       # a hit this big staggers, a smaller one flinches
+static var SPEED := 1.4               # hit clips play fast: a flinch, not a performance
 # Death clips by where the killing shot came from. Weights pick between variants; "Rifle_Death" is the player's own (Mixamo).
 const DEATH := {
 	"F": [["Death_B_01", 3.0], ["Death_Stomach_F", 2.0], ["Death_Spine_B", 1.0]],       # shot from the front: falls backwards

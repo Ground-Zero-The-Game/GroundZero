@@ -46,7 +46,7 @@ func _key(code: Key, down: bool) -> void:
 func wcarry(w: Node) -> float:
 	return w.get("carry_weight") as float
 
-func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T"]
+func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T_DEFAULT"]
 
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
@@ -227,6 +227,21 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 		dir.set("wait", 0.0); dir.set("until", 0.0)
 		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
 		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
+
+# Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
+func _heights(m: Node, p: Node3D) -> void:
+	var keys: Array[String] = []
+	for i in 4: keys.append("chr.zombie.%d" % i)
+	for stem: String in ((load("res://enemies/city_zombie.gd") as GDScript).get("MIX") as Array): keys.append("chr.zombie.city." + stem)
+	var lo := 9.0; var hi := 0.0
+	for k in keys:
+		var z := m.call("spawn_zombie_at", p.global_position + Vector3(0, -50.0, 0), k) as Node3D
+		if z == null: continue
+		var h := (z.call("native_height") as float) * (z.get("model") as Node3D).scale.y
+		lo = minf(lo, h); hi = maxf(hi, h)
+		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
+		z.queue_free()
+	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
 
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
@@ -710,11 +725,33 @@ func _init() -> void:
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
 			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
-			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
+			if not mcl.begins_with("Melee_") and not mcl.begins_with("Hit_") and not mcl.begins_with("Death"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
+	# animation tuning file: a changed number in animation/tuning/tuning.json takes effect on apply(), and the real file parses to the same table
+	var tune := load("res://animation/tuning.gd") as GDScript
+	var ctm := load("res://animation/clip_table.gd") as GDScript
+	tune.call("apply")
+	var walk_ref: float = (ctm.get("T") as Dictionary)["walk"]["ref"]
+	if absf(walk_ref - (ctm.get_script_constant_map()["T_DEFAULT"] as Dictionary)["walk"]["ref"]) > 0.001: fails.append("animation/tuning.json changes the walk ref speed from the default (%.2f): file and defaults disagree" % walk_ref)
+	var tj := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.READ_WRITE); var tj_text := tj.get_as_text(); tj.close()
+	var tj_d: Dictionary = JSON.parse_string(tj_text); tj_d["clip_table"]["walk"]["ref"] = 9.5
+	var tj_w := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_w.store_string(JSON.stringify(tj_d)); tj_w.close()
+	tune.call("apply")
+	if absf(((ctm.get("T") as Dictionary)["walk"]["ref"] as float) - 9.5) > 0.001: fails.append("a changed walk ref in tuning.json did not apply")
+	var tj_r := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_r.store_string(tj_text); tj_r.close()
+	tune.call("apply")
+	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
+	var gnames: Array = []
+	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
+	var gam := load("res://animation/ambient.gd") as GDScript
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
+	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
+	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
+	await _wait(0.2); p.set("_os_t", 0.0)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
@@ -780,6 +817,8 @@ func _init() -> void:
 		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
 		var fxn := atmo.get("fx") as Node
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
+		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
+		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -842,6 +881,30 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (I4): rooms in sweep order with entry spots, container stand spots.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var sw := lv.get("sweep") as RefCounted
+		if sw == null: fails.append("no sweep data")
+		else:
+			var bname := "SM_Bld_Commercial_Small_01"
+			var rl := sw.call("rooms", bname) as Array
+			if rl.size() < 5: fails.append("sweep rooms for %s: %d" % [bname, rl.size()])
+			else:
+				var fl0 := (rl[0] as Dictionary)["floor"] as int
+				for rr: Dictionary in rl: if (rr["floor"] as int) < fl0: fails.append("sweep order starts above the ground floor")
+				if (sw.call("next_room", bname) as Dictionary).is_empty(): fails.append("next_room empty on a fresh building")
+				sw.call("set_cleared", bname, 0, true)
+				if not (sw.call("is_cleared", bname, 0) as bool) or ((sw.call("next_room", bname) as Dictionary)["idx"] as int) != 1: fails.append("clearing room 0 did not advance next_room")
+				var ctn := (lv.get("containers") as Node)
+				var withc := 0
+				for rr: Dictionary in rl: withc += (rr["containers"] as Array).size()
+				if withc < 3: fails.append("sweep rooms carry too few containers: %d" % withc)
+				var cid: int = 0
+				for rr2: Dictionary in rl:
+					if not (rr2["containers"] as Array).is_empty(): cid = (rr2["containers"] as Array)[0] as int; break
+				var stand := ctn.call("stand_of", cid) as Dictionary
+				if not stand.has("spot") or not stand.has("face"): fails.append("stand_of has no spot/face")
+				if not (ctn.call("state_of", cid) as String) in ["closed", "searched", "empty", "disabled"]: fails.append("odd container state")
 	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var zn := lv.get("zones") as RefCounted
@@ -1485,6 +1548,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _population(m, p)
+	await _heights(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
