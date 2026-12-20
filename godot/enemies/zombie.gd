@@ -11,7 +11,7 @@ const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 # Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
-const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+const DEATH_LIES := {"Zombie_Death": Vector2(0, 0.9), "Zombie_Dying": Vector2(0, 0.9), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
@@ -98,7 +98,7 @@ func _setup_lod() -> void:
 
 # Zombies use a slice of the clip library: a new AnimationPlayer resolves every track of every clip on its first frame
 # (137 clips = 3500 tracks, tens of ms each), so a horde of 150 stalled the game. Built once, shared by every zombie.
-const KEEP_CLIPS := ["Walk_F", "Run_F", "Sprint_F", "Death", "Hit_", "KnockDown", "Attack", "Sway_Drunk", "Tired_Sway", "Roar", "Wounded", "Shuffle", "Idle_Standing", "Crawl"]
+const KEEP_CLIPS := ["Walk_F", "Run_F", "Sprint_F", "Death", "Hit_", "KnockDown", "Attack", "Sway_Drunk", "Tired_Sway", "Roar", "Wounded", "Shuffle", "Idle_Standing", "Crawl", "Zombie_"]
 static var _lib: AnimationLibrary
 func _slim_library() -> void:
 	if _lib == null:
@@ -113,6 +113,15 @@ func _slim_library() -> void:
 		for n: String in keep: _lib.add_animation(n, full.get_animation(n))
 	anim.remove_animation_library("")
 	anim.add_animation_library("", _lib)
+
+# The packs' own zombie clips (Zombie_Walk, Zombie_Run, Zombie_Idle, Zombie_Attack...) join the older ones: each zombie keeps one walk, one run, one idle and one attack look, picked
+# from its id, and its legs are scaled by the clip's measured planted-foot speed (so the feet do not slide on any of them).
+func _variant(opts: Array) -> String:
+	var pick := opts[int(get_instance_id()) % opts.size()] as String
+	return pick if anim.has_animation(pick) else opts[0] as String
+func _cspeed(clip: String, fallback: float) -> float:
+	return maxf(anim.get_animation(clip).get_meta("speed", fallback) as float, 0.3) if anim.has_animation(clip) else fallback
+func _idle_base() -> String: return _variant(["Sway_Drunk_Loop", "Zombie_Idle"])
 
 # One number of this zombie's special type (brute, screamer...) from the stats data; `fallback` for a regular zombie.
 func _special(key: String, fallback: float) -> float:
@@ -155,12 +164,14 @@ func build_idle_pool() -> void:                 # also called by the smoke test,
 		for st: String in ["wounded", "tired", "bored"]:
 			for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
 				if not _pool_cache.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _pool_cache.append(n)
+		for n: String in ["Zombie_Idle", "Zombie_Scream", "Zombie_Biting", "Zombie_Biting_2", "Zombie_Neck_Bite"]:      # groaning, screaming, chewing: a zombie standing around does these too
+			if anim.has_animation(n) and not _pool_cache.has(n): _pool_cache.append(n)
 	_idle_pool = _pool_cache
 func _idle_variation(dt: float) -> void:
 	build_idle_pool()
 	var pick := _idle_dir.tick(dt, true, _idle_pool, func(c: String) -> float: return anim.get_animation(c).length) as String
 	if pick != "": play(pick, 1.0, Ambient.BLEND)
-	elif not _idle_dir.playing(): play("Sway_Drunk_Loop")
+	elif not _idle_dir.playing(): play(_idle_base())
 
 # Sounds (data in zombie_sounds.tres): far zombies stay silent, and a global voice cap keeps a crowd cheap.
 var _voice_t: float = 0.0
@@ -407,6 +418,9 @@ func die() -> void:
 		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
 		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
 		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
+		if String(last_zone) != "head" and randf() < 0.25:      # sometimes the packs' own zombie death
+			var zd := ["Zombie_Death", "Zombie_Dying"][randi() % 2] as String
+			if anim.has_animation(zd): clip = zd
 		anim.play(clip, 0.1); anim.speed_scale = 1.0
 		var lies := DEATH_LIES[clip] as Vector2
 		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)
@@ -544,7 +558,8 @@ func _physics_process(dt: float) -> void:
 				pace = top
 				if dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
-					if not crawling: anim.play("Attack_LightCombo01A", 0.1); anim.speed_scale = 0.8 / maxf(stats.attack_interval, 0.3)
+					if not crawling:
+						var ac := _variant(["Attack_LightCombo01A", "Zombie_Attack"]); anim.play(ac, 0.1); anim.speed_scale = anim.get_animation(ac).length / maxf(stats.attack_interval, 0.3)
 			&"attack":
 				_wind -= dt
 				if _wind <= 0.0 and not _struck:
@@ -574,10 +589,12 @@ func _physics_process(dt: float) -> void:
 		elif state == &"attack": face(d, dt, 8.0)
 		if not crawling:
 			if v.length() > 0.1:
-				if pace > 2.4: play("Run_F", clampf(pace * step / stats.run_clip_speed, 0.5, 1.6))     # fast but never a blur
-				else: play("Walk_F", pace * step / stats.walk_clip_speed)
+				if pace > 2.4:
+					var rc := _variant(["Run_F", "Zombie_Run", "Run_F"]); play(rc, clampf(pace * step / _cspeed(rc, stats.run_clip_speed), 0.5, 1.6))     # fast but never a blur
+				else:
+					var wc := _variant(["Walk_F", "Zombie_Walk", "Zombie_Walk", "Walk_F"]); play(wc, pace * step / _cspeed(wc, stats.walk_clip_speed))
 			elif state == &"idle" and not crawling and _kd == 0 and lod <= 2: _idle_variation(dt)   # standing around: now and then a different idle
-			elif state != &"attack": _idle_dir.cancel(); play("Sway_Drunk_Loop")          # the swipe clip plays through an attack
+			elif state != &"attack": _idle_dir.cancel(); play(_idle_base())          # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
