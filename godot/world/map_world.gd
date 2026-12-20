@@ -118,6 +118,14 @@ func free_object(id: int) -> void:
 
 func node_of(id: int) -> Node3D: return _nodes.get(id)
 
+# The first player spawn marker the user dropped in the editor (art "spawn.player"), or null: level.player_start() prefers it.
+func player_spawn() -> Variant:
+	var ids: Array = map.objects.keys(); ids.sort()
+	for id: int in ids:
+		var o: Dictionary = map.objects[id]
+		if o["art"] == "spawn.player" and o["kind"] == "spawn": return map.pos_of(id)
+	return null
+
 # Brush strokes (editor, <= 15/s): rebuild only the dirty rows of the cell's mesh and collider; the map record is not touched.
 func terrain_preview(id: int, heights: PackedFloat32Array, dirty: Rect2i) -> void:
 	var n: Node3D = _nodes.get(id)

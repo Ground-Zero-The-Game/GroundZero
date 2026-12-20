@@ -11,11 +11,14 @@ func _initialize() -> void:
 	c.size = Vector2(root.size); g.size = Vector2(root.size)
 	await process_frame
 	for i in 30: g.tick(0.1)
+	g._sun_a = 0.3; g.tick(0.001)
 	await process_frame; await process_frame
 	root.get_texture().get_image().save_png("res://../docs/shots/globe-menu-home.png")
-	g._sun_a = 2.3; g.tick(0.01); await process_frame; await process_frame
+	g._sun_a = 2.9; g.tick(0.01); await process_frame; await process_frame
 	root.get_texture().get_image().save_png("res://../docs/shots/globe-menu-night.png")
-	g._sun_a = 0.0
+	g._sun_a = 0.0; g._lon = 1.0; g._lat = 0.5; g.tick(0.001); await process_frame; await process_frame
+	root.get_texture().get_image().save_png("res://../docs/shots/globe-menu-eurasia.png")
+	g._lon = -1.6; g._sun_a = 0.0
 	g.go_region("midwest")
 	for i in 40: g.tick(0.05)
 	await process_frame; await process_frame
