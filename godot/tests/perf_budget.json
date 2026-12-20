@@ -1,6 +1,6 @@
 {
-	"_note": "City start view limits checked by tests/smoke.gd _budget() (rule 10). Measured Dec 20: meshes 1278, multimeshes 1076, instances 5571, lights 8, shadowed 1, nodes 37931 (~15% headroom). Lower these when a thread makes things cheaper; raise only with a reason in the commit. draw_calls and triangles are checked only when a renderer reports them (local windowed run).",
-	"visible_meshes_max": 1500,
+	"_note": "Dec 20 World M5: visible_meshes 1500->1700 because the 187 geography pieces (land, mountains, coast) are separate editable objects and are no longer merged into batches. City start view limits checked by tests/smoke.gd _budget() (rule 10). Measured Dec 20: meshes 1278, multimeshes 1076, instances 5571, lights 8, shadowed 1, nodes 37931 (~15% headroom). Lower these when a thread makes things cheaper; raise only with a reason in the commit. draw_calls and triangles are checked only when a renderer reports them (local windowed run).",
+	"visible_meshes_max": 1700,
 	"multimeshes_max": 1250,
 	"multimesh_instances_max": 6500,
 	"lights_max": 12,

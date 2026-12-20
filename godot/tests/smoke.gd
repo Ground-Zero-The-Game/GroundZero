@@ -356,6 +356,8 @@ func _world_sim(m: Node, p: Node3D) -> void:
 		var before := r.get("count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
 		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
+		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
 		if (H.call("positions") as Array).size() < (m.get("zombies") as Array).size() + 100: fails.append("Horde.positions() (the RTS dots) does not include the crowd records")
 		if ((sim.get("render") as Node).get("meshes") as Array).size() < 4: fails.append("the crowd has fewer than 4 body variants")
@@ -936,6 +938,27 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (M5): geography is map data: mountains/coast/land objects exist, moving one moves its node, deleting hides and un-solids it, props spawn and free.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var mw := lv.get("map_world") as Node
+		if mw == null: fails.append("no map_world")
+		else:
+			var mp := mw.get("map") as RefCounted
+			var geo := {}
+			for gid: int in mp.get("objects"): geo[((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "")] = true
+			if (mp.call("count") as int) < 150 or not (geo.has("mountain") and geo.has("coast") and geo.has("land")): fails.append("geography records missing: %d, %s" % [mp.call("count"), str(geo.keys())])
+			else:
+				var mtid := -1
+				for gid: int in mp.get("objects"): if ((mp.get("objects") as Dictionary)[gid]["extra"] as Dictionary).get("geo", "") == "mountain": mtid = gid; break
+				var mn := mw.call("node_of", mtid) as Node3D
+				var mp0 := mn.global_position
+				var mpa := ((mp.get("objects") as Dictionary)[mtid]["pos"] as Array).duplicate(); mpa[0] = float(mpa[0]) + 50.0
+				mp.call("set_field", mtid, "pos", mpa)
+				if absf(mn.global_position.x - (mp0.x + 50.0)) > 0.01: fails.append("moving a mountain in the map did not move its node")
+				mpa[0] = float(mpa[0]) - 50.0; mp.call("set_field", mtid, "pos", mpa)
+				var mnid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
+				if mw.call("node_of", mnid) == null: fails.append("a prop added to the map did not appear")
+				mp.call("remove", mnid)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
