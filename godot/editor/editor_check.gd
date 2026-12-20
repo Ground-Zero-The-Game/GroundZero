@@ -66,6 +66,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
 	if ed.nodes[r1].get_child_count() > 2: f.append("editor: a region should be a plate and a label, nothing heavier")
+	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
+	ed.tool = "route"; ed.pts = [[0.0, 0.0], [30.0, 5.0]]; ed.finish_path()
+	var zk := {}
+	for oid: int in ed.map.objects: zk[ed.map.objects[oid]["kind"]] = ed.map.objects[oid]
+	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
+	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	# performance rules: idle editor does no per-frame work; a big map rebuilds over frames, not in one
 	await tree.process_frame; await tree.process_frame
 	if ed.is_processing(): f.append("editor: idle editor still processes every frame")
@@ -78,9 +84,25 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if big.nodes.size() >= 600: break
 	if big.nodes.size() != 600: f.append("editor: big rebuild never finished (%d)" % big.nodes.size())
 	big.queue_free()
+	ed.map.path = TMP
+	if not ed.map.save(): f.append("editor: second save failed")
+	var ed3 := MapEditor.new(); ed3.with_art = false; m.add_child(ed3)
+	if not ed3.load_map(TMP) or ed3.map.to_text() != ed.map.to_text(): f.append("editor: regions, zones and routes did not survive save and reload")
+	var kinds := {}
+	for oid: int in ed3.map.objects: kinds[ed3.map.objects[oid]["kind"]] = true
+	if not (kinds.has("world_region") and kinds.has("zone") and kinds.has("route") and kinds.has("road")): f.append("editor: reloaded map lost a kind")
+	ed3.queue_free()
 	var rq := ed.send_request()
 	if not FileAccess.file_exists(rq + "/request.json"): f.append("editor: Ask Claude did not write a request")
 	DirAccess.remove_absolute(rq + "/request.json"); DirAccess.remove_absolute(rq)
+	ed.main = m
+	ed.set_active(true); await tree.process_frame
+	var zn0: int = (m.get("zombies") as Array).size(); ed.test_zombies = 3; ed.play_from_cursor(); await tree.process_frame
+	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies")
+	ed.set_active(true); await tree.process_frame
+	if (m.get("zombies") as Array).size() != zn0: f.append("editor: returning to the editor did not remove the test zombies")
+	ed.set_active(false); await tree.process_frame
+	if m.get("player"): (m.get("player") as Node3D).global_position = p0
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f
