@@ -7,9 +7,14 @@ extends RefCounted
 const Items := preload("res://ui/items.gd")
 static var creative: bool = false
 static var extra_squads: int = 0
+static var survival: bool = false      # true after "Survival" from the menu: you start ALONE (rts_ctl.start_alone), recruiting is earned (rts/recruit.gd)
 
 static func reset() -> void:
-	creative = false; extra_squads = 0
+	creative = false; extra_squads = 0; survival = false
+
+static func apply_survival(main: Node) -> void:
+	var rts: Node = main.get("rts_ctl")
+	if rts != null and rts.has_method("start_alone"): rts.call("start_alone")
 
 # Starts creative mode in the running game: all guns + ammo into the inventory, then the teams.
 static func apply(main: Node) -> void:
