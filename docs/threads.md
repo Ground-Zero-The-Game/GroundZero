@@ -158,3 +158,9 @@ Rooftop base: the squad stands on a roof shooting down at zombies in the street;
 
 ## Godot · RTS (new thread, Dec 18; folder `godot/rts/`, branch `gz-rts`)
 First slice: real RTS camera on the Tab view (pan, zoom, rotate), a squad of 4 survivors, click and box selection with team ring and health bar, move / attack / hold / attack-move orders as data-driven commands, auto-fire at zombies in range, navmesh pathfinding. Later: O1-O4 (clear, loot, barricade orders), rooftop base and helicopter, minimap, base-building. Session: GZ · Godot · RTS. Owner of idea routing: HQ.
+
+## Menu · globe home menu (Dec 20; branch `gz-menu`; files `godot/ui/globe.gd`, `godot/ui/menu.gd`, `godot/ui/regions.json`)
+- One screen, one state machine (`Globe.state`: HOME -> IN -> REGION -> OUT -> HOME). Menu words (left) fade with `globe.zoom`; Play / a pin turns and zooms the globe to a region; Back (or Esc) reverses it.
+- Data: `ui/regions.json` (regions: pin lat/lon, free/paid, locked, news, areas with offsets, maps with size small/medium/huge, recipe). Hot reload through `main.data_reload` (watches `res://ui`). Every map button loads the starter map until the generator exists; `New random map` carries a visible, editable seed (signal `start_map(region, map, seed)`).
+- Cost: 2 3D draw calls (planet + atmosphere, own SubViewport), pins/news are flat Controls; the game world's 3D is switched off while the menu is up (`disable_3d`). Look knobs for Atmosphere: shader uniforms `clouds`, `sun_dir`, atmosphere `fade`.
+- Godot mapping later: same data, a `Control` scene with a SubViewport; the generator hooks in at `start_map`.
