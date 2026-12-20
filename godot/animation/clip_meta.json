@@ -4,7 +4,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "idle"
+      "idle",
+      "carry_idle"
     ],
     "tags": [
       "box"
@@ -15,7 +16,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "box"
@@ -26,7 +28,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "box"
@@ -38,7 +41,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk_arc"
+      "walk_arc",
+      "carry_walk"
     ],
     "tags": [
       "box",
@@ -61,7 +65,9 @@
     "gait": "",
     "roles": [
       "dig",
-      "work"
+      "work",
+      "place",
+      "repair"
     ],
     "tags": []
   },
@@ -70,7 +76,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "idle"
+      "idle",
+      "carry_idle"
     ],
     "tags": [
       "holding"
@@ -81,7 +88,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "holding"
@@ -92,7 +100,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "turn"
+      "turn",
+      "carry_turn"
     ],
     "tags": [
       "holding"
@@ -103,7 +112,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "holding"
@@ -126,7 +136,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -136,7 +147,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -146,7 +158,8 @@
     "gait": "",
     "roles": [
       "harvest",
-      "work"
+      "work",
+      "pickup"
     ],
     "tags": []
   },
@@ -156,7 +169,8 @@
     "gait": "",
     "roles": [
       "plant",
-      "work"
+      "work",
+      "place"
     ],
     "tags": []
   },
@@ -166,7 +180,8 @@
     "gait": "",
     "roles": [
       "plant",
-      "work"
+      "work",
+      "place"
     ],
     "tags": []
   },
@@ -205,7 +220,8 @@
     "dir": "",
     "gait": "",
     "roles": [
-      "dump"
+      "dump",
+      "put_down"
     ],
     "tags": [
       "wheelbarrow"
@@ -227,7 +243,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -238,7 +255,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -249,7 +267,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -260,7 +279,8 @@
     "dir": "f",
     "gait": "walk",
     "roles": [
-      "walk"
+      "walk",
+      "carry_walk"
     ],
     "tags": [
       "wheelbarrow"
@@ -638,7 +658,8 @@
     "gait": "",
     "roles": [
       "melee",
-      "attack"
+      "attack",
+      "hammer"
     ],
     "tags": [
       "downward"
