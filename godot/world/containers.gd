@@ -28,6 +28,7 @@ const LOOT := {
 	"armory": {"ammo_762": 6, "pistol": 1, "rifle": 0.6, "shotgun": 0.6, "vest": 0.5, "helmet": 0.6, "bandage": 1}, "misc": {"scrap": 3, "beans": 1, "water": 1},
 	"body": {"bandage": 2, "ammo_762": 1.5, "scrap": 2, "water": 1, "painkillers": 1},
 }
+const SPECIFIC := ["kitchen", "bedroom", "bathroom", "dining", "church", "medical", "shop", "living", "armory", "storage", "office"]   # tags a piece of furniture can vote for
 const TIER_MAX := {"low": 1, "mid": 2, "high": 3}
 const EMPTY_CHANCE := 0.22
 
@@ -48,12 +49,25 @@ func build(interiors: Node, city: Node, main_node: Node) -> int:
 		var holder := b["node"] as Node3D
 		for g in holder.get_children():                       # the dressing group; its children are the furniture pieces
 			if not (g is Node3D): continue
+			var feats: Array = []                              # [pos, tag] of the furniture that says what a room is (not the containers themselves)
+			for c in g.get_children():
+				if c is Node3D and c.has_meta("room") and _hand(String(c.name)) == "" and SPECIFIC.has(c.get_meta("room") as String): feats.append([(c as Node3D).global_position, c.get_meta("room")])
 			for c in g.get_children():
 				if not (c is Node3D) or not c.has_meta("room"): continue
 				var hand := _hand(String(c.name))
 				if hand == "": continue
-				list.append({"id": list.size(), "kind": "furniture", "name": _label(String(c.name)), "pos": (c as Node3D).global_position, "building": b["name"],
-					"tag": c.get_meta("room"), "tier": b["tier"], "hand": hand, "searched": false})
+				var cp := (c as Node3D).global_position
+				var tag := c.get_meta("room") as String
+				if not SPECIFIC.has(tag) or tag == "storage" or tag == "office":       # a desk or a box in a kitchen is kitchen loot: the nearest identifying furniture decides
+					var votes := {}
+					for f: Array in feats:
+						var fp := f[0] as Vector3
+						if absf(fp.y - cp.y) < 2.0 and Vector2(fp.x - cp.x, fp.z - cp.z).length() < 4.5: votes[f[1]] = int(votes.get(f[1], 0)) + 1
+					var bestv := 0
+					for k: String in votes:
+						if (votes[k] as int) > bestv: bestv = votes[k] as int; tag = k
+				list.append({"id": list.size(), "kind": "furniture", "name": _label(String(c.name)), "pos": cp, "building": b["name"],
+					"tag": tag, "tier": b["tier"], "hand": hand, "searched": false})
 	for d in city.get_node("Buildings").get_children():
 		if (String(d.name).begins_with("SM_Bld_Door") or String(d.name).contains("Diner_Door")) and d is Node3D:
 			var barr := String(d.name).begins_with("SM_Bld_Door_Barricaded")
@@ -85,7 +99,8 @@ func inventory_of(id: int) -> Inventory:
 	if _inv.has(id): return _inv[id] as Inventory
 	var c := list[id]
 	var inv := Inventory.new(); inv.max_slots = 12; inv.max_weight = 0.0
-	var rng := RandomNumberGenerator.new(); rng.seed = hash("%d|%s" % [id, c["name"]])
+	var rng := RandomNumberGenerator.new(); rng.seed = (id + 1) * 2654435761 + hash(str(c["name"]))      # near ids made near seeds, which gave identical contents
+	rng.randi(); rng.randi()
 	var table: Dictionary = (LOOT.get(c["tag"], LOOT["misc"]) as Dictionary).duplicate()
 	var tmax := TIER_MAX.get(c["tier"], 1) as int
 	for k: String in table.keys():
@@ -112,6 +127,17 @@ static func _weighted(table: Dictionary, rng: RandomNumberGenerator) -> String:
 		if r <= 0.0: return k
 	return table.keys()[0] as String
 
+# Containers with no floor under them (furniture floating outside a building, or on missing geometry) cannot be searched.
+# Needs the physics world to know the city: call a few frames after load. Ids stay as they are.
+func prune_floating() -> int:
+	var space := (get_parent() as Node3D).get_world_3d().direct_space_state
+	var n := 0
+	for c in list:
+		var p := c["pos"] as Vector3
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 0.4, 0), p - Vector3(0, 3.0, 0), 1))
+		if hit.is_empty(): c["disabled"] = true; n += 1
+	return n
+
 # For the far simulation (docs/world-sim.md): contents as plain data, and a way to write them back.
 func contents(id: int) -> Dictionary:
 	var out := {}
@@ -129,6 +155,7 @@ func set_contents(id: int, items: Dictionary, searched: bool = true) -> void:
 func nearest(from: Vector3, r: float = REACH, unsearched_only: bool = false) -> int:
 	var best := -1; var bd := r
 	for c in list:
+		if c.get("disabled", false) as bool: continue
 		if unsearched_only and (c["searched"] as bool): continue
 		var p := c["pos"] as Vector3
 		if absf(p.y - from.y) > MAX_DY: continue
@@ -157,7 +184,9 @@ const SWING := PI * 0.5
 func _make_hinge(d: Dictionary) -> void:
 	var n := d["node"] as Node3D
 	var box := AABB(); var first := true
-	for mi in n.find_children("*", "MeshInstance3D", true, false):
+	var meshes: Array = n.find_children("*", "MeshInstance3D", true, false)
+	if n is MeshInstance3D: meshes.append(n)               # the door piece is itself the mesh in most cases
+	for mi in meshes:
 		var b := (mi as MeshInstance3D).global_transform * (mi as MeshInstance3D).get_aabb()
 		if first: box = b; first = false
 		else: box = box.merge(b)
@@ -243,11 +272,13 @@ func search(id: int, actor: Node) -> void:
 	_busy = true
 	var c := list[id]
 	var secs := Actions.play(actor, c["hand"] as String)
-	await get_tree().create_timer(maxf(secs * 0.55, 0.3)).timeout
 	c["searched"] = true
-	_busy = false
 	var ui := main.get("inv_ui") as Node
-	if ui != null: ui.call("open_container", String(c["name"]).capitalize(), inventory_of(id))
+	if ui != null:
+		if ui.has_method("search_container"): ui.call("search_container", String(c["name"]).capitalize(), inventory_of(id), maxf(secs * 0.75, 1.2))      # progress bar, then the panel; walking away cancels
+		else: ui.call("open_container", String(c["name"]).capitalize(), inventory_of(id))
+	await get_tree().create_timer(maxf(secs * 0.75, 1.2)).timeout
+	_busy = false
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("interact") and (_near >= 0 or _near_door >= 0) and not _busy:

@@ -858,6 +858,12 @@ func _init() -> void:
 			else:
 				var dpos := (dl[0] as Dictionary)["pos"] as Vector3
 				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) < 0: fails.append("nearest_door does not find a door next to it")
+				var hinged := 0
+				for dd: Dictionary in dl: if dd["pivot"] != null: hinged += 1
+				if hinged < 5: fails.append("only %d doors got a hinge (all plain doors must)" % hinged)
+				var tgs := {}
+				for cc: Dictionary in cl: tgs[cc["tag"]] = true
+				if tgs.size() < 9: fails.append("container loot tags are too few: %s" % str(tgs.keys()))
 				var oi := -1
 				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "closed" and (dl[k] as Dictionary)["pivot"] != null: oi = k; break
 				if oi < 0: fails.append("no plain (openable) door found")
