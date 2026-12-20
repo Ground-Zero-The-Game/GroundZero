@@ -12,3 +12,4 @@ Build it fast the first time. Check every new feature against this list BEFORE p
 8. **Every preset has a cheaper path.** Anything costly (SSAO, fog quality, particles, zombie count) is a preset-scaled number, and Low must be playable on weak GPUs.
 9. **Measure and record.** Add a before/after line to docs/optimization.md for anything that touches draw calls, physics, AI or per-frame code. F3 shows process/physics/render ms and worst frame.
 10. **A smoke check guards it.** New expensive systems add a budget check (count, ms) to the smoke test so a regression fails CI.
+11. **Far = numbers, not nodes.** Anything outside the active area is a data record simulated on a slow tick (see docs/backlog.md S3). Nodes, meshes, animation and physics exist only near the player/camera and are created from records on promotion and written back on demotion.
