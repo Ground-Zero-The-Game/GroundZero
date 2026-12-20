@@ -260,6 +260,7 @@ func _heights(m: Node, p: Node3D) -> void:
 		if z == null: continue
 		var h := (z.call("native_height") as float) * (z.get("model") as Node3D).scale.y
 		lo = minf(lo, h); hi = maxf(hi, h)
+		if (z.get("genes") as Dictionary)["mutant"] != &"": z.queue_free(); continue        # specials (brute, boss...) are allowed to differ, by data
 		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
@@ -321,7 +322,7 @@ func _world_sim(m: Node, p: Node3D) -> void:
 	sim.set("force", true)
 	var st := load("res://enemies/zombie.tres") as Resource
 	var n0 := sim.call("records_alive") as int
-	if n0 < 500: fails.append("the world sim has only %d zombie records (expected hundreds)" % n0)
+	if n0 < 1500: fails.append("the world sim has only %d zombie records (expected thousands)" % n0)
 	await _wait(2.0)
 	var near_max := st.get("sim_near_max") as int
 	if (sim.call("actor_count") as int) > near_max: fails.append("more sim actors than sim_near_max")
