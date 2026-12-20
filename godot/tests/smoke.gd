@@ -1602,6 +1602,13 @@ func _init() -> void:
 	var worn2 := 0
 	for pc in psk.get_children(): if pc.has_meta("gear_attach"): worn2 += 1
 	if worn2 != 0: fails.append("unequipping did not remove the worn attachment")
+	var caps0: int = gi.get("max_slots")                        # gear step 3: a worn backpack adds slots and weight, taking it off is refused when the pack would overflow
+	gi.call("add", "backpack", 1)
+	for wi in (gi.get("slots") as Array).size():
+		if (gi.get("slots") as Array)[wi]["id"] == "backpack": gu.call("_equip_index", wi); break
+	if (gi.get("max_slots") as int) != caps0 + 8: fails.append("a worn backpack did not add 8 slots (%d -> %d)" % [caps0, gi.get("max_slots")])
+	gu.call("_unequip", "back")
+	if (gi.get("max_slots") as int) != caps0: fails.append("taking the backpack off did not restore the slot count")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens

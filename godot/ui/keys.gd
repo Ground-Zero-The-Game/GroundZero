@@ -69,6 +69,11 @@ static func label_of(codes: Array) -> String:
 		else: parts.append(s.substr(2))
 	return " / ".join(parts)
 
+# Key prompt icon (ui/art/icons/key_*.png) for a binding, or "" when the key is just shown as text.
+const PROMPT_ICONS := {"m:1": "key_mouse_left", "m:2": "key_mouse_right", "m:3": "key_mouse_middle", "k:Tab": "key_tab", "k:Space": "key_space", "k:Enter": "key_enter"}
+static func prompt_icon(codes: Array) -> String:
+	return PROMPT_ICONS.get(codes[0] as String, "") as String if codes.size() > 0 else ""
+
 static func save_all() -> void:
 	var cf := ConfigFile.new(); cf.load(PATH)
 	for a: Array in ACTIONS: cf.set_value("keys", a[0] as String, codes_of(a[0] as String))

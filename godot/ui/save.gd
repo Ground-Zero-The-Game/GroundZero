@@ -109,7 +109,7 @@ static func apply(main: Node, d: Dictionary) -> bool:
 	inv.set("slots", slots)
 	var eq := {}
 	for k: String in (idata.get("equipment", {}) as Dictionary): eq[k] = str((idata["equipment"] as Dictionary)[k])
-	inv.set("equipment", eq); inv.emit_signal("changed")
+	inv.set("equipment", eq); inv.call("refresh_caps"); inv.emit_signal("changed")
 	for slot: String in eq: main.get("inv_ui").call("apply_equipment", slot, eq[slot] as String)         # put the equipped gun back in hand
 	if d.has("objectives"): (main.get("hud_ui") as Node).get("objectives").from_data(d["objectives"] as Array)
 	var a := _atmosphere(main)

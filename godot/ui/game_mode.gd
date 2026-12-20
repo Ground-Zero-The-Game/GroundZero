@@ -19,7 +19,7 @@ static func apply_survival(main: Node) -> void:
 # Starts creative mode in the running game: all guns + ammo into the inventory, then the teams.
 static func apply(main: Node) -> void:
 	var inv: RefCounted = main.get("player_inv")
-	inv.set("max_weight", 0.0); inv.set("max_slots", 40)                        # carry everything
+	inv.set("base_weight", 0.0); inv.set("base_slots", 40); inv.call("refresh_caps")                        # carry everything
 	for id: String in Items.TABLE:
 		if (Items.def(id)["cat"] as String) in ["weapon", "ammo"] and (inv.call("count", id) as int) == 0: inv.call("add", id, 1 if (Items.def(id)["cat"] as String) == "weapon" else 5)
 	var rts: Node = main.get("rts_ctl")

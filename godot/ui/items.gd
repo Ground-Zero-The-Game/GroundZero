@@ -1,7 +1,7 @@
 extends RefCounted
 # Item table STUB for the UI (backlog E1 replaces it). Data only: the economy thread fills/replaces `TABLE`
 # or points `def()` at its own database; the inventory UI only ever calls Items.def(id) and Items.tip(id).
-# Fields: ammo (weapon items: the ammo item id its box counts as), gun (weapon items: the weapons/*.tres the player holds when it is equipped), name, desc, cat (category), weight (kg per unit), stack (max per slot), equip (slot name or "": weapon/head/body/back), tier (0..4 rarity).
+# Fields: capacity (worn packs: {"slots": extra slots, "weight": extra kg}), ammo (weapon items: the ammo item id its box counts as), gun (weapon items: the weapons/*.tres the player holds when it is equipped), name, desc, cat (category), weight (kg per unit), stack (max per slot), equip (slot name or "": weapon/head/body/back), tier (0..4 rarity).
 const TABLE := {
 	"water": {"name": "Bottle of water", "desc": "Clean enough to drink.", "cat": "food", "weight": 0.5, "stack": 6, "equip": "", "tier": 0},
 	"beans": {"name": "Canned beans", "desc": "Dented, still sealed.", "cat": "food", "weight": 0.4, "stack": 8, "equip": "", "tier": 0},
@@ -31,13 +31,13 @@ const TABLE := {
 	"riot_helmet": {"name": "Riot helmet", "desc": "Heavy, visor down.", "cat": "gear", "weight": 1.8, "stack": 1, "equip": "head", "tier": 3, "icon": "helmet"},
 	"gasmask": {"name": "Gas mask", "desc": "Filters smoke and spores.", "cat": "gear", "weight": 0.9, "stack": 1, "equip": "head", "tier": 2},
 	"riot_armour": {"name": "Riot armour", "desc": "Plates for shoulders and thighs.", "cat": "gear", "weight": 6.0, "stack": 1, "equip": "armor", "tier": 3, "icon": "vest"},
-	"big_backpack": {"name": "Large backpack", "desc": "Carries a lot, weighs a lot.", "cat": "gear", "weight": 1.8, "stack": 1, "equip": "back", "tier": 2, "icon": "backpack"},
+	"big_backpack": {"name": "Large backpack", "desc": "Carries a lot, weighs a lot.", "cat": "gear", "weight": 1.8, "stack": 1, "equip": "back", "tier": 2, "icon": "backpack", "capacity": {"slots": 16, "weight": 25.0}},
 	"sheriff_outfit": {"name": "Sheriff's outfit", "desc": "Hat-less, still commanding.", "cat": "gear", "weight": 1.2, "stack": 1, "equip": "outfit", "tier": 1, "icon": "armor"},
 	"wanderer_coat": {"name": "Wanderer's coat", "desc": "Long coat, lived in.", "cat": "gear", "weight": 1.5, "stack": 1, "equip": "outfit", "tier": 1, "icon": "armor"},
 	"biker_outfit": {"name": "Biker leathers", "desc": "Scuffed leather and denim.", "cat": "gear", "weight": 1.6, "stack": 1, "equip": "outfit", "tier": 1, "icon": "armor"},
 	"helmet": {"name": "Combat helmet", "desc": "Takes a hit to the head.", "cat": "gear", "weight": 1.4, "stack": 1, "equip": "head", "tier": 2},
 	"vest": {"name": "Plate carrier", "desc": "Soft armour with pouches.", "cat": "gear", "weight": 4.5, "stack": 1, "equip": "armor", "tier": 3},
-	"backpack": {"name": "Hiking backpack", "desc": "Carries more.", "cat": "gear", "weight": 1.2, "stack": 1, "equip": "back", "tier": 1},
+	"backpack": {"name": "Hiking backpack", "desc": "Carries more.", "cat": "gear", "weight": 1.2, "stack": 1, "equip": "back", "tier": 1, "capacity": {"slots": 8, "weight": 12.0}},
 	"ammo_pistol": {"name": "9mm ammo", "desc": "Pistol rounds, box of 15.", "cat": "ammo", "weight": 0.3, "stack": 10, "equip": "", "tier": 1},
 	"ammo_shotgun": {"name": "Shotgun shells", "desc": "12 gauge, box of 8.", "cat": "ammo", "weight": 0.5, "stack": 10, "equip": "", "tier": 1},
 	"flashlight": {"name": "Flashlight", "desc": "Needs batteries.", "cat": "tool", "weight": 0.4, "stack": 1, "equip": "", "tier": 1},
