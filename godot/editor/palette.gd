@@ -26,6 +26,7 @@ const REGIONS := {
 	"wr.forest_256": {"size": [256.0, 256.0], "color": Color(0.2, 0.5, 0.25)},
 	"wr.alpine_512": {"size": [512.0, 512.0], "color": Color(0.8, 0.85, 0.9)},
 }
+const ArtCatalog := preload("res://world/art_catalog.gd")
 static var _cache: Dictionary = {}
 
 static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" or "bld"
@@ -39,6 +40,9 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 		if f.ends_with(".tscn") and f.begins_with(pre): out.append(f.trim_suffix(".tscn"))       # Synty prefab names (SM_Prop_Crate_01): World's art catalog resolves them, so the game spawns them too
 	out.sort(); _cache[key] = out; return out
 
+static func exists(art: String) -> bool:      # can this id be drawn? (catalog entries come from prefab names; ArtCatalog indexes the same folders)
+	return ArtCatalog.has(art) or scene_path(art) != ""
+
 static func kind_of(art: String) -> String:
 	if REGIONS.has(art) or art.begins_with("wr."): return "world_region"
 	if art.begins_with("land."): return "terrain"
@@ -50,7 +54,7 @@ static func kind_of(art: String) -> String:
 static func scene_path(art: String) -> String:
 	if art.begins_with("SM_Prop_"): return BASE + "Props/" + art + ".tscn"
 	if art.begins_with("SM_Bld_"): return BASE + "Buildings/" + art + ".tscn"
-	if art.begins_with("SM_Veh_"): return BASE + "Vehicles/" + art + ".tscn"
+	if art.begins_with("SM_Veh_"): return BASE + "Vehicles/" + art + ".tscn"      # other ids (Env, Item, Town, Military) resolve through ArtCatalog
 	if art.begins_with("prop."): return BASE + "Props/SM_Prop_" + art.trim_prefix("prop.") + ".tscn"
 	if art.begins_with("bld."): return BASE + "Buildings/SM_Bld_" + art.trim_prefix("bld.") + ".tscn"
 	return ""
@@ -60,8 +64,9 @@ static func make_node(art: String, with_art: bool = true, solid: bool = false) -
 	if art.begins_with("wr."): return _region_plate(art)
 	if art.begins_with("land."): return _land_ghost(art)
 	var p := scene_path(art)
-	if with_art and p != "" and ResourceLoader.exists(p):
-		var n := (load(p) as PackedScene).instantiate() as Node3D
+	var ps: PackedScene = load(p) as PackedScene if p != "" and ResourceLoader.exists(p) else (ArtCatalog.scene(art) if ArtCatalog.has(art) else null)
+	if with_art and ps != null:
+		var n := ps.instantiate() as Node3D
 		if not solid: _strip(n)
 		return n
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.6, 1.0, 0.6) if MARKERS.has(art) else Vector3(1, 1, 1)
