@@ -328,6 +328,31 @@ func _perf(m: Node) -> void:
 	for z: Node3D in (m.get("zombies") as Array):
 		if (z.get("hp") as float) > 1e5: z.set("hp", 3.0); z.set("state", &"idle"); z.set("tgt", null)
 
+# Performance budget (rule 10): the city start view must stay inside the limits in tests/perf_budget.json, so a regression fails CI.
+# Headless has no renderer (draw calls read 0), so the budget counts what feeds the renderer: visible meshes, MultiMesh instances,
+# lights and nodes. Those are deterministic. Real draw calls and triangles are checked too whenever the renderer reports them (local runs).
+func _budget(m: Node) -> void:
+	var lim := JSON.parse_string(FileAccess.get_file_as_string("res://tests/perf_budget.json")) as Dictionary
+	var meshes := 0; var multis := 0; var instances := 0; var lights := 0; var shadow_lights := 0
+	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
+		var vi := n as VisualInstance3D
+		if not vi.is_visible_in_tree(): continue
+		if vi is MultiMeshInstance3D:
+			multis += 1; var mm := (vi as MultiMeshInstance3D).multimesh
+			if mm: instances += mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		elif vi is MeshInstance3D: meshes += 1
+		elif vi is Light3D:
+			lights += 1
+			if (vi as Light3D).shadow_enabled: shadow_lights += 1
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
+	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
+	for k: String in got:
+		if (got[k] as int) > int(lim.get(k + "_max", 1 << 30)): fails.append("perf budget: %s is %d, limit %d (tests/perf_budget.json)" % [k, got[k], int(lim.get(k + "_max", 0))])
+	if calls > 0 and calls > int(lim.get("draw_calls_max", 1 << 30)): fails.append("perf budget: %d draw calls, limit %d" % [calls, int(lim["draw_calls_max"])])
+	if tris > 0 and tris / 1000 > int(lim.get("triangles_k_max", 1 << 30)): fails.append("perf budget: %dk triangles, limit %dk" % [tris / 1000, int(lim["triangles_k_max"])])
+
 # Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
 func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
@@ -1303,6 +1328,7 @@ func _init() -> void:
 	_bosses(m)
 	await _night(m, p)
 	await _stealth(m, p)
+	if not OS.has_environment("GZ_NOCITY"): _budget(m)
 	await _perf(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	fails.append_array(await (load("res://editor/editor_check.gd") as GDScript).new().run(self, m))      # map editor

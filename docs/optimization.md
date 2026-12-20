@@ -45,6 +45,7 @@ Headless CPU timings in the real city (ms per call, before -> after):
 - Squad members animate at a lower rate with camera distance (20 Hz beyond 45 m, 8 Hz beyond 100 m); `live_units()` is scanned once per frame.
 - Still open: 4 extra full skinned characters with IK in the world all the time (the squad). A squad of one or a "far squad" LOD would cut more; the shader fog costs fragment time on low GPUs (turn off with `rts.fog_enabled = false` on the Low preset).
 Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for it if needed.
+- Dec 20 UI sweep (UI thread): measured HUD update 0.04 ms/frame with 256 zombies (before: zombie count every frame + string formats every frame; after: zombie count 4 Hz, labels rebuilt only when their numbers change, settings dictionary fetched once). Minimap: 1 s rebuild of a 66x66 mask (was 0.5 s, 110x110, RTS view only). Pause menu: slider drags no longer re-apply the graphics preset or walk the scene for lights (only graphics keys do). Update hashing runs on a WorkerThreadPool task. New smoke guard: tests/perf_budget.json (limits) + `_budget()` in tests/smoke.gd: city start view measured Dec 20: 1278 visible meshes, 1076 multimeshes (5571 instances), 8 lights (1 shadowed), 37.9k nodes; limits are ~15% above. Draw calls / triangles are checked too whenever a renderer reports them (windowed local run; headless reads 0).
 
 ## Map editor (editor/), Dec 20
 - Idle: the editor node does no per-frame work when edit mode is off (`set_process(false)`); guarded by a smoke check.
