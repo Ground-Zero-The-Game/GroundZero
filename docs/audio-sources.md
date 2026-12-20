@@ -70,3 +70,10 @@ Used in `godot/weapons/audio/melee/` (cut and normalised from the bundle files, 
 - `wood_hit_1/2.wav`: bundle 1, 344 Audio Historical Weapons Vol 2 "WEAPBlnt Spear And Stick Impact, Wooden MKH 2".
 The bundles hold no gun, shell or casing recordings (checked all five); guns still use the Snake pack.
 
+### More Sonniss GDC 2026 picks (Dec 20, Drive Sound/ bundles 1 to 3; raw zips deleted after extraction)
+Private, never in the Patch (`*.ogg` is excluded from it). Converted to mono OGG in `godot/atmosphere/audio/sonniss/`; loops crossfaded.
+| file | original (bundle / pack / file) | use |
+|---|---|---|
+| `sfx_dog_barks.ogg` | 1of5 / 344 Audio - Dog Vocalisations Vol. 1 / "Dog Barks, Multiple, Indoors, Perspective" | far dog barks (random 2-4 s slices, 60-140 m, one every 1-3 min) |
+| `amb_rain_roof_loop.ogg` | 3of5 / Jake Fielding - Interior Wind Rain and Storms / "Heavy Rain on Window, Constant" | rain heard from indoors/under a roof (fades in when sheltered) |
+| `amb_factory_hum_loop.ogg` | 2of5 / Epic Stock Media - Strange Game Ambient Loops 3 / "Factory Loop Heavy Machinery Tonal Roomtone Dark Wind Vent" (first 45 s) | low city hum bed (-27 dB, always on) |

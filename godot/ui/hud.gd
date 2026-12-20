@@ -38,6 +38,9 @@ var _corner: Label
 var _hint: Label
 var _prompt: Label
 var _banner: Label
+var _compass: Control
+var _compass_tex: Texture2D
+var _heading: float = -999.0
 var _cross: Control
 var _toasts: Array[Label] = []
 var _toast_t: Array[float] = []
@@ -91,6 +94,11 @@ func _ready() -> void:
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
+	# compass strip (top centre): the pack's bar with N/E/S/W marks sliding past a centre notch; redrawn only when the heading changes
+	_compass = Control.new(); _compass.set_anchors_preset(Control.PRESET_CENTER_TOP); _compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_compass.offset_left = -210; _compass.offset_right = 210; _compass.offset_top = 10; _compass.offset_bottom = 44; root.add_child(_compass)
+	if ResourceLoader.exists("res://ui/art/frames/compass_bar.png"): _compass_tex = load("res://ui/art/frames/compass_bar.png") as Texture2D
+	_compass.draw.connect(_draw_compass)
 	# crosshair, prompt, death banner (centre)
 	_cross = Control.new(); _cross.set_anchors_preset(Control.PRESET_CENTER); _cross.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_cross.draw.connect(_draw_cross); root.add_child(_cross)
@@ -249,6 +257,11 @@ func update_from(main: Node, dt: float) -> void:
 		if best: damage_from(best.global_position)
 		else: _vig_t = 0.35
 	_last_hp = hp
+	var show_compass := (st["compass"] as bool) and not rts and not dead
+	if show_compass != _compass.visible: _compass.visible = show_compass
+	if show_compass:
+		var hd := fposmod(-rad_to_deg(p.get("yaw") as float), 360.0)          # clockwise from north (-Z)
+		if absf(fposmod(hd - _heading + 180.0, 360.0) - 180.0) >= 1.0: _heading = hd; _compass.queue_redraw()
 	# crosshair visibility and style
 	var want := not rts and not dead and not ((p.get("fp") as bool) and (p.get("aiming") as bool)) and (st["crosshair"] as int) != 2
 	if want != _cross_on or _cross_style != (st["crosshair"] as int): _cross_on = want; _cross_style = st["crosshair"] as int; _cross.queue_redraw()
@@ -313,6 +326,32 @@ func _slow_update(main: Node, p: Node, hp: float, maxhp: float) -> void:
 func _txt(l: Label, key: String, text: String) -> void:
 	if _cache.get(key, "") != text: _cache[key] = text; l.text = text
 
+const RETICLES := ["reticle_cross", "reticle_dot", "", "reticle_ring", "reticle_bracket"]     # by crosshair setting; sprites from the Synty Military HUD pack
+var _reticle_tex: Dictionary = {}
+
+func _reticle(style: int) -> Texture2D:
+	var name: String = RETICLES[clampi(style, 0, RETICLES.size() - 1)]
+	if name == "": return null
+	if not _reticle_tex.has(name):
+		var path := "res://ui/art/frames/%s.png" % name
+		_reticle_tex[name] = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return _reticle_tex[name] as Texture2D
+
+const COMPASS_SPAN := 140.0               # degrees visible across the strip
+func _draw_compass() -> void:
+	var w := _compass.size.x; var h := _compass.size.y
+	if _compass_tex != null: _compass.draw_texture_rect(_compass_tex, Rect2(0, h - 10, w, 10), false, Color(1, 1, 1, 0.55))
+	var f := ThemeDB.fallback_font
+	for d in range(0, 360, 15):                                   # a tick every 15 degrees, letters at the eight main directions
+		var rel := fposmod(float(d) - _heading + 180.0, 360.0) - 180.0
+		if absf(rel) > COMPASS_SPAN * 0.5: continue
+		var x := w * 0.5 + rel / COMPASS_SPAN * w
+		var fade := 1.0 - absf(rel) / (COMPASS_SPAN * 0.5) * 0.6
+		var label := {0: "N", 45: "NE", 90: "E", 135: "SE", 180: "S", 225: "SW", 270: "W", 315: "NW"}.get(d, "") as String
+		if label != "": _compass.draw_string(f, Vector2(x - 12, h - 14), label, HORIZONTAL_ALIGNMENT_CENTER, -1, 18 if label.length() == 1 else 14, Color(UITheme.C_ACCENT.r, UITheme.C_ACCENT.g, UITheme.C_ACCENT.b, fade) if label == "N" else Color(UITheme.C_TEXT.r, UITheme.C_TEXT.g, UITheme.C_TEXT.b, fade))
+		else: _compass.draw_line(Vector2(x, h - 10), Vector2(x, h - 4), Color(1, 1, 1, 0.45 * fade), 1.0)
+	_compass.draw_colored_polygon(PackedVector2Array([Vector2(w * 0.5 - 5, 0), Vector2(w * 0.5 + 5, 0), Vector2(w * 0.5, 7)]), UITheme.C_ACCENT)
+
 func _draw_cross() -> void:
 	if not _cross_on: return
 	var col := Color.WHITE
@@ -321,7 +360,11 @@ func _draw_cross() -> void:
 		var s := 14.0 if _mark_kill else 10.0           # the hit marker: four diagonal ticks around the centre
 		for d: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
 			_cross.draw_line(d * 5.0, d * s, col, 2.0)
-	if _cross_style == 1: _cross.draw_circle(Vector2.ZERO, 2.0, Color(1, 1, 1, 0.9))
+	var tex := _reticle(_cross_style)
+	if tex != null:
+		var sz := 30.0 if _cross_style != 3 and _cross_style != 4 else 44.0
+		_cross.draw_texture_rect(tex, Rect2(Vector2(-sz, -sz) * 0.5, Vector2(sz, sz)), false, Color(1, 1, 1, 0.92))
+	elif _cross_style == 1: _cross.draw_circle(Vector2.ZERO, 2.0, Color(1, 1, 1, 0.9))
 	else:
 		for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 			_cross.draw_line(d * 4.0, d * 11.0, Color(0, 0, 0, 0.6), 4.0); _cross.draw_line(d * 4.0, d * 11.0, Color(1, 1, 1, 0.9), 2.0)
