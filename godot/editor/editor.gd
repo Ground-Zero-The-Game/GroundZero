@@ -57,7 +57,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3000.0; cam.fov = 70.0; add_child(cam)
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
-	map.changed.connect(_on_changed)
+	map.changed.connect(_on_changed); set_process(false)
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
@@ -71,6 +71,7 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if on: set_process(true)
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
 		var t := get_tree()
@@ -95,7 +96,7 @@ var _lite_saved: Array = []
 func _render_lite(on: bool) -> void:
 	if not on:
 		for r: Array in _lite_saved:
-			if is_instance_valid(r[0] as Object): (r[0] as Object).set(r[1] as String, r[2])
+			if is_instance_valid(r[0]): (r[0] as Object).set(r[1] as String, r[2])
 		_lite_saved.clear(); cam.far = 3000.0; return
 	cam.far = 700.0
 	if main == null: return
@@ -132,7 +133,9 @@ func rotate_selected(rad: float) -> void: pl.rotate(selected, rad)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void: pl.path_object(tool, pts, _region_biome); pts.clear(); _draw_lines()
-func snapv(v: Vector3) -> Vector3: return pl.snapv(v)
+func snapv(v: Vector3) -> Vector3:
+	if tool == "place" and art.begins_with("wr."): return pl.snap_region(v)
+	return pl.snapv(v)
 
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
@@ -157,11 +160,29 @@ func _on_changed(id: int, op: String) -> void:
 	_sync_node(id)
 	_refresh()
 
+# Rebuilding spreads over frames (2 ms each) for big maps; small maps build at once.
+var _pending: Array = []
+var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
-	nodes.clear()
-	for id: int in map.objects: _sync_node(id)
+	nodes.clear(); _paths_dirty = true
+	_pending = map.objects.keys()
+	if _pending.size() <= 300: _drain(1e9)
+	else: set_process(true)
 	_refresh()
+
+func _drain(budget_ms: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _pending.is_empty() and (Time.get_ticks_usec() - t0) / 1000.0 < budget_ms:
+		_sync_node(_pending.pop_back() as int)
+	if _paths_dirty and _pending.is_empty(): _paths_dirty = false; _draw_all_paths()
+
+# Far objects stop drawing (visibility ranges) like the rest of the world: props 150 m, buildings 400 m, no shadows from small props.
+func _cull(n: Node3D, kind: String) -> void:
+	for m in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := m as GeometryInstance3D
+		g.visibility_range_end = 400.0 if kind == "building" else 150.0; g.visibility_range_end_margin = 10.0
+		if kind != "building": g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _sync_node(id: int) -> void:
 	var o: Dictionary = map.get_obj(id)
@@ -170,18 +191,21 @@ func _sync_node(id: int) -> void:
 		return
 	var k := o["kind"] as String
 	if k == "road" or k == "region":
-		_draw_all_paths(); return
+		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
+		return
 	var n: Node3D = nodes.get(id)
 	if n == null:
 		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
+		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
+	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot": n.scale.y *= [0.1, 0.5, 1.0, 0.35][clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)]      # stage preview: empty, half, full, broken
 
 var _path_mi: MeshInstance3D
 func _draw_all_paths() -> void:
 	if _path_mi == null:
-		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); root.add_child(_path_mi)
+		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); add_child(_path_mi)
 	var im := _path_mi.mesh as ImmediateMesh; im.clear_surfaces()
 	var any := false
 	for id: int in map.objects:
@@ -206,13 +230,19 @@ func _describe() -> String:
 	if selected.is_empty(): return "Nothing selected"
 	if selected.size() > 1: return "%d selected" % selected.size()
 	var o: Dictionary = map.get_obj(selected[0]); var p := map.pos_of(selected[0])
-	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated"]
+	var extra_txt := ""
+	if o["kind"] == "world_region":
+		var ov := pl.region_overlaps(selected[0]); extra_txt = "\nOVERLAPS " + str(ov) if not ov.is_empty() else "\nno overlap"
+	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated", extra_txt]
 
 # ---------- camera ----------
 func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 func _process(dt: float) -> void:
-	if not active: return
+	if not _pending.is_empty() or _paths_dirty: _drain(2.0)
+	if not active:
+		if _pending.is_empty() and not _paths_dirty: set_process(false)     # idle: no per-frame work at all
+		return
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
@@ -397,7 +427,7 @@ func _drag_to(sp: Vector2) -> void:
 	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
 	for id: int in _drag["from"]:
 		var p := (_drag["from"][id] as Vector3) + delta
-		if ax != 1: p = snapv(p)
+		if ax != 1: p = pl.snap_region(p) if pl.is_region(id) else snapv(p)
 		map.set_field(id, "pos", [p.x, p.y, p.z])
 	_draw_gizmo()
 func _end_drag() -> void:
@@ -443,7 +473,7 @@ func _build_ui() -> void:
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates"]: _cat.add_item(c)
+	for c in ["Props", "Buildings", "Markers", "Templates", "World regions"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
@@ -464,6 +494,10 @@ func _build_ui() -> void:
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
+	rv.add_child(Widgets.button("Show / hide region", func() -> void:
+		for id in selected:
+			if pl.is_region(id):
+				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
@@ -478,11 +512,11 @@ func _fill_files() -> void:
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else pl.template_names().map(func(t: String) -> String: return "tpl." + t)))
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else Palette.REGIONS.keys())))
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
-			if _list.item_count <= 40 and not Palette.MARKERS.has(k): _thumbs.request(k)
+			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr."): _thumbs.request(k)
 			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
 
 func _on_thumb(key: String, tex: Texture2D) -> void:
