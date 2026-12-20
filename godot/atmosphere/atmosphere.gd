@@ -58,6 +58,7 @@ var fog_look: int = 0                # 0 auto (blue; warm gold at golden hour), 
 var motion: float = 0.25             # Calm slider: 0 still .. 1 lively
 var reduce_motion: bool = false
 var fog_mode: int = 0                # 0 auto (by preset), 1 off, 2 simple, 3 volumetric
+var _reload_hooked: bool = false
 var _gfx_menu_done: bool = false
 var sky_radius: float = 900.0         # sky objects (dome, sun/moon sphere) are drawn inside this radius so the camera far clip (fog end) never cuts them
 var _weird: bool = true
@@ -156,6 +157,20 @@ func _find(root: Node, cls: String) -> Node:
 	return r[0] if not r.is_empty() else null
 
 # --- data -------------------------------------------------------------------------------
+# Live data: when atmosphere/*.tres changes on disk, re-read it and re-apply the look without a restart.
+func _on_data_reload(paths: Array) -> void:
+	var hit := false
+	for p in paths: if String(p).contains("atmosphere/"): hit = true
+	if not hit: return
+	data = ResourceLoader.load(DATA_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
+	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo]:
+		if n != null: n.set("data", data)
+	_build_keys()
+	_env_sig = 0; _fog_sig = 0; _last_em = -1.0
+	recolor_lamps(); _apply_quality_env(); _apply()
+	if weather != null: weather.set("names", (data.get("weathers") as Dictionary).keys())
+	print("GZ atmosphere: data reloaded")
+
 func eff_motion() -> float:      # what drifting things multiply their speed by (Reduce motion pins it near zero)
 	return data.get("reduce_motion_factor") as float if reduce_motion else motion
 
@@ -368,6 +383,10 @@ func _pick_lights() -> void:
 
 func _process(dt: float) -> void:
 	_far_in -= dt
+	if not _reload_hooked:                      # main.data_reload is created after this node: connect once it exists (F4 / Pause > Debug "Reload data")
+		var dr: Variant = get_parent().get("data_reload")
+		if dr != null:
+			_reload_hooked = true; (dr as Object).connect("reloaded", _on_data_reload)
 	var vcam := get_viewport().get_camera_3d()
 	if vcam != null:
 		sky_radius = vcam.far * 0.9
