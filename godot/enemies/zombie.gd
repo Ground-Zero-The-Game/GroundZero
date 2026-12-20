@@ -60,6 +60,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	speed = randf_range(s.walk_speed, s.run_speed) * (genes["speed"] as float); runner = randf() < s.runner_chance or (genes.get("runner", false) as bool)
 	_think = randf() * 0.3; _way_t = randf() * 0.4; _sway = randf() * 10.0; _timer = randf_range(s.wander_pause.x, s.wander_pause.y)
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER, 0.35 * clampf(genes["size"] as float, 1.0, 1.6))
+	_slim_library()
 	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
@@ -94,6 +95,24 @@ func _setup_lod() -> void:
 			else: n.queue_free()
 	_acc = randf() * 0.05; _ptick = randi() % 3
 
+# Zombies use a slice of the clip library: a new AnimationPlayer resolves every track of every clip on its first frame
+# (137 clips = 3500 tracks, tens of ms each), so a horde of 150 stalled the game. Built once, shared by every zombie.
+const KEEP_CLIPS := ["Walk_F", "Run_F", "Sprint_F", "Death", "Hit_", "KnockDown", "Attack", "Sway_Drunk", "Tired_Sway", "Roar", "Wounded", "Shuffle", "Idle_Standing", "Crawl"]
+static var _lib: AnimationLibrary
+func _slim_library() -> void:
+	if _lib == null:
+		var full := load(Art.ANIMS) as AnimationLibrary
+		var names := Array(full.get_animation_list())
+		var keep := {}
+		for n: String in names:
+			for pre: String in KEEP_CLIPS: if n.begins_with(pre): keep[n] = true
+		for st: String in ["wounded", "tired", "bored"]:
+			for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"): keep[n] = true
+		_lib = AnimationLibrary.new()
+		for n: String in keep: _lib.add_animation(n, full.get_animation(n))
+	anim.remove_animation_library("")
+	anim.add_animation_library("", _lib)
+
 # The model's standing height in its bind pose (metres), measured once per art key.
 static var _native := {}
 func native_height() -> float:
@@ -121,12 +140,15 @@ func _apply_genes() -> void:
 # Zombie-ish clips join by their file name (a clip with "zombie" in its name joins the wounded pool); only clips with no gun in them.
 var _idle_dir := Ambient.Director.new()
 var _idle_pool: Array = []
+static var _pool_cache: Array = []              # the idle pool is the same for every zombie (one shared clip library): built once, not per zombie (it cost ~25 ms each)
 func build_idle_pool() -> void:                 # also called by the smoke test, so the pool never depends on the director's timer
 	if not _idle_pool.is_empty() or anim == null: return
-	var names := Array(anim.get_animation_list())
-	for st: String in ["wounded", "tired", "bored"]:
-		for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
-			if not _idle_pool.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _idle_pool.append(n)
+	if _pool_cache.is_empty():
+		var names := Array(anim.get_animation_list())
+		for st: String in ["wounded", "tired", "bored"]:
+			for n: String in Ambient.pool(names, st, "unarmed", "Sway_Drunk_Loop"):
+				if not _pool_cache.has(n) and ClipTable.clip_class(n) == "unarmed" and not n.begins_with("Death") and not n.begins_with("Hit") and not n.begins_with("KnockDown"): _pool_cache.append(n)
+	_idle_pool = _pool_cache
 func _idle_variation(dt: float) -> void:
 	build_idle_pool()
 	var pick := _idle_dir.tick(dt, true, _idle_pool, func(c: String) -> float: return anim.get_animation(c).length) as String

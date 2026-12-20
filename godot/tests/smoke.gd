@@ -228,6 +228,27 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
 		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
+# A big batch (the debug horde) is built a few per frame: no single frame may stall (the 150-zombie spawn was a 6.8 s freeze).
+func _big_spawn(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var before := {}
+	for z in (m.get("zombies") as Array): before[(z as Object).get_instance_id()] = true
+	var t0 := Time.get_ticks_usec()
+	var asked := m.call("spawn_zombies", 60, p.global_position, 10.0, 70.0) as int
+	var worst := (Time.get_ticks_usec() - t0) / 1000.0
+	var last := Time.get_ticks_usec()
+	for i in 900:
+		if (H.call("spawning") as int) == 0: break
+		await process_frame
+		var now := Time.get_ticks_usec(); worst = maxf(worst, (now - last) / 1000.0); last = now
+	var fresh: Array = []
+	for z in (m.get("zombies") as Array): if not before.has((z as Object).get_instance_id()): fresh.append(z)
+	var made := fresh.size()
+	print("BIGSPAWN asked %d made %d, worst frame %.0f ms" % [asked, made, worst])
+	if asked >= 30 and made < asked - 5: fails.append("a big spawn asked for %d zombies but only %d appeared" % [asked, made])
+	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
+	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
+
 # Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
 func _heights(m: Node, p: Node3D) -> void:
 	var keys: Array[String] = []
@@ -672,6 +693,15 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# fire rate must not depend on the frame time: 2 s of held trigger at 60 FPS = about 2 / interval shots
+	w.call("switch_to", 0); await _wait(0.8); w.set("ammo", 30); w.set("_cool", 0.0)
+	_shots = 0; w.connect("fired", _count_shot)
+	for fr_i in 120:
+		p.call("fire"); await physics_frame
+	w.disconnect("fired", _count_shot)
+	var fr_expect := 2.0 / ((w.get("stats") as Resource).get("fire_interval") as float)
+	if absf(float(_shots) - fr_expect) > 2.5: fails.append("held trigger for 120 frames fired %d shots, expected about %.1f" % [_shots, fr_expect])
+	w.set("ammo", 30)
 	# live data: a changed weapons/*.tres is picked up (the muzzle point moves with the data, ammo is kept)
 	var dr: Object = m.get("data_reload")
 	if dr == null: fails.append("main has no data_reload")
@@ -1575,6 +1605,7 @@ func _init() -> void:
 	await _spawn_queue(m, p)
 	await _population(m, p)
 	await _heights(m, p)
+	await _big_spawn(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
