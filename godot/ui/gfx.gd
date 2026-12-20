@@ -4,11 +4,11 @@ extends RefCounted
 const NAMES := ["Low", "Medium", "High"]
 const PRESETS := [
 	{"scale3d": 0.67, "atlas": 1024, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 30.0,
-	 "zombie_shadow": 0.0, "shadow_max": 0, "pop_cap": 25, "anim_full": 4, "lod_dist": [5.0, 12.0, 25.0], "anim_hz": [0.0, 10.0, 6.0, 2.0]},
+	 "zombie_shadow": 0.0, "shadow_max": 0, "pop_cap": 25, "anim_full": 6, "lod_dist": [8.0, 20.0, 40.0], "anim_hz": [0.0, 20.0, 12.0, 5.0]},
 	{"scale3d": 0.85, "atlas": 2048, "msaa": Viewport.MSAA_DISABLED, "fxaa": true, "splits": DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, "shadow_dist": 60.0,
-	 "zombie_shadow": 14.0, "shadow_max": 6, "pop_cap": 50, "anim_full": 8, "lod_dist": [6.0, 14.0, 30.0], "anim_hz": [0.0, 15.0, 8.0, 3.0]},
+	 "zombie_shadow": 14.0, "shadow_max": 6, "pop_cap": 50, "anim_full": 10, "lod_dist": [10.0, 25.0, 50.0], "anim_hz": [0.0, 30.0, 15.0, 6.0]},
 	{"scale3d": 1.0, "atlas": 4096, "msaa": Viewport.MSAA_2X, "fxaa": false, "splits": DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, "shadow_dist": -1.0,
-	 "zombie_shadow": 20.0, "shadow_max": 10, "pop_cap": 90, "anim_full": 12, "lod_dist": [6.0, 16.0, 35.0], "anim_hz": [0.0, 15.0, 10.0, 3.0]},
+	 "zombie_shadow": 20.0, "shadow_max": 10, "pop_cap": 90, "anim_full": 16, "lod_dist": [12.0, 30.0, 60.0], "anim_hz": [0.0, 30.0, 20.0, 8.0]},
 ]
 
 # `scale` = 3D resolution scale (0.5..1); negative = the preset's own. Below 1 the 3D view renders smaller and FSR scales it up (UI stays sharp).
