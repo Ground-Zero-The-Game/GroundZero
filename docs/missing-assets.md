@@ -13,3 +13,8 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | icon | crouch stance, stop command | HUD, RTS bar | UI | placeholder | code-drawn glyphs `stance_crouch`, `cmd_stop` |
 | icon | bandage (distinct from medkit) | inventory | UI | placeholder | reuses the medkit icon |
 | font | Oxanium (military HUD pack) | all UI | UI | open | pack ships it in `synty/interface-military-combat-hud/SourceFiles/Fonts`; not wired yet, UI uses Inter |
+| icon | editor tool buttons (select, place, road, region, zone, route, undo, redo, save) | map editor top bar | Map Editor | placeholder | text buttons (`editor/editor.gd`); swap to icons from the interface/HUD pack |
+| model | world-region preview (a whole pack map seen from above) | map editor, World regions | Map Editor | placeholder | flat coloured plate + label (`Palette._region_plate`); needs one top-down render per pack map, made by a tool |
+| model | zone, route and marker symbols (spawn, loot, note, slot stages) | map editor | Map Editor | placeholder | colour swatches and plain boxes (`Palette.MARKERS`, `Palette.ZONES`) |
+| model | build-slot stage visuals (window planks, door barricade, sandbag line: empty, half, full, broken) | build slots (M3), base builder | Map Editor | open | height-and-colour box per stage today; real stage meshes from the Apocalypse/Military barricade and sandbag props |
+| icon | palette thumbnails for props and buildings | map editor | Map Editor | placeholder | rendered on demand from the Synty scenes into `user://editor_thumbs/`, 40 per list; a baked sheet would be cheaper |
