@@ -89,6 +89,7 @@ func _spawn_all() -> void:
 
 # Spawns up to `count` zombies on open ground in a ring around `around`. Returns how many appeared.
 # Also used by the pause menu's test button.
+const SPAWN_NOW_MAX := 12
 func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int:
 	var made := 0
 	var spots := level.spawn_spots(around, count, rmin, rmax)            # street spots reachable on the navmesh...
@@ -98,6 +99,10 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 		var a := randf() * TAU; var r := sqrt(randf_range(rmin * rmin, rmax * rmax))
 		var o: Variant = level.open_spot(around.x + cos(a) * r, around.z + sin(a) * r, 1.0)
 		if o != null and (o as Vector3).y > -0.5: spots.append(o as Vector3)
+	var horde: Node = ((load("res://enemies/horde.gd") as GDScript).call("of", self) as Node) if spots.size() > SPAWN_NOW_MAX else null
+	if horde != null:      # a big batch (the debug horde) is built a few per frame: 150 at once was a multi-second freeze
+		horde.call("queue_spots", spots)
+		return spots.size()
 	for s in spots:
 		spawn_zombie_at(s); made += 1
 	return made

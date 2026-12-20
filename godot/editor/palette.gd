@@ -27,7 +27,8 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 	var dir := "Props/" if kind == "prop" else "Buildings/"
 	var pre := "SM_Prop_" if kind == "prop" else "SM_Bld_"
 	var out: Array = []
-	for f in DirAccess.get_files_at(BASE + dir):
+	for f0 in DirAccess.get_files_at(BASE + dir):
+		var f := f0.trim_suffix(".remap")                 # an exported build lists scenes as "<name>.tscn.remap"
 		if f.ends_with(".tscn") and f.begins_with(pre): out.append(kind + "." + f.trim_prefix(pre).trim_suffix(".tscn"))
 	out.sort(); _cache[key] = out; return out
 
