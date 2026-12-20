@@ -1055,6 +1055,10 @@ func _init() -> void:
 				if pr_ray.is_empty() or (pr_ray.position as Vector3).y < 3.0: fails.append("prison fence is not solid: " + str(pr_ray.get("position")))
 				if ((lv.call("region_node", reg_pr) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("prison region has no navmesh")
 			lv.call("free_region", reg_pr)
+	# World: the start area is safe (spawn density 0 within 60 m of the start, full density well away).
+	if lv != null and lv.get("zones") != null:
+		if absf(lv.call("spawn_density", Vector3(20, 0, 20)) as float) > 0.001: fails.append("start area is not a safe zone for spawns")
+		if (lv.call("spawn_density", Vector3(0, 0, 200)) as float) <= 0.0 and (lv.call("spawn_density", Vector3(0, 0, -200)) as float) <= 0.0: fails.append("no spawn density away from the start")
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
