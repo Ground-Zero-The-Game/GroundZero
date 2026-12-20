@@ -782,6 +782,35 @@ func _init() -> void:
 	w.call("press_key", 1); await _wait(0.9)
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
+	w.call("switch_to", 0); await _wait(1.0)
+	w.call("press_key", 1)
+	var mdr_seen: Array = []
+	for mdr_i in 60:
+		await _wait(0.016)
+		var mdr_c := String((p.get("anim") as AnimationPlayer).current_animation)
+		if mdr_seen.is_empty() or mdr_seen[-1] != mdr_c: mdr_seen.append(mdr_c)
+	var mdr_hit := false
+	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
+	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s" % [mdr_seen])
+	await _wait(0.5); w.call("switch_to", 0); await _wait(1.0)
+	# one sling system for the rifle and the melee weapon: put away = it hangs exactly where it did (no drift, no re-snap), drawn = it is in the hand and the copy is hidden
+	var sl_rifle: Node3D = null; var sl_stats: Resource = null
+	for sl_k in (w.get("_slung") as Dictionary).keys():
+		if (sl_k as Resource).get("display_name") == "Rifle": sl_stats = sl_k; sl_rifle = ((w.get("_slung") as Dictionary)[sl_k] as Dictionary)["vis"]
+	if sl_rifle == null: fails.append("no rifle copy on the body when it is put away")
+	else:
+		w.call("switch_to", 1); await _wait(0.9)      # the pistol in hand: the rifle hangs on the back
+		var sl_t0 := sl_rifle.transform
+		if not sl_rifle.visible: fails.append("the rifle is not on the back while the pistol is in hand")
+		await _wait(1.0)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle moved while hanging")
+		w.call("switch_to", 0); await _wait(0.9)
+		if sl_rifle.visible or w.get("stats") != sl_stats: fails.append("drawing the rifle did not take it off the back into the hand")
+		w.call("switch_to", 1); await _wait(0.9); w.call("switch_to", 0); await _wait(0.9)
+		w.call("switch_to", 1); await _wait(0.9)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle did not return to the same spot after a draw and stow")
+		w.call("switch_to", 0); await _wait(0.9)
 	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
 	var einv: RefCounted = m.get("player_inv")
 	einv.call("add", "axe", 1)
@@ -864,7 +893,7 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Pistol_Draw")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
