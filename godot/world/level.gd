@@ -71,6 +71,7 @@ func _finish_city() -> void:
 		extra.append(clutter)
 		await get_tree().physics_frame       # the new colliders must be in the physics world before the bake reads them
 	if containers != null: print("GZ level: ", containers.prune_floating(), " containers have no floor and are disabled")
+	if interiors != null: extra.append(interiors)          # furniture is solid: the mesh must route round crates and shelves, not through them
 	nav.baked.connect(_make_links, CONNECT_ONE_SHOT)
 	nav.start(city, extra)
 
