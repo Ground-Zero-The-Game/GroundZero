@@ -272,7 +272,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		t = 0.0
 		var reissue := 0.0
 		while t < 30.0:
-			await tree.create_timer(0.25).timeout; t += 0.25; reissue += 0.25
+			await tree.create_timer(0.05).timeout; t += 0.05; reissue += 0.05      # 0.05 s: a quick hop can start and end inside a 0.25 s poll (the flaky 'did not vault')
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
 			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
 			if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault and reissue > 2.0:      # it gave up against the wall before the hop fired: order again

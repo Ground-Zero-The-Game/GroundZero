@@ -1008,7 +1008,7 @@ func _init() -> void:
 				var tc_wait := 0.0
 				while not (lv.get("nav").call("settled") as bool) and tc_wait < 60.0: await _wait(1.0); tc_wait += 1.0      # the cover/uncover rebakes the navmesh: let it finish before the checks that walk it
 	# World (M5): regions are real, movable scenes with their own navmesh; a plate with no pack map stays "missing".
-	if lv != null:
+	if lv != null and not OS.has_environment("GZ_SKIPREG"):      # GZ_SKIPREG=1: leave out the region checks (bisecting flakes)
 		var reg_blank: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(5000, 0, 0)))
 		if (lv.call("region_state", reg_blank) as String) != "missing": fails.append("a blank region should be 'missing' (no scene), got " + str(lv.call("region_state", reg_blank)))
 		lv.call("free_region", reg_blank)
@@ -1026,16 +1026,21 @@ func _init() -> void:
 				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
 				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
 			lv.call("free_region", reg_city)
-			var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
-			reg_t = 0.0
-			while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+			if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://Assets/PolygonTown")) and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://../synty/town-godot")):
+				print("SMOKE: town pack not sliced, running tools/slice_town.sh"); OS.execute("bash", [ProjectSettings.globalize_path("res://tools/slice_town.sh")], [], true)      # a fresh container: copy the slice (the import happens on the next run.sh)
+			var town_ok := ResourceLoader.exists("res://Assets/PolygonTown/Scenes/Demo.tscn")
+			if not town_ok and not OS.has_environment("CI"): print("SMOKE: SKIP town region (Town pack not sliced/imported here: run godot/setup.sh)")
 			else:
-				await _wait(4.0)
-				var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
-				if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
-				if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
-			lv.call("free_region", reg_town)
+				var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
+				reg_t = 0.0
+				while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+				if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+				else:
+					await _wait(4.0)
+					var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+					if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
+					if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
+				lv.call("free_region", reg_town)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1732,6 +1737,22 @@ func _init() -> void:
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
+	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
+	if gl == null: fails.append("menu has no globe")
+	else:
+		var rg := gl.get("regions") as Array
+		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
+		var nreg := 0
+		for pn in (gl.get("pins") as Array): if pn["kind"] == "region": nreg += 1
+		if nreg != rg.size() or nreg < 3: fails.append("globe pins missing (%d for %d regions)" % [nreg, rg.size()])
+		if (gl.call("news_lines") as Array).is_empty(): gl.call("tick", 0.1)
+		if (gl.call("news_lines") as Array).size() < 3: fails.append("globe news card is empty")
+		if not (gl.call("go_region", "midwest") as bool): fails.append("globe go_region failed")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 2 or float(gl.get("zoom")) < 0.99: fails.append("globe did not reach the region view (state %s)" % gl.call("state_name"))
+		if not (gl.call("back") as bool): fails.append("globe back refused")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 0 or float(gl.get("zoom")) > 0.01: fails.append("globe did not return home (state %s)" % gl.call("state_name"))
 	mu.call("_start"); await _wait(0.1)
 	if m.get_tree().paused or (mu.call("is_open") as bool): fails.append("New game did not start the game")
 	mu.queue_free()
