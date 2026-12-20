@@ -55,6 +55,7 @@ func _ready() -> void:
 	_upd.visible = false; box.add_child(_upd)
 	var up := get_parent().get("updater") as Node
 	if up != null: up.connect("changed", _sync_update)
+	box.add_child(Widgets.button("Gear  (I)", func() -> void: set_paused(false); (get_parent().get("gear_ui") as Node).call("open")))
 	var row := HBoxContainer.new(); box.add_child(row)
 	var resume := Widgets.button("Resume  (Esc)", func() -> void: set_paused(false)); resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(resume)
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
