@@ -8,7 +8,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Ask | Where written | Owner | Status |
 |---|---|---|---|
 | God mode (player + squad invincible in editor/play-test; F11, Pause > Debug toggle, GOD MODE tag) | CLAUDE notes | Map Editor + UI | DONE |
-| Procedural drag-to-build barricades (sandbags first; fences, wire, barriers later) | `design-procedural-barricades.md`, backlog | Map Editor (tool + generator), RTS (in-game), Animation, World | NOW (editor slice first) |
+| Procedural drag-to-build barricades (sandbags first; fences, wire, barriers, TRENCHES like Defilade later; trenches need World's terrain node) | `design-procedural-barricades.md`, backlog | Map Editor (tool + generator), RTS (in-game), Animation, World | NOW (editor slice first) |
 | BH9 live region placement never spawned | `bug-hunt.md` | Map Editor | DONE (editor was not connected to World's change signal; smoke places wr.town live) |
 | BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | World | DONE per Map Editor (f6e5f6da), to confirm |
 | Smoke flake "navigation mesh not ready after 30 s" | `bug-hunt.md` | Map Editor | DONE (smoke.gd now waits real time, 60 s) |

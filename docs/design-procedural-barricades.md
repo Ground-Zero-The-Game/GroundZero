@@ -30,3 +30,11 @@ Synty Military has `SM_Prop_Sandbag_01` (single bag), `SM_Prop_Sandbag_Wall_01..
 
 ## First slice (before anything else)
 Sandbags only, editor tool first (drag line → 2-course bag wall with random variation, one MultiMesh, merged collision, nav carve, saved in the map, undo). Then the in-game drag + builder animation.
+
+## Trenches (user reference: the trench lines in Defilade, Dec 20)
+Same drag-a-line idea, but dug into the ground: draw a line and a trench appears along it.
+- **Shape:** the ground is lowered along the path (a channel about 1.2-1.5 m deep, 1.5 m wide) with a sloped lip; sides are lined (sandbags, planks, or plain earth), a firing step on the front side, duckboards on the floor, corners and junctions (T, bends, zig-zag traverses) handled by the generator.
+- **Gameplay:** a unit inside is low and covered (high cover from the front, hidden from far zombies/enemies), moves along it at normal speed, can climb out at marked points; zombies are slowed and fall in (or are blocked if they come head on); dugout and bunker pieces later.
+- **Needs:** World's editable terrain node (Map Editor's terrain brush contract in `docs/map-editor.md`, `map_world.terrain_preview`) plus collision/nav carve along the trench. So trenches come AFTER the sandbag line tool and World's terrain node; until the terrain exists, a "raised parapet" fake (sandbag courses on both sides of the line, floor stays flat) can stand in.
+- **Same generator module** (`editor/line_build.gd`): a profile per structure type (sandbag wall, fence, trench), so adding a type means adding a profile, not new tools.
+- **Owners:** Map Editor (profile + tool), World (terrain carve, nav), RTS (dig job, cover rules, units in trenches), Animation (dig clip).
