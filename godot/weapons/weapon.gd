@@ -8,6 +8,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
 const GameMode := preload("res://ui/game_mode.gd")      # creative mode: unlimited ammo
 const Horde := preload("res://enemies/horde.gd")
+const LOADOUT := preload("res://weapons/loadout.tres")      # preloaded, not loaded on the first switch
 
 signal fired(from: Vector3, to: Vector3, hit: Dictionary)
 signal switched(slot: int)
@@ -53,6 +54,8 @@ var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
 var _swing: float = -1.0                # seconds into a melee swing, -1 = not swinging
 var stamina: float = 1.0                # melee stamina pool 0..1: each swing spends melee_stamina, it refills over time
+var _q_shape: SphereShape3D
+var _q: PhysicsShapeQueryParameters3D
 var strike_shapes: int = -1             # bodies the last melee swing overlapped (tests read this)
 var _swing_done: bool = false           # the blow of this swing has landed
 var _swing_dir: Vector3 = Vector3.FORWARD
@@ -87,7 +90,7 @@ func equip(s: WeaponStats) -> void:
 # Number keys: lower this gun, raise the one in `index` of the loadout. Each gun keeps its own magazine.
 func switch_to(index: int) -> void:
 	if loadout == null:
-		loadout = load("res://weapons/loadout.tres") as Loadout
+		loadout = LOADOUT as Loadout
 		for i in loadout.guns.size(): _ammo_in[i] = loadout.guns[i].mag_size
 		slot = maxi(0, loadout.guns.find(stats)); _ammo_in[slot] = ammo
 	if index < 0 or index >= loadout.guns.size() or index == slot or _switch > 0.0: return
@@ -137,6 +140,8 @@ func _marker(p: Vector3, b: Basis) -> Marker3D:
 	return m
 
 func is_reloading() -> bool: return _reload > 0.0
+# True while a burst is going on and for a moment after each shot (or during a melee swing): lets the holder keep its aim/fire pose instead of idle.
+func is_firing() -> bool: return _since_shot < 0.35 or _swing >= 0.0
 
 func reload() -> void:
 	if _reload <= 0.0 and ammo < stats.mag_size:
@@ -201,8 +206,9 @@ func _try_swing(dir: Vector3, exclude: Array[RID], mask: int) -> bool:
 func _melee_strike() -> void:
 	var eye := (get_parent() as Node3D).global_position
 	var space := get_world_3d().direct_space_state
-	var shape := SphereShape3D.new(); shape.radius = stats.melee_radius
-	var q := PhysicsShapeQueryParameters3D.new(); q.shape = shape; q.collision_mask = _swing_mask; q.exclude = _swing_ex
+	if _q_shape == null: _q_shape = SphereShape3D.new(); _q = PhysicsShapeQueryParameters3D.new(); _q.shape = _q_shape      # made once, reused by every swing
+	_q_shape.radius = stats.melee_radius
+	var q := _q; q.collision_mask = _swing_mask; q.exclude = _swing_ex
 	q.transform = Transform3D(Basis(), eye + _swing_dir * stats.melee_reach * 0.65)
 	var found: Array = []
 	var raw := space.intersect_shape(q, 24)
@@ -211,7 +217,8 @@ func _melee_strike() -> void:
 		var c := r.collider as Node3D
 		if c == null or not c.has_method("hit"): continue
 		var to := c.global_position - eye
-		if to.length() < 0.05 or _swing_dir.angle_to(to) > deg_to_rad(stats.melee_arc): continue
+		var flat := Vector3(to.x, 0.0, to.z); var sdir := Vector3(_swing_dir.x, 0.0, _swing_dir.z)      # the arc is horizontal: a swing reaches a leg or a head at the same distance
+		if flat.length() < 0.05 or sdir.length() < 0.05 or sdir.angle_to(flat) > deg_to_rad(stats.melee_arc): continue
 		found.append([to.length(), c])
 	found.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
 	var fx := _effects()
