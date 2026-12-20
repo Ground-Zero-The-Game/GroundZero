@@ -14,6 +14,8 @@ var recoil_clip: Animation = null      # an authored Rifle_Recoil clip, added on
 var recoil_t: float = -1.0             # seconds into the recoil clip, < 0 = not playing
 var hide_head: bool = false
 var anim_elbow: bool = true             # elbow bends the way the clip's elbow does (off in first person: a steady elbow-down pose)
+var hand_scale: float = 1.0           # first person: a smaller hand (the nearest thing to the camera looked huge)
+var thumb_curl: float = 0.0           # how far the thumb wraps over the grip (0 = as the clip has it); the player sets it per weapon
 var finger_curl: float = 0.9          # right hand (pistol grip)
 var support_curl: float = 0.5
 var support_curl_boost: float = 0.0   # extra support-hand curl (first person, aiming: fingers wrap tight under the handguard)         # left hand (wraps a thick handguard, so it stays more open)
@@ -37,7 +39,11 @@ func _ready() -> void:
 			for j in [1, 2, 3]:
 				var fi := sk.find_bone("%s_0%d_%s" % [base, j, side])
 				if fi >= 0: fing.append(fi)
-		_side[side] = {"s": sk.find_bone("Shoulder_" + side), "e": sk.find_bone("Elbow_" + side), "h": sk.find_bone("Hand_" + side), "fingers": fing}
+		var thumb: Array = []
+		for j in [1, 2, 3]:
+			var ti := sk.find_bone("Thumb_0%d_%s" % [j, side])
+			if ti >= 0: thumb.append(ti)
+		_side[side] = {"thumb": thumb, "s": sk.find_bone("Shoulder_" + side), "e": sk.find_bone("Elbow_" + side), "h": sk.find_bone("Hand_" + side), "fingers": fing}
 	for side: String in ["L", "R"]:
 		var h := sk.find_bone("Hand_" + side)
 		var fingers := Vector3.RIGHT if side == "L" else Vector3.LEFT
@@ -169,16 +175,25 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	fg.basis = Basis(axis, twist * 0.65) * fg.basis
 	sk.set_bone_global_pose(e, fg)
 	var hg := sk.get_bone_global_pose(h)
-	hg.basis = hand_basis
+	hg.basis = hand_basis * Basis.from_scale(Vector3.ONE * hand_scale) if hand_scale != 1.0 else hand_basis
 	sk.set_bone_global_pose(h, hg)
 	var curl := finger_curl if side == "R" else minf(1.0, support_curl + support_curl_boost)
 	if curl > 0.0: _curl(sk, side, hg.basis, curl)
+	if thumb_curl > 0.0 and side == "R": _curl_thumb(sk, side, hg.basis, thumb_curl)
 
 func _aim_bone(sk: Skeleton3D, bone: int, from: Vector3, to: Vector3) -> void:
 	if from.distance_to(to) < 0.0001: return
 	var g := sk.get_bone_global_pose(bone)
 	g.basis = Basis(Quaternion(from, to)) * g.basis
 	sk.set_bone_global_pose(bone, g)
+
+func _curl_thumb(sk: Skeleton3D, side: String, hand: Basis, amount: float) -> void:
+	var frame := hand * (_ref_hand[side] as Basis).inverse()
+	var axis := (frame * Vector3(0, 0, -1)).cross(frame * Vector3(0, -1, 0)).normalized()
+	for i: int in ((_side[side] as Dictionary).thumb as Array):
+		var g := sk.get_bone_global_pose(i)
+		g.basis = Basis(axis, amount) * g.basis
+		sk.set_bone_global_pose(i, g)
 
 func _curl(sk: Skeleton3D, side: String, hand: Basis, amount: float) -> void:
 	# fingers start along -Z of the hand frame and close toward the palm (-Y): axis = fingers x palm

@@ -37,6 +37,7 @@ func _init() -> void: add_to_group("horde")
 
 # Genes for a new zombie: each gene is a bell curve around the population mean, kept inside the caps; now and then
 # a mutant (a fixed gene set, capped number alive). `force` makes a given mutant kind (tests). Returns a Dictionary.
+var no_roll: bool = false                       # set by the sim while it promotes a record: that record is not a random special
 func roll_genes(st: Resource, force: String = "") -> Dictionary:
 	var caps := st.get("gene_caps") as Dictionary
 	var g := {}
@@ -49,7 +50,7 @@ func roll_genes(st: Resource, force: String = "") -> Dictionary:
 	var kinds := (st.get("mutants") as Dictionary).keys()
 	var mut := force
 	if mut == "" and force_mutant != "": mut = force_mutant; force_mutant = ""
-	if mut == "" and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
+	if mut == "" and not no_roll and not kinds.is_empty() and mutants_alive < (st.get("mutant_max_alive") as int) and randf() < (st.get("mutant_chance") as float):
 		mut = kinds[randi() % kinds.size()]
 	if mut != "":
 		var m := (st.get("mutants") as Dictionary)[mut] as Dictionary
@@ -195,7 +196,10 @@ func _run() -> void:
 		if is_instance_valid(u) and not (u.get("dead") as bool): refs.append((u as Node3D).global_position)
 	var keyed: Array = []                                                 # [distance squared, zombie], nearest first after the sort
 	keyed.resize(live.size())
-	for k in live.size(): keyed[k] = [live[k].global_position.distance_squared_to(pp), live[k]]
+	for k in live.size():
+		var d2 := live[k].global_position.distance_squared_to(pp)
+		if rts: for q in refs: d2 = minf(d2, live[k].global_position.distance_squared_to(q as Vector3))      # RTS: the nearest of player / squad / camera focus gets the budget
+		keyed[k] = [d2, live[k]]
 	keyed.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
 	var grid := {}
 	for rank in keyed.size():
@@ -204,7 +208,7 @@ func _run() -> void:
 		var in_view := cam == null or cam.is_position_in_frustum(p + Vector3(0, 1.0, 0))
 		var dmin := sqrt(keyed[rank][0] as float)                         # how close the nearest thing that matters is: the player, the RTS view, any squad member
 		for q in refs: dmin = minf(dmin, p.distance_to(q as Vector3))
-		z.call("apply_tier", rank, 1e4 if rts else sqrt(keyed[rank][0] as float), in_view, dmin)
+		z.call("apply_tier", rank, dmin if rts else sqrt(keyed[rank][0] as float), in_view, dmin)     # RTS: tier by distance to the nearest of squad / where the camera looks, so what the player watches is smooth (the 5-8 Hz tier is for far ones only)
 		var key := Vector2i(int(floorf(p.x / CELL)), int(floorf(p.z / CELL)))
 		if grid.has(key): (grid[key] as Array).append(z)
 		else: grid[key] = [z]

@@ -9,9 +9,23 @@ var snap_i: int = 3
 func _init(m: RefCounted, c: RefCounted) -> void: map = m; cmds = c
 
 func is_region(id: int) -> bool: return (map.call("get_obj", id) as Dictionary).get("kind", "") == "world_region"
-func snap_region(v: Vector3) -> Vector3:
+# World grid (128 m), then edge snapping: within EDGE_SNAP metres a region's side lines up flush against another region's side
+# (or its centre/edge lines up along the other axis). `id` = the region being dragged (0 = the ghost, `size` is its footprint).
+const EDGE_SNAP := 40.0
+func snap_region(v: Vector3, id: int = 0, size: Vector2 = Vector2.ZERO) -> Vector3:
 	var g := 128.0
-	return Vector3(snappedf(v.x, g), v.y, snappedf(v.z, g))
+	var out := Vector3(snappedf(v.x, g), v.y, snappedf(v.z, g))
+	if id > 0: size = region_rect(id).size
+	if size == Vector2.ZERO: return out
+	var h := size * 0.5; var bx := EDGE_SNAP; var bz := EDGE_SNAP
+	for oid: int in (map.get("objects") as Dictionary):
+		if oid == id or not is_region(oid): continue
+		var r := region_rect(oid); var c := r.get_center()
+		for cx: float in [r.end.x + h.x, r.position.x - h.x, c.x, r.position.x + h.x, r.end.x - h.x]:
+			if absf(v.x - cx) < bx: bx = absf(v.x - cx); out.x = cx
+		for cz: float in [r.end.y + h.y, r.position.y - h.y, c.y, r.position.y + h.y, r.end.y - h.y]:
+			if absf(v.z - cz) < bz: bz = absf(v.z - cz); out.z = cz
+	return out
 
 func snapv(v: Vector3) -> Vector3:
 	var s: float = SNAPS[snap_i]
@@ -47,6 +61,11 @@ func move(ids: Array, delta: Vector3) -> void:
 	for id: int in ids:
 		var old := ((map.call("get_obj", id) as Dictionary)["pos"] as Array).duplicate(); var p: Vector3 = (map.call("pos_of", id) as Vector3) + delta
 		map.call("set_field", id, "pos", [p.x, p.y, p.z]); grp.append(["set", id, "pos", old, [p.x, p.y, p.z]])
+		var ex: Dictionary = (map.call("get_obj", id) as Dictionary)["extra"]
+		if ex.has("pts"):                                 # roads, regions, zones, routes: the whole line moves with the object
+			var nex := ex.duplicate(true); var np: Array = []
+			for q: Array in (ex["pts"] as Array): np.append([q[0] + delta.x, q[1] + delta.z])
+			nex["pts"] = np; map.call("set_field", id, "extra", nex); grp.append(["set", id, "extra", ex, nex])
 	if not grp.is_empty(): cmds.group(grp)
 
 # axis: "yaw" (turn), "pitch" (lean forward/back), "roll" (lean sideways): fallen and leaning things. Regions only turn, in 90 degree steps.
@@ -77,13 +96,13 @@ func toggle_pin(ids: Array) -> void:
 	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
 
 # A road or region from clicked [x,z] points. Returns the new id, or 0 if there are too few points.
-func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "") -> int:
+func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "", lanes: int = 2) -> int:
 	var closed := tool == "region" or tool == "zone"
 	if pts.size() < (3 if closed else 2): return 0
 	var extra := {"pts": pts.duplicate()}
 	var art := tool + ".road"
 	match tool:
-		"road": extra["width"] = 6.0
+		"road": extra["lanes"] = float(lanes); extra["width"] = lanes * 5.0 + 10.0
 		"region": extra["biome"] = biome; art = "region." + biome
 		"zone": extra["value"] = value; extra["faction"] = faction; art = biome         # biome carries the zone type art key here, e.g. zone.turf
 		"route": extra["faction"] = faction; art = "route.scout"

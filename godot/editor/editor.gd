@@ -7,10 +7,14 @@ const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
+const Geo := preload("res://editor/geo.gd")
+const Roads := preload("res://editor/roads.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
-const LIVE := "res://editor/maps/live.json"      # the map the game loads at start; Ctrl+S writes it
+const LIVE := "res://editor/maps/launch_map.json"      # THE map the game loads at launch / New Game; Ctrl+S writes it (hot-reloadable: DataReload watches editor/maps)
+const OLD_LIVE := "res://editor/maps/live.json"       # earlier name, still read if there is no launch_map.json
+var launch_path: String = LIVE
 signal mode_changed(on: bool)
 
 var main: Node                         # main.gd (level, player); null in unit tests
@@ -41,6 +45,7 @@ var _status: Label
 var _info: Label
 var _list: ItemList
 var _thumbs: Thumbs
+var geo: Geo
 var _file_pick: OptionButton
 var _ask: TextEdit
 var _tpl_yaw: float = 0.0
@@ -57,6 +62,8 @@ var _yaw: float = 0.0
 var _pitch: float = -0.5
 var _region_biome: String = "forest"
 var _zone_value: float = 0.5           # new zones: density / danger 0..1
+var _road_lanes: int = 2               # new roads: lanes of 5 m tiles
+var _road_tiles: Dictionary = {}       # road id -> tile count (tests)
 var _zone_faction: String = ""         # new zones and routes: owner (turf, scout routes)
 
 func _ready() -> void:
@@ -66,8 +73,10 @@ func _ready() -> void:
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
+	geo = Geo.new(main)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
-	if FileAccess.file_exists(LIVE): load_map(LIVE)      # the hand-built map is part of the game from the first frame
+	if FileAccess.file_exists(launch_path): load_map(launch_path)      # the hand-built map is part of the game from the first frame
+	elif launch_path == LIVE and FileAccess.file_exists(OLD_LIVE): load_map(OLD_LIVE)
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
@@ -103,6 +112,7 @@ func set_active(on: bool) -> void:
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
 	_ui.visible = on; _gizmo.visible = on; _lines.visible = on
+	if _path_mi: _path_mi.visible = on
 	mode_changed.emit(on)
 
 # Lag fix: while editing, the game world is frozen but still drawn with everything the game has on. Turn off the expensive parts
@@ -175,9 +185,12 @@ func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
 func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(selected, rad, axis)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
-func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction); pts.clear(); _draw_lines()
+func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes); pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
-	if tool == "place" and art.begins_with("wr."): return pl.snap_region(v)
+	if tool == "place" and art.begins_with("wr."):
+		var sz := Palette.region_size(art)
+		if int(roundf(absf(_g_rot.y) / (PI / 2.0))) % 2 == 1: sz = Vector2(sz.y, sz.x)
+		return pl.snap_region(v, 0, sz)
 	return pl.snapv(v)
 
 func save_map(name: String = "") -> bool:
@@ -215,6 +228,7 @@ var _pending: Array = []
 var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
+	geo.release_all()
 	nodes.clear(); _paths_dirty = true
 	_pending = map.objects.keys()
 	if _pending.size() <= 300: _drain(1e9)
@@ -236,11 +250,17 @@ func _cull(n: Node3D, kind: String) -> void:
 
 func _sync_node(id: int) -> void:
 	var o: Dictionary = map.get_obj(id)
+	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
+		if geo.ready(): geo.apply(id, o)
+		else: _geo_wait.append(id); set_process(true)
+		return
 	if o.is_empty():
+		geo.release(id)
 		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 		return
 	var k := o["kind"] as String
 	if k in PATH_KINDS:
+		if k == "road": _build_road(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
 	var n: Node3D = nodes.get(id)
@@ -254,6 +274,13 @@ func _sync_node(id: int) -> void:
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
 		n.scale.y *= [0.1, 0.5, 1.0, 0.35][st]
 		for m in n.get_children(): if m is MeshInstance3D: (m as MeshInstance3D).material_override = _stage_mat(st)
+
+func _build_road(id: int, o: Dictionary) -> void:
+	var ex: Dictionary = o["extra"]; var tl := Roads.tiles(ex["pts"] as Array, int(ex.get("lanes", 2)))
+	_road_tiles[id] = tl.size()
+	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
+	if with_art and not tl.is_empty():
+		var n := Roads.node(tl); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
 
 const PATH_KINDS := ["road", "region", "zone", "route"]
 var _path_mi: MeshInstance3D
@@ -293,10 +320,14 @@ func _describe() -> String:
 # ---------- camera ----------
 func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
+var _geo_wait: Array = []
 func _process(dt: float) -> void:
+	if not _geo_wait.is_empty() and geo.ready():
+		for gid: int in _geo_wait: if map.objects.has(gid): geo.apply(gid, map.objects[gid])
+		_geo_wait.clear()
 	if not _pending.is_empty() or _paths_dirty: _drain(2.0)
 	if not active:
-		if _pending.is_empty() and not _paths_dirty: set_process(false)     # idle: no per-frame work at all
+		if _pending.is_empty() and not _paths_dirty and _geo_wait.is_empty(): set_process(false)     # idle: no per-frame work at all
 		return
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
@@ -419,6 +450,22 @@ func _make_ghost() -> void:
 func _clear_ghost() -> void:
 	if ghost: ghost.queue_free(); ghost = null
 
+# Road points snap to the 5 m tile grid, and to another road's line or end within 10 m (junctions).
+func _road_snap(g: Vector3) -> Vector3:
+	var best := 10.0; var out := Vector3(snappedf(g.x, Roads.TILE), g.y, snappedf(g.z, Roads.TILE))
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] != "road": continue
+		var ps: Array = (o["extra"] as Dictionary)["pts"]
+		for q: Array in ps:                                          # the ends and bends first
+			var d := Vector2(g.x - q[0], g.z - q[1]).length()
+			if d < best: best = d; out = Vector3(q[0], g.y, q[1])
+		for i in ps.size() - 1:                                      # then the line itself (a T junction)
+			var a := Vector2((ps[i] as Array)[0], (ps[i] as Array)[1]); var b := Vector2((ps[i + 1] as Array)[0], (ps[i + 1] as Array)[1])
+			var c := Geometry2D.get_closest_point_to_segment(Vector2(g.x, g.z), a, b); var d2 := c.distance_to(Vector2(g.x, g.z))
+			if d2 < best - 2.0: best = d2; out = Vector3(snappedf(c.x, 1.0), g.y, snappedf(c.y, 1.0))
+	return out
+
 func _place_here(at: Vector3) -> void:
 	pl.place(art, Palette.kind_of(art), at + Vector3(0, _g_lift, 0), _g_rot.y, _g_scale, {}, _g_rot.x, _g_rot.z)
 
@@ -449,7 +496,9 @@ func _click(sp: Vector2, add: bool) -> void:
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
-		"road", "region", "zone", "route": pts.append([at.x, at.z]); _draw_lines()
+		"road", "region", "zone", "route":
+			if tool == "road": at = _road_snap(g)
+			pts.append([at.x, at.z]); _draw_lines()
 		_:
 			var ax := _pick_handle(sp)
 			if ax >= 0 and not selected.is_empty(): _begin_drag(ax, sp); return
@@ -464,11 +513,44 @@ func _click(sp: Vector2, add: bool) -> void:
 # nearest object along the mouse ray (sphere test, radius from the node's size)
 func _pick_object(sp: Vector2) -> int:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp); var best := 0; var bt := 1e9
+	var gid := _pick_geo_owned(o, d)                      # an adopted city node (mountain, tree...) under the ray
 	for id: int in nodes:
 		var n := nodes[id] as Node3D; var r := maxf(_radius(n), 0.6)
 		var c := n.global_position + Vector3(0, r * 0.5, 0); var t := (c - o).dot(d)
 		if t > 0.0 and (o + d * t).distance_to(c) < r and t < bt: bt = t; best = id
+	if best == 0:                                          # roads, zones, regions and routes are lines: pick by distance to the line
+		var pb := 4.0
+		for id: int in map.objects:
+			var po: Dictionary = map.objects[id]
+			if not (po["kind"] in PATH_KINDS): continue
+			var pp: Array = (po["extra"] as Dictionary)["pts"]
+			if po["kind"] == "region" or po["kind"] == "zone": pp = pp + [pp[0]]
+			var gp := _ground_hit(sp)
+			var pd := Roads.dist_to(pp, gp.x, gp.z)
+			if pd < pb: pb = pd; best = id
+		if best > 0: return best
+	if gid > 0 and best == 0: return gid
+	if best == 0 and geo.city() != null:                  # nothing placed there: adopt the city node under the ray
+		var n := geo.pick(o, d)
+		if n != null: return adopt_node(n)
 	return best
+func _pick_geo_owned(o: Vector3, d: Vector3) -> int:
+	var best := 0; var bt := 1e9
+	for id: int in map.objects:
+		if map.objects[id]["kind"] != "geo": continue
+		var p := geo.city().get_node_or_null((map.objects[id]["extra"] as Dictionary)["path"] as String) as MeshInstance3D if geo.city() else null
+		if p == null: continue
+		var inv := p.global_transform.affine_inverse()
+		var hit: Variant = p.get_aabb().intersects_ray(inv * o, (inv.basis * d).normalized())
+		if hit != null:
+			var t := o.distance_to(p.global_transform * (hit as Vector3))
+			if t < bt: bt = t; best = id
+	return best
+# Adopting is a normal command (one undo step); deleting or undoing it puts the city node back.
+func adopt_node(n: Node3D) -> int:
+	for id: int in map.objects:
+		if map.objects[id]["kind"] == "geo" and (map.objects[id]["extra"] as Dictionary)["path"] == geo.path_of(n): return id
+	return cmds.add(geo.object_for(n))
 func _radius(n: Node3D) -> float:
 	if n.has_meta("r"): return n.get_meta("r")
 	var r := 1.0
@@ -535,7 +617,7 @@ func _drag_to(sp: Vector2) -> void:
 	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
 	for id: int in _drag["from"]:
 		var p := (_drag["from"][id] as Vector3) + delta
-		if ax != 1: p = pl.snap_region(p) if pl.is_region(id) else snapv(p)
+		if ax != 1: p = pl.snap_region(p, id) if pl.is_region(id) else snapv(p)
 		map.set_field(id, "pos", [p.x, p.y, p.z])
 	_draw_gizmo()
 func _end_drag() -> void:
@@ -577,6 +659,7 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
+	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
@@ -616,7 +699,7 @@ func _build_ui() -> void:
 	rv.add_child(zf)
 	rv.add_child(Widgets.button("Show / hide region", func() -> void:
 		for id in selected:
-			if pl.is_region(id):
+			if pl.is_region(id) or map.get_obj(id)["kind"] == "geo":
 				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
