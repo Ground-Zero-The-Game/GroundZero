@@ -9,6 +9,7 @@ const Fog := preload("res://rts/fog.gd")
 const Buildings := preload("res://rts/building.gd")
 const Job := preload("res://rts/job.gd")
 const Recruit := preload("res://rts/recruit.gd")
+const Roofs := preload("res://rts/roofs.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -46,6 +47,7 @@ var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}
 var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
 var recruiting: Recruit
+var roofs: Roofs
 var _ui_t: float = 0.0
 var _live_cache: Array[Node3D] = []
 var _live_frame: int = -1
@@ -75,6 +77,7 @@ func setup(m: Node) -> void:
 	preview = Preview.new(); add_child(preview); preview.setup(self, m)
 	fog = Fog.new(); add_child(fog); fog.setup(self, m)
 	recruiting = Recruit.new(); add_child(recruiting); recruiting.setup(self, m)
+	roofs = Roofs.new(); add_child(roofs); roofs.setup(self, m)
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
