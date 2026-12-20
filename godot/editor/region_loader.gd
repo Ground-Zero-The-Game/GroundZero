@@ -13,6 +13,11 @@ var _jobs: Dictionary = {}                             # id -> {path}
 var holders: Dictionary = {}                           # id -> Node3D (loaded regions)
 var state: Dictionary = {}                             # id -> "loading" | "loaded" | "unavailable"
 
+# World's own state word for an object's region ("loading", "ready", "missing", "failed", "freed"), "" without a level handle.
+func raw_state(id: int) -> String:
+	var lv := _level()
+	return lv.call("region_state", _handles[id] as int) as String if lv != null and _handles.has(id) else ""
+
 func supports(art: String) -> bool: return LOADABLE.has(art)
 
 var _handles: Dictionary = {}                          # object id -> World's region handle

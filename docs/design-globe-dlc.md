@@ -39,3 +39,6 @@ Corrected by the user: **the scribbly lines on the left are the MENU** (the menu
 - Data: `regions.json` (id, name, free/paid, unlocked, pin position on the sphere, news templates, map list with size class small/medium/huge, generator recipe, seed rules).
 - Slice cut: one region, one starter map, spinning globe + zoom-in transition is optional polish.
 - Owners (later): UI (globe menu, transitions), World/Map Editor (generator and seeds), Atmosphere (globe look), HQ (news text, region list).
+
+## Story through biomes (user, Dec 20)
+Desert map (a Mad Max style post-apocalypse asset pack exists, user says): unlocked mid to late game. The world tells the story of time: the launch city is day one (normal houses, normal cars), the desert is year 20 (scavenged, welded, crazy Mad Max builds). Each region's look shows how long the apocalypse has run. User joked about sci-fi space-war regions much later: not planned, a joke, keep as a far-future idea only. One style per map (design-biome-brush.md).

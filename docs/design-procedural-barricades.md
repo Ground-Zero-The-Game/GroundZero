@@ -41,3 +41,8 @@ Same drag-a-line idea, but dug into the ground: draw a line and a trench appears
 
 ## Drawing feel (user, Dec 20: "like the way you draw them" in Defilade)
 One continuous mouse drag, no clicking points: hold, drag the path, and the structure builds under the cursor live as you drag (not after); release to confirm, right-click/Esc to cancel. The path smooths as you draw (no jagged mouse wobble), you can keep dragging past a corner, and you can start a new line from the end of an old one to extend it. Same drawing feel for sandbags, fences and trenches. Click-points mode (like roads) stays as an option for precision in the editor.
+
+## Status (Sandbags thread, Dec 20): first slice on main
+- `godot/editor/line_build.gd`: generator. `LB.build(raw_pts, profile, seed, ground_callable)` returns pure data (bags, collision boxes, nav quads, cost, count); `LB.node(data)` makes one MultiMesh plus one StaticBody3D of box segments; `LB.Draw` is the one-drag state (smoothing, extend, cancel). Profiles in `LB.PROFILES` (sandbag now: 3 courses, 2-wide base, running bond, seeded per-bag variation, slope follow, cap 900 bags). Fence and trench = new profiles.
+- `godot/editor/line_tool.gd`: the editor tool. Key 8 or "Line 8": hold left button and drag (live), release confirms, right-click or Esc cancels, Shift+press near an old line's end extends it (one undo step). Saved as `kind: "line_build"`, `extra {pts, profile, seed}`.
+- RTS reuse: call `LB.build` + `LB.node` for the ghost, `LB.Draw` for the drag, `data.cost` for the price, `data.nav`/`boxes` for carve. Bag tint rides on instance colour.
