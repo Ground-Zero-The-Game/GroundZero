@@ -8,6 +8,11 @@ var snap_i: int = 3
 
 func _init(m: RefCounted, c: RefCounted) -> void: map = m; cmds = c
 
+func is_region(id: int) -> bool: return (map.call("get_obj", id) as Dictionary).get("kind", "") == "world_region"
+func snap_region(v: Vector3) -> Vector3:
+	var g := 128.0
+	return Vector3(snappedf(v.x, g), v.y, snappedf(v.z, g))
+
 func snapv(v: Vector3) -> Vector3:
 	var s: float = SNAPS[snap_i]
 	return v if s <= 0.0 else Vector3(snappedf(v.x, s), v.y, snappedf(v.z, s))
@@ -42,9 +47,13 @@ func move(ids: Array, delta: Vector3) -> void:
 	if not grp.is_empty(): cmds.group(grp)
 
 func rotate(ids: Array, rad: float) -> void:
-	for id: int in ids: cmds.set_field(id, "yaw", float((map.call("get_obj", id) as Dictionary)["yaw"]) + rad)
+	for id: int in ids:
+		var step := signf(rad) * PI / 2.0 if is_region(id) else rad                    # world regions turn in 90 degree steps
+		cmds.set_field(id, "yaw", float((map.call("get_obj", id) as Dictionary)["yaw"]) + step)
 func scale_by(ids: Array, f: float) -> void:
-	for id: int in ids: cmds.set_field(id, "scale", clampf(float((map.call("get_obj", id) as Dictionary)["scale"]) * f, 0.1, 20.0))
+	for id: int in ids:
+		if is_region(id): continue                                                      # footprints are real metres: never scaled
+		cmds.set_field(id, "scale", clampf(float((map.call("get_obj", id) as Dictionary)["scale"]) * f, 0.1, 20.0))
 func toggle_pin(ids: Array) -> void:
 	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
 
@@ -108,3 +117,15 @@ func set_stage(ids: Array, stage: int) -> void:
 		if o.get("kind") != "slot": continue
 		var ex := (o["extra"] as Dictionary).duplicate(true); ex["stage"] = clampi(stage, 0, STAGES.size() - 1)
 		cmds.set_field(id, "extra", ex)
+
+# ---- world regions: footprint rectangle (axis aligned: yaw is a multiple of 90 degrees) and overlap check
+func region_rect(id: int) -> Rect2:
+	var o: Dictionary = map.call("get_obj", id); var p: Vector3 = map.call("pos_of", id)
+	var sz := (load("res://editor/palette.gd") as GDScript).call("region_size", o["art"]) as Vector2
+	if int(roundf(absf(float(o["yaw"])) / (PI / 2.0))) % 2 == 1: sz = Vector2(sz.y, sz.x)
+	return Rect2(Vector2(p.x, p.z) - sz * 0.5, sz)
+func region_overlaps(id: int) -> Array[int]:
+	var out: Array[int] = []; var r := region_rect(id)
+	for oid: int in (map.get("objects") as Dictionary):
+		if oid != id and is_region(oid) and r.intersects(region_rect(oid)): out.append(oid)
+	return out
