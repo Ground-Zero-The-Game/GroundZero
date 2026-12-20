@@ -15,6 +15,7 @@ const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
 const CAM_TPS_AIM := Vector3(0.5, 0.08, 1.45)
+const CAM_MAX_H := 3.0      # the third-person camera never rises higher than this above the player's feet: looking down used to swing it up into the tree canopies
 const CAM_FP := Vector3(0.0, 0.0, -0.06)     # the pivot follows the neck in first person (the head itself is hidden)
 const HEAD_UP := 0.2
 const SHOT_MASK := 3          # world + zombies
@@ -569,6 +570,10 @@ func _aim_and_camera(dt: float) -> void:
 		if not hit.is_empty():
 			var dist := maxf(0.25, from.distance_to(hit.position) - 0.25)
 			target = _cam_local.normalized() * minf(dist, _cam_local.length())
+	if not fp:
+		var piv_h := pivot.global_position.y - global_position.y
+		var cam_h := (pivot.global_transform * target).y - global_position.y
+		if cam_h > CAM_MAX_H and cam_h > piv_h: target *= clampf((CAM_MAX_H - piv_h) / (cam_h - piv_h), 0.3, 1.0)      # pulled in along the boom instead of rising into the leaves
 	cam.position = target
 	weapon.aimed = aiming; weapon.braced = crouch
 	var rv := weapon.recoil.view()          # recoil lives in weapons/recoil.gd; the camera just follows it

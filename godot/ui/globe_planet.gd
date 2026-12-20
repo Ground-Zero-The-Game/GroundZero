@@ -1,0 +1,303 @@
+extends Node3D
+# The home-menu planet (3D part of ui/globe.gd): stylised low poly with real relief.
+#   - one subdivided icosphere (20k faces on Medium/High, 5k on Low) with flat shading, vertex colours (height / latitude / biome / depth,
+#     baked per face) and per-face ambient occlusion; land and seafloor are displaced by an elevation + bathymetry grid;
+#   - a smooth sea sphere (specular sun glint, moonlit sheen), a procedural cloud shell and low-poly cloud shards (two speeds),
+#     an atmosphere shell, lit route arcs between the region pins. Night side: city lights from the data grid, warm terminator.
+# Data: ui/globe_data.json (tools/make_globe_data.py, Natural Earth public domain): RGBA 1024x512 R height, G ocean depth, B biome, A cities.
+# Draw calls: planet, sea, cloud shell, cloud shards, atmosphere, arcs (6). No per-frame CPU work except the sun uniform.
+const DATA_PATH := "res://ui/globe_data.json"
+const RELIEF := 0.055                  # tallest peak above sea level (unit radius)
+const SEA_LEVEL := 1.0
+var sun_dir := Vector3(-0.45, 0.35, 0.82)
+var faces: int = 0
+var _bytes := PackedByteArray()
+var _w: int = 0
+var _h: int = 0
+var _tex: ImageTexture
+var _planet_mat: ShaderMaterial
+var _sea_mat: ShaderMaterial
+var _cloud_mat: ShaderMaterial
+var _shard_mat: ShaderMaterial
+var _atmo_mat: ShaderMaterial
+var _arc_mat: ShaderMaterial
+var _arcs: MeshInstance3D
+var _shards: MeshInstance3D
+
+const NOISE := """
+float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float vnoise(vec3 x) {
+	vec3 i = floor(x); vec3 f = fract(x); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
+		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
+}
+float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+float cloud_cover(vec3 n, float t) { return smoothstep(0.50, 0.74, fbm(n * 3.3 + vec3(t * 0.011, t * 0.004, 0.0))); }
+"""
+const SHADER_PLANET := """
+shader_type spatial;
+render_mode unshaded, cull_back;
+uniform sampler2D data : filter_linear, repeat_enable;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+varying vec3 obj;
+void vertex() { obj = VERTEX; }
+""" + NOISE + """
+void fragment() {
+	vec3 n = normalize(obj);
+	vec2 uv = vec2(atan(n.x, n.z) / 6.2831853 + 0.5, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
+	vec3 sun = normalize(sun_dir);
+	float nd = dot(NORMAL, sun);
+	float day = smoothstep(-0.10, 0.38, nd);
+	float cc = cloud_cover(n, TIME);
+	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME);               // second tap toward the sun: soft cloud shadow on the ground
+	vec3 base = COLOR.rgb * COLOR.a;
+	vec3 sunlight = mix(vec3(1.0, 0.62, 0.38), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 0.5, nd));         // warm light low on the horizon
+	vec3 lit = base * (vec3(0.045, 0.07, 0.15) + sunlight * max(nd, 0.0) * 1.25 * (1.0 - 0.38 * shadow * day));
+	vec3 moon = base * vec3(0.035, 0.07, 0.15) * (1.0 - day);
+	float city = texture(data, uv).a;
+	vec3 lights = vec3(1.0, 0.68, 0.30) * city * (1.0 - day) * 2.0 * (1.0 - cc * 0.85);
+	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
+	ALBEDO = lit + moon + lights + rimc;
+}
+"""
+const SHADER_SEA := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_never;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+void fragment() {
+	vec3 N = normalize(NORMAL); vec3 sun = normalize(sun_dir);
+	float nd = dot(N, sun);
+	float day = smoothstep(-0.10, 0.38, nd);
+	float fres = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
+	float glint = pow(max(dot(reflect(-sun, N), VIEW), 0.0), 110.0) * day;                               // sun glint
+	float moon = pow(max(dot(reflect(-normalize(vec3(0.5, 0.4, 0.75)), N), VIEW), 0.0), 40.0) * (1.0 - day) * 0.25;     // faint moonlit sheen on the night side
+	vec3 tint = mix(vec3(0.02, 0.10, 0.22), vec3(0.08, 0.30, 0.52), day);
+	ALBEDO = tint + vec3(1.0, 0.95, 0.85) * glint * 0.8 + vec3(0.45, 0.6, 0.9) * (moon + fres * 0.35);
+	ALPHA = clamp(0.20 + fres * 0.45 + glint * 0.8 + moon, 0.0, 0.95);
+}
+"""
+const SHADER_CLOUDS := """
+shader_type spatial;
+render_mode unshaded, blend_mix, cull_back, depth_draw_never;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+varying vec3 obj;
+void vertex() { obj = VERTEX; }
+""" + NOISE + """
+void fragment() {
+	vec3 n = normalize(obj);
+	float c = cloud_cover(n, TIME);
+	float nd = dot(normalize(NORMAL), normalize(sun_dir));
+	vec3 col = mix(vec3(0.10, 0.14, 0.26), vec3(0.96, 0.97, 1.0), smoothstep(-0.25, 0.45, nd));
+	col = mix(col, vec3(1.0, 0.7, 0.5), exp(-pow(nd / 0.15, 2.0)) * 0.35);                                // warm edge at the terminator
+	ALBEDO = col; ALPHA = c * 0.82;
+}
+"""
+const SHADER_SHARDS := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+void vertex() {
+	float a = TIME * (0.018 + COLOR.r * 0.02);                                                           // two layers at different speeds
+	mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
+	VERTEX.xz = m * VERTEX.xz; NORMAL.xz = m * NORMAL.xz;
+}
+void fragment() {
+	float nd = dot(FRONT_FACING ? NORMAL : -NORMAL, normalize(sun_dir));
+	vec3 col = mix(vec3(0.07, 0.10, 0.20), vec3(0.95, 0.97, 1.0), smoothstep(-0.2, 0.5, nd));
+	ALBEDO = col; ALPHA = 0.7;
+}
+"""
+const SHADER_ATMO := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_front, depth_draw_never;
+uniform float fade = 1.0;
+uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+void fragment() {
+	float v = clamp(abs(dot(NORMAL, VIEW)), 0.0, 1.0);
+	float broad = pow(v, 2.6);
+	float thin = pow(v, 8.0);                                                                            // thin bright layer hugging the limb
+	float sd = dot(normalize(NORMAL), normalize(sun_dir));
+	vec3 tint = mix(vec3(0.14, 0.38, 0.95), vec3(0.50, 0.76, 1.0), smoothstep(0.0, 0.8, sd));
+	tint = mix(tint, vec3(1.0, 0.55, 0.3), exp(-pow(sd / 0.2, 2.0)) * 0.4);
+	float k = 0.4 + 0.6 * smoothstep(-0.7, 0.3, sd);
+	vec3 c = tint * (broad * 0.9 + thin * 1.1) * k * fade;
+	ALBEDO = c; ALPHA = clamp(broad * 0.9 + thin, 0.0, 1.0) * k * fade;
+}
+"""
+const SHADER_ARC := """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+void fragment() {
+	float t = COLOR.r; float id = COLOR.g;
+	float d = fract(t * 5.0 - TIME * 0.18 + id);
+	float pulse = smoothstep(0.0, 0.05, d) * (1.0 - smoothstep(0.05, 0.30, d));
+	float a = (0.10 + pulse * 0.9) * sin(t * 3.14159);
+	ALBEDO = mix(vec3(0.35, 0.8, 1.0), vec3(1.0, 0.75, 0.35), step(0.5, COLOR.b)) * a * COLOR.a; ALPHA = a * COLOR.a;
+}
+"""
+
+# subdiv 5 = 20480 faces (Medium/High), 4 = 5120 (Low).
+func build(subdiv: int) -> void:
+	_load_data()
+	_planet_mat = _mat(SHADER_PLANET); _planet_mat.set_shader_parameter("data", _tex)
+	var planet := MeshInstance3D.new(); planet.mesh = _build_planet(subdiv); planet.material_override = _planet_mat; _off(planet); add_child(planet)
+	var sea := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = SEA_LEVEL; sm.height = 2.0 * SEA_LEVEL; sm.radial_segments = 96; sm.rings = 48
+	_sea_mat = _mat(SHADER_SEA); sea.mesh = sm; sea.material_override = _sea_mat; _off(sea); add_child(sea)
+	var shell := MeshInstance3D.new(); var cm := SphereMesh.new(); cm.radius = 1.055; cm.height = 2.11; cm.radial_segments = 96; cm.rings = 48
+	_cloud_mat = _mat(SHADER_CLOUDS); shell.mesh = cm; shell.material_override = _cloud_mat; _off(shell); add_child(shell)
+	_shards = MeshInstance3D.new(); _shard_mat = _mat(SHADER_SHARDS); _shards.mesh = _build_shards(); _shards.material_override = _shard_mat; _off(_shards); add_child(_shards)
+	var atmo := MeshInstance3D.new(); var am := SphereMesh.new(); am.radius = 1.17; am.height = 2.34; am.radial_segments = 64; am.rings = 32
+	_atmo_mat = _mat(SHADER_ATMO); atmo.mesh = am; atmo.material_override = _atmo_mat; _off(atmo); add_child(atmo)
+	_arcs = MeshInstance3D.new(); _arc_mat = _mat(SHADER_ARC); _arcs.material_override = _arc_mat; _off(_arcs); add_child(_arcs)
+	set_sun(sun_dir)
+
+func _mat(code: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); var s := Shader.new(); s.code = code; m.shader = s; return m
+
+func _off(m: MeshInstance3D) -> void: m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func set_sun(d: Vector3) -> void:
+	sun_dir = d
+	for m in [_planet_mat, _sea_mat, _cloud_mat, _shard_mat, _atmo_mat]: if m != null: (m as ShaderMaterial).set_shader_parameter("sun_dir", d)
+
+# z = globe zoom 0..1: the atmosphere thins out and the cloud shards go away when zoomed on a region.
+func set_zoom(z: float) -> void:
+	_atmo_mat.set_shader_parameter("fade", 1.0 - z * 0.85); _shards.visible = z < 0.25
+
+# ---- data ----
+static func load_data() -> Image:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+	if not (d is Dictionary): return null
+	var img := Image.new()
+	if img.load_png_from_buffer(Marshalls.base64_to_raw(String((d as Dictionary).get("png", "")))) != OK: return null
+	if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
+	return img
+
+# Share of the grid that is land (R above the sea-level mark): Earth is about 0.29-0.34.
+static func land_fraction(img: Image) -> float:
+	if img == null: return 0.0
+	var b := img.get_data(); var n := 0; var total := img.get_width() * img.get_height()
+	for i in total: if b[i * 4] > 4: n += 1
+	return float(n) / float(total)
+
+func _load_data() -> void:
+	var img := load_data()
+	if img == null: push_warning("globe: %s missing, the planet will be bare" % DATA_PATH); img = Image.create(8, 4, false, Image.FORMAT_RGBA8)
+	_w = img.get_width(); _h = img.get_height(); _bytes = img.get_data(); _tex = ImageTexture.create_from_image(img)
+
+# Nearest sample (the grid is pre-blurred). ch: 0 R height, 1 G depth, 2 B biome, 3 A city. Returns 0..1.
+func _s(lat: float, lon: float, ch: int) -> float:
+	var x := clampi(int(fposmod(lon / TAU + 0.5, 1.0) * _w), 0, _w - 1)
+	var y := clampi(int((0.5 - lat / PI) * _h), 0, _h - 1)
+	return _bytes[(y * _w + x) * 4 + ch] / 255.0
+
+func _radius(lat: float, lon: float) -> float:
+	var r := _s(lat, lon, 0); var g := _s(lat, lon, 1)
+	var lw := smoothstep(0.0, 0.05, r)
+	return lerpf(SEA_LEVEL - 0.006 - g * 0.03, SEA_LEVEL + 0.002 + r * RELIEF, lw)
+
+# Height of the surface in the direction `d` (for pins and arcs), never below the waterline.
+func surface_r(d: Vector3) -> float:
+	var n := d.normalized(); return maxf(_radius(asin(n.y), atan2(n.x, n.z)), SEA_LEVEL)
+
+# ---- planet mesh ----
+func _build_planet(subdiv: int) -> ArrayMesh:
+	var tris := _icosphere(subdiv)
+	var rad := {}                                           # unique vertex -> radius (shared, so the surface stays closed)
+	var verts := PackedVector3Array(); var cols := PackedColorArray(); var norms := PackedVector3Array()
+	var i := 0
+	while i < tris.size():
+		var p: Array[Vector3] = [tris[i], tris[i + 1], tris[i + 2]]; i += 3
+		for k in 3:
+			var key := Vector3i((p[k] * 4096.0).round())
+			if not rad.has(key): rad[key] = _radius(asin(p[k].y), atan2(p[k].x, p[k].z))
+			p[k] = p[k] * float(rad[key])
+		var cen := ((p[0] + p[1] + p[2]) / 3.0).normalized()
+		var lat := asin(cen.y); var lon := atan2(cen.x, cen.z)
+		var jit := fposmod(sin(cen.x * 91.7 + cen.y * 47.3 + cen.z * 13.1) * 43758.5453, 1.0)
+		var r := _s(lat, lon, 0); var g := _s(lat, lon, 1); var b := _s(lat, lon, 2)
+		var ao := 1.0
+		if r > 0.02:                                        # valleys sit darker than their surroundings
+			var avg := (_s(lat + 0.03, lon, 0) + _s(lat - 0.03, lon, 0) + _s(lat, lon + 0.03, 0) + _s(lat, lon - 0.03, 0)) * 0.25
+			ao = clampf(1.0 - 2.4 * maxf(0.0, avg - r) + 0.8 * maxf(0.0, r - avg), 0.62, 1.08)
+		var col := _face_color(lat, r, g, b, jit); col.a = ao
+		var nrm := (p[1] - p[0]).cross(p[2] - p[0]).normalized()      # outward (the mesh is emitted clockwise below: Godot front faces are clockwise)
+		verts.append(p[0]); verts.append(p[2]); verts.append(p[1])
+		for k in 3: norms.append(nrm); cols.append(col)
+	faces = verts.size() / 3
+	var arr := []; arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+func _face_color(lat: float, r: float, g: float, b: float, jit: float) -> Color:
+	var al := absf(lat)
+	if r > 0.02:
+		if b > 0.9: return Color(0.90, 0.94, 0.98).lerp(Color(0.78, 0.85, 0.93), jit)
+		if b > 0.3: return Color(0.82, 0.68, 0.42).lerp(Color(0.72, 0.56, 0.34), jit)
+		var low := Color(0.16, 0.39, 0.15).lerp(Color(0.28, 0.47, 0.18), jit)
+		low = low.lerp(Color(0.36, 0.46, 0.38), clampf((al - deg_to_rad(50.0)) / deg_to_rad(22.0), 0.0, 1.0))      # taiga / tundra toward the poles
+		var mid := Color(0.40, 0.38, 0.22).lerp(Color(0.34, 0.40, 0.20), jit)
+		var high := Color(0.48, 0.44, 0.38).lerp(Color(0.60, 0.60, 0.63), jit)
+		var c := low.lerp(mid, smoothstep(0.10, 0.30, r)).lerp(high, smoothstep(0.30, 0.52, r))
+		return c.lerp(Color(0.96, 0.98, 1.0), smoothstep(0.70, 0.82, r) * (0.5 + 0.5 * jit))                                             # snow caps
+	var c2 := Color(0.12, 0.62, 0.66).lerp(Color(0.05, 0.31, 0.56), smoothstep(0.0, 0.22, g)).lerp(Color(0.012, 0.065, 0.23), smoothstep(0.22, 0.75, g))
+	if al > deg_to_rad(76.0): c2 = c2.lerp(Color(0.80, 0.88, 0.95), 0.7)                                              # sea ice
+	return c2 * (0.94 + 0.12 * jit)
+
+# Triangles (3 Vector3 per face, on the unit sphere) of an icosphere with `subdiv` subdivisions.
+func _icosphere(subdiv: int) -> PackedVector3Array:
+	var t := (1.0 + sqrt(5.0)) * 0.5
+	var v: Array[Vector3] = []
+	for p in [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]: v.append((p as Vector3).normalized())
+	var f := [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]]
+	var out := PackedVector3Array()
+	for q in f: out.append(v[q[0]]); out.append(v[q[1]]); out.append(v[q[2]])
+	for s in subdiv:
+		var nx := PackedVector3Array(); var j := 0
+		while j < out.size():
+			var a := out[j]; var b := out[j + 1]; var c := out[j + 2]; j += 3
+			var ab := ((a + b) * 0.5).normalized(); var bc := ((b + c) * 0.5).normalized(); var ca := ((c + a) * 0.5).normalized()
+			nx.append_array(PackedVector3Array([a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca]))
+		out = nx
+	return out
+
+# Low-poly cloud shards, two layers (vertex colour R = layer) that drift at different speeds.
+func _build_shards() -> ArrayMesh:
+	var rg := RandomNumberGenerator.new(); rg.seed = 11
+	var verts := PackedVector3Array(); var norms := PackedVector3Array(); var cols := PackedColorArray()
+	for n in 14:
+		var layer := float(n % 2)
+		var cen := Vector3(rg.randf_range(-1, 1), rg.randf_range(-0.85, 0.85), rg.randf_range(-1, 1)).normalized()
+		var side := cen.cross(Vector3.UP if absf(cen.y) < 0.9 else Vector3.RIGHT).normalized(); var fwd := cen.cross(side)
+		var sz := rg.randf_range(0.04, 0.09); var alt := 1.085 + layer * 0.03
+		var base := [cen * alt + side * sz, cen * alt - side * sz * 0.6 + fwd * sz * 0.8, cen * alt - side * sz * 0.6 - fwd * sz * 0.8]
+		var top: Vector3 = cen * (alt + sz * 0.45)
+		for k in 3:
+			var p0: Vector3 = base[k]; var p1: Vector3 = base[(k + 1) % 3]
+			var nn: Vector3 = (p1 - p0).cross(top - p0).normalized()
+			verts.append(p0); verts.append(p1); verts.append(top)
+			for q in 3: norms.append(nn); cols.append(Color(layer, 0, 0, 1))
+		var nb: Vector3 = ((base[1] as Vector3) - base[0]).cross((base[2] as Vector3) - base[0]).normalized() * -1.0
+		verts.append(base[0]); verts.append(base[2]); verts.append(base[1])
+		for q in 3: norms.append(nb); cols.append(Color(layer, 0, 0, 1))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+# Lit routes (great-circle arcs) between pins: `dirs` are unit vectors, `pairs` are index pairs; shipping = cyan, flights = amber.
+func set_routes(dirs: Array, pairs: Array) -> void:
+	var verts := PackedVector3Array(); var cols := PackedColorArray(); var segs := 28
+	for pi in pairs.size():
+		var a: Vector3 = (dirs[pairs[pi][0]] as Vector3).normalized(); var b: Vector3 = (dirs[pairs[pi][1]] as Vector3).normalized()
+		var ang := a.angle_to(b)
+		if ang < 0.05: continue
+		var fl := float(pi % 2); var idn := fmod(pi * 0.37, 1.0)
+		var h0 := maxf(surface_r(a), surface_r(b)) + 0.012
+		for s in segs:
+			for e in 2:
+				var t := float(s + e) / float(segs)
+				var d := a.slerp(b, t)
+				verts.append(d * (h0 + sin(t * PI) * 0.05 * (1.0 + fl * 0.5))); cols.append(Color(t, idn, fl, 1.0))
+	if verts.is_empty(): _arcs.mesh = null; return
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_COLOR] = cols
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_LINES, arr); _arcs.mesh = m
