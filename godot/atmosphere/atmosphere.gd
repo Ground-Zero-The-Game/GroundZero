@@ -549,7 +549,7 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0
-	_env.fog_depth_begin = fog_end_eff * (data.get("fog_start_share") as float)
+	_env.fog_depth_begin = minf(data.get("fog_clear_m") as float, fog_end_eff * 0.5) if sf > 0.0 else fog_end_eff * (data.get("fog_start_share") as float)      # street fog: fully clear out to fog_clear_m, then it builds up
 	_env.fog_depth_end = fog_end_eff
 	_env.fog_depth_curve = data.get("fog_curve") as float
 	if _far_in <= 0.0:
@@ -568,6 +568,7 @@ func _apply_fog_look(wx: Dictionary) -> void:
 		var top := data.get("fog_top_m") as float
 		var dense := data.get("fog_dense_m") as float
 		_env.fog_height = top
+		_env.fog_density = 1.0
 		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k
 	else:
 		_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
