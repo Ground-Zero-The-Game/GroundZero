@@ -8,6 +8,8 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Ask | Where written | Owner | Status |
 |---|---|---|---|
 | God mode (invincible player and squad) while in the editor / developer mode, plus a Debug menu toggle | this row | Map Editor (hook), Weapons/Zombies (damage path) | NOW |
+| BH9: region placed live in the editor never spawns until save+reload; BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | Map Editor (BH9), World (BH10) | NOW, top priority |
+| Jolt physics switch (`gz-jolt`) | `bug-hunt.md`, World notes | World | NEXT: Animation verified fast+city smoke and vault survey pass under Jolt; merge |
 | Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | NOW (mountains, roads, launch map, Apocalypse region done; Town, Police, Woodland imports NEXT) |
 | Mixamo pipeline: user rigs each character, downloads ~1000 clips Without Skin into Drive `Mixamo/` | `mixamo-intake.md`, `animation-intake.md` | Animation (plan done), user supplies files | BLOCKED on user files |
 | Retarget/bending/sliding fixes | `animation-audit.md` | Animation | DONE, needs eyes in a build |
@@ -34,6 +36,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | UI done list: search/loot progress bar, Steam UI items (menu backdrop, F2 hide HUD, shots), Drive-pack restyle, save of looted containers + door states, Creative mode, accessibility (UI scale, colour-blind markers, sound captions) | backlog G1, I3, C1, `steam-page-plan.md` | UI | DONE |
 | UI open: key-cap icons in Controls tab; replace 7 code-drawn glyphs when a Drive pack has them (`missing-assets.md`); `slice_military.sh` owner = UI | `missing-assets.md` | UI | NEXT |
 | Atmosphere done list: A10 fog, S2 grey world 90%, Steam capture moods and forked lightning, Particle FX review, Sonniss Drive picks, perf sweep, live reload of atmosphere.tres | backlog A10, S2 | Atmosphere | DONE |
+| Atmosphere RTS ground mist (`rtsmist.gd`) + editor/regions bug hunt (BH9-11) | `bug-hunt.md` | Atmosphere | DONE |
 | Atmosphere open: water mist/shoreline (needs POLYGON_Nature pulled), RTS ground-mist layer (with fog of war), photo mode (needs UI hook), wind sway (needs Flora/World to read `atmo_wind`), shader pre-warm unverified on a real GPU (needs user F3 reading) | backlog A10 | Atmosphere + UI + World | NEXT / BLOCKED on GPU |
 | Animation done list: melee swing clips driving the weapon (both views), melee/unarmed own pose clips, thumb wrap + left arm on one-handed weapons, FP hand scale 65%, rifle on back + pistol on thigh, pistol draw/holster clips, Mixamo retarget fix, measured foot speed, recruit gestures, `tuning.json` | `animation-audit.md` | Animation | DONE (user to judge in a build) |
 | CI Parse Error lines from Military Attachments; rifle FP walk/sprint hand off grip | `bug-hunt.md` | Animation | DONE (hand measured 0-2 cm; reopen only with a screenshot) |
