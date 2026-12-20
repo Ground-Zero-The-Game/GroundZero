@@ -516,7 +516,11 @@ func _init() -> void:
 	var p0 := p.global_position
 	await _wait(1.5)
 	if _flat(p0, p.global_position) > 0.2: fails.append("player drifts with no input: %.2f m" % _flat(p0, p.global_position))
-	if absf(p.global_position.y - p0.y) > 0.5: fails.append("player height unstable")
+	if absf(p.global_position.y - p0.y) > 0.5:
+		var dbg_sp := p.get_world_3d().direct_space_state
+		var dbg_r := dbg_sp.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p0.x, 40, p0.z), Vector3(p0.x, -60, p0.z), 0xFFFF))
+		print("SMOKE DEBUG fall: p0=", p0, " now=", p.global_position, " ray=", dbg_r.get("position"), " ", (dbg_r.collider as Node).get_path() if dbg_r else "none")
+		fails.append("player height unstable")
 	var fwd := -p.global_basis.z
 	_key(KEY_W, true); await _wait(1.0)
 	var ap := p.get("anim") as AnimationPlayer
@@ -959,6 +963,25 @@ func _init() -> void:
 				var mnid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
 				if mw.call("node_of", mnid) == null: fails.append("a prop added to the map did not appear")
 				mp.call("remove", mnid)
+	# World (M5): regions are real, movable scenes with their own navmesh; a plate with no pack map stays "missing".
+	if lv != null:
+		var reg_blank: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(5000, 0, 0)))
+		if (lv.call("region_state", reg_blank) as String) != "missing": fails.append("a blank region should be 'missing' (no scene), got " + str(lv.call("region_state", reg_blank)))
+		lv.call("free_region", reg_blank)
+		if (lv.call("region_state", reg_blank) as String) != "freed": fails.append("free_region did not free the region")
+		if not OS.has_environment("GZ_NOCITY"):
+			var reg_city: int = lv.call("spawn_region", "wr.city", Transform3D(Basis.IDENTITY, Vector3(1200, 0, 0)))
+			var reg_t := 0.0
+			while (lv.call("region_state", reg_city) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)))
+			else:
+				await _wait(6.0)
+				var reg_nav := (lv.call("region_node", reg_city) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+				if reg_nav == null or reg_nav.navigation_mesh == null or reg_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("city region has no navmesh")
+				if (lv.call("region_at", Vector3(1210, 0, 10)) as int) != reg_city or (lv.call("region_at", Vector3(0, 0, 0)) as int) != 0: fails.append("region_at wrong")
+				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
+				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
+			lv.call("free_region", reg_city)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted

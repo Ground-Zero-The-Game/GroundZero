@@ -1,0 +1,110 @@
+extends Node
+
+# World regions (M5): a whole pack map placed, moved and freed as ONE unit on the world grid. The editor's `world_region`
+# objects (art "wr.<name>") become real scenes here: terrain, buildings, props, own navmesh, with a loading state.
+#   var h := level.spawn_region("wr.city", Transform3D(Basis.IDENTITY, Vector3(384, 0, 0)))
+#   level.region_state(h) -> "loading" | "ready" | "missing" | "failed" | "freed"      (signal `region_ready(h)` when it turns ready)
+#   level.move_region(h, xform)   level.free_region(h)   level.region_node(h)  level.region_at(pos) -> handle or 0
+# The scene loads on a background thread; building the nodes, batching and baking the region's navmesh then run one step per frame.
+# The navmesh of each region is baked on its own footprint, so neighbours join along their shared edge (map edge_connection_margin 1 m).
+# Zone/container data for pack-map regions is NOT built yet (only the start city has it): see docs/world-layout.md.
+
+const Nav := preload("res://world/nav.gd")
+const Batch := preload("res://world/batch.gd")
+
+signal region_ready(h: int)
+
+# art key -> {scene (res path), size (x, z metres, the footprint centred on the origin)}. Packs not imported yet are simply absent: state "missing".
+const SCENES := {
+	"wr.city": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
+	"wr.apocalypse": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
+	"wr.town": {"scene": "res://Assets/PolygonTown/Scenes/Demo.tscn", "size": [384.0, 384.0]},
+}
+const EDGE_MARGIN := 1.0
+
+var _r: Dictionary = {}         # handle -> {art, holder, state, xform, scene, step, nav}
+var _next := 1
+var _level: Node
+
+func setup(level: Node) -> void:
+	_level = level
+	NavigationServer3D.map_set_edge_connection_margin((level as Node3D).get_world_3d().navigation_map, EDGE_MARGIN)
+	set_process(false)
+
+func spawn_region(art: String, xform: Transform3D) -> int:
+	var h := _next; _next += 1
+	var holder := Node3D.new(); holder.name = "Region_%d_%s" % [h, art.trim_prefix("wr.")]
+	_level.add_child(holder); holder.global_transform = xform
+	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null}
+	_r[h] = rec
+	var def: Dictionary = SCENES.get(art, {})
+	if def.is_empty() or not ResourceLoader.exists(def["scene"] as String):
+		rec["state"] = "missing"; return h                      # a blank/biome plate or a pack that is not imported: the editor keeps its footprint plate
+	ResourceLoader.load_threaded_request(def["scene"] as String)
+	rec["path"] = def["scene"]; set_process(true)
+	return h
+
+func region_state(h: int) -> String: return (_r.get(h, {}) as Dictionary).get("state", "freed")
+func region_node(h: int) -> Node3D: return (_r.get(h, {}) as Dictionary).get("holder")
+func handles() -> Array: return _r.keys()
+
+func move_region(h: int, xform: Transform3D) -> void:
+	var rec: Dictionary = _r.get(h, {})
+	if rec.is_empty(): return
+	rec["xform"] = xform; (rec["holder"] as Node3D).global_transform = xform        # its NavigationRegion3D is a child, so the navmesh moves with it
+
+func free_region(h: int) -> void:
+	var rec: Dictionary = _r.get(h, {})
+	if rec.is_empty(): return
+	(rec["holder"] as Node).queue_free(); rec["state"] = "freed"; _r.erase(h)
+
+# The region whose footprint (in its own turned frame) contains the world point, or 0.
+func region_at(p: Vector3) -> int:
+	for h: int in _r:
+		var rec: Dictionary = _r[h]; var sz: Array = (SCENES.get(rec["art"], {}) as Dictionary).get("size", [0.0, 0.0])
+		var q := (rec["xform"] as Transform3D).affine_inverse() * p
+		if absf(q.x) <= float(sz[0]) * 0.5 and absf(q.z) <= float(sz[1]) * 0.5: return h
+	return 0
+
+func _process(_dt: float) -> void:
+	var busy := false
+	for h: int in _r.keys():
+		var rec: Dictionary = _r[h]
+		if rec["state"] != "loading": continue
+		busy = true
+		match int(rec["step"]):
+			0:
+				var st := ResourceLoader.load_threaded_get_status(rec["path"] as String)
+				if st == ResourceLoader.THREAD_LOAD_LOADED: rec["scene"] = ResourceLoader.load_threaded_get(rec["path"] as String); rec["step"] = 1
+				elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS: rec["state"] = "failed"
+			1:                                                   # build the nodes (one frame), drop the demo's own sky/lights/cameras
+				var inst := (rec["scene"] as PackedScene).instantiate()
+				for n in ["WorldEnvironment", "DirectionalLight3D", "Camera3D"]:
+					var c := inst.get_node_or_null(n)
+					if c: c.free()
+				(rec["holder"] as Node3D).add_child(inst); rec["scene"] = null
+				if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
+				rec["inst"] = inst; rec["step"] = 2
+			2:                                                   # batch the repeated meshes like the start city
+				var b: Dictionary = Batch.run(rec["inst"] as Node, rec["holder"] as Node3D)
+				rec["batch"] = b; rec["step"] = 3
+			3: _bake(h, rec); rec["step"] = 4
+			4:
+				if rec["nav"] != null and (rec["nav"] as NavigationRegion3D).navigation_mesh != null:
+					rec["state"] = "ready"; region_ready.emit(h)
+	if not busy: set_process(false)
+
+func _bake(h: int, rec: Dictionary) -> void:
+	var sz: Array = (SCENES.get(rec["art"], {}) as Dictionary).get("size", [256.0, 256.0])
+	var holder := rec["holder"] as Node3D
+	var nm := NavigationMesh.new()
+	nm.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nm.geometry_collision_mask = 1
+	nm.cell_size = Nav.CELL; nm.cell_height = Nav.CELL_H
+	nm.agent_radius = Nav.AGENT_RADIUS; nm.agent_height = Nav.AGENT_HEIGHT; nm.agent_max_climb = Nav.MAX_CLIMB; nm.agent_max_slope = Nav.MAX_SLOPE
+	nm.filter_baking_aabb = AABB(Vector3(-float(sz[0]) * 0.5, -1.5, -float(sz[1]) * 0.5), Vector3(float(sz[0]), 46.0, float(sz[1])))     # in the region's own frame
+	var src := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nm, src, holder)
+	var reg := NavigationRegion3D.new(); reg.name = "Nav"; holder.add_child(reg); rec["nav"] = reg
+	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func() -> void:
+		if is_instance_valid(reg): reg.navigation_mesh = nm)

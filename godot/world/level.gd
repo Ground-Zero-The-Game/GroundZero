@@ -9,6 +9,7 @@ const Containers := preload("res://world/containers.gd")
 const Zones := preload("res://world/zones.gd")
 const Sweep := preload("res://world/sweep.gd")
 const MapWorld := preload("res://world/map_world.gd")
+const Regions := preload("res://world/regions.gd")
 const Clutter := preload("res://world/clutter.gd")
 const NavLinks := preload("res://world/nav_links.gd")
 const Occluders := preload("res://world/occluders.gd")
@@ -19,6 +20,7 @@ var city: Node                             # the Synty city scene; null in the f
 var nav: Nav                               # street navigation: level.path(from, to)
 var occluders: Array[Dictionary] = []      # box occluders inside large buildings (world/occluders.gd)
 var clutter: Clutter                       # scattered war-torn props (A-C)
+var regions: Regions                      # pack maps placed as regions (world/regions.gd)
 var map_world: MapWorld                   # the map as live nodes: geography and hand-placed objects (world/map_world.gd); level.map_world.map is the MapData
 var sweep: Sweep                           # room-by-room clearing data for the RTS (world/sweep.gd)
 var zones: Zones                           # zone table + street lanes as data (world/zones.gd)
@@ -164,7 +166,12 @@ func perf() -> Dictionary:
 func path(from: Vector3, to: Vector3, mask: int = 3) -> PackedVector3Array: return nav.path(from, to, mask)
 func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = false) -> Vector3: return nav.next_point(from, to, reach, force)
 
-func player_start() -> Vector3: return START
+# Stand on whatever surface is at the start point: the damaged road piece there rises to ~1.3 m, and a player placed at y 0.2 starts INSIDE it
+# and is shoved out in a random direction, sometimes through the one-sided mesh collider (the intermittent "player falls out of the world" smoke failure).
+func player_start() -> Vector3:
+	if not is_inside_tree(): return START
+	var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(START.x, 8.0, START.z), Vector3(START.x, -3.0, START.z), 1))
+	return Vector3(START.x, (r.position as Vector3).y + 0.1, START.z) if not r.is_empty() else START
 
 # --- building the level --------------------------------------------------------
 func _fallback_ground() -> void:   # a huge floor at y=0, so nothing can fall out of the world
@@ -220,6 +227,18 @@ func _fix_mirrored_colliders(n: Node) -> int:
 func _space() -> PhysicsDirectSpaceState3D: return get_world_3d().direct_space_state
 
 # The street-level ground under (x, z), or null if the top surface there is a roof, a prop or a slope.
+# --- regions (world/regions.gd): the editor's world_region objects as real, movable scenes ---
+func fix_mirrored(n: Node) -> int: return _fix_mirrored_colliders(n)
+func _regions() -> Regions:
+	if regions == null: regions = Regions.new(); regions.name = "Regions"; add_child(regions); regions.setup(self)
+	return regions
+func spawn_region(art: String, xform: Transform3D) -> int: return _regions().spawn_region(art, xform)
+func move_region(h: int, xform: Transform3D) -> void: _regions().move_region(h, xform)
+func free_region(h: int) -> void: _regions().free_region(h)
+func region_state(h: int) -> String: return _regions().region_state(h)
+func region_node(h: int) -> Node3D: return _regions().region_node(h)
+func region_at(p: Vector3) -> int: return _regions().region_at(p)
+
 func ground_at(x: float, z: float) -> Variant:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -5, z), 1)
 	var r := _space().intersect_ray(q)
