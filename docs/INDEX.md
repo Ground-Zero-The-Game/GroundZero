@@ -40,6 +40,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Dense street crowds, crowd tiers, perf rules | backlog S2, `performance-rules.md`, `optimization.md` | Zombies + World | NOW |
 | Reference skills (7 guides) | `reference-skills/README.md` | All | DONE (reference only) |
 | Tiny UFO easter egg | backlog A11 | Atmosphere | DONE (Debug toggle + button) |
+| Editor polish: continuous QA + quality-of-life pass, AAA-quality editor (undo everywhere, tooltips, F1 cheat sheet, status bar, multi-select, palette search, autosave, no flicker, 60 fps); glitch log `docs/editor-glitches.md` | user order Dec 20 | Editor · Polish (new thread `gz-editor-polish`) | NOW (ongoing) |
 | Faster dev flow: quick test for data-only pushes, file ownership, split Zombies/World into two threads, Playtests folder | `dev-workflow.md` | HQ | DONE Dec 20 (new threads: Zombies · Behaviour, World · Systems) |
 | Body collision (soft separation, no physics; zombies vs zombies, player vs teammates, tiered, budgeted) | `design-body-collision.md` | Zombies · Spawning (grid + zombies), RTS (squad), Animation & Physics (player) | NEXT |
 | Dogs: companion dogs and zombie dogs (user: definitely in the game) | `design-dogs.md` | Zombies, RTS, Animation, World | DIRECTION (after Steam slice; Quaternius Husky/ShibaInu/Wolf available) |
