@@ -1471,6 +1471,20 @@ func _init() -> void:
 	if (gi.get("equipment") as Dictionary).get("melee", "") != "bat": fails.append("dropping the bat on the melee slot did not equip it")
 	gu.call("_unequip", "melee")
 	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
+	for wid in ["helmet", "jacket"]:                            # gear step 2: worn items show on the live player (helmet attachment, jacket body)
+		gi.call("add", wid, 1)
+		for wi in (gi.get("slots") as Array).size():
+			if (gi.get("slots") as Array)[wi]["id"] == wid: gu.call("_equip_index", wi); break
+	var psk := (m.get("player") as Node).get("skeleton") as Skeleton3D
+	var worn := 0; var body_ok := false
+	for pc in psk.get_children():
+		if pc.has_meta("gear_attach"): worn += 1
+		if pc is MeshInstance3D and (pc as MeshInstance3D).visible and pc.name == "SM_Chr_Hunter_Male_01": body_ok = true
+	if worn < 1 or not body_ok: fails.append("worn gear not shown on the player (attachments %d, jacket body %s)" % [worn, body_ok])
+	gu.call("_unequip", "head"); gu.call("_unequip", "outfit")
+	var worn2 := 0
+	for pc in psk.get_children(): if pc.has_meta("gear_attach"): worn2 += 1
+	if worn2 != 0: fails.append("unequipping did not remove the worn attachment")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
