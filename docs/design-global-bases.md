@@ -36,3 +36,8 @@ See also: `docs/design-globe-dlc.md` (globe of generated continents, shipping, r
 - Fits the progression: conquer/secure the airport after the military stage; the carrier handles helicopters and jets, the airport handles heavy transports.
 - Editor: an airport is a placeable region/base site (runway, tower, hangars, apron). Needs art (below). Direction only.
 - Assets needed (rule 1, rows in `docs/missing-assets.md`): airport pack or runway/tower/hangar/terminal kit, C-130 (cargo plane) model, ground vehicles for airfields. None of the current Synty packs has an airport.
+
+## What the aircraft carrier gives (user, Dec 20)
+- The **carrier unlocks airdrops and drop missions**, and **air strikes like napalm** ("napalm and shit"): call in a supply airdrop to a point, run drop missions (drop squads/supplies on a target), request strikes (napalm, bombs) from the carrier's aircraft. Cooldowns and a limited stock per strike type (data file), costs from the colony.
+- The **airport** is the other side: heavy planes (C-130) for cargo airlift, big transports and runway operations. Carrier = strikes + drops + helicopters/jets; airport = heavy transport and bigger drop capacity.
+- Both feed the RTS radio/airstrike call from `design-military-contact.md` (the soldiers' favour unlocks the first airstrikes early; the carrier makes strikes and airdrops a mid-game system).
