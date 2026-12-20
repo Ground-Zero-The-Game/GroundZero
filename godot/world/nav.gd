@@ -9,7 +9,7 @@ const AGENT_RADIUS := 0.25        # a person is 0.35: corners are cut by 10 cm, 
 const AGENT_HEIGHT := 1.75
 const MAX_CLIMB := 0.4            # exactly what actors step up (core/actor.gd STEP_HEIGHT): the mesh must not promise a ledge they cannot climb
 const MAX_SLOPE := 45.0
-const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 5.0, 660))   # the city; up to 3.5 m: no roofs
+const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 46.0, 660))   # the city including upper floors and roofs (was 3.5 m: street level only)
 
 signal baked
 

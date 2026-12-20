@@ -52,7 +52,7 @@ func _init() -> void:
 		if not outs.is_empty():
 			for rm: Dictionary in rooms:
 				var rc: Vector3 = rm["center"]
-				if rc.y - base_y > 1.8: continue
+				if rc.y - base_y > float(OS.get_environment("AUDIT_MAXH") if OS.has_environment("AUDIT_MAXH") else "1.8"): continue
 				ground += 1
 				var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(rc + Vector3(0, 1.0, 0), rc - Vector3(0, 3.0, 0), 1))
 				var tgt: Vector3 = (hit.position as Vector3) if not hit.is_empty() else rc

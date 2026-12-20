@@ -154,3 +154,6 @@ Every thread follows docs/performance-rules.md from the start: budgets, tiering,
 
 ## Assets come from the asset packs (user, Dec 20)
 "Every change in this game that requires assets should look for the assets in the asset packs on the Google Drive from here on out." So: before drawing, generating or substituting anything, look in synty/ (the packs mirrored from the Drive "Ground Zero" folder) and docs/asset-requests.md. If the asset is not in synty/, tell HQ: HQ pulls the pack from the Drive "Ground Zero" folder (only that folder) and commits it privately. Do not invent stand-ins unless HQ says the packs have nothing. Code-drawn placeholders are fine only as temporary stand-ins. ANYTHING missing (asset, model, sound, icon, font, animation) gets a row in the one shared list docs/missing-assets.md (kind, what, needed by, asked by, status, notes) instead of a silent substitute; models also go in docs/asset-requests.md and clips in docs/animation-wishlist.md. Applies to every thread (user, Dec 20).
+
+## Reference skills (user, Dec 20)
+`docs/reference-skills/` holds six outside guides the user chose (Steam publishing, FPS shooter, performance, headless testing, survival crafting, save systems). Read the one for your topic before you start work on it; see its README. They are reference only and never override this file.

@@ -18,6 +18,7 @@ const Items := preload("res://ui/items.gd")
 const Objectives := preload("res://ui/objectives.gd")
 const Minimap := preload("res://ui/minimap.gd")
 const GameMode := preload("res://ui/game_mode.gd")
+const Visuals := preload("res://ui/gear_visuals.gd")
 const MAX_TOASTS := 4
 const ARCS := 4
 const HINT := "WASD move   Shift sprint   Ctrl crouch   LMB fire   RMB aim   R reload   V view   Tab RTS   Esc menu   F1 hide"
@@ -332,6 +333,8 @@ func _slow_update(main: Node, p: Node, hp: float, maxhp: float) -> void:
 	var txt := "" if ammo_id == "" or GameMode.creative else "spare: %d %s" % [spare, "box" if spare == 1 else "boxes"]
 	if txt != _reserve_label.text: _reserve_label.text = txt
 	_reserve_label.add_theme_color_override("font_color", UITheme.bad() if (ammo_id != "" and spare == 0 and not GameMode.creative) else UITheme.C_MUTED)
+	var sk := p.get("skeleton") as Skeleton3D
+	if sk != null: Visuals.set_first_person(sk.get_parent(), p.get("fp") as bool)             # head gear would block the first-person camera
 	set_status("stance_crouch", p.get("crouch") as bool, UITheme.C_TEXT)
 	set_status("status_suppressed", weapon.get("suppressed") as bool, UITheme.C_TEXT)
 	var heavy := inv != null and (inv.get("max_weight") as float) > 0.0 and (inv.call("weight") as float) > 0.9 * (inv.get("max_weight") as float)

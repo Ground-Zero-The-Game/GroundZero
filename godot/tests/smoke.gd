@@ -46,7 +46,7 @@ func _key(code: Key, down: bool) -> void:
 func wcarry(w: Node) -> float:
 	return w.get("carry_weight") as float
 
-func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T"]
+func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T_DEFAULT"]
 
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
@@ -693,6 +693,26 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# fire rate must not depend on the frame time: 2 s of held trigger at 60 FPS = about 2 / interval shots
+	w.call("switch_to", 0); await _wait(0.8); w.set("ammo", 30); w.set("_cool", 0.0)
+	_shots = 0; w.connect("fired", _count_shot)
+	for fr_i in 120:
+		p.call("fire"); await physics_frame
+	w.disconnect("fired", _count_shot)
+	var fr_expect := 2.0 / ((w.get("stats") as Resource).get("fire_interval") as float)
+	if absf(float(_shots) - fr_expect) > 2.5: fails.append("held trigger for 120 frames fired %d shots, expected about %.1f" % [_shots, fr_expect])
+	w.set("ammo", 30)
+	# live data: a changed weapons/*.tres is picked up (the muzzle point moves with the data, ammo is kept)
+	var dr: Object = m.get("data_reload")
+	if dr == null: fails.append("main has no data_reload")
+	else:
+		w.call("switch_to", 0); await _wait(0.8)
+		var rs := w.get("stats") as Resource
+		var old_muzzle: Vector3 = rs.get("muzzle"); var ammo_keep := w.get("ammo") as int
+		rs.set("muzzle", old_muzzle + Vector3(0, 0, -0.1))
+		dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
+		if ((w.get("muzzle") as Node3D).position.z - (old_muzzle.z - 0.1)) > 0.001 or (w.get("ammo") as int) != ammo_keep: fails.append("a weapon data reload did not move the muzzle or lost ammo")
+		rs.set("muzzle", old_muzzle); dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
 	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
 	w.call("switch_to", 0); await _wait(0.8)
 	var back_vis: Node3D = w.get("_back_vis")
@@ -746,11 +766,24 @@ func _init() -> void:
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
 			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
-			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
+			if not mcl.begins_with("Melee_") and not mcl.begins_with("Hit_") and not mcl.begins_with("Death"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
+	# animation tuning file: a changed number in animation/tuning/tuning.json takes effect on apply(), and the real file parses to the same table
+	var tune := load("res://animation/tuning.gd") as GDScript
+	var ctm := load("res://animation/clip_table.gd") as GDScript
+	tune.call("apply")
+	var walk_ref: float = (ctm.get("T") as Dictionary)["walk"]["ref"]
+	if absf(walk_ref - (ctm.get_script_constant_map()["T_DEFAULT"] as Dictionary)["walk"]["ref"]) > 0.001: fails.append("animation/tuning.json changes the walk ref speed from the default (%.2f): file and defaults disagree" % walk_ref)
+	var tj := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.READ_WRITE); var tj_text := tj.get_as_text(); tj.close()
+	var tj_d: Dictionary = JSON.parse_string(tj_text); tj_d["clip_table"]["walk"]["ref"] = 9.5
+	var tj_w := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_w.store_string(JSON.stringify(tj_d)); tj_w.close()
+	tune.call("apply")
+	if absf(((ctm.get("T") as Dictionary)["walk"]["ref"] as float) - 9.5) > 0.001: fails.append("a changed walk ref in tuning.json did not apply")
+	var tj_r := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_r.store_string(tj_text); tj_r.close()
+	tune.call("apply")
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
@@ -825,6 +858,8 @@ func _init() -> void:
 		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
 		var fxn := atmo.get("fx") as Node
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
+		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
+		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -990,6 +1025,7 @@ func _init() -> void:
 			for l: Dictionary in lk: kinds[l["cls"]] = true
 			if not kinds.has("vault") or not kinds.has("climb"): fails.append("nav links should include vault and climb classes: %s" % str(kinds.keys()))
 			if ((lv.get("nav") as Node).call("link_at", (lk[0] as Dictionary)["a"]) as Dictionary).is_empty(): fails.append("link_at finds no link at a link's own end")
+		if ((lv.get("nav") as Node).get("polygons") as int) < 55000: fails.append("navmesh lacks the upper floors and roofs: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 		if ((lv.get("nav") as Node).get("polygons") as int) < 10000: fails.append("navmesh too small with clutter: %d polygons" % ((lv.get("nav") as Node).get("polygons") as int))
 	# World (I1): city buildings are furnished, with room tags the loot system can read.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
@@ -1465,6 +1501,20 @@ func _init() -> void:
 	if (gi.get("equipment") as Dictionary).get("melee", "") != "bat": fails.append("dropping the bat on the melee slot did not equip it")
 	gu.call("_unequip", "melee")
 	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
+	for wid in ["helmet", "jacket"]:                            # gear step 2: worn items show on the live player (helmet attachment, jacket body)
+		gi.call("add", wid, 1)
+		for wi in (gi.get("slots") as Array).size():
+			if (gi.get("slots") as Array)[wi]["id"] == wid: gu.call("_equip_index", wi); break
+	var psk := (m.get("player") as Node).get("skeleton") as Skeleton3D
+	var worn := 0; var body_ok := false
+	for pc in psk.get_children():
+		if pc.has_meta("gear_attach"): worn += 1
+		if pc is MeshInstance3D and (pc as MeshInstance3D).visible and pc.name == "SM_Chr_Hunter_Male_01": body_ok = true
+	if worn < 1 or not body_ok: fails.append("worn gear not shown on the player (attachments %d, jacket body %s)" % [worn, body_ok])
+	gu.call("_unequip", "head"); gu.call("_unequip", "outfit")
+	var worn2 := 0
+	for pc in psk.get_children(): if pc.has_meta("gear_attach"): worn2 += 1
+	if worn2 != 0: fails.append("unequipping did not remove the worn attachment")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens

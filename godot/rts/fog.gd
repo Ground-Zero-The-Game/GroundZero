@@ -35,6 +35,17 @@ func setup(c: Node, m: Node) -> void:
 	_quad.material_override = _mat; _quad.extra_cull_margin = 16384.0; _quad.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_quad.layers = 1 << 19; _quad.visible = false
 
+# fog_cell changed in rts.tres: rebuild the mask grid at the new resolution (what was explored is forgotten).
+func reconfigure() -> void:
+	var nc := ctl.get("stats").get("fog_cell") as float
+	if is_equal_approx(nc, cell): return
+	cell = nc; w = int(MAP_SIZE / cell)
+	vis.resize(w * w); expl.resize(w * w); vis.fill(0); expl.fill(0)
+	_img = Image.create_empty(w, w, false, Image.FORMAT_RGB8)
+	_tex = ImageTexture.create_from_image(_img); _mat.set_shader_parameter("mask", _tex)
+	_last_cells.clear(); _lit.clear()                             # indices of the old grid are meaningless now
+	if on: update_mask()
+
 func attach(cam: Camera3D) -> void:
 	if _quad.get_parent() == null: cam.add_child(_quad)
 

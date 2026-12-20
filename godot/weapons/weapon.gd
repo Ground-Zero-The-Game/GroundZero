@@ -86,6 +86,24 @@ func setup(s: WeaponStats) -> void:
 	flash = OmniLight3D.new(); flash.light_color = Color(1.0, 0.8, 0.4); flash.light_energy = 0.0
 	muzzle.add_child(flash)
 	equip(s); ammo = s.mag_size
+	_hook_reload.call_deferred()
+
+# Live data: when a weapons/*.tres changes on disk (main.data_reload), the gun is rebuilt from the new numbers (hold points,
+# muzzle, flash, model); ammo, suppressor and slot are kept. Recoil, damage, spread, ammo rows are read live from the stats.
+func _hook_reload() -> void:
+	var n: Node = self                                          # up the tree to the node that owns data_reload (main)
+	while n != null and n.get("data_reload") == null: n = n.get_parent()
+	var dr: Object = n.get("data_reload") if n != null else null
+	if dr != null and dr.has_signal("reloaded") and not dr.is_connected("reloaded", _on_data_reloaded): dr.connect("reloaded", _on_data_reloaded)
+
+func _on_data_reloaded(paths: Array) -> void:
+	var mine := false
+	for p: String in paths: if p.begins_with("res://weapons/"): mine = true; break
+	if not mine or stats == null: return
+	var keep_ammo := ammo; var keep_sup := suppressed
+	equip(stats); ammo = keep_ammo
+	if keep_sup: set_suppressed(true)
+	refresh_holster()
 
 # Becomes another gun: new model, hold points, recoil and numbers. The hand markers stay the same nodes.
 func equip(s: WeaponStats) -> void:
@@ -247,7 +265,7 @@ func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> 
 			_sound(stats.dry_sound); dry_fires += 1; _dry_wait = stats.dry_reload_delay
 		return false
 	_reload = 0.0                            # firing breaks off a round-by-round reload
-	_cool = stats.fire_interval
+	_cool = stats.fire_interval + clampf(_cool, -0.05, 0.0)      # keep the part of the last frame already past the shot time: the rate does not drift with FPS (docs/reference-skills/fps-shooter)
 	if not GameMode.creative: ammo -= 1
 	flash.light_energy = stats.flash_light * _mult("light_mult")
 	_heat = minf(_heat + 1.0, stats.smoke_heat_max); _since_shot = 0.0

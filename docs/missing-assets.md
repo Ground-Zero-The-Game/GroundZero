@@ -65,6 +65,6 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | model | melee weapon models (knife, bat, machete) with `weapon_class = melee` | RTS takedown prefers a melee unit | RTS | open | no melee weapon `.tres` exists yet; takedown uses the nearest unit |
 | sound | hammering on wood, drawer opening, door kick | squad building jobs | RTS | open | silent today |
 | icon | outfit (jacket), pants (cargo pants) item icons | gear screen / inventory | UI | placeholder | both use the generic `armor` glyph; need clothing icons from a Drive pack |
-| model | modular character parts (helmet, vest, jacket, pants, boots, backpack) that show on the 3D figure | gear screen step 2 | UI | open | Synty character kits (Characters thread); gear screen currently shows the base soldier only |
+| model | separate pants and boots meshes, a vest/plate-carrier mesh, a lot of outfit variety | gear screen | UI | placeholder | step 2 is DONE with what the packs have: helmets/mask/packs/shoulder+thigh armour as bone attachments, outfits as whole-body swaps (Hunter, Sheriff, Wanderer, Biker). Pants/boots only change via the outfit body; the vest shows shoulder plates only. See godot/ui/gear_visuals.gd |
 | animation | a calm idle for the gear-screen figure (no rifle) | gear screen | UI | placeholder | plays `Rifle_Idle`; want a relaxed standing idle |
 | model | radio on a table (outpost claim) | RTS outpost (art key prop.radio_table) | RTS thread | open | placeholder boxes in rts.gd establish_outpost |
