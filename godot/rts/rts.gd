@@ -210,7 +210,7 @@ func order_building(bname: String, kind: StringName) -> void:
 
 # The squad finished clearing, looting and boarding the building and sets a radio on a table in its first room: it is now an outpost.
 # Placeholder look (art key prop.radio_table); the claim is the data in `outposts`, the base builder listens to outpost_claimed.
-func establish_outpost(bname: String, pos: Vector3) -> void:
+func establish_outpost(bname: String, pos: Vector3, quiet: bool = false) -> void:
 	if outposts.has(bname): return
 	var node := Node3D.new(); main.add_child(node); node.global_position = pos
 	var tb := MeshInstance3D.new(); var tm := BoxMesh.new(); tm.size = Vector3(1.2, 0.8, 0.7); tb.mesh = tm; tb.position.y = 0.4
@@ -220,20 +220,44 @@ func establish_outpost(bname: String, pos: Vector3) -> void:
 	node.add_child(tb); node.add_child(radio)
 	outposts[bname] = {"pos": pos, "level": 1, "node": node}
 	outpost_claimed.emit(bname, pos)
-	_say("Outpost established: the radio is up. Right-click the building again to upgrade (level 1 of %d)." % (stats.get("outpost_max") as int))
+	if not quiet: _say("Outpost established: the radio is up. Right-click the building again to upgrade (level 1 of %d)." % (stats.get("outpost_max") as int))
 
-func upgrade_outpost(bname: String) -> void:
+func upgrade_outpost(bname: String, quiet: bool = false) -> void:
 	var o: Dictionary = outposts[bname]
 	if (o.level as int) >= (stats.get("outpost_max") as int): _say("This outpost is already at level %d." % (stats.get("outpost_max") as int)); return
 	o.level = (o.level as int) + 1
 	var flag := MeshInstance3D.new(); var fm := BoxMesh.new(); fm.size = Vector3(0.1, 0.1, 0.1) ; flag.mesh = fm     # a pip per level on the table
 	flag.position = Vector3(-0.5 + 0.1 * ((o.level as int) - 1), 0.85, 0.25); (o.node as Node3D).add_child(flag)
-	_say("Outpost upgraded to level %d of %d." % [o.level, (stats.get("outpost_max") as int)])
+	if not quiet: _say("Outpost upgraded to level %d of %d." % [o.level, (stats.get("outpost_max") as int)])
 
 # rts.tres and recruit_rules.tres are reloaded in place (same objects), so everything that reads them per use is current at once;
 # only values cached at setup need a nudge: the fog mask grid depends on fog_cell.
 func _on_data_reloaded(paths: Array) -> void:
 	for p in paths: if String(p).begins_with("res://rts/"): fog.reconfigure(); return
+
+# Save/load (ui/save.gd calls these): outposts by building name, and what each building has had done. Plain arrays and numbers (JSON).
+func to_data() -> Dictionary:
+	var ops := {}
+	for bn: String in outposts:
+		var o: Dictionary = outposts[bn]; var p: Vector3 = o.pos
+		ops[bn] = {"pos": [p.x, p.y, p.z], "level": o.level}
+	var states := {}
+	for bn: String in building_state:
+		var st: Dictionary = building_state[bn]
+		states[bn] = {"cleared": st.get("cleared", false), "looted": st.get("looted", false), "barricaded": st.get("barricaded", false)}
+	return {"outposts": ops, "buildings": states}
+
+func from_data(d: Dictionary) -> void:
+	for bn: String in outposts.keys():                           # a load replaces the current claims
+		if is_instance_valid(outposts[bn].node): (outposts[bn].node as Node).queue_free()
+	outposts.clear(); building_state.clear()
+	for bn: String in (d.get("outposts", {}) as Dictionary):
+		var o: Dictionary = d.outposts[bn]; var a: Array = o.get("pos", [0, 0, 0])
+		establish_outpost(bn, Vector3(float(a[0]), float(a[1]), float(a[2])), true)
+		for _k in maxi(int(o.get("level", 1)) - 1, 0): upgrade_outpost(bn, true)
+	for bn: String in (d.get("buildings", {}) as Dictionary):
+		var st: Dictionary = d.buildings[bn]
+		building_state[bn] = {"cleared": bool(st.get("cleared", false)), "looted": bool(st.get("looted", false)), "barricaded": bool(st.get("barricaded", false)), "rooms": []}
 
 # A line on the HUD (toast), so an order never feels like nothing happened.
 func _say(text: String) -> void:
