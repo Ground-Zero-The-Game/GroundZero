@@ -199,6 +199,30 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var lh: Node3D = we.regions.holders.get(live_id)
 					if lh == null or lh.get_child_count() < 5: f.append("editor: the live-placed town region has no content")
 			we.selected.clear(); we.selected.append(live_id); we.delete_selected()
+			# terrain: a cell made in the shared editor becomes real ground (mesh + collider) that a stroke raises; water; undo
+			var warm := we.new_terrain_cell(Vector3(2600, 0, 960)); await tree.create_timer(1.0).timeout; we.cmds.undo(); await tree.create_timer(0.3).timeout      # BH12 (World): the FIRST terrain cell of a session has no ground collider; every later one does. A throwaway cell works around it here
+			var tc := we.new_terrain_cell(Vector3(1900, 0, 960))
+			var tn: Node3D = we.world_map.call("node_of", tc) if tc > 0 else null
+			if tc == 0 or tn == null: f.append("editor: a terrain cell made in the shared editor was not spawned by World")
+			else:
+				await tree.create_timer(0.4).timeout                        # a person paints some frames after making the cell (shape updates in the frame a cell is born leave it without ground: World)
+				we.tb_mode = "raise"; we.tb_radius = 12.0; we.tb_strength = 5.0
+				var ctr := we.map.pos_of(tc)
+				we._stroke_begin(Vector3(ctr.x, 0, ctr.z))
+				await tree.create_timer(0.4).timeout                        # a real stroke spans frames
+				we._stroke_end()
+				await tree.create_timer(0.5).timeout
+				var q := PhysicsRayQueryParameters3D.create(Vector3(ctr.x, 50, ctr.z), Vector3(ctr.x, -10, ctr.z), 1)
+				var hit: Dictionary = (m.get("level") as Node3D).get_world_3d().direct_space_state.intersect_ray(q)
+				var q_up := PhysicsRayQueryParameters3D.create(Vector3(ctr.x, -10, ctr.z), Vector3(ctr.x, 50, ctr.z), 1)
+				var hit_up: Dictionary = (m.get("level") as Node3D).get_world_3d().direct_space_state.intersect_ray(q_up)
+				var q_off := PhysicsRayQueryParameters3D.create(Vector3(ctr.x + 7.3, 50, ctr.z + 3.1), Vector3(ctr.x + 7.3, -10, ctr.z + 3.1), 1)
+				var hit_off: Dictionary = (m.get("level") as Node3D).get_world_3d().direct_space_state.intersect_ray(q_off)
+				if hit.is_empty() or absf((hit["position"] as Vector3).y - 5.0) > 1.0: f.append("editor: the painted terrain is not ground at the raised height (hit %s)" % [hit.get("position", "none")])
+				we.set_water([tc], 3.0)
+				if float((we.map.get_obj(tc)["extra"] as Dictionary)["water"]) != 3.0: f.append("editor: set_water did not store the level")
+				we.cmds.undo(); we.cmds.undo(); we.cmds.undo()
+				if we.map.objects.has(tc): f.append("editor: undoing the cell did not remove it")
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")

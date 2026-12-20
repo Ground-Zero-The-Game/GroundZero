@@ -796,6 +796,10 @@ func _build_ui() -> void:
 		for id in selected:
 			if map.get_obj(id)["kind"] in ["zone", "route"]: var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["faction"] = t; cmds.set_field(id, "extra", ex))
 	rv.add_child(zf)
+	var wl := HSlider.new(); wl.min_value = -2.0; wl.max_value = 30.0; wl.step = 0.25; wl.value = 0.0; wl.tooltip_text = "Water level of the selected terrain cell, in metres (released = one undo step)"
+	wl.drag_ended.connect(func(_c: bool) -> void: set_water(selected, wl.value))
+	rv.add_child(Widgets.label("Water level (terrain cell)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(wl)
+	rv.add_child(Widgets.button("Water off", func() -> void: set_water(selected, -1000.0)))
 	var dv := Widgets.slider("Region difficulty", 0.0, 1.0, 0.3, func(v: float) -> void: set_difficulty(selected, v))
 	rv.add_child(dv)
 	rv.add_child(Widgets.button("Show / hide region", func() -> void:
@@ -969,3 +973,9 @@ func set_difficulty(ids: Array, v: float) -> void:
 		var o: Dictionary = map.get_obj(id)
 		if o.is_empty() or o["kind"] != "world_region": continue
 		var ex := (o["extra"] as Dictionary).duplicate(true); ex["difficulty"] = v; cmds.set_field(id, "extra", ex)
+
+func set_water(ids: Array, level: float) -> void:        # -1000 = no water; otherwise a translucent plane at that height (World draws it)
+	for id: int in ids:
+		var o: Dictionary = map.get_obj(id)
+		if o.is_empty() or o["kind"] != "terrain": continue
+		var ex := (o["extra"] as Dictionary).duplicate(true); ex["water"] = level; cmds.set_field(id, "extra", ex)
