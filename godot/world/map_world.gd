@@ -90,7 +90,7 @@ func _apply(id: int) -> void:
 			var l: Array = lay0.get(co.get_path(), [co.collision_layer, co.collision_mask])
 			co.collision_layer = 0 if gone else int(l[0]); co.collision_mask = 0 if gone else int(l[1])
 	else:
-		node.global_position = Vector3(float(p[0]), float(p[1]), float(p[2])); node.rotation.y = float(o["yaw"]); node.scale = Vector3.ONE * float(o["scale"])
+		node.global_position = Vector3(float(p[0]), float(p[1]), float(p[2])); node.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); node.scale = Vector3.ONE * float(o["scale"])      # pitch and roll: leaning / fallen props (editor)
 
 # --- the hooks the editor calls -----------------------------------------------------------------
 func spawn_object(o: Dictionary) -> Node3D:

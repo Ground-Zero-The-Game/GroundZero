@@ -10,7 +10,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var ed := MapEditor.new(); ed.with_art = false; m.add_child(ed)
 	await tree.process_frame
 	var p0 := (m.get("player") as Node3D).global_position if m.get("player") else Vector3.ZERO
-	var id := ed.place("prop.Crate_01", Vector3(3, 0, 4), 0.5)
+	var id := ed.place("SM_Prop_Crate_01", Vector3(3, 0, 4), 0.5)
 	if ed.map.count() != 1 or not ed.nodes.has(id): f.append("editor: place did not add the object and its node")
 	ed.selected = [id]; ed.delete_selected()
 	if ed.map.count() != 0 or ed.nodes.has(id): f.append("editor: delete did not remove the object")
@@ -28,7 +28,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo(); ed.cmds.undo()
 	if absf(float(ed.map.get_obj(sid)["scale"]) - 1.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"])) > 0.01: f.append("editor: undo of rotate/scale failed")
 	ed.cmds.redo(); ed.cmds.redo()
-	var gen := ed.map.add({"kind": "prop", "art": "prop.Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
+	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
 	var t1 := ed.map.to_text()
@@ -82,7 +82,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")
 	# free placement: pitch and roll, height, copy / paste keeping rotation
-	var fp := ed.pl.place("prop.Barrel_01", "prop", Vector3(7, 0, 7), 0.5, 1.0, {}, 1.2, -0.4)
+	var fp := ed.pl.place("SM_Prop_Barrel_01", "prop", Vector3(7, 0, 7), 0.5, 1.0, {}, 1.2, -0.4)
 	ed.selected = [fp]; ed.rotate_selected(0.1, "pitch"); ed.pl.lift(ed.selected, 0.75)
 	var fo: Dictionary = ed.map.get_obj(fp)
 	if absf(float(fo["pitch"]) - 1.3) > 0.01 or absf(float(fo["roll"]) + 0.4) > 0.01 or absf(ed.map.pos_of(fp).y - 0.75) > 0.01: f.append("editor: pitch / roll / height not applied")
@@ -122,33 +122,33 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var gcity: Node = (m.get("level") as Node).get("city") as Node if m.get("level") else null
 	if gcity != null and gcity.get_node_or_null("Terrain") != null:
 		ed.main = m; ed.geo = (load("res://editor/geo.gd") as GDScript).new(m)
-		var mts := gcity.find_children("*Mountain*", "MeshInstance3D", true, false)
-		if mts.is_empty(): f.append("editor: no mountain found in the city to test geography editing")
+		var mts: Array = gcity.get_node("Trees").get_children() if gcity.get_node_or_null("Trees") != null else []
+		if mts.is_empty(): f.append("editor: no tree found in the city to test geography editing")
 		else:
-			var mt := mts[0] as MeshInstance3D; var orig := mt.global_position
+			var mt := mts[0] as MeshInstance3D; var orig := mt.global_position; var vis0 := mt.visible
 			var gid := ed.adopt_node(mt)
 			if gid <= 0 or not mt.visible: f.append("editor: adopting a mountain did not show the original node")
 			ed.selected = [gid]; ed.move_selected(Vector3(30, 0, 0)); ed.rotate_selected(0.5); ed.scale_selected(2.0)
 			if mt.global_position.distance_to(orig + Vector3(30, 0, 0)) > 0.1 or absf(mt.global_basis.get_scale().x / 1.0 - mt.global_basis.get_scale().x) > 0.0: f.append("editor: the mountain did not move with its map object")
 			ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo()
-			if mt.global_position.distance_to(orig) > 0.1 or mt.visible: f.append("editor: undo did not put the mountain back (%s vs %s, visible %s)" % [mt.global_position, orig, mt.visible])
+			if mt.global_position.distance_to(orig) > 0.1 or mt.visible != vis0: f.append("editor: undo did not put the tree back (%s vs %s, visible %s)" % [mt.global_position, orig, mt.visible])
 		ed.main = null
 	# launch map: a fresh game start loads the saved map by itself (moved mountain, a road, two regions)
 	if gcity != null and gcity.get_node_or_null("Terrain") != null:
 		var mk := MapEditor.new(); mk.with_art = false; m.add_child(mk); mk.main = m; mk.geo = (load("res://editor/geo.gd") as GDScript).new(m)
-		var mt2 := gcity.find_children("*Mountain*", "MeshInstance3D", true, false)[1] as MeshInstance3D; var o2 := mt2.global_position
+		var mt2 := gcity.get_node("Trees").get_child(1) as MeshInstance3D; var o2 := mt2.global_position
 		var gid2 := mk.adopt_node(mt2); mk.selected = [gid2]; mk.move_selected(Vector3(0, 12, 0))
 		mk.tool = "road"; mk.pts = [[600.0, 600.0], [640.0, 600.0]]; mk.finish_path()
 		mk.place("wr.blank_256", Vector3(2560, 0, 0)); mk.place("wr.forest_256", Vector3(2816, 0, 0))
 		mk.map.path = TMP; mk.map.save()
 		mk.geo.release_all(); mk.queue_free()
 		if mt2.global_position.distance_to(o2) > 0.1: f.append("editor: releasing the geography did not put the mountain back")
-		var ml := MapEditor.new(); ml.with_art = false; ml.launch_path = TMP; ml.main = m; m.add_child(ml)
+		var ml := MapEditor.new(); ml.with_art = false; ml.use_world_map = false; ml.launch_path = TMP; ml.main = m; m.add_child(ml)
 		for i in 5: await tree.process_frame
 		var kinds2 := {}
 		for oid: int in ml.map.objects: kinds2[ml.map.objects[oid]["kind"]] = int(kinds2.get(ml.map.objects[oid]["kind"], 0)) + 1
 		if kinds2.get("world_region", 0) != 2 or kinds2.get("road", 0) != 1 or kinds2.get("geo", 0) != 1: f.append("editor: the launch map did not load by itself (%s)" % kinds2)
-		if absf(mt2.global_position.y - (o2.y + 12.0)) > 0.1: f.append("editor: the launched map did not put the moved mountain in place (%s vs %s)" % [mt2.global_position, o2])
+		if absf(mt2.global_position.y - (o2.y + 12.0)) > 0.1: f.append("editor: the launched map did not put the moved tree in place (%s vs %s)" % [mt2.global_position, o2])
 		ml.geo.release_all(); ml.queue_free()
 		await tree.process_frame
 	# a placed region really spawns its content, moves with the object and frees with it (the second Apocalypse city)
@@ -167,6 +167,27 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			rg.delete_selected(); await tree.process_frame
 			if rg.regions.holders.has(rid2): f.append("editor: deleting a region object did not free its content")
 		rg.queue_free()
+	# the editor shares the game's map: World's geography landmarks (mountains...) are editable objects
+	if gcity != null and (m.get("level") as Node).get("map_world") != null:
+		var we := MapEditor.new(); we.with_art = false; we.main = m; m.add_child(we)
+		if we.world_map == null or we.map != (m.get("level") as Node).get("map_world").get("map"): f.append("editor: did not share the game's map")
+		else:
+			var lid := 0
+			for oid: int in we.map.objects: if (we.map.objects[oid]["extra"] as Dictionary).get("geo", "") == "mountain": lid = oid; break
+			var ln: Node3D = we.world_map.call("node_of", lid) if lid > 0 else null
+			if lid == 0 or ln == null: f.append("editor: no mountain landmark in the shared map")
+			else:
+				var lo := ln.global_position
+				we.selected = [lid]; we.move_selected(Vector3(0, 7, 0))
+				if absf(ln.global_position.y - (lo.y + 7.0)) > 0.05: f.append("editor: moving a landmark did not move the mountain node (%s vs %s)" % [ln.global_position, lo])
+				we.cmds.undo()
+				if ln.global_position.distance_to(lo) > 0.05: f.append("editor: undo did not put the mountain back")
+			# a prop placed by name is spawned in the game world by World and removed again by undo
+			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
+			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
+			we.cmds.undo()
+			if (we.world_map.call("node_of", pid) as Node3D) != null: f.append("editor: undoing the placement did not remove the prop from the world")
+		we.queue_free()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))

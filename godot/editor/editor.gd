@@ -1,8 +1,9 @@
 extends Node
 # In-game map editor (developer mode). F10 (action edit_mode) toggles, F9 (edit_play) plays from the cursor and returns.
-# Talks to the map only through map_stub.gd's interface (docs/map-editor.md). Every edit goes through commands.gd (undo/redo).
+# Talks to the map only through world/map_data.gd's interface (docs/map-editor.md). Every edit goes through commands.gd (undo/redo).
 # Sibling-hook: has build_menu(box), so Pause > Debug shows a "Map editor" button without touching pause.gd.
-const MapData := preload("res://editor/map_stub.gd")
+const MapData := preload("res://world/map_data.gd")
+const ArtCatalog := preload("res://world/art_catalog.gd")
 const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
@@ -13,9 +14,11 @@ const RegionLoader := preload("res://editor/region_loader.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
-const LIVE := "res://editor/maps/launch_map.json"      # THE map the game loads at launch / New Game; Ctrl+S writes it (hot-reloadable: DataReload watches editor/maps)
-const OLD_LIVE := "res://editor/maps/live.json"       # earlier name, still read if there is no launch_map.json
+const LIVE := "res://editor/maps/live.json"      # THE map the game loads at launch / New Game (world/map_world.gd reads it); Ctrl+S writes it; hot-reloadable (DataReload watches editor/maps)
+const OLD_LIVE := "res://editor/maps/launch_map.json"
 var launch_path: String = LIVE
+var use_world_map: bool = true         # share the game's own map (level.map_world.map) when the game has one; tests turn it off
+var world_map: Node                    # world/map_world.gd: makes the map live nodes (geography, hand-placed objects)
 signal mode_changed(on: bool)
 
 var main: Node                         # main.gd (level, player); null in unit tests
@@ -76,9 +79,13 @@ func _ready() -> void:
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
 	geo = Geo.new(main)
+	var lv: Node = main.get("level") if main else null
+	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
+		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
 	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
-	if FileAccess.file_exists(launch_path): load_map(launch_path)      # the hand-built map is part of the game from the first frame
+	if world_map != null: _rebuild_all()                                       # World already loaded the file and made the nodes; show paths and the rest
+	elif FileAccess.file_exists(launch_path): load_map(launch_path)            # no world map (tests, flat level): load it here
 	elif launch_path == LIVE and FileAccess.file_exists(OLD_LIVE): load_map(OLD_LIVE)
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
@@ -204,7 +211,19 @@ func save_map(name: String = "") -> bool:
 	var ok := map.save(); _toast("Saved " + map.path if ok else "Save failed"); return ok
 
 func load_map(p: String) -> bool:
-	var ok := map.load_file(p); selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear(); _rebuild_all(); return ok
+	var ok := map.load_file(p); selected.clear(); cmds.undo_stack.clear(); cmds.redo_stack.clear()
+	_resync_world(); _rebuild_all(); return ok
+
+# World's map_world.gd ignores a whole-file "load": make its nodes match the new objects (spawn new, free gone, re-apply geography).
+func _resync_world() -> void:
+	if world_map == null: return
+	var live: Dictionary = world_map.get("_nodes")
+	for id: int in live.keys():
+		if not map.objects.has(id): world_map.call("free_object", id)
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if (o["extra"] as Dictionary).has("legacy"): world_map.call("_apply", id)
+		elif _managed(o): world_map.call("spawn_object", o); world_map.call("_apply", id)
 
 # A map file changed on disk (saved here, or edited by Claude and applied live): rebuild the objects in place, no restart.
 var _self_saved: int = 0
@@ -232,7 +251,7 @@ var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
 	geo.release_all(); regions.release_all()
-	nodes.clear(); _paths_dirty = true
+	nodes.clear(); _alias.clear(); _paths_dirty = true
 	_pending = map.objects.keys()
 	if _pending.size() <= 300: _drain(1e9)
 	else: set_process(true)
@@ -251,8 +270,21 @@ func _cull(n: Node3D, kind: String) -> void:
 		g.visibility_range_end = 400.0 if kind == "building" else 150.0; g.visibility_range_end_margin = 10.0
 		if kind != "building": g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+# Objects World's map_world.gd turns into live nodes (geography, and anything whose art the catalog knows): the editor does not make a
+# second copy, it points `nodes[id]` at World's node (for picking) and leaves creating/moving/freeing it to World.
+var _alias: Dictionary = {}
+func _managed(o: Dictionary) -> bool:
+	if world_map == null: return false
+	if (o["extra"] as Dictionary).has("legacy"): return true
+	return not (o["kind"] in PATH_KINDS or o["kind"] == "world_region" or o["kind"] == "geo") and ArtCatalog.has(o["art"] as String)
+
 func _sync_node(id: int) -> void:
 	var o: Dictionary = map.get_obj(id)
+	if not o.is_empty() and _managed(o):
+		var wn: Node3D = world_map.call("node_of", id)
+		if wn != null: nodes[id] = wn; _alias[id] = true
+		return
+	if o.is_empty() and _alias.has(id): nodes.erase(id); _alias.erase(id); return
 	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
 		if geo.ready(): geo.apply(id, o)
 		else: _geo_wait.append(id); set_process(true)
@@ -519,7 +551,20 @@ func _pick_object(sp: Vector2) -> int:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp); var best := 0; var bt := 1e9
 	var gid := _pick_geo_owned(o, d)                      # an adopted city node (mountain, tree...) under the ray
 	for id: int in nodes:
-		var n := nodes[id] as Node3D; var r := maxf(_radius(n), 0.6)
+		var n := nodes[id] as Node3D
+		if not is_instance_valid(n): continue
+		if _alias.has(id) and (map.objects[id]["extra"] as Dictionary).has("legacy"):            # geography: exact box test, and plates / backdrops only with Alt (else every click on the ground would pick one)
+			var geo_kind := String((map.objects[id]["extra"] as Dictionary).get("geo", ""))
+			if not (geo_kind in ["mountain", "tunnel", "coast"] or Input.is_key_pressed(KEY_ALT)): continue
+			var mi := n as MeshInstance3D
+			if mi == null: continue
+			var inv := n.global_transform.affine_inverse()
+			var hit: Variant = mi.get_aabb().intersects_ray(inv * o, (inv.basis * d).normalized())
+			if hit != null:
+				var tt := o.distance_to(n.global_transform * (hit as Vector3))
+				if tt < bt: bt = tt; best = id
+			continue
+		var r := maxf(_radius(n), 0.6)
 		var c := n.global_position + Vector3(0, r * 0.5, 0); var t := (c - o).dot(d)
 		if t > 0.0 and (o + d * t).distance_to(c) < r and t < bt: bt = t; best = id
 	if best == 0:                                          # roads, zones, regions and routes are lines: pick by distance to the line
