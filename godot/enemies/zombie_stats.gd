@@ -116,4 +116,14 @@ extends "res://core/character_stats.gd"
 @export var sim_tick_far: float = 5.0          # ...and of a zone beyond it
 @export var sim_budget_ms: float = 1.5         # per-frame budget of the whole sim (tick + promotion + render updates)
 @export var sim_idle_share: float = 0.35       # share of records that stand still (the rest wander along the streets)
+# Breathing room (the player must have safe spots): the crowd is thinned around him, never respawned in his face.
+@export var sim_safe_start: float = 60.0         # metres around the start spot with no crowd zombies at all
+@export var sim_start_calm_s: float = 150.0      # seconds after the start with a thin crowd around the player (cap sim_cap_calm)
+@export var sim_cap_radius: float = 60.0         # at most sim_cap_near crowd zombies (records + actors) within this many metres of the player
+@export var sim_cap_near: int = 20
+@export var sim_cap_calm: int = 6                # the cap while calm (after the start, or after he killed several)
+@export var sim_calm_kills: int = 3              # this many kills within sim_calm_window seconds start a calm spell
+@export var sim_calm_window: float = 20.0
+@export var sim_calm_s: float = 40.0
+@export var sim_recycle_min: float = 110.0       # crowd zombies pushed out of the bubble reappear at least this far away (and beyond the fog)
 @export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end

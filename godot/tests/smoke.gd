@@ -274,6 +274,36 @@ func _heights(m: Node, p: Node3D) -> void:
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
 
+# Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
+# put down closer than 45 m to him (the spawn must never happen in his face).
+func _breathing(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var st := load("res://enemies/zombie.tres") as Resource
+	sim.set("force", true)
+	await _wait(0.5)
+	var start := sim.get("_start") as Vector3
+	if start == Vector3.INF: fails.append("the sim never noted the player's start"); sim.set("force", false); return
+	sim.call("_recycle", true)
+	var r: RefCounted = sim.get("r")
+	var safe := st.get("sim_safe_start") as float
+	var bad := 0
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - start.x, (r.get("z") as PackedFloat32Array)[id] - start.z).length() < safe - 1.0: bad += 1
+	if bad > 0: fails.append("%d crowd zombies inside the %.0f m safe start area" % [bad, safe])
+	var home := p.global_position
+	for leg in 4:
+		p.global_position = home + Vector3(200.0 * float(leg + 1), 0.0, 60.0 * float(leg))
+		await _wait(0.2)
+		sim.call("_recycle", false)
+		var near := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
+		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
+	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
+	p.global_position = home
+	sim.set("force", false)
+
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -1061,6 +1091,10 @@ func _init() -> void:
 				if pr_ray.is_empty() or (pr_ray.position as Vector3).y < 3.0: fails.append("prison fence is not solid: " + str(pr_ray.get("position")))
 				if ((lv.call("region_node", reg_pr) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("prison region has no navmesh")
 			lv.call("free_region", reg_pr)
+	# World: the start area is safe (spawn density 0 within 60 m of the start, full density well away).
+	if lv != null and lv.get("zones") != null:
+		if absf(lv.call("spawn_density", Vector3(20, 0, 20)) as float) > 0.001: fails.append("start area is not a safe zone for spawns")
+		if (lv.call("spawn_density", Vector3(0, 0, 200)) as float) <= 0.0 and (lv.call("spawn_density", Vector3(0, 0, -200)) as float) <= 0.0: fails.append("no spawn density away from the start")
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1760,6 +1794,9 @@ func _init() -> void:
 	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
 	if gl == null: fails.append("menu has no globe")
 	else:
+		var gp := load("res://ui/globe_planet.gd") as GDScript
+		var lf: float = gp.call("land_fraction", gp.call("load_data"))      # the globe's elevation grid must ship and look like Earth
+		if lf < 0.2 or lf > 0.45: fails.append("globe land mask missing or wrong (land fraction %.2f)" % lf)
 		var rg := gl.get("regions") as Array
 		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
 		var nreg := 0
@@ -1779,6 +1816,7 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _breathing(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)
