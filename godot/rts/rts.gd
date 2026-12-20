@@ -76,8 +76,9 @@ func setup(m: Node) -> void:
 
 # --- the squad ---------------------------------------------------------------------
 func spawn_squad(start: Vector3, weapon: Resource) -> void:
-	var spots: Array[Vector3] = main.get("level").call("spawn_spots", start, 4, 2.5, 7.0, 0.6, 1.6)
-	for i in 4:
+	var count := mini(stats.get("starting_squad") as int, KEYS.size())
+	var spots: Array[Vector3] = main.get("level").call("spawn_spots", start, maxi(count, 1), 2.5, 7.0, 0.6, 1.6)
+	for i in count:
 		var u := Unit.new(); main.add_child(u)
 		u.global_position = spots[i] if i < spots.size() else start + Vector3(2.0 + i * 1.5, 0.0, 2.0)
 		u.setup_unit(main, KEYS[i], NAMES[i], weapon, 80.0)
@@ -100,6 +101,27 @@ func spawn_extra_squads(n: int) -> void:
 			units.insert(maxi(units.size() - 1, 0), u)                          # the player's pilot stays last
 			(main.get("squad") as Array[Node3D]).append(u)
 			u.tree_exiting.connect(func() -> void: units.erase(u))
+
+# --- recruiting (hook for survival mode, backlog S1) -------------------------------------------------------------
+# Someone joins the squad. The game decides WHEN (a rescue, a trade, a conversation that goes well: it should be earned); this only
+# makes the member. spec: {name, art_key (default a squad model), hp (80), pos (a spot; default beside the player), weapon (resource)}.
+func recruit(spec: Dictionary) -> Node3D:
+	var pos: Vector3 = spec.get("pos", (main.get("player") as Node3D).global_position + Vector3(2.0, 0.0, 2.0))
+	var u := Unit.new(); main.add_child(u); u.global_position = pos
+	var key: String = spec.get("art_key", KEYS[units.size() % KEYS.size()])
+	u.setup_unit(main, key, spec.get("name", "Survivor") as String, (spec.get("weapon", load("res://weapons/rifle.tres")) as Resource), spec.get("hp", 80.0) as float)
+	units.insert(maxi(units.size() - 1, 0), u)                              # the player's pilot stays last
+	(main.get("squad") as Array[Node3D]).append(u)
+	u.tree_exiting.connect(func() -> void: units.erase(u))
+	_say("%s joined your squad." % u.get("unit_name"))
+	return u
+
+# Someone leaves the squad (dismissed, left, captured). Removes them from the lists and the world.
+func dismiss(u: Node3D) -> void:
+	if u == pilot or not is_instance_valid(u): return
+	units.erase(u); (main.get("squad") as Array[Node3D]).erase(u)
+	_say("%s left your squad." % u.get("unit_name"))
+	u.queue_free()
 
 func live_units() -> Array[Node3D]:
 	var fr := Engine.get_process_frames()
