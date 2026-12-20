@@ -13,6 +13,7 @@ const Regions := preload("res://world/regions.gd")
 const Clutter := preload("res://world/clutter.gd")
 const NavLinks := preload("res://world/nav_links.gd")
 const Occluders := preload("res://world/occluders.gd")
+const START_SPOT := Vector3(-2.48, 0.0, -1.21)      # where the old start (0, 0.2, 0) got pushed to by the damaged road piece it sat inside: the surface point next to it
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
@@ -169,9 +170,9 @@ func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = fa
 # Stand on whatever surface is at the start point: the damaged road piece there rises to ~1.3 m, and a player placed at y 0.2 starts INSIDE it
 # and is shoved out in a random direction, sometimes through the one-sided mesh collider (the intermittent "player falls out of the world" smoke failure).
 func player_start() -> Vector3:
-	if not is_inside_tree(): return START
-	var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(START.x, 8.0, START.z), Vector3(START.x, -3.0, START.z), 1))
-	return Vector3(START.x, (r.position as Vector3).y + 0.1, START.z) if not r.is_empty() else START
+	if not is_inside_tree() or city == null: return START      # the flat test level has no road piece to start inside
+	var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(START_SPOT.x, 8.0, START_SPOT.z), Vector3(START_SPOT.x, -3.0, START_SPOT.z), 1))
+	return Vector3(START_SPOT.x, (r.position as Vector3).y + 0.05, START_SPOT.z) if not r.is_empty() else START
 
 # --- building the level --------------------------------------------------------
 func _fallback_ground() -> void:   # a huge floor at y=0, so nothing can fall out of the world

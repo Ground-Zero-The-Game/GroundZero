@@ -79,9 +79,8 @@ func _process(_dt: float) -> void:
 				elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS: rec["state"] = "failed"
 			1:                                                   # build the nodes (one frame), drop the demo's own sky/lights/cameras
 				var inst := (rec["scene"] as PackedScene).instantiate()
-				for n in ["WorldEnvironment", "DirectionalLight3D", "Camera3D"]:
-					var c := inst.get_node_or_null(n)
-					if c: c.free()
+				for c in inst.find_children("*", "", true, false):          # the demo's own camera, sky and sun (by type: their names differ per pack) would take over the game's
+					if c is Camera3D or c is WorldEnvironment or c is DirectionalLight3D or c is AudioListener3D: c.get_parent().remove_child(c); c.free()
 				(rec["holder"] as Node3D).add_child(inst); rec["scene"] = null
 				if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
 				rec["inst"] = inst; rec["step"] = 2
