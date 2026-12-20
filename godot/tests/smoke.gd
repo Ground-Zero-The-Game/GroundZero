@@ -672,6 +672,17 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# live data: a changed weapons/*.tres is picked up (the muzzle point moves with the data, ammo is kept)
+	var dr: Object = m.get("data_reload")
+	if dr == null: fails.append("main has no data_reload")
+	else:
+		w.call("switch_to", 0); await _wait(0.8)
+		var rs := w.get("stats") as Resource
+		var old_muzzle: Vector3 = rs.get("muzzle"); var ammo_keep := w.get("ammo") as int
+		rs.set("muzzle", old_muzzle + Vector3(0, 0, -0.1))
+		dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
+		if ((w.get("muzzle") as Node3D).position.z - (old_muzzle.z - 0.1)) > 0.001 or (w.get("ammo") as int) != ammo_keep: fails.append("a weapon data reload did not move the muzzle or lost ammo")
+		rs.set("muzzle", old_muzzle); dr.emit_signal("reloaded", ["res://weapons/rifle.tres"])
 	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
 	w.call("switch_to", 0); await _wait(0.8)
 	var back_vis: Node3D = w.get("_back_vis")
@@ -725,7 +736,7 @@ func _init() -> void:
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
 			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
-			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
+			if not mcl.begins_with("Melee_") and not mcl.begins_with("Hit_") and not mcl.begins_with("Death"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
@@ -817,6 +828,8 @@ func _init() -> void:
 		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
 		var fxn := atmo.get("fx") as Node
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
+		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
+		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:

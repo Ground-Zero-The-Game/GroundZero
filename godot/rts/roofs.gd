@@ -6,10 +6,8 @@ extends Node
 # The scan runs 4 times a second and a tween runs only on a change. In first person nothing fades (you are under the roof).
 const ROOF_BAND := 1.8          # fallback: the top slice of the bounding box counts as roof
 const ROOF_THICK := 0.9         # metres below the highest big upward-facing level that still count as roof (slab and parapet)
-const FADED_ALPHA := 0.15       # how visible the floors above your people stay while they are inside
 const FLOOR_H := 3.2            # metres per storey
 const MAX_PARTS := 7            # storeys cut apart (the rest joins the last one), plus the roof
-const FADE_TIME := 0.3
 const SCAN := 0.25
 const MIN_XZ := 8.0
 const MIN_Y := 4.5
@@ -81,7 +79,7 @@ func _fade_part(part: Dictionary, faded: bool) -> void:
 	_to_alpha_materials(part)                                          # fading needs the transparent copies
 	if part.tween != null and (part.tween as Tween).is_valid(): (part.tween as Tween).kill()
 	var tw := node.create_tween(); part.tween = tw
-	tw.tween_method(func(a: float) -> void: _set_alpha(part, a), part.alpha as float, FADED_ALPHA if faded else 1.0, FADE_TIME)
+	tw.tween_method(func(a: float) -> void: _set_alpha(part, a), part.alpha as float, (ctl.get("stats").get("roof_faded_alpha") as float) if faded else 1.0, ctl.get("stats").get("roof_fade_time") as float)
 	if faded: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF          # no shadow from a floor you are looking through
 	else: tw.tween_callback(func() -> void: _to_opaque_materials(part); node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 
