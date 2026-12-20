@@ -15,6 +15,7 @@ const DEFS := {
 	"fov": {"section": "input", "key": "fov", "default": 70.0},
 	"invert_y": {"section": "input", "key": "invert_y", "default": false},
 	"crosshair": {"section": "hud", "key": "crosshair", "default": 0},         # 0 Cross, 1 Dot, 2 Off
+	"compass": {"section": "hud", "key": "compass", "default": true},          # heading strip at the top (not in RTS view)
 	"hint": {"section": "hud", "key": "hint", "default": true},                # compact controls line (F1)
 	"ui_scale": {"section": "access", "key": "ui_scale", "default": 1.0},
 	"colorblind": {"section": "access", "key": "colorblind", "default": false},
