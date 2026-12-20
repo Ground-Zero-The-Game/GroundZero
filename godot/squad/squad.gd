@@ -96,6 +96,7 @@ func _physics_process(dt: float) -> void:
 # dir/zone are optional (reactions.gd): where the blow came from and which body part took it.
 func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
+	if main != null and main.get("god_mode") == true: return                 # god mode (main.gd)
 	_idle_dir.cancel()
 	hp -= n
 	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"

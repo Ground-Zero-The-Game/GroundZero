@@ -160,7 +160,7 @@ func _build_debug(b: VBoxContainer) -> void:
 	# The things people press most come first: Atmosphere's controls (time, weather) are long and used to push these below the fold.
 	b.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
 	b.add_child(Widgets.button("Open a test crate (inventory UI)", _test_crate))
-	_god = Widgets.toggle("God mode  (Map Editor, F8)", false, func(on: bool) -> void: get_parent().set("god_mode", on)); _god.visible = false; b.add_child(_god)
+	_god = Widgets.toggle("God mode  (F11)", false, func(on: bool) -> void: get_parent().set("god_mode", on)); _god.visible = false; b.add_child(_god)
 	_syncers.append(func() -> void:                                       # only offered when the game has a `god_mode` flag (Map Editor adds it)
 		var gm: Variant = get_parent().get("god_mode")
 		_god.visible = gm != null

@@ -10,6 +10,7 @@ const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
 const Geo := preload("res://editor/geo.gd")
 const Roads := preload("res://editor/roads.gd")
+const TBrush := preload("res://editor/terrain_brush.gd")
 const RegionLoader := preload("res://editor/region_loader.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
@@ -77,11 +78,12 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3000.0; cam.near = 0.5; cam.fov = 70.0; add_child(cam)
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
-	map.changed.connect(_on_changed); set_process(false)
+	set_process(false)
 	geo = Geo.new(main)
 	var lv: Node = main.get("level") if main else null
 	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
 		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
+	map.changed.connect(_on_changed)                                          # after the map is chosen (shared or own)
 	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
 	if world_map != null: _rebuild_all()                                       # World already loaded the file and made the nodes; show paths and the rest
@@ -105,6 +107,12 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if on:
+		_playtest = false
+		if main != null and not _god_saved: _god_before = main.get("god_mode") as bool; _god_saved = true
+		_set_god(true)
+	elif main != null and _god_saved and not _playtest:           # leaving for real restores it; leaving for a play-test (F9) keeps it on
+		_set_god(_god_before); _god_saved = false
 	if on: set_process(true); _clear_test_zombies()
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
@@ -114,10 +122,10 @@ func set_active(on: bool) -> void:
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true)
+		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true); _hud(false)
 		_rebuild_all()
 	else:
-		_render_lite(false)
+		_render_lite(false); _hud(true)
 		get_tree().paused = _was_paused
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
@@ -162,10 +170,32 @@ func _set_view_range(r: float) -> void:
 	if r < 0.0: lv.call("_apply_fog", (main.get_meta("fog_end") as float) if main.has_meta("fog_end") else 300.0); return
 	lv.call("_apply_fog", r); cam.far = r + 300.0
 
+# The game HUD (health, ammo, captions) sits under the editor panels and shows through them: off while editing.
+var _hud_was: bool = true
+func _hud(show_it: bool) -> void:
+	var h: Variant = main.get("hud_ui") if main else null
+	if h == null: return
+	if not show_it: _hud_was = (h as CanvasLayer).visible; (h as CanvasLayer).visible = false
+	else: (h as CanvasLayer).visible = _hud_was
+
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
 var test_zombies: int = 6                 # how many to drop around the cursor when play-testing (0 = none)
 var _test_zs: Array[Node3D] = []          # the ones this play-test made: removed again when you return to the editor
+var _god_before: bool = false
+var _god_saved: bool = false
+var _playtest: bool = false
+var _god_label: Label
+func _set_god(v: bool) -> void:
+	if main != null: main.set("god_mode", v)
+# main.gd calls this when god_mode changes: the small tag on screen.
+func on_god_mode(v: bool) -> void:
+	if _god_label == null:
+		var cl := CanvasLayer.new(); cl.layer = 120; add_child(cl)
+		_god_label = Widgets.label("GOD MODE", UITheme.FS_SMALL, UITheme.C_ACCENT); _god_label.set_anchors_preset(Control.PRESET_CENTER_TOP); _god_label.position = Vector2(0, 40); _god_label.theme = UITheme.get_theme(); cl.add_child(_god_label)
+	_god_label.visible = v
+
 func play_from_cursor() -> void:
+	_playtest = true
 	cursor = _ground_hit(get_viewport().get_mouse_position())
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
@@ -285,6 +315,11 @@ func _sync_node(id: int) -> void:
 		if wn != null: nodes[id] = wn; _alias[id] = true
 		return
 	if o.is_empty() and _alias.has(id): nodes.erase(id); _alias.erase(id); return
+	if not o.is_empty() and o.get("kind", "") == "terrain":
+		var ex2: Dictionary = o["extra"]
+		_fallback_mesh(id, TBrush.from_array(ex2["heights"] as Array), float(ex2.get("size", 128.0)), float(ex2.get("res", 1.0)))
+		return
+	if o.is_empty() and _tb_meshes.has(id): (_tb_meshes[id] as Node).queue_free(); _tb_meshes.erase(id)
 	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
 		if geo.ready(): geo.apply(id, o)
 		else: _geo_wait.append(id); set_process(true)
@@ -304,7 +339,7 @@ func _sync_node(id: int) -> void:
 		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
-	if k == "world_region": regions.sync(id, o)
+	if k == "world_region": regions.sync(id, o); _tint_region(n, o)
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
@@ -333,6 +368,7 @@ func _draw_all_paths() -> void:
 		if not any: im.surface_begin(Mesh.PRIMITIVE_LINES); any = true
 		var closed: bool = o["kind"] == "region" or o["kind"] == "zone"
 		var col: Color = Palette.ZONES.get(o["art"], Color(0.9, 0.9, 0.5) if o["kind"] != "region" else Color(0.5, 0.9, 0.6))
+		if heat and o["kind"] == "zone": col = heat_color(float((o["extra"] as Dictionary).get("value", 0.5)))
 		for i in ps.size() if closed else ps.size() - 1:
 			var a := ps[i] as Array; var b := ps[(i + 1) % ps.size()] as Array
 			im.surface_set_color(col); im.surface_add_vertex(Vector3(a[0], 0.3, a[1])); im.surface_set_color(col); im.surface_add_vertex(Vector3(b[0], 0.3, b[1]))
@@ -403,6 +439,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if active: play_from_cursor()
 		else: set_active(true)
 		get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("god_mode") and main != null:
+		main.set("god_mode", not (main.get("god_mode") as bool)); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_hide_ui"): set_ui_hidden(not _ui_hidden); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_shot"): capture(); get_viewport().set_input_as_handled(); return
 	if not active: return
@@ -413,6 +451,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and topdown:
 			cam.global_position += (-cam.global_basis.x * m.relative.x + cam.global_basis.y * m.relative.y) * 0.05 * cam.global_position.y / 14.0
 		elif not _drag.is_empty(): _drag_to(m.position)
+		elif tool == "terrain" and _tb_id > 0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _stroke_dab(_ground_hit(m.position), m.shift_pressed)
 		elif tool == "place" and art != "" and not art.begins_with("tpl.") and not art.begins_with("note.") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and m.shift_pressed:
 			var at := snapv(_ground_hit(m.position))      # Shift + drag: a brush, one object every max(grid, 1 m)
 			if at.distance_to(_brush_last) >= maxf(pl.snap_step(), 1.0): _brush_last = at; _place_here(at)
@@ -453,6 +492,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_MINUS or k.keycode == KEY_KP_SUBTRACT: _resize(1.0 / 1.1)
 		elif k.keycode == KEY_G: pl.cycle_snap(); _refresh()
 		elif k.keycode == KEY_T: set_topdown(not topdown)
+		elif k.keycode == KEY_H: set_heat(not heat)
 		elif k.keycode == KEY_P: toggle_pin()
 		elif k.keycode == KEY_1: set_tool("select")
 		elif k.keycode == KEY_2: set_tool("place")
@@ -460,6 +500,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_4: set_tool("region")
 		elif k.keycode == KEY_5: set_tool("zone")
 		elif k.keycode == KEY_6: set_tool("route")
+		elif k.keycode == KEY_7: set_tool("terrain")
+		elif k.keycode == KEY_N and tool == "terrain": new_terrain_cell(_ground_hit(get_viewport().get_mouse_position()))
 		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
 			var s: float = pl.snap_step()
 			move_selected(Vector3((1 if k.keycode == KEY_RIGHT else 0) - (1 if k.keycode == KEY_LEFT else 0), 0, (1 if k.keycode == KEY_DOWN else 0) - (1 if k.keycode == KEY_UP else 0)) * s)
@@ -532,6 +574,7 @@ func _click(sp: Vector2, add: bool) -> void:
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
+		"terrain": _stroke_begin(g)
 		"road", "region", "zone", "route":
 			if tool == "road": at = _road_snap(g)
 			pts.append([at.x, at.z]); _draw_lines()
@@ -670,6 +713,7 @@ func _drag_to(sp: Vector2) -> void:
 		map.set_field(id, "pos", [p.x, p.y, p.z])
 	_draw_gizmo()
 func _end_drag() -> void:
+	if tool == "terrain": _stroke_end(); return
 	if _drag.is_empty(): return
 	var grp: Array = []
 	for id: int in _drag["from"]:
@@ -699,32 +743,38 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
 	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
-	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"]]:
+	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
+	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
 	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
 	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
-	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
-	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
+	var tm := OptionButton.new()
+	for mname: String in TBrush.MODES: tm.add_item(mname)
+	tm.item_selected.connect(func(i: int) -> void: tb_mode = TBrush.MODES[i]); top.add_child(tm)
+	var tr := SpinBox.new(); tr.min_value = 2; tr.max_value = 60; tr.value = tb_radius; tr.prefix = "r "; tr.custom_minimum_size = Vector2(90, 0); tr.value_changed.connect(func(v: float) -> void: tb_radius = v); top.add_child(tr)
+	var ts := SpinBox.new(); ts.min_value = 0.05; ts.max_value = 3.0; ts.step = 0.05; ts.value = tb_strength; ts.prefix = "str "; ts.custom_minimum_size = Vector2(110, 0); ts.value_changed.connect(func(v: float) -> void: tb_strength = v); top.add_child(ts)
+	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
+	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
-	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
 	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
-	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	_list = ItemList.new(); _list.fixed_icon_size = Vector2i(44, 44); _list.icon_mode = ItemList.ICON_MODE_LEFT; _list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
 	var fr := HBoxContainer.new(); v.add_child(fr)
 	_file_name = LineEdit.new(); _file_name.placeholder_text = "map name"; _file_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fr.add_child(_file_name)
 	fr.add_child(Widgets.button("Save as", func() -> void: if _file_name.text.strip_edges() != "": save_map(_file_name.text.strip_edges()); _fill_files()))
 	var lr := HBoxContainer.new(); v.add_child(lr)
 	_file_pick = OptionButton.new(); _file_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lr.add_child(_file_pick)
 	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0: load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
-	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -150; bot.offset_bottom = -30; bot.offset_left = 270; bot.offset_right = -230; rootc.add_child(bot)
+	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -190; bot.offset_bottom = -30; bot.offset_left = 310; bot.offset_right = -310; rootc.add_child(bot)
 	var bv := HBoxContainer.new(); bot.add_child(bv)
 	_ask = TextEdit.new(); _ask.placeholder_text = "Ask Claude / note text (type, or Windows voice typing: Win+H)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
 	var bb := VBoxContainer.new(); bv.add_child(bb)
@@ -746,6 +796,8 @@ func _build_ui() -> void:
 		for id in selected:
 			if map.get_obj(id)["kind"] in ["zone", "route"]: var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["faction"] = t; cmds.set_field(id, "extra", ex))
 	rv.add_child(zf)
+	var dv := Widgets.slider("Region difficulty", 0.0, 1.0, 0.3, func(v: float) -> void: set_difficulty(selected, v))
+	rv.add_child(dv)
 	rv.add_child(Widgets.button("Show / hide region", func() -> void:
 		for id in selected:
 			if pl.is_region(id) or map.get_obj(id)["kind"] == "geo":
@@ -755,7 +807,7 @@ func _build_ui() -> void:
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
 	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
-	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
+	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
 	_fill_list(); _fill_files()
 
 func _fill_files() -> void:
@@ -818,3 +870,102 @@ func capture() -> String:
 	if img: img.save_png(path)
 	if not _ui_hidden: _toast("Saved " + ProjectSettings.globalize_path(path))
 	return path
+
+# ---------- terrain brush (M5): a "terrain" object is one 128 m cell of editable heights (docs/map-editor.md); World renders it ----------
+var heat: bool = false                # difficulty heat overlay: region plates and zone lines coloured green (easy) to red (hard)
+var tb_mode: String = "raise"          # raise, lower, flatten, smooth
+var tb_radius: float = 12.0
+var tb_strength: float = 0.5           # metres per dab (raise / lower) or 0..1 blend (flatten / smooth)
+var _tb_id: int = 0
+var _tb_heights: PackedFloat32Array
+var _tb_extra: Dictionary
+var _tb_target: float = 0.0
+var _tb_last_prev: int = 0
+var _tb_meshes: Dictionary = {}        # id -> MeshInstance3D (fallback view while World has no terrain node)
+
+func terrain_cell_at(x: float, z: float) -> int:
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] != "terrain": continue
+		var sz := float((o["extra"] as Dictionary).get("size", 128.0)); var p := map.pos_of(id)
+		if absf(x - p.x) <= sz * 0.5 and absf(z - p.z) <= sz * 0.5: return id
+	return 0
+
+# A flat cell on the 128 m region grid under `at` (N in the terrain tool). Undoable.
+func new_terrain_cell(at: Vector3) -> int:
+	var cx := floorf(at.x / 128.0) * 128.0 + 64.0; var cz := floorf(at.z / 128.0) * 128.0 + 64.0
+	if terrain_cell_at(cx, cz) > 0: return 0
+	var ex := {"size": 128.0, "res": 1.0, "water": -1000.0, "deleted": false, "heights": TBrush.to_array(TBrush.flat())}
+	return cmds.add({"kind": "terrain", "art": "terrain.cell", "pos": [cx, 0.0, cz], "pinned": true, "extra": ex})
+
+func _stroke_begin(g: Vector3) -> void:
+	var id := terrain_cell_at(g.x, g.z)
+	if id == 0: _toast("No terrain cell here: press N to make one"); return
+	_tb_id = id; _tb_extra = (map.objects[id]["extra"] as Dictionary).duplicate(true)
+	_tb_heights = TBrush.from_array(_tb_extra["heights"] as Array)
+	var p := map.pos_of(id); var sz := float(_tb_extra["size"])
+	_tb_target = TBrush.height_at(_tb_heights, sz, float(_tb_extra["res"]), g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5))
+	_stroke_dab(g, Input.is_key_pressed(KEY_SHIFT))
+
+func _stroke_dab(g: Vector3, invert: bool) -> void:
+	if _tb_id == 0: return
+	var p := map.pos_of(_tb_id); var sz := float(_tb_extra["size"]); var res := float(_tb_extra["res"])
+	var mode := tb_mode
+	if invert and mode == "raise": mode = "lower"
+	elif invert and mode == "lower": mode = "raise"
+	var dirty := TBrush.dab(_tb_heights, sz, res, mode, g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5), tb_radius, tb_strength, _tb_target)
+	if dirty.size == Vector2i.ZERO: return
+	var now := Time.get_ticks_msec()
+	if now - _tb_last_prev < 66: return                                  # at most 15 live updates a second
+	_tb_last_prev = now; _terrain_preview(_tb_id, dirty)
+
+func _terrain_preview(id: int, dirty: Rect2i) -> void:
+	if world_map != null and world_map.has_method("terrain_preview"): world_map.call("terrain_preview", id, _tb_heights, dirty)      # World's fast path
+	else: _fallback_mesh(id, _tb_heights, float((map.objects[id]["extra"] as Dictionary).get("size", 128.0)), float((map.objects[id]["extra"] as Dictionary).get("res", 1.0)))
+
+func _stroke_end() -> void:
+	if _tb_id == 0: return
+	var id := _tb_id; _tb_id = 0
+	var ex := (map.objects[id]["extra"] as Dictionary).duplicate(true); ex["heights"] = TBrush.to_array(_tb_heights)
+	cmds.set_field(id, "extra", ex)                                      # one undo step per stroke
+
+# Until World's terrain node exists the editor draws the cell itself (a plain mesh, no collider).
+func _fallback_mesh(id: int, heights: PackedFloat32Array, size: float, res: float) -> void:
+	if world_map != null and world_map.has_method("terrain_preview"): return
+	var n := TBrush.grid_n(size, res); var p := map.pos_of(id)
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for z in n - 1:
+		for x in n - 1:
+			var v00 := Vector3(x * res, heights[z * n + x], z * res); var v10 := Vector3((x + 1) * res, heights[z * n + x + 1], z * res)
+			var v01 := Vector3(x * res, heights[(z + 1) * n + x], (z + 1) * res); var v11 := Vector3((x + 1) * res, heights[(z + 1) * n + x + 1], (z + 1) * res)
+			for v: Vector3 in [v00, v10, v01, v10, v11, v01]: st.add_vertex(v)
+	st.generate_normals()
+	var mi: MeshInstance3D = _tb_meshes.get(id)
+	if mi == null:
+		mi = MeshInstance3D.new(); mi.material_override = _flat(Color(0.35, 0.5, 0.3)); root.add_child(mi); _tb_meshes[id] = mi
+	mi.mesh = st.commit(); mi.position = Vector3(p.x - size * 0.5, 0.05, p.z - size * 0.5)
+
+# ---------- difficulty heat overlay (M5): regions carry extra.difficulty 0..1 (default 0.3), zones carry extra.value ----------
+static func heat_color(v: float) -> Color: return Color.from_hsv(lerpf(0.33, 0.0, clampf(v, 0.0, 1.0)), 0.85, 0.95)
+
+func set_heat(on: bool) -> void:
+	heat = on
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] == "world_region" and nodes.has(id) and not _alias.has(id): _tint_region(nodes[id] as Node3D, o)
+	_paths_dirty = true; _drain(0.0); _refresh()
+
+func _tint_region(n: Node3D, o: Dictionary) -> void:
+	var mi := n.get_child(0) as MeshInstance3D if n.get_child_count() > 0 else null
+	if mi == null or not (mi.mesh is BoxMesh): return
+	var mat := (mi.mesh as BoxMesh).material as StandardMaterial3D
+	if mat == null: return
+	if not n.has_meta("base_col"): n.set_meta("base_col", mat.albedo_color)
+	var c: Color = heat_color(float((o["extra"] as Dictionary).get("difficulty", 0.3))) if heat else (n.get_meta("base_col") as Color)
+	c.a = 0.45; mat.albedo_color = c
+
+func set_difficulty(ids: Array, v: float) -> void:
+	for id: int in ids:
+		var o: Dictionary = map.get_obj(id)
+		if o.is_empty() or o["kind"] != "world_region": continue
+		var ex := (o["extra"] as Dictionary).duplicate(true); ex["difficulty"] = v; cmds.set_field(id, "extra", ex)

@@ -55,11 +55,12 @@ func enter() -> void:
 
 func leave() -> void:
 	on = false; _quad.visible = false
-	for z in main.get("zombies"): if is_instance_valid(z): z.visible = true       # the other views see everything
+	_show_hidden()                                              # give back only what the fog hid (other systems hide sleeping zombies themselves)
 
 func _process(dt: float) -> void:
 	if not on: return
 	_t += dt; _mat.set_shader_parameter("t", _t)
+	_hide_enemies()                                       # every frame: a zombie that wakes or spawns out of sight must not flash on screen for a tick
 	_clock -= dt
 	if _clock > 0.0: return
 	_clock = 0.15
@@ -68,7 +69,6 @@ func _process(dt: float) -> void:
 		var c := _cell_of(u.global_position)
 		if _last_cells.get(u, Vector2i(-9999, 0)) != c: moved = true; _last_cells[u] = c
 	if moved: update_mask()
-	_hide_enemies()
 
 func _cell_of(p: Vector3) -> Vector2i:
 	return Vector2i(int(floorf((p.x - MAP_ORIGIN.x) / cell)), int(floorf((p.z - MAP_ORIGIN.y) / cell)))
@@ -117,6 +117,18 @@ func explored_at(p: Vector3) -> bool:
 	var c := _cell_of(p)
 	return c.x >= 0 and c.y >= 0 and c.x < w and c.y < w and expl[c.y * w + c.x] > 0
 
+var _hidden: Dictionary = {}          # zombies this fog hid (and so must show again); nothing else is touched
+
+# The fog only ever hides, and gives back what it hid. It used to write `visible = seen` on every zombie each frame, which fought the
+# population and horde tiers (they hide sleeping zombies): zombies blinked in and out and sleepers were shown on leaving the view.
 func _hide_enemies() -> void:
 	for z in main.get("zombies"):
-		if is_instance_valid(z): z.visible = seen_at(z.global_position) > 0.5
+		if not is_instance_valid(z): continue
+		if seen_at(z.global_position) > 0.5:
+			if _hidden.has(z): z.visible = true; _hidden.erase(z)
+		elif z.visible:
+			z.visible = false; _hidden[z] = true
+
+func _show_hidden() -> void:
+	for z in _hidden: if is_instance_valid(z): z.visible = true
+	_hidden.clear()

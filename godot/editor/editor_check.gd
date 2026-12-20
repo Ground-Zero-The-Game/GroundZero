@@ -182,12 +182,57 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if absf(ln.global_position.y - (lo.y + 7.0)) > 0.05: f.append("editor: moving a landmark did not move the mountain node (%s vs %s)" % [ln.global_position, lo])
 				we.cmds.undo()
 				if ln.global_position.distance_to(lo) > 0.05: f.append("editor: undo did not put the mountain back")
+			# the editor's own overlays follow the shared map too (a region plate, a road)
+			var plate := we.place("wr.forest_256", Vector3(5000, 0, 0))
+			if not we.nodes.has(plate): f.append("editor: with the shared map the editor did not get change notifications (no region plate)")
+			we.selected.clear(); we.selected.append(plate); we.delete_selected()
+			# BH9: a region placed LIVE in the shared editor gets a World handle at once and its content appears when ready (the town: about 4 s)
+			var live_id := we.place("wr.town", Vector3(4000, 0, 0))
+			if not we.regions._handles.has(live_id): f.append("editor: a region placed live got no World handle at placement (BH9)")
+			else:
+				for i in 240:
+					await tree.create_timer(0.25).timeout
+					if we.regions.state.get(live_id, "") != "loading": break
+				var lst: String = we.regions.state.get(live_id, "?")
+				if lst != "loaded": f.append("editor: the live-placed town region did not load (state %s)" % lst)
+				else:
+					var lh: Node3D = we.regions.holders.get(live_id)
+					if lh == null or lh.get_child_count() < 5: f.append("editor: the live-placed town region has no content")
+			we.selected.clear(); we.selected.append(live_id); we.delete_selected()
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
 			we.cmds.undo()
 			if (we.world_map.call("node_of", pid) as Node3D) != null: f.append("editor: undoing the placement did not remove the prop from the world")
 		we.queue_free()
+	# terrain brush: pure maths, a cell object, a stroke is one undo step
+	var TB: GDScript = load("res://editor/terrain_brush.gd")
+	var th: PackedFloat32Array = TB.call("flat")
+	var dirty: Rect2i = TB.call("dab", th, 128.0, 1.0, "raise", 64.0, 64.0, 10.0, 2.0)
+	var top_h: float = TB.call("height_at", th, 128.0, 1.0, 64.0, 64.0); var far_h: float = TB.call("height_at", th, 128.0, 1.0, 100.0, 64.0)
+	if absf(top_h - 2.0) > 0.01 or absf(far_h) > 0.001 or dirty.size.x < 15: f.append("editor: terrain raise dab wrong (centre %s, far %s, dirty %s)" % [top_h, far_h, dirty])
+	TB.call("dab", th, 128.0, 1.0, "flatten", 64.0, 64.0, 10.0, 1.0, 0.0)
+	if absf(float(TB.call("height_at", th, 128.0, 1.0, 64.0, 64.0))) > 0.01: f.append("editor: terrain flatten did not level the hill")
+	TB.call("dab", th, 128.0, 1.0, "raise", 64.0, 64.0, 6.0, 4.0); var before: float = TB.call("height_at", th, 128.0, 1.0, 64.0, 64.0)
+	TB.call("dab", th, 128.0, 1.0, "smooth", 64.0, 64.0, 8.0, 1.0)
+	if not (float(TB.call("height_at", th, 128.0, 1.0, 64.0, 64.0)) < before): f.append("editor: terrain smooth did not lower the peak")
+	var tcell := ed.new_terrain_cell(Vector3(10, 0, 10))
+	if tcell == 0 or ed.new_terrain_cell(Vector3(20, 0, 20)) != 0: f.append("editor: a terrain cell was not created once (and only once) per 128 m cell")
+	ed.tb_mode = "raise"; ed.tb_radius = 10.0; ed.tb_strength = 2.0
+	ed._stroke_begin(Vector3(64, 0, 64)); ed._stroke_dab(Vector3(66, 0, 64), false); ed._stroke_end()
+	var hh: PackedFloat32Array = TB.call("from_array", (ed.map.get_obj(tcell)["extra"] as Dictionary)["heights"] as Array)
+	if float(TB.call("height_at", hh, 128.0, 1.0, 64.0, 64.0)) < 1.0: f.append("editor: the terrain stroke did not change the cell's heights")
+	ed.cmds.undo()
+	hh = TB.call("from_array", (ed.map.get_obj(tcell)["extra"] as Dictionary)["heights"] as Array)
+	if absf(float(TB.call("height_at", hh, 128.0, 1.0, 64.0, 64.0))) > 0.001: f.append("editor: a terrain stroke is not one undo step")
+	ed.cmds.undo()
+	# difficulty heat overlay: region plates turn from their own colour to the heat ramp and back
+	var hr := ed.place("wr.blank_256", Vector3(7000, 0, 0)); ed.set_difficulty([hr], 1.0)
+	var plate_mat := ((ed.nodes[hr].get_child(0) as MeshInstance3D).mesh as BoxMesh).material as StandardMaterial3D
+	var col0 := plate_mat.albedo_color; ed.set_heat(true)
+	if plate_mat.albedo_color.r < 0.8 or plate_mat.albedo_color.g > 0.4: f.append("editor: heat overlay did not turn a difficulty 1.0 region red (%s)" % plate_mat.albedo_color)
+	ed.set_heat(false)
+	if absf(plate_mat.albedo_color.r - col0.r) + absf(plate_mat.albedo_color.g - col0.g) + absf(plate_mat.albedo_color.b - col0.b) > 0.03: f.append("editor: heat overlay off did not restore the region colour")
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
@@ -244,6 +289,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (m.get("zombies") as Array).size() != zn0: f.append("editor: returning to the editor did not remove the test zombies")
 	ed.set_active(false); await tree.process_frame
 	if m.get("player"): (m.get("player") as Node3D).global_position = p0
+	# god mode: on, 9999 damage does nothing; off, it kills (the player and a squad member)
+	if m.get("player") and m.get("god_mode") != null:
+		var pl3 := m.get("player") as Node
+		pl3.set("hp", 100.0)                                      # other checks leave the player with a huge health pool
+		m.set("god_mode", true); pl3.call("damage", 9999.0)
+		if float(pl3.get("hp")) != 100.0: f.append("editor: god mode let health drop to %s" % pl3.get("hp"))
+		if pl3.get("dead") == true or float(pl3.get("hp")) <= 0.0: f.append("editor: god mode did not stop the player taking damage")
+		m.set("god_mode", false)
+		ed.main = m; ed.set_active(true); await tree.process_frame
+		if m.get("god_mode") != true: f.append("editor: god mode is not on while the editor is open")
+		ed.set_active(false); await tree.process_frame
+		ed.main = null
+		if m.get("god_mode") != false: f.append("editor: leaving the editor did not restore god mode to off")
+		pl3.set("hp", 100.0); pl3.call("damage", 9999.0)
+		if pl3.get("dead") != true: f.append("editor: with god mode off, damage did not kill (god %s, hp %s, dead %s)" % [m.get("god_mode"), pl3.get("hp"), pl3.get("dead")])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f

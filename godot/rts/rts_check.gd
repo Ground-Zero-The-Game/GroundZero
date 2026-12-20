@@ -132,12 +132,17 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (fog.call("seen_at", u0p) as float) < 0.9: fails.append("rts fog: the ground under a unit is not in sight")
 	var far := u0p + Vector3(150, 0, 0)
 	if (fog.call("seen_at", far) as float) > 0.0 or (fog.call("explored_at", far) as bool): fails.append("rts fog: ground 150 m away is already revealed")
+	var drawn_out: Array = []
 	var fog_was_on: bool = fog.get("on")
 	if not fog_was_on: fog.call("enter")                                   # the rule only runs while the fog is on (other systems hide sleeping zombies on their own)
 	fog.call("update_mask"); fog.call("_hide_enemies")
 	await tree.process_frame; await tree.process_frame
 	for z in m.get("zombies"):
-		if is_instance_valid(z) and not (z.get("dead") as bool) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
+		if is_instance_valid(z) and not (z.get("dead") as bool) and (fog.call("seen_at", z.global_position) as float) > 0.5 and (fog.get("_hidden") as Dictionary).has(z): fails.append("rts fog: a zombie in sight is still hidden by the fog")
+		elif is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) <= 0.5 and z.visible: drawn_out.append(z)
+	await tree.process_frame                                                # one that woke after the fog ran gets one frame of grace; staying drawn is the fault
+	for z in drawn_out:
+		if is_instance_valid(z) and z.visible and (fog.call("seen_at", z.global_position) as float) <= 0.5: fails.append("rts fog: a zombie out of sight stays drawn"); break
 	if not fog_was_on: fog.call("leave")
 	# creative mode: extra squads spawn as selectable members; then remove them again so the rest of the check is unchanged
 	var n_before: int = (ctl.get("units") as Array).size()
@@ -470,6 +475,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 						if (ops[pick_name].level as int) != 2: fails.append("rts: ordering an outpost again did not upgrade it")
 						for _u in 12: ctl.call("order_building", pick_name, &"outpost")
 						if (ops[pick_name].level as int) != 10: fails.append("rts: outpost level is not capped at 10 (%d)" % (ops[pick_name].level as int))
+						# save/load round trip through real JSON: the claim, its level and the building's state survive
+						var saved: Dictionary = JSON.parse_string(JSON.stringify(ctl.call("to_data")))
+						ctl.call("from_data", {})
+						if not (ctl.get("outposts") as Dictionary).is_empty(): fails.append("rts: loading an empty state kept the old outposts")
+						ctl.call("from_data", saved)
+						var ops2: Dictionary = ctl.get("outposts")
+						if not ops2.has(pick_name) or (ops2[pick_name].level as int) != 10 or (ops2[pick_name].pos as Vector3).distance_to(ops[pick_name].pos) > 0.05: fails.append("rts: the outpost did not survive a save/load round trip")
+						elif not ((ctl.get("building_state") as Dictionary).get(pick_name, {}) as Dictionary).get("barricaded", false): fails.append("rts: the building state did not survive a save/load round trip")
 					var inv: Object = m.get("player_inv")
 					if m.get("level").get("containers") != null:
 						var any_state := false
@@ -487,6 +500,69 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if (fg.get("w") as int) >= w0: fails.append("rts: a reload of rts.tres did not rebuild the fog grid (%d -> %d)" % [w0, fg.get("w")])
 		st_res.set("fog_cell", cell0); dr.emit_signal("reloaded", ["res://rts/rts.tres"])
 		if (fg.get("w") as int) != w0: fails.append("rts: restoring fog_cell did not restore the grid")
+	# horde in the RTS view (user complaints: skipping zombies, no red dots): 150 zombies around the squad with the fog on. Every zombie in
+	# sight or drawn has a red dot, and none jumps more than JUMP_MAX metres between two frames; the frame time is reported for the Zombies thread.
+	if not OS.has_environment("GZ_NOCITY"):
+		var hz_fog_on: bool = fog.get("on")
+		if not hz_fog_on: fog.call("enter")
+		var hz_before: int = (m.get("zombies") as Array).size()
+		m.call("spawn_zombies", 150, u0.global_position, 10.0, 45.0)
+		t = 0.0
+		while t < 12.0 and (m.get("zombies") as Array).size() < hz_before + 120:      # a big batch is built a few per frame
+			await tree.create_timer(0.25).timeout; t += 0.25
+		var hprev := {}; var worst := 0.0; var worst_id := ""; var ft_sum := 0.0; var ft_max := 0.0; var frames := 0
+		var last_us := Time.get_ticks_usec()
+		for hf in 240:
+			await tree.process_frame
+			var now_us := Time.get_ticks_usec(); var ft := (now_us - last_us) / 1000.0; last_us = now_us
+			if hf > 5: ft_sum += ft; ft_max = maxf(ft_max, ft); frames += 1
+			for z in m.get("zombies"):
+				if not is_instance_valid(z) or (z.get("dead") as bool): continue
+				var zp: Vector3 = (z as Node3D).global_position
+				if hprev.has(z):
+					var d := Vector2(zp.x - (hprev[z] as Vector3).x, zp.z - (hprev[z] as Vector3).z).length()
+					if d > worst: worst = d; worst_id = str(z.name)
+				hprev[z] = zp
+		print("RTS HORDE: zombies %d, frame mean %.1f ms max %.1f ms (headless), biggest single-frame move %.2f m (%s)" % [(m.get("zombies") as Array).size(), ft_sum / maxf(frames, 1), ft_max, worst, worst_id])
+		if worst > 2.0: fails.append("rts horde: a zombie moved %.2f m in one frame (%s): it is skipping" % [worst, worst_id])
+		ctl.call("_marker_points")
+		var dots: Array = ctl.call("_marker_points")
+		var missing := 0
+		for z in m.get("zombies"):
+			if not is_instance_valid(z) or (z.get("dead") as bool): continue
+			var zp2: Vector3 = (z as Node3D).global_position
+			if (fog.call("seen_at", zp2) as float) > 0.5 or (z as Node3D).is_visible_in_tree():
+				var has := false
+				for dp: Vector3 in dots: if dp.distance_to(zp2) < 0.5: has = true; break
+				if not has: missing += 1
+		if missing > 0: fails.append("rts horde: %d zombies in sight or drawn have no red dot" % missing)
+		if not hz_fog_on: fog.call("leave")
+	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
+	# mid-job drops out and the job still ends (nobody left = done) without script errors.
+	if not OS.has_environment("GZ_NOCITY"):
+		var jb: Object = ctl.get("buildings")
+		var job_before: Object = ctl.get("_job")
+		ctl.call("select", ctl.call("live_units"))
+		ctl.call("order_building", "NoSuchBuilding", &"clear")
+		if ctl.get("_job") != job_before: fails.append("rts: an order on an unknown building started a job")
+		var jnames: Array = jb.call("names")
+		if jnames.size() >= 2:
+			var tgt: String = ""
+			for jn: String in jnames:
+				if not (ctl.get("outposts") as Dictionary).has(jn) and not ((ctl.get("building_state") as Dictionary).get(jn, {}) as Dictionary).get("cleared", false): tgt = jn; break
+			if tgt != "":
+				ctl.call("select", ctl.call("live_units"))
+				ctl.call("order_building", tgt, &"clear")
+				var first_job: Object = ctl.get("_job")
+				ctl.call("order_building", tgt, &"loot")
+				var second_job: Object = ctl.get("_job")
+				if first_job != null and first_job == second_job: fails.append("rts: a second building order did not replace the first job")
+				for ju: Node3D in ctl.call("live_units"):                       # kill every unit but the player: the job must end, not hang or error
+					if ju != ctl.get("pilot"): ju.set("hp", 0.0); ju.call("damage", 9999.0)
+				t = 0.0
+				while t < 10.0 and ctl.call("job_active"):
+					await tree.create_timer(0.25).timeout; t += 0.25
+				if ctl.call("job_active"): fails.append("rts: the job did not end after its units died")
 	# survival start: alone with only the player; survivors are placed; winning one over takes a gift and several talks, then they join
 	ctl.call("start_alone")
 	await tree.process_frame

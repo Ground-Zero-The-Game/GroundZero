@@ -6,7 +6,7 @@
 - Tease helicopters early. A Black Hawk flies in and drops soldiers on a roof. It is a short animated cutscene, keyed to the player entering a certain place on the map. The player witnesses it; the soldiers greet the player.
 - Story beat: the player helps the soldiers with something. To return the favour they say "call us anytime": the player unlocks a couple of airstrikes.
 - A mission set for the soldiers follows. The more missions done, the more is unlocked (more airstrikes, advisors).
-- Endgame: helicopters, tanks, airstrikes, aircraft carrier (island map idea: all pack regions stitched into one island, carrier offshore). See M5 and progression vision in `docs/backlog.md`.
+- Later stages: helicopters, tanks, airstrikes, aircraft carrier (the carrier home base is MID game per the user, see `design-global-bases.md`) (island map idea: all pack regions stitched into one island, carrier offshore). See M5 and progression vision in `docs/backlog.md`.
 
 ## Soldier squads and advisors
 - A soldier inside a civilian squad acts as an **advisor**: the squad gets better tactics.

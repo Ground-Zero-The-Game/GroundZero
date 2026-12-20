@@ -1,5 +1,13 @@
 # Ground Zero backlog (from the user, Dec 17)
 
+## A12. Street-level heavy fog that also saves performance (user, Dec 20)
+A heavy fog layer from the ground up to about 6 ft (1.8 m, eye level) through the streets. You can only vaguely make zombies out in it (silhouettes at medium range), and it hides the far distance, so it doubles as the render and efficiency tool: everything beyond the fog's end can be skipped (not drawn, animated at the lowest tier, no shadows, no AI-visual updates). Above 1.8 m it is clear, so rooftops, sky and the RTS top-down view stay readable (RTS keeps its own thin ground mist). Details and owners in `docs/design-street-fog.md`.
+
+
+## Procedural drag-to-build barricades (user, Dec 20): sandbags first
+Drag a line, the game generates the structure along it from one small piece (courses, running bond, per-bag variation, terrain-following, one MultiMesh). Editor tool first, then in-game drag + builder animation. See `docs/design-procedural-barricades.md`. Owners: Map Editor (tool + generator), RTS (in-game order/ghost/job), Animation (builder clips), World (collision/nav).
+
+
 ## Design note: Military contact, Black Hawk drop (user, Dec 20)
 Direction only, after the Steam slice. See `docs/design-military-contact.md`: early helicopter tease cutscene on a map trigger, soldier favour unlocks airstrikes/advisors, soldiers in a squad give better tactics (all-soldier squads best).
 

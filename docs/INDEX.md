@@ -7,10 +7,16 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 ## 1. Open asks (user, newest first)
 | Ask | Where written | Owner | Status |
 |---|---|---|---|
-| God mode (invincible player and squad) while in the editor / developer mode, plus a Debug menu toggle | this row | Map Editor (core), UI (Debug toggle DONE) | NOW |
-| BH9: region placed live in the editor never spawns until save+reload; BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | Map Editor (BH9), World (BH10) | NOW, top priority |
+| God mode (player + squad invincible in editor/play-test; F11, Pause > Debug toggle, GOD MODE tag) | CLAUDE notes | Map Editor + UI | DONE |
+| Procedural drag-to-build barricades (sandbags first; fences, wire, barriers, TRENCHES like Defilade later; trenches need World's terrain node) | `design-procedural-barricades.md`, backlog | Map Editor (tool + generator), RTS (in-game), Animation, World | NOW (editor slice first) |
+| A12 Street-level heavy fog (to 1.8 m) that hides distance and saves performance (cull/tiers past the fog end) | `design-street-fog.md`, backlog A12 | Atmosphere (look), World (culling), Zombies (tiers) | NOW |
+| Global-scale bases/factories, bridge/tunnel links, sea and ships (user sketch) | `design-global-bases.md`, `design-military-contact.md` | HQ (design), later World/RTS/Map Editor | DIRECTION |
+| The globe: continents as generated maps, shipping between factory cities, regions as ~$5 DLC (8+ regions, 2-3 free) | `design-globe-dlc.md` | HQ (design), later World/Map Editor/UI/RTS | DIRECTION |
+| BH9 live region placement never spawned | `bug-hunt.md` | Map Editor | DONE (editor was not connected to World's change signal; smoke places wr.town live) |
+| BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | World | DONE per Map Editor (f6e5f6da), to confirm |
+| Smoke flake "navigation mesh not ready after 30 s" | `bug-hunt.md` | Map Editor | DONE (smoke.gd now waits real time, 60 s) |
 | Jolt physics switch (`gz-jolt`) | `bug-hunt.md`, World notes | World | NEXT: Animation verified fast+city smoke and vault survey pass under Jolt; merge |
-| Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | NOW (mountains, roads, launch map, Apocalypse region done; Town, Police, Woodland imports NEXT) |
+| Editor builds the launch map: move mountains, roads, regions that really spawn, saved map = game map | backlog "FRONT OF THE LINE", M5, `map-editor.md` | Map Editor + World | DONE for mountains, roads, launch map, Apocalypse + Town regions (screenshots in docs/shots/editor-*); NEXT Police, Woodland imports; terrain brush (key 7) + difficulty heat overlay (H) DONE, not seen on screen; brush shows for real once World adds the terrain_cell node (contract in `map-editor.md`); water-level paint open |
 | Mixamo pipeline: user rigs each character, downloads ~1000 clips Without Skin into Drive `Mixamo/` | `mixamo-intake.md`, `animation-intake.md` | Animation (plan done), user supplies files | BLOCKED on user files |
 | Retarget/bending/sliding fixes | `animation-audit.md` | Animation | DONE, needs eyes in a build |
 | Boss zombies get their own animations later | `zombie-horde.md`, backlog Special zombies | Zombies + Animation | DIRECTION |
