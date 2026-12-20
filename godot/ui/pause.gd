@@ -42,7 +42,7 @@ func _ready() -> void:
 	UITheme.apply_cursor()
 	_ensure_buses()
 	panel = PanelContainer.new(); panel.set_anchors_preset(Control.PRESET_CENTER)
-	panel.custom_minimum_size = Vector2(520, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
+	panel.custom_minimum_size = Vector2(640, 0); panel.visible = false; panel.theme = UITheme.get_theme(); add_child(panel)
 	var box := Widgets.vbox(); panel.add_child(box)
 	var title := Widgets.label("PAUSED", UITheme.FS_TITLE, UITheme.C_ACCENT); title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
@@ -63,7 +63,7 @@ func _ready() -> void:
 	var sv := Widgets.button("Save game", _save_game, "Saves your position, items, time of day and weather"); sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(sv)
 	var quit := Widgets.button("Quit game", func() -> void: Save.save(get_parent()); get_tree().quit(), "Saves, then quits"); quit.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(quit)
 	_apply_all()
-	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(520, 600)) * 0.5
+	panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(640, 620)) * 0.5
 
 func _apply_gfx() -> void: _apply_all()      # kept for tests/smoke.gd
 
