@@ -44,6 +44,11 @@ var _thumbs: Thumbs
 var _file_pick: OptionButton
 var _ask: TextEdit
 var _tpl_yaw: float = 0.0
+var _g_rot: Vector3 = Vector3.ZERO     # orientation of the next placement (pitch, yaw, roll): Q/E, Z/X, C/V turn it while nothing is selected; the ghost shows it
+var _g_scale: float = 1.0
+var _g_lift: float = 0.0               # extra height for the next placement
+var _clip: Dictionary = {}
+var _brush_last: Vector3 = Vector3(1e9, 0, 0)
 var _stage: HSlider
 var _file_name: LineEdit
 var _cat: OptionButton
@@ -167,7 +172,7 @@ func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int: 
 func delete_selected() -> void: pl.delete(selected); selected.clear(); _refresh()
 func duplicate_selected() -> void: selected = pl.duplicate(selected); _refresh()
 func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
-func rotate_selected(rad: float) -> void: pl.rotate(selected, rad)
+func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(selected, rad, axis)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction); pts.clear(); _draw_lines()
@@ -243,7 +248,7 @@ func _sync_node(id: int) -> void:
 		n = Palette.make_node(o["art"] as String, with_art, true); root.add_child(n); nodes[id] = n
 		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
-	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
+	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
@@ -305,7 +310,7 @@ func _process(dt: float) -> void:
 	if tool != "select" and (mp != _last_mouse or cam.global_transform != _last_cam):      # the cursor ray hits the whole city: only when needed and only when something moved
 		_last_mouse = mp; _last_cam = cam.global_transform
 		cursor = _ground_hit(mp)
-		if ghost: ghost.position = snapv(cursor)
+		if ghost: ghost.position = snapv(cursor) + Vector3(0, _g_lift, 0)
 		if tool in ["road", "region", "zone", "route"]: _draw_lines()
 	if Engine.get_process_frames() % 120 == 0:
 		reload_if_changed()
@@ -341,9 +346,14 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and topdown:
 			cam.global_position += (-cam.global_basis.x * m.relative.x + cam.global_basis.y * m.relative.y) * 0.05 * cam.global_position.y / 14.0
 		elif not _drag.is_empty(): _drag_to(m.position)
+		elif tool == "place" and art != "" and not art.begins_with("tpl.") and not art.begins_with("note.") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and m.shift_pressed:
+			var at := snapv(_ground_hit(m.position))      # Shift + drag: a brush, one object every max(grid, 1 m)
+			if at.distance_to(_brush_last) >= maxf(pl.snap_step(), 1.0): _brush_last = at; _place_here(at)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
 		var b := e as InputEventMouseButton
-		if b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
+		if (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and b.ctrl_pressed:
+			_turn((1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * deg_to_rad(1.0 if b.shift_pressed else 15.0), "yaw")
+		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -354,13 +364,26 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.ctrl_pressed and k.keycode == KEY_Y: cmds.redo(); _refresh()
 		elif k.ctrl_pressed and k.keycode == KEY_S: save_map()
 		elif k.ctrl_pressed and k.keycode == KEY_D: duplicate_selected()
+		elif k.ctrl_pressed and k.keycode == KEY_C: _clip = pl.copy(selected); _toast("Copied %d object(s)" % selected.size())
+		elif k.ctrl_pressed and k.keycode == KEY_V and not _clip.is_empty(): selected = pl.paste(_clip, snapv(_ground_hit(get_viewport().get_mouse_position())), 0.0); _refresh()
 		elif k.keycode == KEY_DELETE or k.keycode == KEY_BACKSPACE: delete_selected()
 		elif k.keycode == KEY_ENTER: finish_path()
 		elif k.keycode == KEY_ESCAPE: pts.clear(); _clear_ghost(); tool = "select"; _draw_lines(); _refresh()
-		elif k.keycode == KEY_Q: rotate_selected(-deg_to_rad(15.0))
-		elif k.keycode == KEY_E: rotate_selected(deg_to_rad(15.0))
-		elif k.keycode == KEY_PAGEUP: scale_selected(1.1)
-		elif k.keycode == KEY_PAGEDOWN: scale_selected(1.0 / 1.1)
+		elif k.keycode == KEY_Q: _turn(-deg_to_rad(1.0 if k.shift_pressed else 15.0), "yaw")
+		elif k.keycode == KEY_E: _turn(deg_to_rad(1.0 if k.shift_pressed else 15.0), "yaw")
+		elif k.keycode == KEY_Z: _turn(-deg_to_rad(1.0 if k.shift_pressed else 15.0), "pitch")
+		elif k.keycode == KEY_X: _turn(deg_to_rad(1.0 if k.shift_pressed else 15.0), "pitch")
+		elif k.keycode == KEY_C and not k.ctrl_pressed: _turn(-deg_to_rad(1.0 if k.shift_pressed else 15.0), "roll")
+		elif k.keycode == KEY_V and not k.ctrl_pressed: _turn(deg_to_rad(1.0 if k.shift_pressed else 15.0), "roll")
+		elif k.keycode == KEY_HOME:
+			if selected.is_empty(): _g_rot = Vector3.ZERO; _g_lift = 0.0; _g_scale = 1.0; _apply_ghost()
+			else: pl.reset_rotation(selected); _refresh()
+		elif k.keycode == KEY_PAGEUP and k.ctrl_pressed: _resize(1.1)
+		elif k.keycode == KEY_PAGEDOWN and k.ctrl_pressed: _resize(1.0 / 1.1)
+		elif k.keycode == KEY_PAGEUP: _lift(0.05 if k.shift_pressed else pl.snap_step())
+		elif k.keycode == KEY_PAGEDOWN: _lift(-0.05 if k.shift_pressed else -pl.snap_step())
+		elif k.keycode == KEY_EQUAL or k.keycode == KEY_KP_ADD: _resize(1.1)
+		elif k.keycode == KEY_MINUS or k.keycode == KEY_KP_SUBTRACT: _resize(1.0 / 1.1)
 		elif k.keycode == KEY_G: pl.cycle_snap(); _refresh()
 		elif k.keycode == KEY_T: set_topdown(not topdown)
 		elif k.keycode == KEY_P: toggle_pin()
@@ -392,17 +415,40 @@ func set_art(a: String) -> void:
 	else: set_tool("place")
 
 func _make_ghost() -> void:
-	_clear_ghost(); ghost = Palette.make_node(art, with_art); add_child(ghost)
+	_clear_ghost(); ghost = Palette.make_node(art, with_art); add_child(ghost); _apply_ghost()
 func _clear_ghost() -> void:
 	if ghost: ghost.queue_free(); ghost = null
+
+func _place_here(at: Vector3) -> void:
+	pl.place(art, Palette.kind_of(art), at + Vector3(0, _g_lift, 0), _g_rot.y, _g_scale, {}, _g_rot.x, _g_rot.z)
+
+# Turn / lift / scale what the keys act on: the selection, or the ghost of the next placement when nothing is selected.
+func _turn(rad: float, axis: String) -> void:
+	if not selected.is_empty(): rotate_selected(rad, axis)
+	else:
+		match axis:
+			"yaw": _g_rot.y += rad
+			"pitch": _g_rot.x += rad
+			"roll": _g_rot.z += rad
+		_apply_ghost()
+func _lift(dy: float) -> void:
+	if not selected.is_empty(): pl.lift(selected, dy); _refresh()
+	else: _g_lift += dy; _apply_ghost()
+func _resize(f: float) -> void:
+	if not selected.is_empty(): scale_selected(f)
+	else: _g_scale = clampf(_g_scale * f, 0.1, 20.0); _apply_ghost()
+func _apply_ghost() -> void:
+	if ghost: ghost.rotation = _g_rot; ghost.scale = Vector3.ONE * _g_scale
+func _fine() -> bool: return Input.is_key_pressed(KEY_SHIFT)
 
 func _click(sp: Vector2, add: bool) -> void:
 	var g := _ground_hit(sp); var at := snapv(g)
 	match tool:
 		"place":
+			_brush_last = at
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
-			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _tpl_yaw); _refresh()
-			elif art != "": place(art, at)
+			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
+			elif art != "": _place_here(at)
 		"road", "region", "zone", "route": pts.append([at.x, at.z]); _draw_lines()
 		_:
 			var ax := _pick_handle(sp)
@@ -576,7 +622,7 @@ func _build_ui() -> void:
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
-	rv.add_child(Widgets.label("Q/E rotate 15°  PgUp/PgDn scale\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
+	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
 	_fill_list(); _fill_files()
 

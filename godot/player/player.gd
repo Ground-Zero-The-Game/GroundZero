@@ -323,6 +323,9 @@ func _aim_and_camera(dt: float) -> void:
 	if keep_now: _keep_out = keep.out as float
 	arms.hands_weight = move_toward(arms.hands_weight, 0.0 if keep_now else 1.0, dt / maxf((keep.in as float) if keep_now else _keep_out, 0.02))
 	arms.follow_hand = maxf(arms.follow_hand, 1.0 - arms.hands_weight)             # the gun rides the clip's right hand
+	weapon.clip_driven = _os_clip == "melee" and _os_t > 0.0
+	if weapon.clip_driven: arms.follow_hand = 1.0      # a melee swing clip: the weapon follows its hand along the arc
+	arms.left_free = move_toward(arms.left_free, 1.0 if (weapon.clip_driven and weapon.stats.swing_time < 0.6) else 0.0, dt * 10.0)      # a light, one-handed blow: the left arm swings with the clip
 	weapon.carry_weight = lerpf(weapon.carry_weight, 1.0 if (sprinting or low_ready) else 0.0, clampf(dt * 8.0, 0.0, 1.0))
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
@@ -390,7 +393,7 @@ func gesture(key: String) -> void:
 	_os_clip = "gesture"; _os_t = anim.get_animation(c).length
 	anim.play(c, 0.15); anim.seek(0.0, true); anim.speed_scale = 1.0
 func _melee_body() -> void:
-	if fp or crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5: return
+	if crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5: return      # first and third person: the clip moves the hand, the weapon rides it
 	var l := _roles("melee", [], false)
 	if l.is_empty(): return
 	var t := weapon.stats.swing_time as float
@@ -402,8 +405,11 @@ func _melee_body() -> void:
 	var clip := pick[_melee_n % pick.size()] as String; _melee_n += 1
 	if not anim.has_animation(clip): return
 	var clen := anim.get_animation(clip).length
-	_os_clip = "melee"; _os_t = t * 1.25
-	anim.play(clip, 0.08); anim.seek(0.0, true); anim.speed_scale = clen / (t * 1.6)      # the blow lands at about 0.55 of the swing; the follow-through runs on
+	var contact: float = ClipTable.MELEE_CONTACT.get(clip, clen * 0.42)
+	var strike := t * weapon.stats.swing_hit_at      # when the weapon lands its blow
+	var spd := clampf(contact / maxf(strike, 0.05), 0.6, 3.0)      # speed the clip up or down so its blow is that moment
+	_os_clip = "melee"; _os_t = minf(clen / spd, t * 2.0)
+	anim.play(clip, 0.06); anim.seek(0.0, true); anim.speed_scale = spd
 
 # One box of ammo out of the inventory for a reload; false when there is none.
 func _take_ammo_box(id: String) -> bool:

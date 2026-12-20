@@ -1,5 +1,15 @@
 # Ground Zero backlog (from the user, Dec 17)
 
+## FRONT OF THE LINE (user, Dec 20): the editor builds the real launch map
+**Top priority, ahead of everything except horde/zombie fixes.** Owner: Map Editor (editor tools) + World (data/streaming).
+- **Move mountains** in the editor (select, drag, rotate, scale; also hills, coast, lake, landmarks).
+- **Make roads** in the editor: draw a road line/curve, it lays road pieces along it, junctions snap, sidewalks follow; erase/edit later.
+- **World-region placement must actually spawn.** Today a region can be placed (a big square shows) but its content doesn't load. Fix: placing a region loads its real terrain, buildings, props, nav and zones right there; shows loading state; moving it moves everything.
+- **Developer mode builds THE map the game uses on launch.** The saved editor map is the default world on New Game/launch (a `launch_map` file in data, hot-reloadable). Playing without editing loads it; the old generated city is only a fallback.
+- Smoke check: build a map with a moved mountain, a road and two regions; save; launch; it loads and the player can walk across.
+Related: M5 geography editor + stitching (below).
+
+
 This is the master list. It stays whether or not a thread exists for each section yet.
 
 **Cost sizes are rough estimates** of Claude usage per task, including testing and fixes. Tokens means everything the model reads and writes; most of it is cheap cached re-reading of the code.
@@ -481,3 +491,11 @@ Squads move down the streets; no parkour. Ammo is scarce and costs something, so
 **Zone difficulty:** every part of the map has a difficulty level (entry/easy, mid, hard, late). Harder zones = more and tougher zombies, special zombies, better loot, factions/military. The better equipped your squad, the harder the zones you can enter. Spawn is always entry level. Data-driven (a difficulty value per world region/zone, ties to world_region objects and `docs/world-sim.md` zones); the stitched launch map (M4) should be laid out as a ramp from starter town outward.
 **Loop:** ammo/food come from clearing houses (some ammo, some food per house); send melee crews to clear houses for ammo, you lose a few people, that is the risk; mixed melee + gun squads (see "Design feel").
 **For the Steam page:** only step 1-2 are in the slice (small town, survivors, recruiting); faction, base war and the military are "coming soon". Owners later: World (zone data), Zombies (spawn by zone difficulty), RTS (recruit), Bases/Factions (shelved until base building matures), Vehicles/Air (military).
+
+## M5. Geography editor + map stitching in the in-game editor (user, Dec 20: "move the mountains… add in the other maps so I can stitch together these maps real quick and make a giant map")
+Owners: Map Editor (tools), World (map data, terrain/water as data, stitching rules). Builds on M2/M3/M4 and world_region objects (docs/world-layout.md, docs/map-editor.md).
+- **Move geography:** mountains, hills, coast, lake, islands, big landmarks are all editable objects (select, move, rotate, scale, delete, duplicate), not baked into the level script. If the terrain is one baked mesh/heightmap today, split it into region/landmark objects first (the Alpine Mountain pack gives mountain meshes; the base terrain becomes a plate/heightmap the editor can reshape: raise/lower brush, flatten, smooth, water level).
+- **Add the other maps:** a palette entry for every pack map (Woodland, Prison, Police Station, Construction, Nightclubs, Office, Military Warehouse, Town, Apocalypse, etc. + the current city) placed as a world_region (128 m grid, 90 degree turns, overlap flag). Drag them next to each other, edges snap, roads/nav link, region count/size shown; "Stitch" button builds one navmesh + zone data across them.
+- **Giant map, cheap:** only regions near the player are loaded (streaming: load/unload by distance, far ones hidden or impostors), consistent with docs/world-sim.md and the performance rules. Save the stitched map as editor/maps/*.json; the game loads it at start (live.json today).
+- **Difficulty ramp:** each region has a difficulty value and faction/turf marker (see "Progression vision"); the editor shows a heat overlay.
+- Smoke: load a 3-region stitched map, player walks from one region to the next, nav connects, only near regions are loaded.
