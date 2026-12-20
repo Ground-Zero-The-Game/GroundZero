@@ -18,3 +18,15 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | model | zone, route and marker symbols (spawn, loot, note, slot stages) | map editor | Map Editor | placeholder | colour swatches and plain boxes (`Palette.MARKERS`, `Palette.ZONES`) |
 | model | build-slot stage visuals (window planks, door barricade, sandbag line: empty, half, full, broken) | build slots (M3), base builder | Map Editor | open | height-and-colour box per stage today; real stage meshes from the Apocalypse/Military barricade and sandbag props |
 | icon | palette thumbnails for props and buildings | map editor | Map Editor | placeholder | rendered on demand from the Synty scenes into `user://editor_thumbs/`, 40 per list; a baked sheet would be cheaper |
+| model | baseball bat (wood) | melee weapons | Weapons | in-drive | Apocalypse pack has SM_Wep_Bat_Wood_01 and it is in use (`melee.bat`); a nicer bat or a metal bat variant is optional |
+| model | machete | melee weapons | Weapons | in-drive | Apocalypse SM_Wep_Melee_Machete_01 in use (`melee.machete`) |
+| model | shovel / spade, pipe | melee weapons | Weapons | open | Apocalypse has SM_Wep_Spade_01 and SM_Wep_Pipe_01 (the "metal bar" uses the pipe); a shovel weapon is not set up yet, no stand-in |
+| model | sledgehammer | melee weapons (HQ list) | Weapons | open | not in the packs checked out here (construction pack has hammers); no stand-in, claw hammer used instead |
+| model | real gun meshes for rifle, pistol, shotgun (Military pack look) | weapons | Weapons | in-drive | Military pack meshes are registered as `gun.rifle.mil`, `gun.pistol.mil`, `gun.shotgun.mil`, not yet swapped in (needs hold-point tuning); the Apocalypse guns are the stand-ins |
+| model | gun attachments: scopes, grips, lasers (muzzle suppressor exists) | weapons | Weapons | in-drive | Apocalypse and Military packs have SM_Wep_Mod_Attach_* parts; only the suppressor is wired (`weapons/attachment.gd`) |
+| sound | melee swing whoosh and body hit thud | melee | Weapons | placeholder | synthesised in `weapons/fx.gd` (noise sweep, low sine drop); real recordings wanted |
+| sound | casing bounce (brass tink), hit-marker tick and kill thud | guns | Weapons | placeholder | synthesised in `weapons/fx.gd` |
+| sound | per-gun reload and draw sounds for pistol, SMG, revolver, bolt rifle, shotgun pump | guns | Weapons | placeholder | rifle/AK clips and the pistol clips from the Snake pack are reused for several guns (`weapons/audio`) |
+| sound | suppressed shot per calibre | guns | Weapons | placeholder | filtered from the 7.62 and .22 recordings (the pack has none) |
+| animation | melee swing, stab, overhead chop; per-class reloads; bolt cycle; draw/holster; grenade throw | weapons | Weapons | requested | listed with priorities in `docs/animation-wishlist.md`; stand-ins are the procedural swing pose and the rifle reload clip |
+| icon | item icons for knife, machete, cleaver, baton, metal bar, pipe wrench | inventory | Weapons | placeholder | copies of the axe and bat icons (`godot/ui/art/icons`) |
