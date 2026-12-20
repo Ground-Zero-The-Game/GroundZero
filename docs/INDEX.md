@@ -13,6 +13,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Global-scale bases/factories, bridge/tunnel links, sea and ships (user sketch) | `design-global-bases.md`, `design-military-contact.md` | HQ (design), later World/RTS/Map Editor | DIRECTION |
 | The globe: continents as generated maps, shipping between factory cities, regions as ~$5 DLC (8+ regions, 2-3 free); the globe is also the HOME MENU with pins and a news feed (cheap slice version possible) | `design-globe-dlc.md` | HQ (design), later World/Map Editor/UI/RTS | DIRECTION |
 | Home menu as a 3D globe (turning globe, pins, news, menu buttons left; zoom to region, maps per region); slice version before Steam | `design-globe-dlc.md`, sketch in shots | **Menu thread (new, session_01E8CLRyCAtjFGjdfbk25uu5)** with UI + Atmosphere | NOW (slice) |
+| Airport on the massive map (C-130 heavy planes, unlocks air cargo/drops; different from the carrier) | `design-global-bases.md` | HQ (design), later World/Map Editor | DIRECTION (art rows in missing-assets) |
 | BH9 live region placement never spawned | `bug-hunt.md` | Map Editor | DONE (editor was not connected to World's change signal; smoke places wr.town live) |
 | BH10 region load hitches 1.6-1.9 s | `bug-hunt.md` | World | DONE per Map Editor (f6e5f6da), to confirm |
 | Smoke flake "navigation mesh not ready after 30 s" | `bug-hunt.md` | Map Editor | DONE (smoke.gd now waits real time, 60 s) |

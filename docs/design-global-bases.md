@@ -29,3 +29,10 @@ World (regions, bridges/roads, water), RTS (base/factory production, outposts), 
 **Timing correction (user, Dec 20): the home base / carrier / factory-city stage is MID GAME, not the endgame.** It is a step in the middle of the progression (starter town -> explore/recruit -> faction city/base -> military -> this home-base stage -> ...). The real endgame is still further out (global war). Progression vision in `docs/backlog.md` stays the master order.
 
 See also: `docs/design-globe-dlc.md` (globe of generated continents, shipping, regions as DLC).
+
+## Airport on the massive map (user, Dec 20)
+- Add an **airport** to the huge map (the grid region beyond the mountains / the massive map). It **unlocks cool things** ("some cool shit"): it is **different from the aircraft carrier** because an airport can take **big planes such as a C-130**, which a carrier cannot.
+- What it could unlock (suggestions for the user to pick later, not decided): cargo airlift between regions and continents (the globe/shipping loop gets a faster air route), supply and reinforcement drops, paratroop/squad drops, a runway for fixed-wing fly-in/out (see "fly in and out"), big-plane fast travel, evacuation set pieces, military cargo that only an airport can receive.
+- Fits the progression: conquer/secure the airport after the military stage; the carrier handles helicopters and jets, the airport handles heavy transports.
+- Editor: an airport is a placeable region/base site (runway, tower, hangars, apron). Needs art (below). Direction only.
+- Assets needed (rule 1, rows in `docs/missing-assets.md`): airport pack or runway/tower/hangar/terminal kit, C-130 (cargo plane) model, ground vehicles for airfields. None of the current Synty packs has an airport.
