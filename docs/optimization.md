@@ -63,3 +63,4 @@ Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for i
 - Records without an actor are drawn as one MultiMesh per zone (no physics, no scripts); only the 40 nearest are full zombies.
 ### RTS roofs fade (I5)
 `rts/roofs.gd`: a building is split once, on first use, into storey parts + roof by triangle height (shared vertex arrays). Scan 4 Hz over ~30 buildings (box test), tweens only on change; fading parts use transparent material copies, solid parts keep the opaque path. Needs `world/batch.gd` to keep whole buildings unmerged and `world/interiors.gd` to drop the duplicate building shell in each dressing group (it was drawn twice).
+- Data hot reload (editor/data_reload.gd): dev builds only; one 1 Hz timer, 60 file-time checks per tick (about 0.1 ms), no per-frame work; release exports never start it.

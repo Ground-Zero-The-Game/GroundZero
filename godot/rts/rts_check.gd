@@ -235,6 +235,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if Vector2(onf.x - vfar.x, onf.z - vfar.z).length() > 0.5 or absf(onf.y - ons.y) > 0.08 or absf(omid.y - ons.y) > 0.08: continue      # flat ground: no curbs for the probe to trip on
 			if not vsp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 0.5, 0), vfar + Vector3(0, 0.5, 0), 1)).is_empty(): continue
 			if not vsp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 1.5, 0), vfar + Vector3(0, 1.5, 0), 1)).is_empty(): continue
+			var clr := PhysicsShapeQueryParameters3D.new(); var csph := CylinderShape3D.new(); csph.radius = 4.5; csph.height = 1.6; clr.shape = csph; clr.collision_mask = 1
+			clr.transform = Transform3D(Basis(), vfar + Vector3(0, 1.9, 0))                 # the cover check later puts a wall at vfar: nothing else of the city may stand near it
+			if not vsp.intersect_shape(clr, 1).is_empty(): continue
 			vstart = cand; vdest = vfar; break
 		if vstart != Vector3.INF: break
 	if vstart == Vector3.INF: fails.append("rts: no open 8 m walk found for the vault check")
@@ -363,8 +366,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var pl2: Array = pv2.get("plan")
 		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
 		else:
-			var cd := (pl2[0].pos as Vector3).distance_to(vdest)
-			if cd > 1.1: fails.append("rts: the cover spot is %.1f m from the wall, not hugging it" % cd)
+			var cd := _flat(pl2[0].pos as Vector3, vdest)                       # sideways distance: the ground under the spot may differ in height
+			if cd > 1.1: fails.append("rts: the cover spot is %.2f m from the wall, not hugging it (spot %s wall %s click %s, %d candidates)" % [cd, pl2[0].pos, vdest, click, (pv2.get("cands") as Array).size()])
 			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
 			var ghost_script: GDScript = load("res://rts/ghost.gd")
 			var gm: Mesh = (gh0 as MeshInstance3D).mesh
