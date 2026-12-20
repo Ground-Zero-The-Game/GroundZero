@@ -77,11 +77,12 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3000.0; cam.near = 0.5; cam.fov = 70.0; add_child(cam)
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
-	map.changed.connect(_on_changed); set_process(false)
+	set_process(false)
 	geo = Geo.new(main)
 	var lv: Node = main.get("level") if main else null
 	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
 		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
+	map.changed.connect(_on_changed)                                          # after the map is chosen (shared or own)
 	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
 	if world_map != null: _rebuild_all()                                       # World already loaded the file and made the nodes; show paths and the rest
@@ -105,6 +106,12 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if on:
+		_playtest = false
+		if main != null and not _god_saved: _god_before = main.get("god_mode") as bool; _god_saved = true
+		_set_god(true)
+	elif main != null and _god_saved and not _playtest:           # leaving for real restores it; leaving for a play-test (F9) keeps it on
+		_set_god(_god_before); _god_saved = false
 	if on: set_process(true); _clear_test_zombies()
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
@@ -114,10 +121,10 @@ func set_active(on: bool) -> void:
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true)
+		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true); _hud(false)
 		_rebuild_all()
 	else:
-		_render_lite(false)
+		_render_lite(false); _hud(true)
 		get_tree().paused = _was_paused
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
@@ -162,10 +169,32 @@ func _set_view_range(r: float) -> void:
 	if r < 0.0: lv.call("_apply_fog", (main.get_meta("fog_end") as float) if main.has_meta("fog_end") else 300.0); return
 	lv.call("_apply_fog", r); cam.far = r + 300.0
 
+# The game HUD (health, ammo, captions) sits under the editor panels and shows through them: off while editing.
+var _hud_was: bool = true
+func _hud(show_it: bool) -> void:
+	var h: Variant = main.get("hud_ui") if main else null
+	if h == null: return
+	if not show_it: _hud_was = (h as CanvasLayer).visible; (h as CanvasLayer).visible = false
+	else: (h as CanvasLayer).visible = _hud_was
+
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
 var test_zombies: int = 6                 # how many to drop around the cursor when play-testing (0 = none)
 var _test_zs: Array[Node3D] = []          # the ones this play-test made: removed again when you return to the editor
+var _god_before: bool = false
+var _god_saved: bool = false
+var _playtest: bool = false
+var _god_label: Label
+func _set_god(v: bool) -> void:
+	if main != null: main.set("god_mode", v)
+# main.gd calls this when god_mode changes: the small tag on screen.
+func on_god_mode(v: bool) -> void:
+	if _god_label == null:
+		var cl := CanvasLayer.new(); cl.layer = 120; add_child(cl)
+		_god_label = Widgets.label("GOD MODE", UITheme.FS_SMALL, UITheme.C_ACCENT); _god_label.set_anchors_preset(Control.PRESET_CENTER_TOP); _god_label.position = Vector2(0, 40); _god_label.theme = UITheme.get_theme(); cl.add_child(_god_label)
+	_god_label.visible = v
+
 func play_from_cursor() -> void:
+	_playtest = true
 	cursor = _ground_hit(get_viewport().get_mouse_position())
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
@@ -403,6 +432,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		if active: play_from_cursor()
 		else: set_active(true)
 		get_viewport().set_input_as_handled(); return
+	if e.is_action_pressed("god_mode") and main != null:
+		main.set("god_mode", not (main.get("god_mode") as bool)); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_hide_ui"): set_ui_hidden(not _ui_hidden); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("capture_shot"): capture(); get_viewport().set_input_as_handled(); return
 	if not active: return
@@ -708,23 +739,23 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
-	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
-	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
+	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
+	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
-	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
 	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
-	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
+	_list = ItemList.new(); _list.fixed_icon_size = Vector2i(44, 44); _list.icon_mode = ItemList.ICON_MODE_LEFT; _list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
 	var fr := HBoxContainer.new(); v.add_child(fr)
 	_file_name = LineEdit.new(); _file_name.placeholder_text = "map name"; _file_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL; fr.add_child(_file_name)
 	fr.add_child(Widgets.button("Save as", func() -> void: if _file_name.text.strip_edges() != "": save_map(_file_name.text.strip_edges()); _fill_files()))
 	var lr := HBoxContainer.new(); v.add_child(lr)
 	_file_pick = OptionButton.new(); _file_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lr.add_child(_file_pick)
 	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0: load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
-	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -150; bot.offset_bottom = -30; bot.offset_left = 270; bot.offset_right = -230; rootc.add_child(bot)
+	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -190; bot.offset_bottom = -30; bot.offset_left = 310; bot.offset_right = -310; rootc.add_child(bot)
 	var bv := HBoxContainer.new(); bot.add_child(bv)
 	_ask = TextEdit.new(); _ask.placeholder_text = "Ask Claude / note text (type, or Windows voice typing: Win+H)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
 	var bb := VBoxContainer.new(); bv.add_child(bb)
@@ -755,7 +786,7 @@ func _build_ui() -> void:
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
 	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
-	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; rootc.add_child(_status)
+	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
 	_fill_list(); _fill_files()
 
 func _fill_files() -> void:

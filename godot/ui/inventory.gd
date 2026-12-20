@@ -7,6 +7,8 @@ var slots: Array[Dictionary] = []
 var max_slots: int = 12
 var max_weight: float = 30.0           # kg; 0 = unlimited (crates)
 var equipment: Dictionary = {}
+var base_slots: int = 12               # without a pack; worn gear adds its "capacity" ({"slots": n, "weight": kg}) from ui/items.gd
+var base_weight: float = 30.0          # 0 = unlimited stays unlimited
 
 func weight() -> float:
 	var w := 0.0
@@ -52,17 +54,28 @@ func move_to(i: int, to: RefCounted, n: int = 1 << 30) -> int:
 	if moved > 0: remove_at(i, moved)
 	return moved
 
+# Slots and weight limit = base + the capacity of every worn item (backpacks). Call after equipment changes (equip/unequip do it).
+func refresh_caps() -> void:
+	var bs := 0; var bw := 0.0
+	for k: String in equipment:
+		var c: Dictionary = Items.def(equipment[k] as String).get("capacity", {})
+		bs += int(c.get("slots", 0)); bw += float(c.get("weight", 0.0))
+	max_slots = base_slots + bs
+	max_weight = 0.0 if base_weight <= 0.0 else base_weight + bw
+
 func equip(i: int) -> bool:
 	if i < 0 or i >= slots.size(): return false
 	var id := slots[i]["id"] as String; var slot := Items.def(id)["equip"] as String
 	if slot == "": return false
 	var old := equipment.get(slot, "") as String
-	remove_at(i, 1); equipment[slot] = id
+	remove_at(i, 1); equipment[slot] = id; refresh_caps()
 	if old != "": add(old, 1)
 	changed.emit(); return true
 
 func unequip(slot: String) -> bool:
 	if not equipment.has(slot): return false
 	var id := equipment[slot] as String
-	if add(id, 1) > 0: return false          # no room
-	equipment.erase(slot); changed.emit(); return true
+	var keep := equipment.duplicate(); equipment.erase(slot); refresh_caps()           # would the pack still hold everything without this item's capacity?
+	if slots.size() + 1 > max_slots or add(id, 1) > 0:
+		equipment = keep; refresh_caps(); return false                                 # no room: empty the pack first
+	changed.emit(); return true

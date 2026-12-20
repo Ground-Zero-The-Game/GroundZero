@@ -999,6 +999,16 @@ func _init() -> void:
 				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
 				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
 			lv.call("free_region", reg_city)
+			var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
+			reg_t = 0.0
+			while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+			if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+			else:
+				await _wait(4.0)
+				var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+				if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
+				if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
+			lv.call("free_region", reg_town)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1592,6 +1602,13 @@ func _init() -> void:
 	var worn2 := 0
 	for pc in psk.get_children(): if pc.has_meta("gear_attach"): worn2 += 1
 	if worn2 != 0: fails.append("unequipping did not remove the worn attachment")
+	var caps0: int = gi.get("max_slots")                        # gear step 3: a worn backpack adds slots and weight, taking it off is refused when the pack would overflow
+	gi.call("add", "backpack", 1)
+	for wi in (gi.get("slots") as Array).size():
+		if (gi.get("slots") as Array)[wi]["id"] == "backpack": gu.call("_equip_index", wi); break
+	if (gi.get("max_slots") as int) != caps0 + 8: fails.append("a worn backpack did not add 8 slots (%d -> %d)" % [caps0, gi.get("max_slots")])
+	gu.call("_unequip", "back")
+	if (gi.get("max_slots") as int) != caps0: fails.append("taking the backpack off did not restore the slot count")
 	gu.call("close")
 	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
 	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens

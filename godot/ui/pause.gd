@@ -17,6 +17,7 @@ var settings: Settings = Settings.new()
 var panel: PanelContainer
 var tabs: TabContainer
 var _upd: Button
+var _god: CheckButton
 var _boxes: Dictionary = {}            # tab name -> VBoxContainer
 var _syncers: Array[Callable] = []     # refresh widgets from state when the menu opens
 var volume: float:
@@ -114,7 +115,12 @@ func _build_controls(b: VBoxContainer) -> void:
 
 func _refresh_keys() -> void:
 	for act: String in _key_buttons:
-		(_key_buttons[act] as Button).text = "Press a key..." if act == _rebinding else Keys.label_of(Keys.codes_of(act))
+		var b := _key_buttons[act] as Button
+		var codes := Keys.codes_of(act)
+		b.text = "Press a key..." if act == _rebinding else Keys.label_of(codes)
+		var ic := "" if act == _rebinding else Keys.prompt_icon(codes)
+		b.icon = Widgets.icon_tex(ic) if ic != "" else null                    # Synty Modern Menus key prompts for the mouse and wide keys
+		b.add_theme_constant_override("icon_max_width", 26)
 
 func _start_rebind(act: String) -> void:
 	_rebinding = act; _refresh_keys()
@@ -154,6 +160,11 @@ func _build_debug(b: VBoxContainer) -> void:
 	# The things people press most come first: Atmosphere's controls (time, weather) are long and used to push these below the fold.
 	b.add_child(Widgets.button("Spawn 10 zombies near me", _spawn_test_zombies))
 	b.add_child(Widgets.button("Open a test crate (inventory UI)", _test_crate))
+	_god = Widgets.toggle("God mode  (F11)", false, func(on: bool) -> void: get_parent().set("god_mode", on)); _god.visible = false; b.add_child(_god)
+	_syncers.append(func() -> void:                                       # only offered when the game has a `god_mode` flag (Map Editor adds it)
+		var gm: Variant = get_parent().get("god_mode")
+		_god.visible = gm != null
+		if gm != null: _god.set_pressed_no_signal(gm as bool))
 	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
 	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	var perf := Widgets.toggle("Performance overlay  (F3)", false, func(on: bool) -> void: _perf_show(on)); b.add_child(perf)

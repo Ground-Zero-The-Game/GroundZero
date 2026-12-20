@@ -21,6 +21,7 @@ const SCENES := {
 	"wr.town": {"scene": "res://Assets/PolygonTown/Scenes/Demo.tscn", "size": [384.0, 384.0]},
 }
 const EDGE_MARGIN := 1.0
+const BUDGET_US := 4000          # per frame for the slices of a region load (batching); instantiate and the nav parse are single steps
 
 var _r: Dictionary = {}         # handle -> {art, holder, state, xform, scene, step, nav}
 var _next := 1
@@ -43,6 +44,20 @@ func spawn_region(art: String, xform: Transform3D) -> int:
 	ResourceLoader.load_threaded_request(def["scene"] as String)
 	rec["path"] = def["scene"]; set_process(true)
 	return h
+
+# Zone cells for the far simulation (docs/world-sim.md): one per 64 m of the footprint, in world space, so the region joins the zone table the moment it is ready.
+# {id, region, center (world), size, difficulty (0 = inherit the region's), kind "region"}. Containers/interiors exist only for the start city so far.
+func zones_of(h: int) -> Array:
+	var rec: Dictionary = _r.get(h, {})
+	if rec.is_empty() or rec["state"] != "ready": return []
+	var sz: Array = (SCENES.get(rec["art"], {}) as Dictionary).get("size", [0.0, 0.0])
+	var out: Array = []; var n := 64.0
+	var nx := int(ceil(float(sz[0]) / n)); var nz := int(ceil(float(sz[1]) / n))
+	for ix in nx:
+		for iz in nz:
+			var local := Vector3(-float(sz[0]) * 0.5 + (ix + 0.5) * n, 0.0, -float(sz[1]) * 0.5 + (iz + 0.5) * n)
+			out.append({"id": "r%d_%d_%d" % [h, ix, iz], "region": h, "center": (rec["xform"] as Transform3D) * local, "size": n, "difficulty": 0, "kind": "region"})
+	return out
 
 func region_state(h: int) -> String: return (_r.get(h, {}) as Dictionary).get("state", "freed")
 func region_node(h: int) -> Node3D: return (_r.get(h, {}) as Dictionary).get("holder")
@@ -67,6 +82,7 @@ func region_at(p: Vector3) -> int:
 	return 0
 
 func _process(_dt: float) -> void:
+	var _t0 := Time.get_ticks_usec()
 	var busy := false
 	for h: int in _r.keys():
 		var rec: Dictionary = _r[h]
@@ -77,20 +93,30 @@ func _process(_dt: float) -> void:
 				var st := ResourceLoader.load_threaded_get_status(rec["path"] as String)
 				if st == ResourceLoader.THREAD_LOAD_LOADED: rec["scene"] = ResourceLoader.load_threaded_get(rec["path"] as String); rec["step"] = 1
 				elif st != ResourceLoader.THREAD_LOAD_IN_PROGRESS: rec["state"] = "failed"
-			1:                                                   # build the nodes (one frame), drop the demo's own sky/lights/cameras
-				var inst := (rec["scene"] as PackedScene).instantiate()
-				for c in inst.find_children("*", "", true, false):          # the demo's own camera, sky and sun (by type: their names differ per pack) would take over the game's
-					if c is Camera3D or c is WorldEnvironment or c is DirectionalLight3D or c is AudioListener3D: c.get_parent().remove_child(c); c.free()
-				(rec["holder"] as Node3D).add_child(inst); rec["scene"] = null
-				if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
-				rec["inst"] = inst; rec["step"] = 2
-			2:                                                   # batch the repeated meshes like the start city
-				var b: Dictionary = Batch.run(rec["inst"] as Node, rec["holder"] as Node3D)
-				rec["batch"] = b; rec["step"] = 3
+			1:                                                   # instantiate on a worker thread (nodes are not in the tree yet), then add them in one step
+				if not rec.has("tid"):
+					var ps := rec["scene"] as PackedScene
+					rec["tid"] = WorkerThreadPool.add_task(func() -> void:
+						var n := ps.instantiate()
+						for c in n.find_children("*", "", true, false):          # the demo's own camera, sky and sun (by type: their names differ per pack) would take over the game's
+							if c is Camera3D or c is WorldEnvironment or c is DirectionalLight3D or c is AudioListener3D: c.get_parent().remove_child(c); c.free()
+						rec["inst"] = n)
+				elif WorkerThreadPool.is_task_completed(int(rec["tid"])):
+					WorkerThreadPool.wait_for_task_completion(int(rec["tid"]))
+					(rec["holder"] as Node3D).add_child(rec["inst"] as Node); rec["scene"] = null; rec["step"] = 15
+			15:                                                  # one frame each: adding the nodes, then the collider clean-up walk
+				var inst := rec["inst"] as Node
+				if true:
+					if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
+					rec["step"] = 2
+			2:                                                   # batch the repeated meshes like the start city, in slices (BH10: no frame longer than ~BUDGET_MS)
+				if not rec.has("job"): rec["job"] = Batch.begin(rec["inst"] as Node, rec["holder"] as Node3D)
+				if Batch.step(rec["job"] as Dictionary, BUDGET_US): rec["batch"] = (rec["job"] as Dictionary)["result"]; rec["job"] = null; rec["step"] = 3
 			3: _bake(h, rec); rec["step"] = 4
 			4:
 				if rec["nav"] != null and (rec["nav"] as NavigationRegion3D).navigation_mesh != null:
 					rec["state"] = "ready"; region_ready.emit(h)
+	if OS.has_environment("GZ_REGIONTIME") and (Time.get_ticks_usec() - _t0) > 20000: print("REGION step ", ((_r.values()[0] as Dictionary).get("step", -1) if not _r.is_empty() else -1), " ", (Time.get_ticks_usec() - _t0) / 1000.0, " ms")
 	if not busy: set_process(false)
 
 func _bake(h: int, rec: Dictionary) -> void:

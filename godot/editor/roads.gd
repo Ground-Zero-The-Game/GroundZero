@@ -42,7 +42,11 @@ static func node(tile_list: Array) -> Node3D:
 		var src := (load(path) as PackedScene).instantiate() as MeshInstance3D
 		if src == null or src.mesh == null: continue
 		var list: Array = by_piece[piece]
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = src.mesh; mm.instance_count = list.size()
+		var msh := src.mesh.duplicate() as Mesh                          # the prefab sets its materials as per-surface overrides on the node: copy them onto the mesh
+		for si in msh.get_surface_count():
+			var mat := src.get_surface_override_material(si)
+			if mat != null: msh.surface_set_material(si, mat)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = msh; mm.instance_count = list.size()
 		for i in list.size(): mm.set_instance_transform(i, tile_xform(list[i] as Dictionary))
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm
 		if src.material_override: mi.material_override = src.material_override

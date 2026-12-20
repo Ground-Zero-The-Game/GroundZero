@@ -175,6 +175,7 @@ func _unequip(slot: String) -> void:
 	if inv.call("unequip", slot) as bool:
 		var iu := get_parent().get("inv_ui") as Node
 		if iu != null: iu.emit_signal("equipped", slot, "")
+	else: (get_parent().get("hud_ui") as Node).call("toast", "No room: empty some of your pack first", 2.5, UITheme.C_WARN)
 
 func _grid_can_drop(_at: Vector2, data: Variant) -> bool:
 	return typeof(data) == TYPE_DICTIONARY and (data as Dictionary).get("from", "") == "slot"

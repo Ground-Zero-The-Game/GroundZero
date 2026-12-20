@@ -182,6 +182,23 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if absf(ln.global_position.y - (lo.y + 7.0)) > 0.05: f.append("editor: moving a landmark did not move the mountain node (%s vs %s)" % [ln.global_position, lo])
 				we.cmds.undo()
 				if ln.global_position.distance_to(lo) > 0.05: f.append("editor: undo did not put the mountain back")
+			# the editor's own overlays follow the shared map too (a region plate, a road)
+			var plate := we.place("wr.forest_256", Vector3(5000, 0, 0))
+			if not we.nodes.has(plate): f.append("editor: with the shared map the editor did not get change notifications (no region plate)")
+			we.selected.clear(); we.selected.append(plate); we.delete_selected()
+			# BH9: a region placed LIVE in the shared editor gets a World handle at once and its content appears when ready (the town: about 4 s)
+			var live_id := we.place("wr.town", Vector3(4000, 0, 0))
+			if not we.regions._handles.has(live_id): f.append("editor: a region placed live got no World handle at placement (BH9)")
+			else:
+				for i in 240:
+					await tree.create_timer(0.25).timeout
+					if we.regions.state.get(live_id, "") != "loading": break
+				var lst: String = we.regions.state.get(live_id, "?")
+				if lst != "loaded": f.append("editor: the live-placed town region did not load (state %s)" % lst)
+				else:
+					var lh: Node3D = we.regions.holders.get(live_id)
+					if lh == null or lh.get_child_count() < 5: f.append("editor: the live-placed town region has no content")
+			we.selected.clear(); we.selected.append(live_id); we.delete_selected()
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
@@ -244,6 +261,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (m.get("zombies") as Array).size() != zn0: f.append("editor: returning to the editor did not remove the test zombies")
 	ed.set_active(false); await tree.process_frame
 	if m.get("player"): (m.get("player") as Node3D).global_position = p0
+	# god mode: on, 9999 damage does nothing; off, it kills (the player and a squad member)
+	if m.get("player") and m.get("god_mode") != null:
+		var pl3 := m.get("player") as Node
+		pl3.set("hp", 100.0)                                      # other checks leave the player with a huge health pool
+		m.set("god_mode", true); pl3.call("damage", 9999.0)
+		if float(pl3.get("hp")) != 100.0: f.append("editor: god mode let health drop to %s" % pl3.get("hp"))
+		if pl3.get("dead") == true or float(pl3.get("hp")) <= 0.0: f.append("editor: god mode did not stop the player taking damage")
+		m.set("god_mode", false)
+		ed.main = m; ed.set_active(true); await tree.process_frame
+		if m.get("god_mode") != true: f.append("editor: god mode is not on while the editor is open")
+		ed.set_active(false); await tree.process_frame
+		ed.main = null
+		if m.get("god_mode") != false: f.append("editor: leaving the editor did not restore god mode to off")
+		pl3.set("hp", 100.0); pl3.call("damage", 9999.0)
+		if pl3.get("dead") != true: f.append("editor: with god mode off, damage did not kill (god %s, hp %s, dead %s)" % [m.get("god_mode"), pl3.get("hp"), pl3.get("dead")])
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f

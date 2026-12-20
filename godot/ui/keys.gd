@@ -15,7 +15,7 @@ const ACTIONS := [
 	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
 	["rts_select_all", "RTS: select whole squad", ["k:BACKSPACE"]],
 	["edit_mode", "Map editor on / off", ["k:F10"]], ["edit_play", "Map editor: play from cursor", ["k:F9"]],
-	["reload_data", "Dev: reload data files", ["k:F4"]], ["capture_hide_ui", "Capture: hide / show all UI", ["k:F7"]], ["capture_shot", "Capture: save a screenshot", ["k:F6"]],
+	["reload_data", "Dev: reload data files", ["k:F4"]], ["god_mode", "Dev: god mode on / off", ["k:F11"]], ["capture_hide_ui", "Capture: hide / show all UI", ["k:F7"]], ["capture_shot", "Capture: save a screenshot", ["k:F6"]],
 ]
 const FIXED := [["Pause / settings", "Esc"], ["Mute", "M"], ["Controls hint on / off", "F1"], ["Hide the HUD (screenshots)", "F2"], ["Performance overlay", "F3"], ["Bug report", "F8"]]
 const PATH := "user://settings.cfg"
@@ -68,6 +68,11 @@ static func label_of(codes: Array) -> String:
 		if s.begins_with("m:"): parts.append(["", "Left mouse", "Right mouse", "Middle mouse", "Wheel up", "Wheel down"][clampi(s.substr(2).to_int(), 0, 5)] as String)
 		else: parts.append(s.substr(2))
 	return " / ".join(parts)
+
+# Key prompt icon (ui/art/icons/key_*.png) for a binding, or "" when the key is just shown as text.
+const PROMPT_ICONS := {"m:1": "key_mouse_left", "m:2": "key_mouse_right", "m:3": "key_mouse_middle", "k:Tab": "key_tab", "k:Space": "key_space", "k:Enter": "key_enter"}
+static func prompt_icon(codes: Array) -> String:
+	return PROMPT_ICONS.get(codes[0] as String, "") as String if codes.size() > 0 else ""
 
 static func save_all() -> void:
 	var cf := ConfigFile.new(); cf.load(PATH)

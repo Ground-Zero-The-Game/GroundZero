@@ -110,3 +110,6 @@ ufo_every = Vector2(900, 2700)
 weather_weights = {"clear": 0.1, "overcast": 0.4, "light_rain": 0.25, "fog": 0.15, "storm": 0.1}
 auto_every = Vector2(120, 300)
 shaft_strength = 1.4
+rts_mist_by_quality = PackedFloat32Array(0.0, 0.28, 0.38)
+rts_mist_min_height = 14.0
+rts_mist_y = 2.5
