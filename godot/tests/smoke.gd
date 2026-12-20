@@ -228,6 +228,21 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
 		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
+# Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
+func _heights(m: Node, p: Node3D) -> void:
+	var keys: Array[String] = []
+	for i in 4: keys.append("chr.zombie.%d" % i)
+	for stem: String in ((load("res://enemies/city_zombie.gd") as GDScript).get("MIX") as Array): keys.append("chr.zombie.city." + stem)
+	var lo := 9.0; var hi := 0.0
+	for k in keys:
+		var z := m.call("spawn_zombie_at", p.global_position + Vector3(0, -50.0, 0), k) as Node3D
+		if z == null: continue
+		var h := (z.call("native_height") as float) * (z.get("model") as Node3D).scale.y
+		lo = minf(lo, h); hi = maxf(hi, h)
+		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
+		z.queue_free()
+	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
+
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -726,6 +741,15 @@ func _init() -> void:
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
+	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
+	var gnames: Array = []
+	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
+	var gam := load("res://animation/ambient.gd") as GDScript
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
+	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
+	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
+	await _wait(0.2); p.set("_os_t", 0.0)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
@@ -853,6 +877,30 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	# World (I4): rooms in sweep order with entry spots, container stand spots.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var sw := lv.get("sweep") as RefCounted
+		if sw == null: fails.append("no sweep data")
+		else:
+			var bname := "SM_Bld_Commercial_Small_01"
+			var rl := sw.call("rooms", bname) as Array
+			if rl.size() < 5: fails.append("sweep rooms for %s: %d" % [bname, rl.size()])
+			else:
+				var fl0 := (rl[0] as Dictionary)["floor"] as int
+				for rr: Dictionary in rl: if (rr["floor"] as int) < fl0: fails.append("sweep order starts above the ground floor")
+				if (sw.call("next_room", bname) as Dictionary).is_empty(): fails.append("next_room empty on a fresh building")
+				sw.call("set_cleared", bname, 0, true)
+				if not (sw.call("is_cleared", bname, 0) as bool) or ((sw.call("next_room", bname) as Dictionary)["idx"] as int) != 1: fails.append("clearing room 0 did not advance next_room")
+				var ctn := (lv.get("containers") as Node)
+				var withc := 0
+				for rr: Dictionary in rl: withc += (rr["containers"] as Array).size()
+				if withc < 3: fails.append("sweep rooms carry too few containers: %d" % withc)
+				var cid: int = 0
+				for rr2: Dictionary in rl:
+					if not (rr2["containers"] as Array).is_empty(): cid = (rr2["containers"] as Array)[0] as int; break
+				var stand := ctn.call("stand_of", cid) as Dictionary
+				if not stand.has("spot") or not stand.has("face"): fails.append("stand_of has no spot/face")
+				if not (ctn.call("state_of", cid) as String) in ["closed", "searched", "empty", "disabled"]: fails.append("odd container state")
 	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var zn := lv.get("zones") as RefCounted
@@ -1496,6 +1544,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _population(m, p)
+	await _heights(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)

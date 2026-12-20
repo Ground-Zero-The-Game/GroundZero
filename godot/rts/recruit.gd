@@ -36,7 +36,8 @@ func _alive(s: Variant) -> bool: return s != null and is_instance_valid(s)
 
 # One conversation: trust up (more with a wary survivor, less) unless they are cooling off. Returns a short result for the toast.
 func talk(s: Node3D) -> String:
-	if (s.get("cooldown") as float) > 0.0: return "%s doesn't want to talk yet." % s.get("survivor_name")
+	if (s.get("cooldown") as float) > 0.0: s.call("gesture", "refuse"); return "%s doesn't want to talk yet." % s.get("survivor_name")
+	s.call("gesture", "nod"); _player_gesture("beckon")
 	s.set("trust", (s.get("trust") as float) + (rules.get("trust_per_talk") as float) * (s.get("wariness") as float))
 	s.set("cooldown", rules.get("talk_cooldown") as float)
 	return _check_join(s, "%s listens. Trust %d/%d." % [s.get("survivor_name"), int(s.get("trust")), int(rules.get("trust_to_join"))])
@@ -53,7 +54,7 @@ func gift(s: Node3D) -> String:
 	while i >= 0 and left > 0:
 		if slots[i]["id"] == id: left -= inv.call("remove_at", i, left) as int
 		i -= 1
-	s.set("gifted", true)
+	s.set("gifted", true); s.call("gesture", "nod")
 	s.set("trust", (s.get("trust") as float) + (rules.get("gift_trust") as float) * (s.get("wariness") as float))
 	return _check_join(s, "%s takes the %s. Trust %d/%d." % [s.get("survivor_name"), id, int(s.get("trust")), int(rules.get("trust_to_join"))])
 
@@ -62,6 +63,10 @@ func _check_join(s: Node3D, msg: String) -> String:
 	ctl.call("recruit", {"name": s.get("survivor_name"), "art_key": s.get("art_key"), "pos": s.global_position + Vector3(1.0, 0.0, 1.0)})
 	survivors.erase(s); s.queue_free()
 	return "%s joins you." % s.get("survivor_name")
+
+func _player_gesture(key: String) -> void:
+	var p: Object = main.get("player")
+	if p != null and p.has_method("gesture"): p.call("gesture", key)
 
 func _say(text: String) -> void:
 	var ui: Object = main.get("hud_ui")
