@@ -356,6 +356,8 @@ func _world_sim(m: Node, p: Node3D) -> void:
 		var before := r.get("count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
 		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
+		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
 		if (H.call("positions") as Array).size() < (m.get("zombies") as Array).size() + 100: fails.append("Horde.positions() (the RTS dots) does not include the crowd records")
 		if ((sim.get("render") as Node).get("meshes") as Array).size() < 4: fails.append("the crowd has fewer than 4 body variants")
