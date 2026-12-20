@@ -47,6 +47,10 @@ func _clip_names() -> Array:
 		for n in anim.get_animation_list(): _names_cache.append(String(n))
 	return _names_cache
 
+func _clip_speed(clip: String) -> float:
+	if not anim.has_animation(clip): return 3.8
+	return maxf(anim.get_animation(clip).get_meta("speed", 3.8) as float, 0.3)
+
 func _physics_process(dt: float) -> void:
 	apply_gravity(dt)
 	_lod.tick(self, dt)
@@ -62,7 +66,7 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if action_lock: _idle_dir.cancel()
 	elif v.length() > 0.1:
-		_idle_dir.cancel(); play(move_clip, 0.95 * speed_mult if move_clip == "Run_F" else 1.0)
+		_idle_dir.cancel(); play(move_clip, minf(v.length() / _clip_speed(move_clip), 3.0))      # the feet move at the ground speed: the clip is scaled by speed / its measured planted-foot speed
 	else:
 		# standing still a while: a random variation from the idle pool of the current state (relaxed / alert ...), never twice in a row;
 		# orders, movement, alerts and damage cut it at once

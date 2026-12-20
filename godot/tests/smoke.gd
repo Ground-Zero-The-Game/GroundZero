@@ -800,6 +800,11 @@ func _init() -> void:
 	if absf(((ctm.get("T") as Dictionary)["walk"]["ref"] as float) - 9.5) > 0.001: fails.append("a changed walk ref in tuning.json did not apply")
 	var tj_r := FileAccess.open("res://animation/tuning/tuning.json", FileAccess.WRITE); tj_r.store_string(tj_text); tj_r.close()
 	tune.call("apply")
+	# foot slide: every travelling clip carries its measured planted-foot speed (the game scales it by move speed / this), and it is a sane ground speed
+	var fs_lib := (p.get("anim") as AnimationPlayer).get_animation_library("")
+	for fs_n: String in ["Walk_F", "Run_F", "Sprint_F", "Walk_BckStrafeB", "Walk_FwdStrafeL", "Run_FwdStrafeR", "Crouch_FwdStrafeF", "Rifle_Run", "Walk_With_Rifle"]:
+		var fs_sp: float = fs_lib.get_animation(fs_n).get_meta("speed", -1.0) if fs_lib.has_animation(fs_n) else -2.0
+		if fs_sp < 0.8 or fs_sp > 9.0: fails.append("clip %s has no sane foot speed (%.2f): its feet would slide" % [fs_n, fs_sp])
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)

@@ -92,6 +92,7 @@ func _init() -> void:
 		print("baked ", nm, " len=", snappedf(src.length, 0.01), " loop=", out.loop_mode)
 		scene.free()
 	_bake_mixamo(lib, cs)
+	_stamp_foot_speeds(lib, cs)
 	var err := ResourceSaver.save(lib, OUT)
 	print("saved ", OUT, " err=", err, " clips=", lib.get_animation_list().size())
 	quit()
@@ -147,6 +148,13 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 		for b in bones:
 			ga_ref[b] = sk.get_bone_global_rest(sk.find_bone(MX_MAP[b])).basis.orthonormalized()
 			gc_ref[b] = cs.get_bone_global_rest(cs.find_bone(b)).basis.orthonormalized()
+		var child_of := {}      # bone -> its first child that is also baked, with the child's rest direction in the bone's own frame (for the swing fix below)
+		for b in bones:
+			for j in cs.get_bone_count():
+				var cn := cs.get_bone_name(j)
+				if cs.get_bone_parent(j) == cs.find_bone(b) and bones.has(cn):
+					child_of[b] = [cn, ((gc_ref[b] as Basis).inverse() * (cs.get_bone_global_rest(j).origin - cs.get_bone_global_rest(cs.find_bone(b)).origin)).normalized()]
+					break
 		var hips_i := sk.find_bone(MX_MAP["Hips"])
 		var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / sk.get_bone_global_rest(hips_i).origin.y
 		var t0: float = 0.0; var t1: float = src.length
@@ -176,6 +184,11 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 			for b in bones:
 				var ga := _fk(sk, sk.find_bone(MX_MAP[b])).basis.orthonormalized()
 				gc[b] = ga * (ga_ref[b] as Basis).inverse() * (gc_ref[b] as Basis)
+				if child_of.has(b):      # the Mixamo rest pose is not the character's (spine curve, arms, feet): point each bone the way the source's bone points, so no constant bend is left
+					var cb: String = (child_of[b] as Array)[0]
+					var src_dir := (_fk(sk, sk.find_bone(MX_MAP[cb])).origin - _fk(sk, sk.find_bone(MX_MAP[b])).origin).normalized()
+					var cur_dir: Vector3 = ((gc[b] as Basis) * ((child_of[b] as Array)[1] as Vector3)).normalized()
+					if src_dir.length() > 0.5 and cur_dir.dot(src_dir) < 0.9999: gc[b] = Basis(Quaternion(cur_dir, src_dir)) * (gc[b] as Basis)
 				var pi := cs.get_bone_parent(cs.find_bone(b))
 				var pb := Basis()
 				if pi >= 0:
@@ -204,3 +217,46 @@ func _hips_end(sk: Skeleton3D, src: Animation, hips_i: int, scale: float) -> Vec
 		elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, src.length))
 	var h := _fk(sk, hips_i).origin * scale
 	return Vector3(h.x, 0.0, h.z)
+
+# The ground speed a locomotion clip's feet really move at: the planted foot's horizontal speed (low ankle frames, 90th percentile). Stored on the clip as
+# meta "speed" (when the clip has none from root motion) so the game's speed scale (move speed / this) keeps the planted foot still on the ground: no sliding.
+func _stamp_foot_speeds(lib: AnimationLibrary, cs: Skeleton3D) -> void:
+	var ankles := [cs.find_bone("Ankle_L"), cs.find_bone("Ankle_R")]
+	for nm: String in lib.get_animation_list():
+		var a := lib.get_animation(nm)
+		if not ClipTable.is_locomotion(nm) or a.has_meta("speed"): continue
+		var dt := 1.0 / 30.0
+		var per := [[], []]      # per foot: [height, horizontal speed, vertical speed]
+		var prev := [Vector3.ZERO, Vector3.ZERO]
+		var t := 0.0; var k := 0
+		while t <= a.length + 0.0001:
+			cs.reset_bone_poses()
+			for i in a.get_track_count():
+				var bi := cs.find_bone(a.track_get_path(i).get_subname(0))
+				if bi < 0: continue
+				var tt := minf(t, a.length)
+				if a.track_get_type(i) == Animation.TYPE_POSITION_3D: cs.set_bone_pose_position(bi, a.position_track_interpolate(i, tt))
+				elif a.track_get_type(i) == Animation.TYPE_ROTATION_3D: cs.set_bone_pose_rotation(bi, a.rotation_track_interpolate(i, tt))
+			for f in 2:
+				var o := _fk(cs, ankles[f] as int).origin
+				if k > 0:
+					var v := o - (prev[f] as Vector3)
+					(per[f] as Array).append([o.y, Vector2(v.x, v.z).length() / dt, absf(v.y) / dt])
+				prev[f] = o
+			k += 1; t += dt
+		var speeds: Array = []      # strict stance: within 4 cm of the lowest ankle and not lifting (walks); a run touches down only briefly, so it falls back to the fast low frames
+		var loose: Array = []
+		for f in 2:
+			var hs: Array = []
+			for e in (per[f] as Array): hs.append(e[0])
+			hs.sort()
+			if hs.is_empty(): continue
+			for e in (per[f] as Array):
+				if (e[0] as float) <= (hs[0] as float) + 0.04 and (e[2] as float) < 0.3: speeds.append(e[1])
+				if (e[0] as float) <= (hs[0] as float) + 0.08 and (e[2] as float) < 0.8: loose.append(e[1])
+		var v := 0.0
+		if speeds.size() >= 8: speeds.sort(); v = speeds[speeds.size() / 2] as float
+		elif loose.size() >= 4: loose.sort(); v = loose[int(loose.size() * 0.9)] as float
+		if v < 0.25: continue      # not a travelling clip (an idle variation that matched a movement word)
+		a.set_meta("speed", snappedf(v, 0.01))
+		print("foot speed ", nm, " = ", a.get_meta("speed"), " m/s")

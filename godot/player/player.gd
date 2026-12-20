@@ -298,7 +298,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
 	else: clip += "FwdStrafe" + d
-	play(clip, sp / ref)
+	play(clip, sp / _ref(clip, ref))      # the clip's measured planted-foot speed (animation/bake_anims.gd), so the feet stay still on the ground
 
 func _aim_and_camera(dt: float) -> void:
 	var k := clampf(dt * 12.0, 0.0, 1.0)
