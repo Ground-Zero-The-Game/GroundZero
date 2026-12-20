@@ -650,6 +650,16 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
+	w.call("switch_to", 0); await _wait(0.8)
+	var back_vis: Node3D = w.get("_back_vis")
+	if back_vis == null or not back_vis.visible: fails.append("the melee weapon is not visible on the back while holstered")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") != "melee": fails.append("key 2 did not draw the melee weapon")
+	if back_vis != null and back_vis.visible: fails.append("the back copy stays visible while the weapon is in hand")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
+	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():
@@ -833,7 +843,19 @@ func _init() -> void:
 			if dl.size() < 15: fails.append("too few barricaded doors: %d" % dl.size())
 			else:
 				var dpos := (dl[0] as Dictionary)["pos"] as Vector3
-				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) != 0: fails.append("nearest_door does not find a door next to it")
+				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) < 0: fails.append("nearest_door does not find a door next to it")
+				var oi := -1
+				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "closed" and (dl[k] as Dictionary)["pivot"] != null: oi = k; break
+				if oi < 0: fails.append("no plain (openable) door found")
+				else:
+					var pvn := (dl[oi] as Dictionary)["pivot"] as Node3D
+					ct.call("open_door", oi, (dl[oi] as Dictionary)["pos"] + Vector3(0.0, 0.0, 3.0), true)
+					if (ct.call("door_state", oi) as String) != "open" or absf(absf(pvn.rotation.y) - PI * 0.5) > 0.05: fails.append("door did not swing open (%s, %.2f)" % [ct.call("door_state", oi), pvn.rotation.y])
+					ct.call("close_door", oi, true)
+					if (ct.call("door_state", oi) as String) != "closed" or absf(pvn.rotation.y) > 0.05: fails.append("door did not close again")
+				var bi := -1
+				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "locked": bi = k; break
+				if bi < 0 or (ct.call("open_door", bi, Vector3.ZERO, true) as bool): fails.append("a barricaded door should be locked (not openable)")
 				ct.call("break_door", 0)
 				var dn := (dl[0] as Dictionary)["node"] as Node3D
 				var still := false

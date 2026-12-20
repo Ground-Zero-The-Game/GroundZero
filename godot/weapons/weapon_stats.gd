@@ -53,6 +53,8 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var swing_pitch: float = 1.0            # pitch of the whoosh (a heavier weapon is lower)
 @export var swing_layers: Array[SoundLayer] = []     # whoosh when the swing starts (empty = the synthesised one in fx.gd)
 @export var hit_layers: Array[SoundLayer] = []       # the blow landing on an enemy (empty = the synthesised thud)
+@export var holster_pos: Vector3 = Vector3(0.0, 0.0, 0.27)     # where it hangs on the back (Spine_03 bone space) while not in hand
+@export var holster_rot: Vector3 = Vector3(0.0, 0.0, 0.8)        # and how it is turned there (radians)
 @export var noise_id: String = "melee"          # what zombies hear (enemies/sound_table.tres); "" = silent
 @export var ready_rot: Vector3 = Vector3.ZERO   # how the weapon is carried (blade up and forward)
 @export var swing_wind_pos: Vector3 = Vector3.ZERO
