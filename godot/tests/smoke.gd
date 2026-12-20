@@ -274,6 +274,36 @@ func _heights(m: Node, p: Node3D) -> void:
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
 
+# Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
+# put down closer than 45 m to him (the spawn must never happen in his face).
+func _breathing(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var st := load("res://enemies/zombie.tres") as Resource
+	sim.set("force", true)
+	await _wait(0.5)
+	var start := sim.get("_start") as Vector3
+	if start == Vector3.INF: fails.append("the sim never noted the player's start"); sim.set("force", false); return
+	sim.call("_recycle", true)
+	var r: RefCounted = sim.get("r")
+	var safe := st.get("sim_safe_start") as float
+	var bad := 0
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - start.x, (r.get("z") as PackedFloat32Array)[id] - start.z).length() < safe - 1.0: bad += 1
+	if bad > 0: fails.append("%d crowd zombies inside the %.0f m safe start area" % [bad, safe])
+	var home := p.global_position
+	for leg in 4:
+		p.global_position = home + Vector3(200.0 * float(leg + 1), 0.0, 60.0 * float(leg))
+		await _wait(0.2)
+		sim.call("_recycle", false)
+		var near := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
+		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
+	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
+	p.global_position = home
+	sim.set("force", false)
+
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -530,7 +560,7 @@ func _init() -> void:
 	var clip := ap.current_animation
 	var t1 := ap.current_animation_position
 	await _wait(0.25)
-	if not (clip.begins_with("Run") or clip == "Rifle_Run"): fails.append("running plays '%s', not a run clip" % clip)
+	if not (clip.begins_with("Run") or clip.begins_with("Rifle_Run") or clip.begins_with("Rifle_Rifle_Run")): fails.append("running plays '%s', not a run clip" % clip)
 	elif is_equal_approx(t1, ap.current_animation_position): fails.append("run animation is not advancing")
 	# the clip must actually move the legs (a bake bug once produced clips that were one frozen pose)
 	var run: Animation = ap.get_animation("Rifle_Run")
@@ -812,6 +842,12 @@ func _init() -> void:
 	for fs_n: String in ["Walk_F", "Run_F", "Sprint_F", "Walk_BckStrafeB", "Walk_FwdStrafeL", "Run_FwdStrafeR", "Crouch_FwdStrafeF", "Rifle_Run", "Walk_With_Rifle"]:
 		var fs_sp: float = fs_lib.get_animation(fs_n).get_meta("speed", -1.0) if fs_lib.has_animation(fs_n) else -2.0
 		if fs_sp < 0.8 or fs_sp > 9.0: fails.append("clip %s has no sane foot speed (%.2f): its feet would slide" % [fs_n, fs_sp])
+	# builder actions (animation/actions.gd): pick up, carry, place and hammer play the packs' clips
+	var ba := load("res://animation/actions.gd") as GDScript
+	for ba_k: String in ["pickup", "carry_walk", "place", "put_down", "hammer", "zombie_scream", "zombie_bite", "zombie_neck_bite", "zombie_crawl", "zombie_crawl_run"]:
+		var ba_secs := ba.call("play", p, ba_k) as float
+		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
+		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
@@ -1008,7 +1044,7 @@ func _init() -> void:
 				var tc_wait := 0.0
 				while not (lv.get("nav").call("settled") as bool) and tc_wait < 60.0: await _wait(1.0); tc_wait += 1.0      # the cover/uncover rebakes the navmesh: let it finish before the checks that walk it
 	# World (M5): regions are real, movable scenes with their own navmesh; a plate with no pack map stays "missing".
-	if lv != null:
+	if lv != null and not OS.has_environment("GZ_SKIPREG"):      # GZ_SKIPREG=1: leave out the region checks (bisecting flakes)
 		var reg_blank: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(5000, 0, 0)))
 		if (lv.call("region_state", reg_blank) as String) != "missing": fails.append("a blank region should be 'missing' (no scene), got " + str(lv.call("region_state", reg_blank)))
 		lv.call("free_region", reg_blank)
@@ -1026,16 +1062,39 @@ func _init() -> void:
 				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
 				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
 			lv.call("free_region", reg_city)
-			var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
-			reg_t = 0.0
-			while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+			if not DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://Assets/PolygonTown")) and DirAccess.dir_exists_absolute(ProjectSettings.globalize_path("res://../synty/town-godot")):
+				print("SMOKE: town pack not sliced, running tools/slice_town.sh"); OS.execute("bash", [ProjectSettings.globalize_path("res://tools/slice_town.sh")], [], true)      # a fresh container: copy the slice (the import happens on the next run.sh)
+			var town_ok := ResourceLoader.exists("res://Assets/PolygonTown/Scenes/Demo.tscn")
+			if not town_ok and not OS.has_environment("CI"): print("SMOKE: SKIP town region (Town pack not sliced/imported here: run godot/setup.sh)")
 			else:
-				await _wait(4.0)
-				var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
-				if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
-				if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
-			lv.call("free_region", reg_town)
+				var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
+				reg_t = 0.0
+				while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+				if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+				else:
+					await _wait(4.0)
+					var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+					if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
+					if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
+				lv.call("free_region", reg_town)
+	# World (M5): the Prison is generated from its kit pieces (world/kit_region.gd): fence, towers, halls, solid, with a navmesh.
+	if lv != null and not OS.has_environment("GZ_NOCITY") and not OS.has_environment("GZ_SKIPREG"):
+		if DirAccess.open("res://Assets/PolygonPrison/FBX") == null and not OS.has_environment("CI"): print("SMOKE: SKIP prison region (kit not sliced here: run godot/setup.sh)")
+		else:
+			var reg_pr: int = lv.call("spawn_region", "wr.prison", Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
+			var reg_pt := 0.0
+			while (lv.call("region_state", reg_pr) as String) == "loading" and reg_pt < 60.0: await _wait(1.0); reg_pt += 1.0
+			if (lv.call("region_state", reg_pr) as String) != "ready": fails.append("prison region not ready: " + str(lv.call("region_state", reg_pr)))
+			else:
+				await _wait(2.0)
+				var pr_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 - 75.0, 20.0, 5.0), Vector3(3000.0 - 75.0, -2.0, 5.0), 1))      # on the west fence line
+				if pr_ray.is_empty() or (pr_ray.position as Vector3).y < 3.0: fails.append("prison fence is not solid: " + str(pr_ray.get("position")))
+				if ((lv.call("region_node", reg_pr) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("prison region has no navmesh")
+			lv.call("free_region", reg_pr)
+	# World: the start area is safe (spawn density 0 within 60 m of the start, full density well away).
+	if lv != null and lv.get("zones") != null:
+		if absf(lv.call("spawn_density", Vector3(20, 0, 20)) as float) > 0.001: fails.append("start area is not a safe zone for spawns")
+		if (lv.call("spawn_density", Vector3(0, 0, 200)) as float) <= 0.0 and (lv.call("spawn_density", Vector3(0, 0, -200)) as float) <= 0.0: fails.append("no spawn density away from the start")
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1210,7 +1269,11 @@ func _init() -> void:
 	await _wait(0.3)
 	if tbl_anim.current_animation != "Rifle_Start_Run": fails.append("start-run did not play when starting to run (%s)" % tbl_anim.current_animation)
 	await _wait(1.3)
-	if tbl_anim.current_animation != "Rifle_Run": fails.append("run did not follow the start-run (%s)" % tbl_anim.current_animation)
+	var tbl_ct := load("res://animation/clip_table.gd") as GDScript
+	var tbl_names: Array = []
+	for tbl_nm in tbl_anim.get_animation_list(): tbl_names.append(String(tbl_nm))
+	var tbl_cur := String(tbl_anim.current_animation)
+	if not ((tbl_ct.call("role_clips", tbl_names, "run", "rifle") as Array).has(tbl_cur) or (tbl_ct.call("dir_clips", tbl_names, "run", "f", "rifle") as Array).has(tbl_cur)): fails.append("run did not follow the start-run (%s)" % tbl_cur)
 	_key(KEY_W, false)
 	await _wait(0.5)
 	# hit/death reaction tables (animation/reactions.gd): every clip they can name exists; the player reacts by side
@@ -1374,7 +1437,7 @@ func _init() -> void:
 		var gc_t := gc_a.add_track(Animation.TYPE_ROTATION_3D); gc_a.track_set_path(gc_t, NodePath("Skeleton3D:Spine_03"))
 		gc_a.rotation_track_insert_key(gc_t, 0.0, Quaternion.IDENTITY); gc_a.rotation_track_insert_key(gc_t, gc_len, Quaternion(Vector3.RIGHT, 0.1))
 		gc_lib.add_animation(gc_name, gc_a)
-	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["Pistol_Strafe_Left", 1.0, true], ["Turn_Left", 0.8, true], ["Vault_Over", 1.2, false]]:
+	for gc_n: Array in [["Pistol_Aim", 1.0, true], ["Pistol_Reload", 1.0, false], ["Pistol_Recoil", 0.3, false], ["Vault_Over", 1.2, false]]:
 		gc_mk.call(gc_n[0], gc_n[1], gc_n[2])
 	p.set("fp", false); _key(KEY_W, false)
 	gc_gun.call("switch_to", 1)
@@ -1397,7 +1460,8 @@ func _init() -> void:
 	await _wait(3.5)
 	_key(KEY_A, true)
 	await _wait(0.8)
-	if gc_anim.current_animation != "Pistol_Strafe_Left": fails.append("pistol strafe: Pistol_Strafe_Left not played (%s)" % gc_anim.current_animation)
+	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across
@@ -1413,11 +1477,16 @@ func _init() -> void:
 	for gc_i in 30:
 		p.set("yaw", (p.get("yaw") as float) + 0.12)
 		await physics_frame
-	if gc_anim.current_animation != "Turn_Left": fails.append("turn clip: Turn_Left not played while turning on the spot (%s)" % gc_anim.current_animation)
+	var gc_tm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if not (gc_tm.get("roles", []) as Array).has("turn") or gc_tm.get("dir", "") != "l": fails.append("turn clip: a left turn clip was not played while turning on the spot (%s)" % gc_anim.current_animation)
 	# jump uses the jump role (Jump_Idle here), not the fall clip, on the way up
 	p.call("set", "velocity", Vector3(0, 9.0, 0))
 	await _wait(0.3)
-	if gc_anim.current_animation != "Jump_Idle": fails.append("jump: the jump clip was not played on the way up (%s)" % gc_anim.current_animation)
+	var gc_names: Array = []
+	for gc_nm in gc_anim.get_animation_list(): gc_names.append(String(gc_nm))
+	var gc_ct := load("res://animation/clip_table.gd") as GDScript
+	var gc_jump := String(gc_ct.call("role_clip", gc_names, "jump", "rifle"))
+	if gc_anim.current_animation != gc_jump: fails.append("jump: the rifle's jump clip %s was not played on the way up (%s)" % [gc_jump, gc_anim.current_animation])
 	await _wait(1.5)
 	if OS.has_environment("GZ_NOCITY"):
 		var gc_b := StaticBody3D.new(); var gc_s := CollisionShape3D.new(); var gc_box := BoxShape3D.new(); gc_box.size = Vector3(6.0, 0.9, 0.4); gc_s.shape = gc_box; gc_b.add_child(gc_s)
@@ -1434,7 +1503,7 @@ func _init() -> void:
 		await _wait(2.0)
 		if gc_vault_clip != "Vault_Over": fails.append("vault: the uploaded Vault_Over clip was not played (%s)" % gc_vault_clip)
 		gc_b.queue_free()
-	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Pistol_Strafe_Left", "Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
+	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
 	gc_gun.call("switch_to", _last_ranged())
 	await _wait(1.2)
 	# animation LOD (animation/lod.gd): a squad unit behind the camera stops animating and running arm IK, and resumes in front of it
@@ -1722,12 +1791,29 @@ func _init() -> void:
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")
+	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
+	if gl == null: fails.append("menu has no globe")
+	else:
+		var rg := gl.get("regions") as Array
+		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
+		var nreg := 0
+		for pn in (gl.get("pins") as Array): if pn["kind"] == "region": nreg += 1
+		if nreg != rg.size() or nreg < 3: fails.append("globe pins missing (%d for %d regions)" % [nreg, rg.size()])
+		if (gl.call("news_lines") as Array).is_empty(): gl.call("tick", 0.1)
+		if (gl.call("news_lines") as Array).size() < 3: fails.append("globe news card is empty")
+		if not (gl.call("go_region", "midwest") as bool): fails.append("globe go_region failed")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 2 or float(gl.get("zoom")) < 0.99: fails.append("globe did not reach the region view (state %s)" % gl.call("state_name"))
+		if not (gl.call("back") as bool): fails.append("globe back refused")
+		for i in 40: gl.call("tick", 0.05)
+		if gl.get("state") != 0 or float(gl.get("zoom")) > 0.01: fails.append("globe did not return home (state %s)" % gl.call("state_name"))
 	mu.call("_start"); await _wait(0.1)
 	if m.get_tree().paused or (mu.call("is_open") as bool): fails.append("New game did not start the game")
 	mu.queue_free()
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _breathing(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)

@@ -19,6 +19,18 @@ func zone_of(p: Vector3) -> int:
 
 func zone(id: int) -> Dictionary: return zones[id]
 
+# Safe start area: no hordes right where the player starts. `density_at(p)` is the zone's density (the editable field) scaled by distance from the
+# start: 0 inside SAFE_R, rising linearly to full over RAMP metres. Zombie spawn rules should multiply their spawn weight by it (and may skip
+# any spot where it is 0). `safe_center` is set by the level (player_start); tune SAFE_R / RAMP here.
+const SAFE_R := 60.0
+const RAMP := 60.0
+var safe_center := Vector3.ZERO
+func density_at(p: Vector3) -> float:
+	var z := zones[zone_of(p)] if not zones.is_empty() else {}
+	var base := float(z.get("density", 1.0))
+	var d := Vector2(p.x - safe_center.x, p.z - safe_center.z).length()
+	return base * clampf((d - SAFE_R) / RAMP, 0.0, 1.0)
+
 func neighbours(id: int) -> Array[int]:
 	var out: Array[int] = []
 	var ix := id % N; var iz := id / N

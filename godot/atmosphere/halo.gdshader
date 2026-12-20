@@ -4,6 +4,7 @@ shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 uniform float lamps_on = 1.0;
 uniform float max_dist = 260.0;
+uniform float glow_mult = 1.0;     // brighter in street fog
 uniform float size_mult = 1.0;     // lamps bloom wider in murk and rain
 varying vec4 inst;
 varying vec3 tint;
@@ -29,6 +30,6 @@ void fragment() {
 		float burst = step(0.62, fract(TIME * 0.45 + inst.z));
 		f = 1.0 - inst.y * burst * (0.5 + 0.5 * sin(TIME * (25.0 + inst.z * 30.0) + inst.z * 50.0));
 	}
-	ALBEDO = tint * (halo + core) * lamps_on * inst.x * f * fade;
+	ALBEDO = tint * (halo + core) * lamps_on * inst.x * f * fade * glow_mult;
 	ALPHA = 1.0;
 }

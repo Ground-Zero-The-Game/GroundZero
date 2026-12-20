@@ -11,6 +11,9 @@ const LOOPS: Array[String] = ["Idle", "Walk", "Run", "Sprint", "Crouch", "Shuffl
 const FPS := 30.0
 # Rokoko gun takes (Mixamo skeleton): long mocap takes, cut into named clips below.
 const ClipTable := preload("res://animation/clip_table.gd")
+const Classify := preload("res://animation/classify.gd")
+const META_OUT := "res://animation/clip_meta.json"
+var _meta := {}      # clip -> {class, roles, dir, gait, tags, arc} for the Drive-pack clips (written to clip_meta.json)
 const MX_SRC := "res://animation/src_mixamo/"      # Mixamo Pro Rifle Pack (raw FBX, never exported: see export_presets.cfg)
 const MX_MAP := {"Hips": "mixamorig_Hips", "Spine_01": "mixamorig_Spine", "Spine_02": "mixamorig_Spine1", "Spine_03": "mixamorig_Spine2",
 	"Neck": "mixamorig_Neck", "Head": "mixamorig_Head",
@@ -93,6 +96,12 @@ func _init() -> void:
 		scene.free()
 	_bake_mixamo(lib, cs)
 	_stamp_foot_speeds(lib, cs)
+	_fill_arcs(lib, cs)
+	_stamp_contacts(lib, cs)
+	var jf := FileAccess.open(META_OUT, FileAccess.WRITE); jf.store_string(JSON.stringify(_meta, "  ")); jf.close()
+	print("wrote ", META_OUT, " for ", _meta.size(), " clips")
+	for nm: String in lib.get_animation_list():      # bit-packed track data: a fraction of the memory and the file, same motion (Godot 4.3+ Animation.compress)
+		if not nm.contains("Recoil"): lib.get_animation(nm).compress(8192, 120, 4.0)      # (a clip the arm IK reads key by key stays plain)
 	var err := ResourceSaver.save(lib, OUT)
 	print("saved ", OUT, " err=", err, " clips=", lib.get_animation_list().size())
 	quit()
@@ -111,10 +120,10 @@ func _simplify(a: Animation) -> void:
 			var close := false
 			if ty == Animation.TYPE_ROTATION_3D:
 				var q0: Quaternion = a.track_get_key_value(t, prev); var q1: Quaternion = a.track_get_key_value(t, k + 1)
-				close = q0.slerp(q1, u).angle_to(a.track_get_key_value(t, k) as Quaternion) < 0.0015
+				close = q0.slerp(q1, u).angle_to(a.track_get_key_value(t, k) as Quaternion) < 0.004      # 0.23 degrees
 			elif ty == Animation.TYPE_POSITION_3D:
 				var p0: Vector3 = a.track_get_key_value(t, prev); var p1: Vector3 = a.track_get_key_value(t, k + 1)
-				close = p0.lerp(p1, u).distance_to(a.track_get_key_value(t, k) as Vector3) < 0.0006
+				close = p0.lerp(p1, u).distance_to(a.track_get_key_value(t, k) as Vector3) < 0.002
 			if not close: keep.append(k)
 		keep.append(n - 1)
 		for k in range(n - 1, -1, -1):
@@ -130,23 +139,63 @@ func _fk(sk: Skeleton3D, bone: int) -> Transform3D:
 		p = sk.get_bone_parent(p)
 	return t
 
+# Which of the character's bones each source bone drives. Two kinds of source rig come out of Mixamo-style downloads:
+# the real Mixamo rig (mixamorig_*, 65 bones), and a 38-bone "bip" biped (bip Pelvis, bip Spine, bip Spine1, ...: the Drive packs) which has two spine bones, so the
+# character's middle and upper spine both follow its second one.
+const BIP_MAP := {"Hips": "bip Pelvis", "Spine_01": "bip Spine", "Spine_02": "bip Spine1", "Spine_03": "bip Spine1", "Neck": "bip Neck", "Head": "bip Head",
+	"Clavicle_L": "bip L Clavicle", "Shoulder_L": "bip L UpperArm", "Elbow_L": "bip L Forearm", "Hand_L": "bip L Hand",
+	"Clavicle_R": "bip R Clavicle", "Shoulder_R": "bip R UpperArm", "Elbow_R": "bip R Forearm", "Hand_R": "bip R Hand",
+	"UpperLeg_L": "bip L Thigh", "LowerLeg_L": "bip L Calf", "Ankle_L": "bip L Foot", "Ball_L": "bip L Toe0",
+	"UpperLeg_R": "bip R Thigh", "LowerLeg_R": "bip R Calf", "Ankle_R": "bip R Foot", "Ball_R": "bip R Toe0"}
+# A rotation that turns the source rig's world frame into ours (left = +X, up = +Y, forward = +Z), found from the rest pose: up = hips to head, left = right thigh to
+# left thigh. Identity for the Mixamo rig (already in our frame); the 38-bone biped from the Drive packs is rotated.
+func _frame_of(sk: Skeleton3D, hips: int, head: int, ul: int, ur: int, origin_fix: Basis = Basis()) -> Basis:
+	var up := (sk.get_bone_global_rest(head).origin - sk.get_bone_global_rest(hips).origin).normalized()
+	var left := (sk.get_bone_global_rest(ul).origin - sk.get_bone_global_rest(ur).origin).normalized()
+	var fwd := left.cross(up).normalized()
+	left = up.cross(fwd).normalized()
+	return Basis(left, up, fwd)
+func _frame_fix(sk: Skeleton3D, mp: Dictionary, cs: Skeleton3D) -> Basis:
+	var bs := _frame_of(sk, mp["Hips"] as int, mp["Head"] as int, mp["UpperLeg_L"] as int, mp["UpperLeg_R"] as int)
+	var bt := _frame_of(cs, cs.find_bone("Hips"), cs.find_bone("Head"), cs.find_bone("UpperLeg_L"), cs.find_bone("UpperLeg_R"))
+	return (bt * bs.inverse()).orthonormalized()
+
+func _bone_map(sk: Skeleton3D) -> Dictionary:
+	var mp := {}
+	if sk.find_bone("mixamorig_Hips") >= 0:
+		for k: String in MX_MAP.keys():
+			var bi := sk.find_bone(MX_MAP[k] as String)
+			if bi >= 0: mp[k] = bi
+		return mp
+	var by := {}      # bone name without the import's trailing "_NN" -> index
+	for i in sk.get_bone_count():
+		var n := sk.get_bone_name(i)
+		var cut := n.rfind("_")
+		if cut > 0 and n.substr(cut + 1).is_valid_int(): n = n.substr(0, cut)
+		by[n] = i
+	for k: String in BIP_MAP.keys():
+		if by.has(BIP_MAP[k]): mp[k] = by[BIP_MAP[k]]
+	return mp
+
 func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
-	var dir := DirAccess.open(MX_SRC)
-	if dir == null: return
-	for file in dir.get_files():
-		if not file.ends_with(".fbx"): continue
-		var path: String = MX_SRC + file
-		var cname: String = file.get_basename()
+	var all_jobs := _mx_jobs()
+	for k: String in _meta.keys(): ClipTable.META[k] = _meta[k]      # the roles below (loop, locomotion) come from this
+	for job: Array in all_jobs:
+		var path: String = job[0]
+		var cname: String = job[1]
+		if lib.has_animation(cname): continue
 		var scene: Node = (load(path) as PackedScene).instantiate()
 		var sk := _skel(scene)
 		var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var src: Animation = ap.get_animation(ap.get_animation_list()[0])
+		var mp := _bone_map(sk)
+		var fr := _frame_fix(sk, mp, cs)
 		var bones: Array[String] = []
 		for i in cs.get_bone_count():
-			if MX_MAP.has(cs.get_bone_name(i)) and sk.find_bone(MX_MAP[cs.get_bone_name(i)]) >= 0: bones.append(cs.get_bone_name(i))
+			if mp.has(cs.get_bone_name(i)) and (mp.get(cs.get_bone_name(i), -1) as int) >= 0: bones.append(cs.get_bone_name(i))
 		var ga_ref := {}; var gc_ref := {}
 		for b in bones:
-			ga_ref[b] = sk.get_bone_global_rest(sk.find_bone(MX_MAP[b])).basis.orthonormalized()
+			ga_ref[b] = fr * sk.get_bone_global_rest((mp[b] as int)).basis.orthonormalized()
 			gc_ref[b] = cs.get_bone_global_rest(cs.find_bone(b)).basis.orthonormalized()
 		var child_of := {}      # bone -> its first child that is also baked, with the child's rest direction in the bone's own frame (for the swing fix below)
 		for b in bones:
@@ -155,8 +204,8 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 				if cs.get_bone_parent(j) == cs.find_bone(b) and bones.has(cn):
 					child_of[b] = [cn, ((gc_ref[b] as Basis).inverse() * (cs.get_bone_global_rest(j).origin - cs.get_bone_global_rest(cs.find_bone(b)).origin)).normalized()]
 					break
-		var hips_i := sk.find_bone(MX_MAP["Hips"])
-		var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / sk.get_bone_global_rest(hips_i).origin.y
+		var hips_i := (mp["Hips"] as int)
+		var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / (fr * sk.get_bone_global_rest(hips_i).origin).y
 		var t0: float = 0.0; var t1: float = src.length
 		var out := Animation.new(); out.length = t1 - t0
 		if cname in MX_LOOPS or ClipTable.is_loop(cname): out.loop_mode = Animation.LOOP_LINEAR      # new clips: by the roles their name fits (clip_table.gd)
@@ -170,7 +219,7 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 		var hips_start := Vector3.ZERO; var hips_last := Vector3.ZERO
 		var hips_end_guess := Vector3.ZERO
 		sk.reset_bone_poses()
-		if locomotion: hips_end_guess = _hips_end(sk, src, hips_i, hips_scale)
+		if locomotion: hips_end_guess = _hips_end(sk, src, hips_i, hips_scale, fr)
 		var frames := int(ceil(out.length * FPS))
 		for k in frames + 1:
 			var t: float = minf(t0 + k / FPS, t1)
@@ -182,11 +231,11 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 				elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, t))
 			var gc := {}
 			for b in bones:
-				var ga := _fk(sk, sk.find_bone(MX_MAP[b])).basis.orthonormalized()
+				var ga := fr * _fk(sk, (mp[b] as int)).basis.orthonormalized()
 				gc[b] = ga * (ga_ref[b] as Basis).inverse() * (gc_ref[b] as Basis)
 				if child_of.has(b):      # the Mixamo rest pose is not the character's (spine curve, arms, feet): point each bone the way the source's bone points, so no constant bend is left
 					var cb: String = (child_of[b] as Array)[0]
-					var src_dir := (_fk(sk, sk.find_bone(MX_MAP[cb])).origin - _fk(sk, sk.find_bone(MX_MAP[b])).origin).normalized()
+					var src_dir := (fr * (_fk(sk, (mp[cb] as int)).origin - _fk(sk, (mp[b] as int)).origin)).normalized()
 					var cur_dir: Vector3 = ((gc[b] as Basis) * ((child_of[b] as Array)[1] as Vector3)).normalized()
 					if src_dir.length() > 0.5 and cur_dir.dot(src_dir) < 0.9999: gc[b] = Basis(Quaternion(cur_dir, src_dir)) * (gc[b] as Basis)
 				var pi := cs.get_bone_parent(cs.find_bone(b))
@@ -195,28 +244,80 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 					var pn := cs.get_bone_name(pi)
 					pb = gc[pn] if gc.has(pn) else cs.get_bone_global_rest(pi).basis.orthonormalized()
 				out.rotation_track_insert_key(tr[b], t - t0, (pb.inverse() * (gc[b] as Basis)).get_rotation_quaternion())
-			var hpos := _fk(sk, hips_i).origin * hips_scale
+			var hpos := (fr * _fk(sk, hips_i).origin) * hips_scale
 			if k == 0: origin = Vector3(hpos.x, 0.0, hpos.z); hips_start = origin
 			hips_last = Vector3(hpos.x, 0.0, hpos.z)
 			var fwd := Vector3(hpos.x, 0.0, hpos.z) - origin            # distance travelled since the first frame
 			if locomotion and out.length > 0.0: fwd = fwd - (hips_end_guess - origin) * ((t - t0) / out.length)   # keep the sway, drop the drift
 			elif not locomotion: fwd = Vector3(hpos.x - origin.x, 0.0, hpos.z - origin.z)      # one-shots (shoot, death, ...): fall/act in place
 			out.position_track_insert_key(hp, t - t0, Vector3(fwd.x if locomotion else 0.0, hpos.y, fwd.z if locomotion else 0.0))
-		if locomotion: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # m/s it was captured at: the game scales the clip by speed / this
+		if locomotion and hips_last.distance_to(hips_start) / maxf(out.length, 0.01) >= 0.25: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # root motion speed; an in-place clip gets its planted-foot speed in _stamp_foot_speeds      # m/s it was captured at: the game scales the clip by speed / this
 		lib.add_animation(cname, out)
 		print("baked ", cname, " len=", snappedf(out.length, 0.01), " travel=", snappedf(hips_last.distance_to(hips_start), 0.01), " m  speed=", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01), " m/s")
 		scene.free()
 
 # Where the hips end up on the clip's last frame, in the same units as the baked keys (horizontal only).
-func _hips_end(sk: Skeleton3D, src: Animation, hips_i: int, scale: float) -> Vector3:
+func _hips_end(sk: Skeleton3D, src: Animation, hips_i: int, scale: float, fr: Basis = Basis()) -> Vector3:
 	sk.reset_bone_poses()
 	for i in src.get_track_count():
 		var bi := sk.find_bone(src.track_get_path(i).get_subname(0))
 		if bi < 0: continue
 		if src.track_get_type(i) == Animation.TYPE_POSITION_3D: sk.set_bone_pose_position(bi, src.position_track_interpolate(i, src.length))
 		elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, src.length))
-	var h := _fk(sk, hips_i).origin * scale
+	var h := (fr * _fk(sk, hips_i).origin) * scale
 	return Vector3(h.x, 0.0, h.z)
+
+# The moment a melee blow lands, per attack clip: when the fastest of the hands and feet (relative to the hips) is moving fastest. Stored as "contact" (seconds).
+func _stamp_contacts(lib: AnimationLibrary, cs: Skeleton3D) -> void:
+	var hips := cs.find_bone("Hips")
+	var tips: Array = [cs.find_bone("Hand_R"), cs.find_bone("Hand_L"), cs.find_bone("Ankle_R"), cs.find_bone("Ankle_L")]
+	for nm: String in _meta.keys():
+		var m: Dictionary = _meta[nm]
+		if not (m.get("roles", []) as Array).has("attack") or not lib.has_animation(nm): continue
+		var a := lib.get_animation(nm)
+		var dt := 1.0 / 30.0
+		var prev: Array = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+		var best_t := 0.0; var best_v := 0.0
+		var t := 0.0; var k := 0
+		while t <= a.length:
+			cs.reset_bone_poses()
+			for i in a.get_track_count():
+				var bi := cs.find_bone(a.track_get_path(i).get_subname(0))
+				if bi < 0: continue
+				if a.track_get_type(i) == Animation.TYPE_POSITION_3D: cs.set_bone_pose_position(bi, a.position_track_interpolate(i, t))
+				elif a.track_get_type(i) == Animation.TYPE_ROTATION_3D: cs.set_bone_pose_rotation(bi, a.rotation_track_interpolate(i, t))
+			var ho := _fk(cs, hips).origin
+			for f in 4:
+				var o := _fk(cs, tips[f] as int).origin - ho
+				if k > 0 and t > a.length * 0.1:
+					var v := o.distance_to(prev[f] as Vector3) / dt
+					if v > best_v: best_v = v; best_t = t
+				prev[f] = o
+			k += 1; t += dt
+		m["contact"] = snappedf(best_t, 0.01)
+		_meta[nm] = m; ClipTable.META[nm] = m
+
+# For arc clips whose name does not say the side: a body leans into the curve, so the head's average sideways offset from the hips says it (positive = the character's left).
+func _fill_arcs(lib: AnimationLibrary, cs: Skeleton3D) -> void:
+	var hb := cs.find_bone("Hips"); var hd := cs.find_bone("Head")
+	for nm: String in _meta.keys():
+		var m: Dictionary = _meta[nm]
+		if not (m.get("tags", []) as Array).has("arc") or (m.get("arc", "") as String) != "" or not lib.has_animation(nm): continue
+		var a := lib.get_animation(nm)
+		var sum := 0.0; var n := 0
+		var t := 0.0
+		while t <= a.length:
+			cs.reset_bone_poses()
+			for i in a.get_track_count():
+				var bi := cs.find_bone(a.track_get_path(i).get_subname(0))
+				if bi < 0: continue
+				if a.track_get_type(i) == Animation.TYPE_POSITION_3D: cs.set_bone_pose_position(bi, a.position_track_interpolate(i, t))
+				elif a.track_get_type(i) == Animation.TYPE_ROTATION_3D: cs.set_bone_pose_rotation(bi, a.rotation_track_interpolate(i, t))
+			sum += _fk(cs, hd).origin.x - _fk(cs, hb).origin.x; n += 1; t += 1.0 / 30.0
+		var lean := sum / maxf(n, 1)
+		m["arc"] = "l" if lean > 0.0 else "r"
+		_meta[nm] = m; ClipTable.META[nm] = m
+		print("measured arc ", nm, " = ", m["arc"], " (head offset ", snappedf(lean * 100.0, 0.1), " cm)")
 
 # The ground speed a locomotion clip's feet really move at: the planted foot's horizontal speed (low ankle frames, 90th percentile). Stored on the clip as
 # meta "speed" (when the clip has none from root motion) so the game's speed scale (move speed / this) keeps the planted foot still on the ground: no sliding.
@@ -224,7 +325,7 @@ func _stamp_foot_speeds(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 	var ankles := [cs.find_bone("Ankle_L"), cs.find_bone("Ankle_R")]
 	for nm: String in lib.get_animation_list():
 		var a := lib.get_animation(nm)
-		if not ClipTable.is_locomotion(nm) or a.has_meta("speed"): continue
+		if not ClipTable.is_locomotion(nm) or (a.has_meta("speed") and (a.get_meta("speed") as float) >= 0.25): continue
 		var dt := 1.0 / 30.0
 		var per := [[], []]      # per foot: [height, horizontal speed, vertical speed]
 		var prev := [Vector3.ZERO, Vector3.ZERO]
@@ -241,22 +342,78 @@ func _stamp_foot_speeds(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 				var o := _fk(cs, ankles[f] as int).origin
 				if k > 0:
 					var v := o - (prev[f] as Vector3)
-					(per[f] as Array).append([o.y, Vector2(v.x, v.z).length() / dt, absf(v.y) / dt])
+					(per[f] as Array).append([o.y, Vector2(v.x, v.z).length() / dt, absf(v.y) / dt, v.x / dt, v.z / dt])
 				prev[f] = o
 			k += 1; t += dt
 		var speeds: Array = []      # strict stance: within 4 cm of the lowest ankle and not lifting (walks); a run touches down only briefly, so it falls back to the fast low frames
 		var loose: Array = []
+		var stance_v := Vector2.ZERO; var loose_v := Vector2.ZERO      # summed stance-foot velocity (x = the character's left, y = forward)
 		for f in 2:
 			var hs: Array = []
 			for e in (per[f] as Array): hs.append(e[0])
 			hs.sort()
 			if hs.is_empty(): continue
 			for e in (per[f] as Array):
-				if (e[0] as float) <= (hs[0] as float) + 0.04 and (e[2] as float) < 0.3: speeds.append(e[1])
-				if (e[0] as float) <= (hs[0] as float) + 0.08 and (e[2] as float) < 0.8: loose.append(e[1])
+				if (e[0] as float) <= (hs[0] as float) + 0.04 and (e[2] as float) < 0.3: speeds.append(e[1]); stance_v += Vector2(e[3] as float, e[4] as float)
+				if (e[0] as float) <= (hs[0] as float) + 0.08 and (e[2] as float) < 0.8: loose.append(e[1]); loose_v += Vector2(e[3] as float, e[4] as float)
 		var v := 0.0
 		if speeds.size() >= 8: speeds.sort(); v = speeds[speeds.size() / 2] as float
 		elif loose.size() >= 4: loose.sort(); v = loose[int(loose.size() * 0.9)] as float
 		if v < 0.25: continue      # not a travelling clip (an idle variation that matched a movement word)
 		a.set_meta("speed", snappedf(v, 0.01))
+		var sv := stance_v if speeds.size() >= 8 else loose_v      # the body travels opposite to the planted foot
+		if _meta.has(nm) and sv.length() > 0.01:
+			var m: Dictionary = _meta[nm]
+			if m.get("dir", "") == "strafe":      # a sidestep the name did not name: left or right, from the measured travel (back/forward if that wins)
+				var tr := -sv
+				var d := "l" if tr.x > 0.0 else "r"
+				if absf(tr.y) > absf(tr.x): d = "f" if tr.y > 0.0 else "b"
+				m["dir"] = d
+				var roles: Array = []
+				for r in (m.get("roles", []) as Array): if r != "strafe_pending": roles.append(r)
+				roles.append("move")
+				if d == "l": roles.append("strafe_l")
+				elif d == "r": roles.append("strafe_r")      # (forward/back: the clip is no sidestep, it stays a plain "move" clip)
+				if d == "f" or d == "b": m["gait"] = ""      # no sidestep after all: out of the gait lists
+				m["roles"] = roles; _meta[nm] = m; ClipTable.META[nm] = m
+				print("measured dir ", nm, " = ", d)
 		print("foot speed ", nm, " = ", a.get_meta("speed"), " m/s")
+
+# Every Mixamo clip to bake: the first rifle pack in src_mixamo (file name = clip name), then the packs from the Drive in src_mixamo_drive (name = pack prefix + the file's title).
+# A clip that two packs share (Pro Rifle and Rifle 8-Way hold the same files) is baked once. Character files (casual_*.fbx) are skipped: they carry skin, not clips.
+const DRIVE := "res://animation/src_mixamo_drive/"
+const DRIVE_PACKS := [      # [folder, prefix, only names starting with (or "")]
+	["Basic_Locomotion", "Unarmed_", ""], ["Female_Basic_Locomotion", "Unarmed_", ""], ["Female_Locomotion", "Unarmed_", ""],
+	["Pro_Rifle", "Rifle_", ""], ["Rifle_8Way_Locomotion", "Rifle_", ""], ["Shooter", "Rifle_", ""],
+	["Pistol_Handgun_Locomotion", "", ""], ["Pro_Melee_Axe", "Melee_", "standing"], ["Pro_Melee_Axe", "", "unarmed"],
+	["Male_Injured", "", ""], ["Scary_Zombie", "Zombie_", ""], ["Farming", "Farm_", ""],
+]
+func _mx_jobs() -> Array:
+	var jobs: Array = []
+	var names := {}
+	var dir := DirAccess.open(MX_SRC)
+	if dir != null:
+		for file in dir.get_files():
+			if file.ends_with(".fbx"): jobs.append([MX_SRC + file, file.get_basename()]); names[file.get_basename()] = true
+	for pk: Array in DRIVE_PACKS:
+		var d := DirAccess.open(DRIVE + (pk[0] as String))
+		if d == null: continue
+		var files := Array(d.get_files()); files.sort()
+		for file: String in files:
+			if not file.ends_with(".fbx") or file.to_lower().begins_with("casual_"): continue
+			var title := file.get_basename().to_lower()
+			if (pk[2] as String) != "" and not title.begins_with(pk[2] as String): continue
+			var words := title.replace("(", " ").replace(")", " ").replace(".", " ").replace("_", " ").split(" ", false)
+			var parts: Array[String] = []
+			for w in words:
+				if w == "ver": continue
+				parts.append(w.capitalize())
+			var pre: String = pk[1] as String
+			if not parts.is_empty() and pre != "" and pre.to_lower().begins_with(parts[0].to_lower()): pre = ""      # "Zombie_" + "zombie walk" is just Zombie_Walk
+			if not parts.is_empty() and pre != "" and parts[0].to_lower() == pre.to_lower().trim_suffix("_"): parts.remove_at(0)
+			var cname: String = pre + "_".join(parts)
+			if names.has(cname): continue
+			names[cname] = true
+			_meta[cname] = Classify.classify(pk[0] as String, title)
+			jobs.append([DRIVE + (pk[0] as String) + "/" + file, cname])
+	return jobs

@@ -92,3 +92,22 @@ extends Resource
 @export var rts_mist_by_quality: PackedFloat32Array = PackedFloat32Array([0.0, 0.28, 0.38])
 @export var rts_mist_min_height: float = 14.0   # only while the camera is at least this high (RTS view)
 @export var rts_mist_y: float = 2.5
+
+# A12 street fog (docs/design-street-fog.md): heavy height fog, dense from the ground to fog_dense_m, clear above fog_top_m.
+# fog_visibility_m is THE number: at eye level things are fully hidden at this distance. The camera far plane and the cull distance
+# (main.get_meta("fog_end")) follow it, so what is beyond is never drawn. Hot reload with F4.
+@export var street_fog: float = 1.0                 # 0 = off (old distance fog), 1 = full
+@export var fog_visibility_m: PackedFloat32Array = PackedFloat32Array([40.0, 48.0, 56.0])   # eye-level visibility per preset (Low, Medium, High)
+@export var fog_dense_m: float = 1.8                # fog is full density up to this height
+@export var fog_top_m: float = 3.0                  # and gone above this height
+@export var street_fog_density: float = 0.9         # strength of the low layer (0..1+)
+@export var street_fog_rts_height: float = 12.0     # above this camera height the street layer is fully gone (RTS stays clear)
+@export var fog_backstop_mult: float = 1.8       # the depth-fog backstop (cull/far plane) sits at visibility x this, so tall things above the layer still fade out
+@export var street_fog_desat: float = 0.6        # how far the fog colour drains toward grey in the street layer
+@export var lamp_fog_size: float = 1.2             # lamp halos grow by this much (x street fog) in dense fog: light scatters in it
+@export var lamp_fog_glow: float = 1.0              # and get this much brighter (added to 1) in the street fog
+@export var street_fog_night_min: float = 0.2       # minimum fog brightness (hsv value) so night fog glows blue instead of going black
+@export var street_fog_night_blue: float = 0.8      # how far night street fog is pulled to lamp-blue (0..1)
+@export var street_fog_ref_m: float = 56.0         # visibility at which the layer density is the baseline (1.0); density scales with ref / visibility
+@export var fog_clear_m: float = 30.0              # street fog: nothing is fogged inside this distance; it builds up from here to fog_visibility_m (thick wall)
+@export var fog_drift: float = 1.0                # how much the street fog layer slowly breathes (height and density), scaled by the Calm slider
