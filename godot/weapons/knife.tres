@@ -58,3 +58,7 @@ hold_fp_hip = Vector3(0.155, -0.160, -0.220)
 hold_fp_aim = Vector3(0.155, -0.160, -0.220)
 swing_layers = Array[ExtResource("sl")]([SubResource("sw0")])
 hit_layers = Array[ExtResource("sl")]([SubResource("ht0")])
+holster_pos = Vector3(0, 0.0, 0.27)
+holster_rot = Vector3(0, 0, 0.9)
+holster_scale = Vector3(1, 1, 1)
+swing_cam_scale = 0.5

@@ -368,7 +368,7 @@ func _aim_and_camera(dt: float) -> void:
 	cam.position = target
 	weapon.aimed = aiming; weapon.braced = crouch
 	var rv := weapon.recoil.view()          # recoil lives in weapons/recoil.gd; the camera just follows it
-	cam.rotation = Vector3(rv.x, rv.y, 0.0)
+	cam.rotation = Vector3(rv.x, rv.y, 0.0) + (weapon.swing_cam() if fp else Vector3.ZERO)      # first person: the swing moves the view too (weapons/weapon.gd)
 	weapon.floor_y = global_position.y
 
 func fire() -> void:

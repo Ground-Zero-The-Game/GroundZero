@@ -69,6 +69,7 @@ var stamina: float = 1.0                # melee stamina pool 0..1: each swing sp
 var _q_shape: SphereShape3D
 var _q: PhysicsShapeQueryParameters3D
 var strike_shapes: int = -1             # bodies the last melee swing overlapped (tests read this)
+var _swing_cam: Vector3 = Vector3.ZERO  # the swing's camera motion (radians: pitch, yaw, roll); the first-person view adds it
 var _swing_done: bool = false           # the blow of this swing has landed
 var _swing_dir: Vector3 = Vector3.FORWARD
 var _swing_ex: Array[RID] = []
@@ -128,6 +129,9 @@ func switch_to(index: int) -> void:
 
 func is_switching() -> bool: return _switch > 0.0
 
+# Camera motion of a melee swing for the first-person view (zero when not swinging).
+func swing_cam() -> Vector3: return _swing_cam
+
 # --- number keys and the back holster ----------------------------------------------------------
 # Key 1 = rifle, key 2 = the melee weapon from the inventory (it hangs on the back), keys 3.. = pistol, shotgun and so on.
 # Pressing the key of the weapon in hand puts a melee weapon away again (back to the last gun).
@@ -177,7 +181,7 @@ func refresh_holster() -> void:
 		if m != null:
 			_back_att = BoneAttachment3D.new(); _back_att.bone_name = "Spine_03"; back_skeleton.add_child(_back_att)
 			_back_vis = Art.visual(m.art_key); _back_att.add_child(_back_vis)
-			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot
+			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot; _back_vis.scale = m.holster_scale
 	if _back_vis != null: _back_vis.visible = stats != _back_stats          # in hand = off the back
 
 # Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
@@ -406,21 +410,22 @@ func _process(dt: float) -> void:
 	_rbase = _rbase.lerp(rot, clampf(dt * 16.0, 0.0, 1.0))
 	# recoil goes on top, unsmoothed: the gun swings with the view (so the sights stay on the aim), then kicks
 	var v := recoil.view()
-	var sw_pos := Vector3.ZERO; var sw_rot := Vector3.ZERO
+	var sw_pos := Vector3.ZERO; var sw_rot := Vector3.ZERO; var cam_k := Vector3.ZERO
 	if _swing >= 0.0:
 		_swing += dt
 		var u := _swing / stats.swing_time; var w := stats.swing_hit_at * 0.6
 		if not _swing_done and u >= stats.swing_hit_at: _swing_done = true; _melee_strike()
 		if u < w:
 			var k := sin(clampf(u / w, 0.0, 1.0) * PI * 0.5)              # wind up, easing out
-			sw_pos = stats.swing_wind_pos * k; sw_rot = stats.swing_wind_rot * k
+			sw_pos = stats.swing_wind_pos * k; sw_rot = stats.swing_wind_rot * k; cam_k = stats.swing_cam_wind * k
 		elif u < stats.swing_hit_at:
 			var k := pow((u - w) / (stats.swing_hit_at - w), 2.0)         # strike, accelerating
-			sw_pos = stats.swing_wind_pos.lerp(stats.swing_hit_pos, k); sw_rot = stats.swing_wind_rot.lerp(stats.swing_hit_rot, k)
+			sw_pos = stats.swing_wind_pos.lerp(stats.swing_hit_pos, k); sw_rot = stats.swing_wind_rot.lerp(stats.swing_hit_rot, k); cam_k = stats.swing_cam_wind.lerp(stats.swing_cam_hit, k)
 		else:
 			var k := smoothstep(0.0, 1.0, (u - stats.swing_hit_at) / (1.0 - stats.swing_hit_at))   # recover
-			sw_pos = stats.swing_hit_pos * (1.0 - k); sw_rot = stats.swing_hit_rot * (1.0 - k)
+			sw_pos = stats.swing_hit_pos * (1.0 - k); sw_rot = stats.swing_hit_rot * (1.0 - k); cam_k = stats.swing_cam_hit * (1.0 - k)
 		if u >= 1.0: _swing = -1.0
+	_swing_cam = cam_k * (deg_to_rad(1.0) * stats.swing_cam_scale)
 	position = Basis.from_euler(Vector3(v.x, v.y, 0.0)) * (_base + Vector3(0, 0, recoil.back) + sw_pos)
 	# Convergence: whatever the pose, the barrel points at the crosshair point (hold offsets only move where the
 	# gun is, never where it points). Poses that want the muzzle off the aim (sprint carry, reload tilt) lower aim_weight.
