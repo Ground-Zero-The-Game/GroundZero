@@ -375,6 +375,13 @@ func _genes(m: Node) -> void:
 	for i in 400:
 		if (H.call("roll_genes", st) as Dictionary)["mutant"] != &"": fails.append("a mutant rolled beyond the cap"); return
 	H.set("mutants_alive", 0)
+	H.set("force_mutant", "brute")                                      # a special reads as one: a brute is tall and tough, a screamer carries its moan far
+	var bz := m.call("spawn_zombie_at", (m.get("player") as Node3D).global_position + Vector3(0, -60, 0)) as Node3D
+	if bz != null:
+		if (bz.get("hp") as float) < (st.get("max_hp") as float) * 3.0: fails.append("a brute is not tough (hp %.0f)" % (bz.get("hp") as float))
+		if (bz.call("native_height") as float) * (bz.get("model") as Node3D).scale.y < 2.0 and not (bz.get("art") as String).begins_with("chr.zombie.boss."): fails.append("a brute is not taller than a regular zombie")
+		bz.queue_free()
+	H.set("mutants_alive", 0)
 	for z: Node3D in (m.get("zombies") as Array):
 		if is_instance_valid(z) and (z.get("genes") as Dictionary).is_empty(): fails.append("a spawned zombie has no genes"); return
 

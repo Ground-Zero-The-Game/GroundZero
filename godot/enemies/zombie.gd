@@ -54,6 +54,7 @@ var _sway: float = 0.0
 func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	main = m; stats = s; hp = s.max_hp
 	genes = Horde.of(m).roll_genes(s)
+	hp *= _special("hp", 1.0)
 	var boss := (s.mutant_art.get(String(genes.get("mutant", &"")), "") as String)
 	if boss != "": art_key = boss                                          # a mutant is a boss zombie (rare)
 	art = art_key
@@ -112,6 +113,12 @@ func _slim_library() -> void:
 		for n: String in keep: _lib.add_animation(n, full.get_animation(n))
 	anim.remove_animation_library("")
 	anim.add_animation_library("", _lib)
+
+# One number of this zombie's special type (brute, screamer...) from the stats data; `fallback` for a regular zombie.
+func _special(key: String, fallback: float) -> float:
+	var kind := String(genes.get("mutant", &""))
+	if kind == "": return fallback
+	return float((stats.mutants.get(kind, {}) as Dictionary).get(key, fallback))
 
 # The model's standing height in its bind pose (metres), measured once per art key.
 static var _native := {}
@@ -342,7 +349,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	if String(zone).ends_with("_l"): rotation.y -= twist                 # the hit side is thrown back
 	elif String(zone).ends_with("_r"): rotation.y += twist
 	else: rotation.y -= side * twist
-	_stagger = stats.stagger.get(kind, 0.4) as float
+	_stagger = (stats.stagger.get(kind, 0.4) as float) * (1.0 - _special("resist", 0.0))
 	if state == &"attack": state = &"chase"                                # a hit breaks its swing
 	elif state != &"chase": hear(global_position - dir * 12.0, 1e9)       # shot from somewhere that way: go and look
 	var total := zone_dmg[zone] as float
@@ -442,7 +449,7 @@ func _look_around() -> void:
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
 			say("runner" if runner else "moan")
-			Horde.of(main).alert(global_position, stats.alert_radius)       # its moan stirs up the ones nearby (the horde manager spreads it)
+			Horde.of(main).alert(global_position, stats.alert_radius * _special("alert", 1.0))       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 

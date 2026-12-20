@@ -40,6 +40,7 @@ var _cursor: int = 0
 var _slow: float = 0.0
 var _focus := Vector3.ZERO
 var _keys: Array[String] = []
+var _kinds: Array = []                       # the special zombie kinds from the stats (brute, screamer...)
 var _ready_ok: bool = false
 
 static func of(host: Node) -> Node:
@@ -59,10 +60,13 @@ func _ready() -> void:
 	_st = load("res://enemies/zombie.tres") as Resource
 	_main = get_parent()
 	_keys.assign(Render.crowd_keys())
+	_kinds = (_st.get("mutants") as Dictionary).keys()
 	_build_tables()
 	render = Render.new(); add_child(render)
 	render.h_min = _st.get("height_min") as float; render.h_max = _st.get("height_max") as float
 	_generate()
+	var dr: Variant = _main.get("data_reload")
+	if dr != null: (dr as Object).connect("reloaded", _on_data_reloaded)
 	await render.build_mesh(load("res://core/art.gd") as GDScript)          # chunks wait for the baked mesh
 	_ready_ok = true
 
@@ -110,7 +114,19 @@ func regenerate(per_zone: int = -1) -> void:
 	r = Records.new()
 	_generate()
 
+# Data hot reload (F4): zombie.tres changed on disk, so re-read what this system cached; a new crowd size makes the records again.
+var _gen_per_zone: int = -1
+var _gen_chance: float = -1.0
+func _on_data_reloaded(paths: Array) -> void:
+	for p: String in paths:
+		if not p.ends_with("zombie.tres"): continue
+		_st = load("res://enemies/zombie.tres") as Resource
+		render.h_min = _st.get("height_min") as float; render.h_max = _st.get("height_max") as float
+		if (_st.get("sim_per_zone") as int) != _gen_per_zone or not is_equal_approx(_st.get("mutant_chance") as float, _gen_chance): regenerate()
+		return
+
 func _generate() -> void:
+	_gen_per_zone = _st.get("sim_per_zone") as int; _gen_chance = _st.get("mutant_chance") as float
 	var per := _st.get("sim_per_zone") as int
 	var hp := _st.get("max_hp") as float
 	var idle_share := _st.get("sim_idle_share") as float
@@ -124,6 +140,9 @@ func _generate() -> void:
 			var p := _node_pos[nid]
 			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
 			r.t_next[id] = rng.randf_range(0.0, 3.0)
+			if rng.randf() < (_st.get("mutant_chance") as float) and not _kinds.is_empty():
+				r.special[id] = 1 + rng.randi() % _kinds.size()
+				r.hp[id] = hp * float(((_st.get("mutants") as Dictionary)[_kinds[r.special[id] - 1]] as Dictionary).get("hp", 1.0))
 			r.height[id] = rng.randf_range(_st.get("height_min") as float, _st.get("height_max") as float)
 			r.mode[id] = Records.IDLE if rng.randf() < idle_share else Records.WANDER
 			_zlist[zid].append(id)
@@ -272,8 +291,12 @@ func _promote(id: int) -> void:
 	var z := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
 	_main.add_child(z)
 	z.global_position = Vector3(r.x[id], r.y[id] + 0.2, r.z[id])
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", _main) as Node
+	H.set("no_roll", r.special[id] == 0)                                   # the record decides what it is: a regular one never rolls a special, a special always is one
+	if r.special[id] > 0: H.set("force_mutant", _kinds[r.special[id] - 1])
 	z.set_meta("height", r.height[id])     # the same height the crowd draws it at
 	z.call("setup", _main, _st, _keys[r.variant[id]])
+	H.set("no_roll", false)
 	z.set("hp", r.hp[id])
 	z.rotation.y = r.yaw[id] + PI
 	var zs := _main.get("zombies") as Array
