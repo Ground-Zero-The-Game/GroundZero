@@ -19,3 +19,8 @@ How to add a row: one line, newest at the bottom. Status: `open` (nobody has loo
 | animation | boss smash, charge, throw, big roar, walk | Boss Zombies pack | Zombies | open | bosses reuse the zombie clips scaled up |
 | model | crowd zombie in several poses / vertex-animation texture | far crowd (`sim/crowd_render.gd`) | Zombies | placeholder | one baked City zombie in a walking pose, shader sway; wants a baked walk cycle in a vertex-animation texture |
 | model | zombie colour variants (skin/clothes) | City zombies | Zombies | open | only `PolygonZombie_Texture_01_A.png` is used; Alts 02-04 exist in the pack and are not wired |
+| icon | editor tool buttons (select, place, road, region, zone, route, undo, redo, save) | map editor top bar | Map Editor | placeholder | text buttons (`editor/editor.gd`); swap to icons from the interface/HUD pack |
+| model | world-region preview (a whole pack map seen from above) | map editor, World regions | Map Editor | placeholder | flat coloured plate + label (`Palette._region_plate`); needs one top-down render per pack map, made by a tool |
+| model | zone, route and marker symbols (spawn, loot, note, slot stages) | map editor | Map Editor | placeholder | colour swatches and plain boxes (`Palette.MARKERS`, `Palette.ZONES`) |
+| model | build-slot stage visuals (window planks, door barricade, sandbag line: empty, half, full, broken) | build slots (M3), base builder | Map Editor | open | height-and-colour box per stage today; real stage meshes from the Apocalypse/Military barricade and sandbag props |
+| icon | palette thumbnails for props and buildings | map editor | Map Editor | placeholder | rendered on demand from the Synty scenes into `user://editor_thumbs/`, 40 per list; a baked sheet would be cheaper |
