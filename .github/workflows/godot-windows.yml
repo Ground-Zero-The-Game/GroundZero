@@ -6,6 +6,11 @@ on:
     branches: [main, godot, 'gz-*']
     paths: ['godot/**', 'synty/**', '.github/workflows/godot-windows.yml']
   workflow_dispatch:
+# One run per branch at a time: a new push to a gz-* branch cancels its older run, so the
+# queue stays short and main's itch builds are not delayed. main is never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   export:
     runs-on: ubuntu-latest
