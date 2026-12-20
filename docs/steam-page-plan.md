@@ -1,4 +1,4 @@
-# Steam page plan: page up Jan 1, launch February (DRAFT, HQ, Dec 20)
+# Steam page plan: page up Jan 1, launch February (APPROVED by user in HQ chat, Dec 20: "Give out the full 10 day Steam plan so that everybody has context… everybody has their own way of contributing")
 User's goal (relayed by the RTS thread, his typed words): a 10-day plan to have playable content for a Steam page at New Year; launch in February. Wants: State of Decay style play, Project Zomboid loot depth, drivable vehicles, a solid zombie system, locked animations and weapons, outpost base building, recruitable NPCs, one hard-coded enemy faction.
 
 ## What a Steam page actually needs (not the whole game)
@@ -19,3 +19,15 @@ OUT for Jan 1 (list as "coming soon", real work in Feb-Mar): drivable vehicles, 
 
 ## Risks
 Perf (25 FPS on user's PC today), flaky CI, first-person polish splitting effort, budget ($500 total; ~$5 per thread per task). Honest note: full base building, vehicles and a living faction are months, not 10 days.
+
+## Who contributes what (every thread; read this, then take your row)
+Standing rules for all: perf rules, smoke green before push, $5 per task stop, assets from the packs (missing -> docs/missing-assets.md), one screenshot per finished feature to HQ (we need trailer material).
+- **RTS:** roofs fade when units inside (I5, user asked, overdue), arrow-pose rework, survival solo start + recruit prototype, outpost claim-a-building, room-clear/loot jobs polished, line-draw/cover ghost polish for the trailer.
+- **World:** doors that open (I6), separate roof meshes (for I5), container placement in houses, collider trimming/60 FPS, nav MAX_CLIMB fix, zones/streets data for zombie crowd, Jolt merge decision with RTS, launch map layout doc.
+- **Zombies:** crowd tiers (near/mid/far), hit reactions by body part (Z14), dismemberment + gore (Z15/16), difficulty data file, take_hit for melee.
+- **Weapons:** lock 3-4 guns + 4 melee, melee on the character's back (key 2 draws, key 1 gun), bullet flash fix, ammo scarcity numbers, weapon sounds from Sonniss.
+- **Animation:** lock the gun/melee clip set (idle/aim/fire/reload/swing/vault), hit/death clips for Zombies, recruit gestures, melee draw/holster, keep anim cost low.
+- **UI:** gear screen G1 (paperdoll), inventory UI, search/loot progress UI, main menu + HUD ready for capture, pack key caps/cursors.
+- **Atmosphere:** the rainy overcast look must be capture-ready: rain, fog, lamps, lightning, sounds; sun/fog presets that read well in screenshots and trailer; stay inside perf budgets.
+- **Map Editor:** tools to build the outpost + loot houses fast, map data format with World; capture helper (free camera, hide UI, screenshot key) for the trailer.
+- **HQ:** CI green, itch builds, the user's testing loop, store page text/art list, trailer shot list, keeps the missing-assets list.
