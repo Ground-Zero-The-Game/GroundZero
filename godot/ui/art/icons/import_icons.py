@@ -63,3 +63,10 @@ FD = os.path.join(R, "../../fonts"); os.makedirs(FD, exist_ok=True)
 for f in ("Oxanium-Medium.ttf", "Oxanium-Bold.ttf", "OFL.txt"):
     shutil.copy(ROOT + "/synty/interface-military-combat-hud/SourceFiles/Fonts/Oxanium/" + f, FD + "/" + (f if f != "OFL.txt" else "Oxanium-OFL.txt"))
 print("fonts copied")
+
+# Modern Menus pack (synty/interface-modern-menus): bevelled, tintable button slab used for every Button and Tab
+MM = ROOT + "/synty/interface-modern-menus/Sprites/ModernMenus/SPR_ModernMenus_"
+for k, (src, w, h) in {"mm_btn": (MM + "Button_07.png", 128, 64)}.items():
+    if not os.path.exists(src): print("MISSING", k, src); continue
+    Image.open(src).convert("RGBA").resize((w, h), Image.LANCZOS).save(f"{FR}/{k}.png", optimize=True)
+print("modern menus sprites")
