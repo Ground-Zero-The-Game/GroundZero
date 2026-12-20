@@ -69,6 +69,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var r1 := ed.place("wr.blank_256", Vector3(0, 0, 2000)); var r2 := ed.place("wr.blank_256", Vector3(128, 0, 2000)); var r3 := ed.place("wr.blank_256", Vector3(1024, 0, 2000))
 	if ed.map.get_obj(r1)["kind"] != "world_region": f.append("editor: world region has the wrong kind")
 	if not (r2 in ed.pl.region_overlaps(r1)) or ed.pl.region_overlaps(r3).size() != 0: f.append("editor: region overlap check wrong")
+	var sn := ed.pl.snap_region(Vector3(300, 0, 2010), 0, Vector2(256, 256))        # near the right edge of r1 (centre 0, half 128) + 128 = 256
+	if absf(sn.x - 256.0) > 0.1 or absf(sn.z - 2000.0) > 0.1: f.append("editor: region edge snapping gave %s, wanted (256, 2000)" % sn)
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
 	if ed.nodes[r1].get_child_count() > 2: f.append("editor: a region should be a plate and a label, nothing heavier")
@@ -91,6 +93,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if float(ed.map.get_obj(fp)["pitch"]) != 0.0 or float(ed.map.get_obj(fp)["yaw"]) != 0.0: f.append("editor: reset rotation failed")
 	ed.cmds.undo()
 	if absf(float(ed.map.get_obj(fp)["pitch"]) - 1.3) > 0.01: f.append("editor: undo of reset rotation failed")
+	# geography: adopt a city mountain, move it, undo restores it (only with the real city)
+	var gcity: Node = (m.get("level") as Node).get("city") as Node if m.get("level") else null
+	if gcity != null and gcity.get_node_or_null("Terrain") != null:
+		ed.main = m; ed.geo = (load("res://editor/geo.gd") as GDScript).new(m)
+		var mts := gcity.find_children("*Mountain*", "MeshInstance3D", true, false)
+		if mts.is_empty(): f.append("editor: no mountain found in the city to test geography editing")
+		else:
+			var mt := mts[0] as MeshInstance3D; var orig := mt.global_position
+			var gid := ed.adopt_node(mt)
+			if gid <= 0 or not mt.visible: f.append("editor: adopting a mountain did not show the original node")
+			ed.selected = [gid]; ed.move_selected(Vector3(30, 0, 0)); ed.rotate_selected(0.5); ed.scale_selected(2.0)
+			if mt.global_position.distance_to(orig + Vector3(30, 0, 0)) > 0.1 or absf(mt.global_basis.get_scale().x / 1.0 - mt.global_basis.get_scale().x) > 0.0: f.append("editor: the mountain did not move with its map object")
+			ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo(); ed.cmds.undo()
+			if mt.global_position.distance_to(orig) > 0.1 or mt.visible: f.append("editor: undo did not put the mountain back (%s vs %s, visible %s)" % [mt.global_position, orig, mt.visible])
+		ed.main = null
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))

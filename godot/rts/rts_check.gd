@@ -132,8 +132,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (fog.call("seen_at", u0p) as float) < 0.9: fails.append("rts fog: the ground under a unit is not in sight")
 	var far := u0p + Vector3(150, 0, 0)
 	if (fog.call("seen_at", far) as float) > 0.0 or (fog.call("explored_at", far) as bool): fails.append("rts fog: ground 150 m away is already revealed")
+	var fog_was_on: bool = fog.get("on")
+	if not fog_was_on: fog.call("enter")                                   # the rule only runs while the fog is on (other systems hide sleeping zombies on their own)
+	fog.call("update_mask"); fog.call("_hide_enemies")
+	await tree.process_frame; await tree.process_frame
 	for z in m.get("zombies"):
-		if is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
+		if is_instance_valid(z) and not (z.get("dead") as bool) and (fog.call("seen_at", z.global_position) as float) > 0.5 and not z.visible: fails.append("rts fog: a zombie in sight is hidden")
+	if not fog_was_on: fog.call("leave")
 	# creative mode: extra squads spawn as selectable members; then remove them again so the rest of the check is unchanged
 	var n_before: int = (ctl.get("units") as Array).size()
 	ctl.call("spawn_extra_squads", 1)
