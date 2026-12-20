@@ -192,7 +192,21 @@ func _bosses(m: Node) -> void:
 	m.add_child(z); z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
 	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
+	var hb := ((z.get("model") as Node3D).scale.y) * (z.call("native_height") as float)
+	if hb < 1.7 or hb > 1.9: fails.append("brute height %.2f m is outside 1.73-1.88" % hb)
 	z.free()
+	H.set("force_mutant", "blobber")                                     # a blobber: boss model, own height, slow, bursts on death, scream/bite actions exist
+	var zb := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zb); zb.global_position = p.global_position + Vector3(80.0, 0.3, 10.0)
+	zb.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	if (zb.get("art") as String) != "chr.zombie.boss.blobber": fails.append("a blobber did not take the blobber model (%s)" % zb.get("art"))
+	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
+	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
+	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var Act = load("res://animation/actions.gd")
+	for k: String in ["zombie_scream", "zombie_bite"]:
+		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
+	zb.free()
 
 # Spawning over frames: 12 queued zombies all appear, and not all in one frame.
 func _spawn_queue(m: Node, p: Node3D) -> void:
@@ -545,6 +559,12 @@ func _init() -> void:
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
+	# the game starts with nobody within 70 m of the player (a quiet start): the tests that need a zombie close by bring the first ones in
+	var pull := (m.get("level") as Object).call("spawn_spots", p.global_position, 6, 14.0, 40.0) as Array
+	var pi := 0
+	for zz in (m.get("zombies") as Array):
+		if pi >= pull.size(): break
+		if is_instance_valid(zz): (zz as Node3D).global_position = (pull[pi] as Vector3) + Vector3(0, 0.2, 0); pi += 1
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)
@@ -936,6 +956,12 @@ func _init() -> void:
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
 		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
+		var bl := load("res://atmosphere/biomes/temperate.tres") as Resource          # biome hook for World
+		if bl == null or bl.get("id") != "temperate": fails.append("temperate biome profile does not load")
+		else:
+			atmo.call("set_biome", bl)
+			if absf((atmo.get("data").get("fog_clear_m") as float) - 30.0) > 0.01: fails.append("biome fog_clear_m not applied")
+			atmo.call("set_biome", null)
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
