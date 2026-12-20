@@ -104,6 +104,18 @@ static func _weighted(table: Dictionary, rng: RandomNumberGenerator) -> String:
 		if r <= 0.0: return k
 	return table.keys()[0] as String
 
+# For the far simulation (docs/world-sim.md): contents as plain data, and a way to write them back.
+func contents(id: int) -> Dictionary:
+	var out := {}
+	for sl: Dictionary in inventory_of(id).slots: out[sl["id"]] = int(out.get(sl["id"], 0)) + (sl["n"] as int)
+	return out
+
+func set_contents(id: int, items: Dictionary, searched: bool = true) -> void:
+	var inv := inventory_of(id)
+	while not inv.slots.is_empty(): inv.remove_at(0, inv.slots[0]["n"] as int)
+	for k: String in items: inv.add(k, items[k] as int)
+	list[id]["searched"] = searched
+
 # --- finding and searching (player, squad) --------------------------------------
 # Nearest container to `from` within `r` metres (flat) on the same floor; `unsearched_only` skips ones already opened.
 func nearest(from: Vector3, r: float = REACH, unsearched_only: bool = false) -> int:

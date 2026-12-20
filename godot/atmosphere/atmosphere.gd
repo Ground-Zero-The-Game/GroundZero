@@ -43,7 +43,7 @@ var _dome_node: MeshInstance3D       # the sky dome mesh: hidden when its weight
 var _dome: StandardMaterial3D        # Synty's painted sky dome (additive): tinted and turned with the time of day
 var _fog_mult: float = 1.0
 var _last_em: float = 1.0
-var _auto_wx: bool = false
+var _auto_wx: bool = true
 var _dome_x0: float = 0.24
 var ambient: Node
 var weather: Node
@@ -104,6 +104,8 @@ func _ready() -> void:
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
 	weather = Weather.new(); add_child(weather); weather.call("setup", data, self, city)
 	weather.set("auto", _auto_wx)
+	var w0 := weather.call("pick_weighted") as String            # the world starts grey most of the time
+	weather.call("set_weather", w0); weather.set("cur", ((data.get("weathers") as Dictionary)[w0] as Dictionary).duplicate())
 	if OS.has_environment("GZ_WEATHER"):             # for screenshots: start in this weather, no blend
 		weather.call("set_weather", OS.get_environment("GZ_WEATHER")); weather.set("cur", ((data.get("weathers") as Dictionary)[weather.get("target")] as Dictionary).duplicate())
 	_vignette = ColorRect.new(); _vignette.set_anchors_preset(Control.PRESET_FULL_RECT); _vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -431,7 +433,7 @@ func _load_settings() -> void:
 	hour = cf.get_value("atmosphere", "hour", hour) as float
 	auto_cycle = cf.get_value("atmosphere", "auto", auto_cycle) as bool
 	cycle_minutes = cf.get_value("atmosphere", "minutes", cycle_minutes) as float
-	_auto_wx = cf.get_value("atmosphere", "auto_weather", false) as bool
+	_auto_wx = cf.get_value("atmosphere", "auto_weather", true) as bool
 	motion = cf.get_value("atmosphere", "motion", motion) as float
 	reduce_motion = cf.get_value("atmosphere", "reduce_motion", false) as bool
 	fog_mode = cf.get_value("atmosphere", "fog_mode", 0) as int

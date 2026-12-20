@@ -28,9 +28,16 @@ func setup(d: Resource, a: Node, city: Node) -> void:
 			g.material_override = gm; g.visible = false
 			_glows.append({"mat": gm, "node": g, "flicker": (0.5 if fposmod(r * 97.0, 1.0) < fshare / share else 0.0), "phase": fposmod(r * 31.0, 1.0), "tint": fposmod(r * 13.0, 1.0)})
 
-func _process(_dt: float) -> void:
+var _acc: float = 0.0
+var _was_on: bool = false
+func _process(dt: float) -> void:
+	_acc += dt
+	if _acc < 0.1: return                                   # material writes at 10 Hz, not every frame
+	_acc = 0.0
 	var lamp := atmo.get("lamp_level") as float
 	var on := clampf((lamp - 0.55) / 0.4, 0.0, 1.0)         # windows light at dusk, a little after the lamps
+	if on <= 0.01 and not _was_on: return                   # day: nothing to do at all
+	_was_on = on > 0.01
 	var base := (data.get("window_color") if (atmo.get("lamp_look") as int) == 1 else data.get("window_blue")) as Color; var k := data.get("window_strength") as float
 	var t := Time.get_ticks_msec() * 0.001
 	for g in _glows:

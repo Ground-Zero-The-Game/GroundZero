@@ -38,6 +38,8 @@ func move_to(p: Vector3) -> void:
 
 var idle_state: String = "alert"       # relaxed / alert / wounded / tired / afraid / bored: which idle pool the variations come from
 var _idle_dir := Ambient.Director.new()
+const _NO_CLIPS: Array = []
+var _len_of := func(c): return anim.get_animation(c as String).length      # made once, not every frame
 var _lod := AnimLod.new()      # off screen or far away: no animation, no arm IK, no idle variations (animation/lod.gd)
 var _names_cache: Array = []
 func _clip_names() -> Array:
@@ -64,7 +66,9 @@ func _physics_process(dt: float) -> void:
 	else:
 		# standing still a while: a random variation from the idle pool of the current state (relaxed / alert ...), never twice in a row;
 		# orders, movement, alerts and damage cut it at once
-		var pick := _idle_dir.tick(dt, _lod.ambient_ok, Ambient.pool(_clip_names(), idle_state, "rifle", idle_clip) if _idle_dir.wait <= dt else [], func(c): return anim.get_animation(c as String).length)
+		var fighting := tgt != null or _cd > 0.0      # has a target or has just fired: no idle variations in a fight
+		if fighting: _idle_dir.cancel()
+		var pick := _idle_dir.tick(dt, _lod.ambient_ok and not fighting, Ambient.pool(_clip_names(), idle_state, "rifle", idle_clip) if _idle_dir.wait <= dt else _NO_CLIPS, _len_of)
 		if pick != "": play(pick, 1.0, Ambient.BLEND)
 		elif not _idle_dir.playing(): play(idle_clip, 1.0, Ambient.BLEND)
 	_think -= dt
