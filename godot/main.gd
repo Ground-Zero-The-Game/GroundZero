@@ -48,7 +48,8 @@ func _ready() -> void:
 	pause_menu = Pause.new(); add_child(pause_menu)
 	bug_report = BugReport.new(); add_child(bug_report)
 	player_inv = Inventory.new()
-	for it: Array in [["water", 2], ["beans", 3], ["bandage", 4], ["ammo_762", 2], ["rifle", 1], ["pistol", 1], ["shotgun", 1], ["helmet", 1]]: player_inv.add(it[0] as String, it[1] as int)     # stub starting kit
+	for it: Array in [["water", 2], ["beans", 3], ["bandage", 4], ["rifle", 1], ["pistol", 1], ["shotgun", 1], ["helmet", 1]]: player_inv.add(it[0] as String, it[1] as int)     # stub starting kit
+	for it: Array in (load("res://weapons/ammo.tres") as Resource).call("start_kit"): player_inv.add(it[0] as String, it[1] as int)      # starting ammo: weapons/ammo.tres (little or none)
 	inv_ui = InvUI.new(); add_child(inv_ui); inv_ui.setup(player_inv)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay

@@ -87,6 +87,7 @@ far = false
 [resource]
 script = ExtResource("1")
 display_name = "Revolver"
+ammo_type = "ammo_pistol"
 weapon_class = "pistol"
 art_key = "gun.revolver"
 automatic = false

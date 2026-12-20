@@ -30,6 +30,12 @@ const KEYS := {
 	"melee.machete": P + "Weapons/Melee/SM_Wep_Melee_Machete_01.tscn",
 	"melee.bat": P + "Weapons/Melee/SM_Wep_Bat_Wood_01.tscn",
 	"melee.axe": P + "Weapons/Melee/SM_Wep_FireAxe_01.tscn",
+	"melee.crowbar": P + "Weapons/Melee/SM_Wep_Crowbar_01.tscn",
+	"melee.hammer": P + "Weapons/Melee/SM_Wep_Hammer_01.tscn",
+	"melee.cleaver": P + "Weapons/Melee/SM_Wep_Butcher_01.tscn",
+	"melee.baton": P + "Weapons/Melee/SM_Wep_Baton_01.tscn",
+	"melee.bar": P + "Weapons/Melee/SM_Wep_Pipe_01.tscn",
+	"melee.wrench": P + "Weapons/Melee/SM_Wep_PipeWrench_01.tscn",
 	"att.suppressor": P + "Weapons/Modular/SM_Wep_Mod_Attach_Silencer_01.tscn",
 }
 # POLYGON Military soldiers and other people (same 50-bone rig as the Apocalypse characters, so every baked clip and the arm IK work on them).

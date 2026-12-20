@@ -1,0 +1,12 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://weapons/ammo_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+loot_scale = 0.35
+rows = {
+"ammo_762": {"rounds": 30, "start": 0, "weight": 1.0, "value": 14.0, "zombie_drop": false},
+"ammo_pistol": {"rounds": 15, "start": 1, "weight": 1.2, "value": 8.0, "zombie_drop": false},
+"ammo_shotgun": {"rounds": 8, "start": 0, "weight": 0.8, "value": 10.0, "zombie_drop": false}
+}

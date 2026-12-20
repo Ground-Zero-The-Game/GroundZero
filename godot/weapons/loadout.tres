@@ -1,4 +1,4 @@
-[gd_resource type="Resource" load_steps=13 format=3]
+[gd_resource type="Resource" load_steps=19 format=3]
 
 [ext_resource type="Script" path="res://weapons/loadout.gd" id="1"]
 [ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="5"]
@@ -13,6 +13,13 @@
 [ext_resource type="Resource" path="res://weapons/bat.tres" id="11"]
 [ext_resource type="Resource" path="res://weapons/axe.tres" id="12"]
 
+[ext_resource type="Resource" path="res://weapons/crowbar.tres" id="x0"]
+[ext_resource type="Resource" path="res://weapons/hammer.tres" id="x1"]
+[ext_resource type="Resource" path="res://weapons/cleaver.tres" id="x2"]
+[ext_resource type="Resource" path="res://weapons/baton.tres" id="x3"]
+[ext_resource type="Resource" path="res://weapons/bar.tres" id="x4"]
+[ext_resource type="Resource" path="res://weapons/wrench.tres" id="x5"]
+
 [resource]
 script = ExtResource("1")
-guns = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12")])
+guns = Array[ExtResource("5")]([ExtResource("2"), ExtResource("3"), ExtResource("4"), ExtResource("6"), ExtResource("7"), ExtResource("8"), ExtResource("9"), ExtResource("10"), ExtResource("11"), ExtResource("12"), ExtResource("x0"), ExtResource("x1"), ExtResource("x2"), ExtResource("x3"), ExtResource("x4"), ExtResource("x5")])

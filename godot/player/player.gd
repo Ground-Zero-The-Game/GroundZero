@@ -61,6 +61,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	weapon.melee_hit.connect(_on_melee_hit)
+	weapon.box_taker = _take_ammo_box; weapon.box_counter = func(id: String) -> int: return (main.get("player_inv") as RefCounted).call("count", id) as int      # the player's ammo is limited (weapons/ammo.tres)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
@@ -363,6 +364,13 @@ func fire() -> void:
 	var dir := -cam.global_basis.z
 	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
 		cam.fov += 1.2
+
+# One box of ammo out of the inventory for a reload; false when there is none.
+func _take_ammo_box(id: String) -> bool:
+	var inv: RefCounted = main.get("player_inv")
+	for i in (inv.get("slots") as Array).size():
+		if ((inv.get("slots") as Array)[i] as Dictionary)["id"] == id: inv.call("remove_at", i, 1); return true
+	return false
 
 # A melee blow landed (the weapon already did the damage): same feedback as a bullet hit.
 func _on_melee_hit(c: Object, killed: bool, _head: bool) -> void:

@@ -15,6 +15,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var damage: float = 1.0
 @export var fire_interval: float = 0.11
 @export var max_range: float = 150.0
+@export var ammo_type: String = ""            # inventory item id of the ammo box it uses (weapons/ammo.tres); empty = needs none
 @export var mag_size: int = 30
 @export var reload_time: float = 3.0
 # Recoil (see recoil.gd). Angles in the pattern are degrees; the rest are radians and metres.
