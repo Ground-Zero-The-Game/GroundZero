@@ -230,6 +230,8 @@ func _population(m: Node, p: Node3D) -> void:
 	var pop := (load("res://enemies/population.gd") as GDScript).call("of", m) as Node
 	m.set_meta("fog_end", 120.0)
 	var cap0 := st.get("pop_cap") as int
+	var pop_on0 := st.get("pop_enabled") as bool
+	st.set("pop_enabled", true)                                            # the old street population is off by default (the world sim replaces it): test it anyway
 	var live := func() -> int: return pop.call("alive_count") as int
 	var base: int = live.call()
 	st.set("pop_cap", base + 8); st.set("pop_start_delay", 0.0); st.set("pop_tick", 0.1); pop.set("force", true); pop.set("_age", 99.0)
@@ -250,7 +252,7 @@ func _population(m: Node, p: Node3D) -> void:
 			far_z = z as Node3D; far_z.global_position = p.global_position + Vector3(400.0, 0.3, 0.0); z.set("state", &"idle"); z.set("tgt", null); break
 	await _wait(1.6)
 	if (pop.get("despawned") as int) < 1: fails.append("a street zombie far behind was not removed (zombie %s, state %s, valid %s, dist %.0f, fog %s, force %s, age %s, pending %d, player dead %s, paused %s)" % [far_z, far_z.get("state") if is_instance_valid(far_z) else "-", is_instance_valid(far_z), far_z.global_position.distance_to(p.global_position) if is_instance_valid(far_z) else -1.0, m.get_meta("fog_end", -1), pop.get("force"), pop.get("_age"), (pop.get("_pending") as Array).size(), p.get("dead"), str(m.get_tree().paused)])
-	pop.set("force", false); st.set("pop_cap", cap0)
+	pop.set("force", false); st.set("pop_cap", cap0); st.set("pop_enabled", pop_on0)
 	# sleeping beyond the fog: far from everything it sleeps (not drawn, no AI); near it is awake
 	var zs: Array = (m.get("zombies") as Array).filter(func(n: Node) -> bool: return is_instance_valid(n) and not (n.get("dead") as bool))
 	if not zs.is_empty():
@@ -271,6 +273,43 @@ func _population(m: Node, p: Node3D) -> void:
 		z.call("take_hit", 100.0, Vector3(1, 0, 0), 0.0, null)
 		if not (z.get("dead") as bool): fails.append("take_hit did not kill a zombie")
 		z.global_position = p.global_position + Vector3(90.0, 0.3, 0.0)
+
+# World sim: zombie records on street lanes, drawn as a crowd, promoted to actors near the player, hearing noises and bullets.
+func _world_sim(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	await _wait(0.3)
+	sim.set("force", true)
+	var st := load("res://enemies/zombie.tres") as Resource
+	var n0 := sim.call("records_alive") as int
+	if n0 < 500: fails.append("the world sim has only %d zombie records (expected hundreds)" % n0)
+	await _wait(2.0)
+	var near_max := st.get("sim_near_max") as int
+	if (sim.call("actor_count") as int) > near_max: fails.append("more sim actors than sim_near_max")
+	if DisplayServer.get_name() != "headless" and (sim.call("chunk_count") as int) < 1: fails.append("the crowd drew no chunks")
+	var t0 := Time.get_ticks_usec()
+	for i in 120: await process_frame
+	var per_frame := float(sim.get("tick_ms"))
+	print("SIM records %d, actors %d, chunks %d, ticks %d, sim ms last frame %.2f" % [sim.call("records_alive"), sim.call("actor_count"), sim.call("chunk_count"), sim.get("ticks"), per_frame])
+	if per_frame > 4.0: print("PERF WARNING: the zombie sim used %.1f ms in one frame (budget %.1f)" % [per_frame, st.get("sim_budget_ms")])
+	# noise: a shot-sized noise sends records to the spot
+	var r: RefCounted = sim.get("r")
+	var np := p.global_position
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and (r.get("actor") as PackedInt64Array)[id] == 0:
+			np = Vector3((r.get("x") as PackedFloat32Array)[id], 0.0, (r.get("z") as PackedFloat32Array)[id]); break
+	var heard := sim.call("noise", np, 70.0) as int
+	if heard < 1: fails.append("a noise 70 m loud reached no zombie records")
+	# bullets: a record on the line of fire takes the hit
+	var target := -1
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and (r.get("actor") as PackedInt64Array)[id] == 0 and absf((r.get("x") as PackedFloat32Array)[id] - p.global_position.x) > 50.0 and absf((r.get("z") as PackedFloat32Array)[id] - p.global_position.z) < 120.0:
+			target = id; break
+	if target >= 0:
+		var tp := Vector3((r.get("x") as PackedFloat32Array)[target], (r.get("y") as PackedFloat32Array)[target], (r.get("z") as PackedFloat32Array)[target])
+		var before := r.get("count") as int
+		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
+		if not ok or (r.get("count") as int) >= before: fails.append("a bullet through a crowd record did not kill it")
+	sim.set("force", false)
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
 func _genes(m: Node) -> void:
@@ -1337,6 +1376,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _population(m, p)
+	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
 	_bosses(m)

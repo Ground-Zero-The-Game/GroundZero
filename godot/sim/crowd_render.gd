@@ -1,0 +1,114 @@
+extends Node3D
+# Draws the zombie records that have no actor: one MultiMeshInstance3D per zone (so the engine can cull a whole zone at once),
+# one shared baked mesh, one shared material, no physics, no scripts. A record's position is written when its zone ticks; the
+# vertex shader keeps it walking between ticks (position + velocity * time since the tick), sways it and gives it its own yaw/tint.
+# The mesh is a City zombie baked once in a walking pose (no animation): hundreds of them cost a handful of draw calls.
+const FLOATS := 16                      # per instance: 12 transform + 4 custom (vx, vz, tick time, yaw+tint)
+const SHADER := """
+shader_type spatial;
+render_mode cull_back, depth_draw_opaque;
+uniform sampler2D palette : source_color, filter_nearest;
+uniform float sway = 0.07;
+varying float v_tint;
+void vertex() {
+	v_tint = floor(INSTANCE_CUSTOM.w) / 16.0;
+	float yaw = fract(INSTANCE_CUSTOM.w) * 6.28318;
+	float s = sin(yaw), c = cos(yaw);
+	vec3 v = vec3(VERTEX.x * c + VERTEX.z * s, VERTEX.y, -VERTEX.x * s + VERTEX.z * c);
+	vec3 n = vec3(NORMAL.x * c + NORMAL.z * s, NORMAL.y, -NORMAL.x * s + NORMAL.z * c);
+	float t = TIME + INSTANCE_CUSTOM.w * 17.0;
+	v.x += sin(t * 2.1) * sway * v.y * 0.5;
+	v.z += sin(t * 1.7 + 1.3) * sway * v.y * 0.35;
+	float walk = clamp(TIME - INSTANCE_CUSTOM.z, 0.0, 6.0);
+	v += vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) * walk;
+	VERTEX = v; NORMAL = n;
+}
+void fragment() {
+	float tint = v_tint;
+	vec3 a = texture(palette, UV).rgb;
+	ALBEDO = a * mix(vec3(0.75, 0.8, 0.75), vec3(1.15, 1.0, 0.9), tint);
+	ROUGHNESS = 0.9;
+}
+"""
+var mesh: Mesh
+var material: ShaderMaterial
+var _chunks := {}                       # zone id -> MultiMeshInstance3D
+var draw_range: float = 200.0
+var drawn: int = 0                      # instances written in the last update (for F3 and tests)
+
+func _init() -> void:
+	name = "CrowdRender"
+	var sh := Shader.new(); sh.code = SHADER
+	material = ShaderMaterial.new(); material.shader = sh
+	var tex := load("res://CityZombies/Textures/PolygonZombie_Texture_01_A.png") as Texture2D
+	if tex != null: material.set_shader_parameter("palette", tex)
+
+# Bake a walking City zombie into one static mesh (needs a rendering server that keeps mesh data; headless falls back to a capsule).
+func build_mesh(art: GDScript) -> void:            # a coroutine: the skeleton's pose reaches the rendering server one frame after the animation sets it
+	var v := art.call("visual", "chr.zombie.city.businessman_male_01") as Node3D
+	add_child(v)
+	var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := v.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	var mi: MeshInstance3D = null
+	for c in sk.get_children(): if c is MeshInstance3D: mi = c
+	var baked: ArrayMesh = null
+	if mi != null and mi.mesh != null:
+		var ap2 := AnimationPlayer.new(); v.add_child(ap2)
+		ap2.add_animation_library("", load("res://animation/polygon_anims.res") as AnimationLibrary)
+		ap2.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		ap2.play("Walk_F"); ap2.advance(0.3)
+		sk.force_update_all_bone_transforms()
+		await get_tree().process_frame; await get_tree().process_frame
+		baked = mi.bake_mesh_from_current_skeleton_pose()
+	v.queue_free()
+	if baked != null and baked.get_surface_count() > 0 and baked.get_aabb().size.length() > 0.5: mesh = baked
+	else:
+		var cap := CapsuleMesh.new(); cap.radius = 0.3; cap.height = 1.7; cap.radial_segments = 6; cap.rings = 2
+		mesh = cap
+
+func has_chunk(zid: int) -> bool: return _chunks.has(zid)
+func chunk_count() -> int: return _chunks.size()
+
+# Write zone `zid`'s drawable records (those with no actor) into its multimesh. ids: the zone's record ids; r: the records.
+func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, center: Vector3) -> void:
+	var mmi := _chunks.get(zid) as MultiMeshInstance3D
+	var n := 0
+	for id in ids: if (r.get("actor") as PackedInt64Array)[id] == 0: n += 1
+	if n == 0:
+		if mmi != null: (mmi.multimesh as MultiMesh).visible_instance_count = 0
+		return
+	if mmi == null:
+		mmi = MultiMeshInstance3D.new()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh
+		mm.instance_count = maxi(32, n + 16)
+		mmi.multimesh = mm; mmi.material_override = material
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mmi.extra_cull_margin = 4.0; mmi.visibility_range_end = draw_range * 1.1
+		mmi.custom_aabb = AABB(Vector3(center.x - 44.0, -3.0, center.z - 44.0), Vector3(88.0, 8.0, 88.0))      # the whole zone (instances carry world positions; zombies drift a little between ticks)
+		add_child(mmi); _chunks[zid] = mmi
+	var mm2 := mmi.multimesh
+	if n > mm2.instance_count: mm2.instance_count = n + 16
+	var buf := PackedFloat32Array(); buf.resize(mm2.instance_count * FLOATS)
+	var xs := r.get("x") as PackedFloat32Array; var ys := r.get("y") as PackedFloat32Array; var zs := r.get("z") as PackedFloat32Array
+	var vxs := r.get("vx") as PackedFloat32Array; var vzs := r.get("vz") as PackedFloat32Array; var yaws := r.get("yaw") as PackedFloat32Array
+	var acts := r.get("actor") as PackedInt64Array; var vars := r.get("variant") as PackedByteArray
+	var tnow := fmod(now, 3600.0)
+	var i := 0
+	for id in ids:
+		if acts[id] != 0: continue
+		var o := i * FLOATS
+		buf[o] = 1.0; buf[o + 5] = 1.0; buf[o + 10] = 1.0                       # identity basis: yaw is done in the shader
+		buf[o + 3] = xs[id]; buf[o + 7] = ys[id]; buf[o + 11] = zs[id]
+		buf[o + 12] = vxs[id]; buf[o + 13] = vzs[id]; buf[o + 14] = tnow
+		buf[o + 15] = float(vars[id] & 15) + clampf(yaws[id] / TAU, 0.0, 0.99)
+		i += 1
+	mm2.buffer = buf
+	mm2.visible_instance_count = n
+	drawn = 0
+	for k in _chunks.keys(): drawn += ((_chunks[k] as MultiMeshInstance3D).multimesh as MultiMesh).visible_instance_count
+
+func drop_zone(zid: int) -> void:
+	var mmi := _chunks.get(zid) as MultiMeshInstance3D
+	if mmi != null: mmi.queue_free(); _chunks.erase(zid)
+
+func zone_ids() -> Array: return _chunks.keys()
