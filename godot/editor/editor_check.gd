@@ -73,7 +73,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if absf(sn.x - 256.0) > 0.1 or absf(sn.z - 2000.0) > 0.1: f.append("editor: region edge snapping gave %s, wanted (256, 2000)" % sn)
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
-	if ed.nodes[r1].get_child_count() > 2: f.append("editor: a region should be a plate and a label, nothing heavier")
+	if ed.nodes[r1].get_child_count() > 3: f.append("editor: a region should be a plate, a label and an outline, nothing heavier")
 	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
 	ed.tool = "route"; ed.pts = [[0.0, 0.0], [30.0, 5.0]]; ed.finish_path()
 	var zk := {}
@@ -238,6 +238,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			var e1 := we.extend_land(Vector2i(1, 0), Vector3(3000, 0, 3000)); var e2 := we.extend_land(Vector2i(1, 0), Vector3(3000, 0, 3000))
 			if e1 == 0 or e2 != 0 or absf(we.map.pos_of(e1).x - (floorf(3000.0 / 128.0) * 128.0 + 64.0 + 128.0)) > 0.1: f.append("editor: extend_land did not add one cell on the east side")
 			we.cmds.undo()
+			# land palette: a land tile makes a cell of that ground type on the grid; placing again changes its type; the spawn marker is the start
+			var l1 := we.place_land("sand", Vector3(2200, 0, 2200)); var l2 := we.place_land("rock", Vector3(2210, 0, 2210))
+			if l1 == 0 or l2 != l1 or (we.map.get_obj(l1)["extra"] as Dictionary).get("surface", "") != "rock": f.append("editor: the land tile did not create a cell once and change its ground type")
+			we.cmds.undo(); we.cmds.undo()
+			var sp := we.pl.place("spawn.player", "spawn", Vector3(1900, 0.5, 960))
+			await tree.process_frame
+			var ps: Vector3 = (m.get("level") as Node).call("player_start")
+			if ps.distance_to(Vector3(1900, 0.8, 960)) > 0.6: f.append("editor: level.player_start ignored the spawn marker (%s)" % ps)
+			we.cmds.undo()
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
@@ -388,6 +397,17 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if ed.map.count() != lnb: f.append("line: undo did not remove the line")
 	lt2.press(ed, Vector3(710, 0, 710), false); lt2.move(ed, Vector3(715, 0, 710)); lt2.cancel()
 	if ed.map.count() != lnb or lt2.drawing(): f.append("line: cancel left something behind")
+	var h2 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 2); var h4 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 4)
+	var hy2 := 0.0; var hy4 := 0.0
+	for bg: Dictionary in h2["bags"]: hy2 = maxf(hy2, (bg["pos"] as Vector3).y)
+	for bg: Dictionary in h4["bags"]: hy4 = maxf(hy4, (bg["pos"] as Vector3).y)
+	if h4["count"] <= h2["count"] or hy4 < hy2 + 0.3: f.append("line: courses option did not change the wall height (%d vs %d bags)" % [h2["count"], h4["count"]])
+	var jb := LB.build([[0.0, 0.0], [10.0, 0.0]], "jersey", 1, func(x: float, _z: float) -> float: return x * 0.1)
+	if jb["count"] < 4 or jb["count"] > 6 or (jb["boxes"][0]["size"] as Vector3).y < 0.85: f.append("line: jersey barrier wrong (%d pieces)" % jb["count"])
+	var jx := LB.bag_xform(jb["bags"][-1]); var ax := jx.basis.z                 # the piece's long axis (z) must run along the path (+x) and rise with the slope
+	if absf(ax.x) < 0.9 or ax.y < 0.03: f.append("line: jersey piece not along the path or not tilted up the slope (%s)" % ax)
+	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
+	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f

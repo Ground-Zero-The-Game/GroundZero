@@ -181,7 +181,7 @@ func refresh_holster() -> void:
 		_back_stats = m
 		if _back_att != null: _back_att.queue_free(); _back_att = null; _back_vis = null
 		if m != null:
-			_back_att = BoneAttachment3D.new(); _back_att.bone_name = "Spine_03"; back_skeleton.add_child(_back_att)
+			_back_att = BoneAttachment3D.new(); _back_att.bone_name = m.holster_bone; back_skeleton.add_child(_back_att)
 			_back_vis = Art.visual(m.art_key); _back_att.add_child(_back_vis)
 			_back_vis.position = m.holster_pos; _back_vis.rotation = m.holster_rot; _back_vis.scale = m.holster_scale
 	if _back_vis != null: _back_vis.visible = stats != _back_stats          # in hand = off the back

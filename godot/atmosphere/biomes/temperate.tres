@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BiomeLook" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://atmosphere/biome_look.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "temperate"
+default_time = 18.0
+weather_weights = {"clear": 0.1, "overcast": 0.4, "light_rain": 0.25, "fog": 0.15, "storm": 0.1}
+sat_mult = 1.0
+contrast_mult = 1.0
+exposure_mult = 1.0
+fog_tint = Color(0.62, 0.68, 0.78, 0.25)
+fog_visibility_m = PackedFloat32Array(60.0, 68.0, 70.0)
+fog_clear_m = 30.0
+moods = PackedStringArray("Golden Hour", "Overcast Gloom", "Foggy Dawn", "Rainy Dusk", "Rainy Day", "Burning Dusk", "Stormy Night", "Storm Dusk", "Foggy Blue Night")

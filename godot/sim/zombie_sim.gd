@@ -304,7 +304,9 @@ func _tick_zone(zid: int, dt: float) -> void:
 				r.t_next[id] = now + 6.0 + r.rnd(id) * 20.0
 				dx = r.tx[id] - px; dz = r.tz[id] - pz; dist = sqrt(dx * dx + dz * dz)
 		if dist < 0.01: continue
-		var sp := (1.3 if m == Records.CHASE or m == Records.HORDE else 0.6 + 0.5 * float(r.seed_[id] & 7) / 7.0)
+		if (m == Records.CHASE or m == Records.HORDE) and now < r.go_at[id]:      # heard it, not reacted yet
+			r.vx[id] = 0.0; r.vz[id] = 0.0; continue
+		var sp := _chase_speed(id) if (m == Records.CHASE or m == Records.HORDE) else 0.6 + 0.5 * float(r.seed_[id] & 7) / 7.0
 		var step := minf(sp * dt, dist)
 		r.x[id] = px + dx / dist * step; r.z[id] = pz + dz / dist * step
 		r.vx[id] = dx / dist * sp; r.vz[id] = dz / dist * sp
@@ -318,6 +320,13 @@ func _tick_zone(zid: int, dt: float) -> void:
 		if idx >= 0: _zlist[zid].remove_at(idx)
 		r.zone[id] = l[1] as int; _zlist[l[1] as int].append(id); _zdirty[l[1] as int] = 1
 	if moved or _zdirty[zid] != 0: _zdirty[zid] = 1
+
+# Each record has its own gait (from its seed, so it never changes): shamblers 0.8-1.5 m/s, about one in eight a runner at 2.6-3.4 m/s.
+func _chase_speed(id: int) -> float:
+	var sd := r.seed_[id]
+	var g := float((sd >> 3) & 15) / 15.0
+	if ((sd >> 8) & 7) == 0: return 2.6 + 0.8 * g
+	return 0.8 + 0.7 * g
 
 func _nearest_node(x: float, z: float, zid: int) -> int:
 	var best := -1; var bd := 1e18
@@ -405,7 +414,8 @@ func noise(pos: Vector3, radius: float) -> int:
 			if r.actor[id] != 0: continue
 			var d := Vector2(r.x[id] - pos.x, r.z[id] - pos.z).length()
 			if d > radius or d < 3.0: continue
-			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 6.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 6.0
+			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 24.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 24.0     # a scatter around the spot, not one point
+			r.go_at[id] = now + r.rnd(id) * (1.0 + 6.0 * d / maxf(radius, 1.0))                                                      # farther ones react later: they arrive over time
 			r.t_next[id] = now + 60.0
 			hit += 1
 		if hit > 0: _znext[zid] = minf(_znext[zid], now + 0.2)                  # react on the next frames, not after the slow tick

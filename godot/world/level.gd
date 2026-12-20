@@ -173,6 +173,9 @@ func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = fa
 func spawn_density(p: Vector3) -> float: return zones.density_at(p) if zones != null else 1.0
 
 func player_start() -> Vector3:
+	if map_world != null:                                       # a spawn marker from the map editor wins
+		var ms: Variant = map_world.player_spawn()
+		if ms != null: return (ms as Vector3) + Vector3(0, 0.3, 0)
 	if not is_inside_tree() or city == null: return START      # the flat test level has no road piece to start inside
 	var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(START_SPOT.x, 8.0, START_SPOT.z), Vector3(START_SPOT.x, -3.0, START_SPOT.z), 1))
 	return Vector3(START_SPOT.x, (r.position as Vector3).y + 0.05, START_SPOT.z) if not r.is_empty() else START
