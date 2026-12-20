@@ -999,6 +999,16 @@ func _init() -> void:
 				lv.call("move_region", reg_city, Transform3D(Basis.IDENTITY, Vector3(1400, 0, 0)))
 				if absf((lv.call("region_node", reg_city) as Node3D).global_position.x - 1400.0) > 0.01: fails.append("move_region did not move the region")
 			lv.call("free_region", reg_city)
+			var reg_town: int = lv.call("spawn_region", "wr.town", Transform3D(Basis.IDENTITY, Vector3(2200, 0, 0)))      # the Town pack map (tools/slice_town.sh)
+			reg_t = 0.0
+			while (lv.call("region_state", reg_town) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
+			if (lv.call("region_state", reg_town) as String) != "ready": fails.append("town region not ready: " + str(lv.call("region_state", reg_town)))
+			else:
+				await _wait(4.0)
+				var town_nav := (lv.call("region_node", reg_town) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
+				if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
+				if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
+			lv.call("free_region", reg_town)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted

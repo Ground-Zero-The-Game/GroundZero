@@ -237,6 +237,7 @@ func spawn_region(art: String, xform: Transform3D) -> int: return _regions().spa
 func move_region(h: int, xform: Transform3D) -> void: _regions().move_region(h, xform)
 func free_region(h: int) -> void: _regions().free_region(h)
 func region_state(h: int) -> String: return _regions().region_state(h)
+func region_zones(h: int) -> Array: return _regions().zones_of(h)
 func region_node(h: int) -> Node3D: return _regions().region_node(h)
 func region_at(p: Vector3) -> int: return _regions().region_at(p)
 
