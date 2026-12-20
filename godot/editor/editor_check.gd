@@ -153,9 +153,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		await tree.process_frame
 	# a placed region really spawns its content, moves with the object and frees with it (the second Apocalypse city)
 	if gcity != null:
-		var rg := MapEditor.new(); rg.with_art = false; m.add_child(rg)
+		var rg := MapEditor.new(); rg.with_art = false; rg.use_world_map = false; rg.main = m; m.add_child(rg)      # with a game level: World's spawn_region API
 		var rid2 := rg.place("wr.apocalypse", Vector3(3000, 0, 0))
-		for i in 240:                                              # up to 60 s of real time: the load runs on a thread
+		for i in 480:                                              # up to 2 min of real time: the load, batching and navmesh bake run in steps
 			await tree.create_timer(0.25).timeout
 			if rg.regions.state.get(rid2, "") != "loading": break
 		if rg.regions.state.get(rid2, "") != "loaded": f.append("editor: a placed region did not load its content (state %s)" % rg.regions.state.get(rid2, "?"))

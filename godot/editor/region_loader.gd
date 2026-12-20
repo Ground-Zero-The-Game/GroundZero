@@ -1,5 +1,7 @@
 extends Node
-# Minimal region loader (until World's spawn_region lands): a world_region object whose art has a scene in LOADABLE gets its REAL content
+# Region loader. With a game level it calls World's API (level.spawn_region / move_region / free_region / region_state: threaded load, batching,
+# its own navmesh baked on the footprint, neighbours join across shared edges). Without one (tests, flat level) it falls back to the minimal
+# loader below: a world_region object whose art has a scene in LOADABLE gets its REAL content
 # (terrain, buildings, props, colliders) instanced in the world at the object's transform; moving or turning the object moves it all, deleting frees it.
 # Load is threaded (a loading state shows on the plate); the one instantiate hitch is unavoidable. Static meshes are merged with world/batch.gd
 # exactly as the main city is. NOT included (World's job): navmesh, interiors, containers, zones for the region.
@@ -13,8 +15,42 @@ var state: Dictionary = {}                             # id -> "loading" | "load
 
 func supports(art: String) -> bool: return LOADABLE.has(art)
 
+var _handles: Dictionary = {}                          # object id -> World's region handle
+func _level() -> Node:
+	var ed := get_parent()
+	var m: Node = ed.get("main") if ed else null
+	var lv: Node = m.get("level") if m else null
+	return lv if lv != null and lv.has_method("spawn_region") and lv.get("city") != null else null
+
+func _xform(o: Dictionary) -> Transform3D:
+	var p := o["pos"] as Array
+	return Transform3D(Basis(Vector3.UP, float(o["yaw"])), Vector3(p[0], p[1], p[2]))
+
+func _sync_level(lv: Node, id: int, o: Dictionary) -> void:
+	if _handles.has(id):
+		var h := _handles[id] as int
+		lv.call("move_region", h, _xform(o))
+		var n: Node3D = lv.call("region_node", h)
+		if n: n.visible = bool((o["extra"] as Dictionary).get("visible", true))
+		return
+	var h2: int = lv.call("spawn_region", o["art"] as String, _xform(o))
+	_handles[id] = h2; state[id] = "loading"; state_changed.emit(id, "loading"); set_process(true)
+
+func _poll_level(lv: Node) -> void:
+	var any := false
+	for id: int in _handles.keys():
+		var st: String = lv.call("region_state", _handles[id] as int)
+		var mapped := "loading" if st == "loading" else ("loaded" if st == "ready" else "unavailable")
+		if state.get(id, "") != mapped:
+			state[id] = mapped; state_changed.emit(id, mapped)
+			if mapped == "loaded": holders[id] = lv.call("region_node", _handles[id] as int)
+		if st == "loading": any = true
+	if not any: set_process(false)
+
 # Called on every change of the region object (add, move, turn, show/hide).
 func sync(id: int, o: Dictionary) -> void:
+	var lv := _level()
+	if lv != null: _sync_level(lv, id, o); return
 	var art := o["art"] as String
 	if not LOADABLE.has(art): state[id] = "unavailable"; return
 	if holders.has(id): _place(id, o); return
@@ -26,6 +62,8 @@ func sync(id: int, o: Dictionary) -> void:
 	set_process(true)
 
 func _process(_dt: float) -> void:
+	var lv := _level()
+	if lv != null: _poll_level(lv); return
 	for id: int in _jobs.keys():
 		var path := (_jobs[id] as Dictionary)["path"] as String
 		var st := ResourceLoader.load_threaded_get_status(path)
@@ -52,6 +90,8 @@ func _place(id: int, o: Dictionary) -> void:
 	h.visible = bool((o["extra"] as Dictionary).get("visible", true))
 
 func release(id: int) -> void:
+	var lv := _level()
+	if lv != null and _handles.has(id): lv.call("free_region", _handles[id] as int); _handles.erase(id); holders.erase(id); state.erase(id); return
 	if holders.has(id): (holders[id] as Node).queue_free(); holders.erase(id)
 	_jobs.erase(id); state.erase(id)
 
