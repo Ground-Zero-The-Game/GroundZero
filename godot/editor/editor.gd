@@ -51,6 +51,9 @@ var _info: Label
 var _list: ItemList
 var _thumbs: Thumbs
 var geo: Geo
+var _prev_mouse: Input.MouseMode = Input.MOUSE_MODE_VISIBLE
+var _cursor: Control                    # the editor draws its own mouse cursor (arrow with a black outline)
+var _cursor_layer: CanvasLayer
 var regions: Node
 var _file_pick: OptionButton
 var _ask: TextEdit
@@ -121,15 +124,17 @@ func set_active(on: bool) -> void:
 		var at := Vector3.ZERO
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: _prev_mouse = Input.mouse_mode
+		Input.mouse_mode = Input.MOUSE_MODE_HIDDEN                # our own cursor (below) is the one you see: it cannot go missing with the OS or export state
 		_view_range = -1.0; cam.near = _wanted_near(); _render_lite(true); _hud(false)
 		_rebuild_all()
 	else:
 		_render_lite(false); _hud(true)
+		Input.mouse_mode = _prev_mouse                            # back to what the game had (captured while playing, visible in menus)
 		get_tree().paused = _was_paused
 		if _prev_cam and is_instance_valid(_prev_cam): _prev_cam.current = true
 		_clear_ghost(); pts.clear(); _draw_lines()
-	_ui.visible = on; _gizmo.visible = on; _lines.visible = on
+	_ui.visible = on; _gizmo.visible = on; _lines.visible = on; _cursor_layer.visible = on
 	if _path_mi: _path_mi.visible = on
 	mode_changed.emit(on)
 
@@ -387,6 +392,7 @@ func _describe() -> String:
 	var extra_txt := ""
 	if o["kind"] == "world_region":
 		var ov := pl.region_overlaps(selected[0]); extra_txt = "\nOVERLAPS " + str(ov) if not ov.is_empty() else "\nno overlap"
+	if (o["extra"] as Dictionary).get("geo", "") == "backdrop": extra_txt += "\nEdge picture: delete or move me"
 	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated", extra_txt]
 
 # ---------- camera ----------
@@ -394,6 +400,11 @@ func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 var _geo_wait: Array = []
 func _process(dt: float) -> void:
+	if active:
+		if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN      # something re-captured the mouse (play-test return, a click on a panel): take it back
+		if _cursor != null:
+			var mp0 := get_viewport().get_mouse_position()
+			if mp0 != _cursor.position: _cursor.position = mp0; _cursor.queue_redraw()
 	if not _geo_wait.is_empty() and geo.ready():
 		for gid: int in _geo_wait: if map.objects.has(gid): geo.apply(gid, map.objects[gid])
 		_geo_wait.clear()
@@ -404,7 +415,7 @@ func _process(dt: float) -> void:
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
-	var up := (1.0 if Input.is_key_pressed(KEY_SPACE) else 0.0) - (1.0 if Input.is_key_pressed(KEY_CTRL) else 0.0)
+	var up := (1.0 if (Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_R)) else 0.0) - (1.0 if Input.is_key_pressed(KEY_F) else 0.0)      # Ctrl is for shortcuts only (Ctrl+Z used to drop the camera)
 	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * (cam.global_position.y / 14.0 if topdown else 1.0)
 	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var right := cam.global_basis.x
@@ -740,6 +751,14 @@ func _toast(t: String) -> void:
 	if h: (h as Node).call("toast", t, 2.0)
 
 func _build_ui() -> void:
+	var cl := CanvasLayer.new(); cl.layer = 130; add_child(cl); _cursor_layer = cl      # above every other layer, including the main menu and the HUD
+	_cursor = Control.new(); _cursor.mouse_filter = Control.MOUSE_FILTER_IGNORE; _cursor.size = Vector2(1, 1); cl.add_child(_cursor)
+	_cursor.draw.connect(func() -> void:
+		var tri := PackedVector2Array([Vector2(0, 0), Vector2(0, 21), Vector2(5.5, 16.5), Vector2(10, 26), Vector2(14, 24), Vector2(9.5, 15), Vector2(16, 15)])
+		_cursor.draw_colored_polygon(tri, Color(1, 1, 1))
+		var loop := tri.duplicate(); loop.append(tri[0])
+		_cursor.draw_polyline(loop, Color(0, 0, 0), 2.0, true))
+	cl.visible = false
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
 	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
@@ -806,11 +825,17 @@ func _build_ui() -> void:
 		for id in selected:
 			if pl.is_region(id) or map.get_obj(id)["kind"] == "geo":
 				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
+	rv.add_child(Widgets.label("Map edge", UITheme.FS_SMALL, UITheme.C_MUTED))
+	rv.add_child(Widgets.button("Show map edge", func() -> void: set_edge_shown(_edge_mi == null or not _edge_mi.visible), "Orange line around the city's land; the green-screen picture is just outside it"))
+	rv.add_child(Widgets.button("Hide edge pictures", func() -> void: _toast("%d edge pictures hidden" % hide_backdrops(true)), "The big flat pictures at the end of the land are backdrops. This hides them (undo brings them back)"))
+	var ex_row := HBoxContainer.new(); rv.add_child(ex_row)
+	for dd: Array in [["N", Vector2i(0, -1)], ["E", Vector2i(1, 0)], ["S", Vector2i(0, 1)], ["W", Vector2i(-1, 0)]]:
+		ex_row.add_child(Widgets.button("Extend " + (dd[0] as String), func() -> void: extend_land(dd[1] as Vector2i, _view_centre_ground()), "Adds a flat, walkable terrain cell on that side of the selection / the middle of the screen"))
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
-	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space/Ctrl up/down", UITheme.FS_SMALL, UITheme.C_MUTED))
+	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED))
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
 	_fill_list(); _fill_files()
 
@@ -856,6 +881,7 @@ var _ui_hidden: bool = false
 var _hidden_nodes: Array[Node] = []
 func set_ui_hidden(on: bool) -> void:
 	_ui_hidden = on
+	if _cursor_layer: _cursor_layer.visible = active and not on                    # no cursor in captures
 	if on:
 		_hidden_nodes.clear()
 		for c in (main if main else get_parent()).get_children():
@@ -979,3 +1005,55 @@ func set_water(ids: Array, level: float) -> void:        # -1000 = no water; oth
 		var o: Dictionary = map.get_obj(id)
 		if o.is_empty() or o["kind"] != "terrain": continue
 		var ex := (o["extra"] as Dictionary).duplicate(true); ex["water"] = level; cmds.set_field(id, "extra", ex)
+
+# ---------- map edge: show it, hide the backdrop pictures, extend the land (user: "the max size of this map has a wall with a green screen on it") ----------
+var _edge_mi: MeshInstance3D
+
+# The land the city ships with: the union of its land plates and coast pieces (world rectangle), or an empty rect without a world map.
+func map_edge_rect() -> Rect2:
+	var r := Rect2(); var first := true
+	if world_map == null: return r
+	for id: int in map.objects:
+		var ex: Dictionary = map.objects[id]["extra"]
+		if not (ex.get("geo", "") in ["land", "coast"]): continue
+		var n: Node3D = world_map.call("node_of", id); var mi := n as MeshInstance3D
+		if mi == null: continue
+		var b := mi.global_transform * mi.get_aabb(); var rr := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+		r = rr if first else r.merge(rr); first = false
+	return r
+
+func set_edge_shown(on: bool) -> void:
+	if _edge_mi == null:
+		_edge_mi = MeshInstance3D.new(); _edge_mi.mesh = ImmediateMesh.new(); _edge_mi.material_override = _flat(Color(1.0, 0.45, 0.1), true); add_child(_edge_mi)
+	var im := _edge_mi.mesh as ImmediateMesh; im.clear_surfaces(); _edge_mi.visible = on
+	if not on: return
+	var r := map_edge_rect()
+	if r.size == Vector2.ZERO: _toast("No map edge to show (no world map)"); return
+	im.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
+	for c: Vector2 in [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]: im.surface_add_vertex(Vector3(c.x, 2.0, c.y))
+	im.surface_end()
+	_toast("Map edge: %.0f x %.0f m (orange line). Edge pictures sit just outside it." % [r.size.x, r.size.y])
+
+# Hides (or shows again) every edge picture (backdrop landmark): one undo step. Returns how many.
+func hide_backdrops(hide_them: bool = true) -> int:
+	var grp: Array = []
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if (o["extra"] as Dictionary).get("geo", "") != "backdrop": continue
+		var ex := (o["extra"] as Dictionary).duplicate(true)
+		if bool(ex.get("deleted", false)) == hide_them: continue
+		ex["deleted"] = hide_them
+		var old: Dictionary = o["extra"]; map.set_field(id, "extra", ex); grp.append(["set", id, "extra", old, ex])
+	if not grp.is_empty(): cmds.group(grp)
+	return grp.size()
+
+# Adds a flat, walkable terrain cell next to the cell under `from` on the given side (dir: (1,0) east, (-1,0) west, (0,1) south, (0,-1) north), flush on the 128 m grid.
+func extend_land(dir: Vector2i, from: Vector3) -> int:
+	var cx := floorf(from.x / 128.0) * 128.0 + 64.0; var cz := floorf(from.z / 128.0) * 128.0 + 64.0
+	var id := new_terrain_cell(Vector3(cx + dir.x * 128.0, 0, cz + dir.y * 128.0))
+	if id == 0: _toast("There is land (or a terrain cell) on that side already")
+	return id
+
+func _view_centre_ground() -> Vector3:
+	if not selected.is_empty(): return map.pos_of(selected[0])
+	return _ground_hit(get_viewport().get_visible_rect().size * 0.5)
