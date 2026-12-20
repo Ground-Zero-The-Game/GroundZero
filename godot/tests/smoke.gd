@@ -758,8 +758,7 @@ func _init() -> void:
 			var zc := ctl[0] as Dictionary
 			if not zc.has("zone") or not zc.has("slot") or (zn.call("zone_of", zc["pos"]) as int) != (zc["zone"] as int): fails.append("container records lack a matching zone/slot")
 			if (zn.call("nearest_street_node", Vector3.ZERO) as int) < 0: fails.append("no street node near the start")
-			var cn := (lv.get("containers") as Node).call("contents", 0) as Dictionary
-			if cn == null: fails.append("contents() returned null")
+			if typeof((lv.get("containers") as Node).call("contents", 0)) != TYPE_DICTIONARY: fails.append("contents() did not return a dictionary")
 	# World (I2): lootable containers: found near furniture, loot made by room tag, searched state, squad search_now moves items.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var ct := lv.get("containers") as Node
