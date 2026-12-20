@@ -659,6 +659,9 @@ func _init() -> void:
 		else:
 			sl.value = 7.5
 			if absf((atmo.get("hour") as float) - 7.5) > 0.01: fails.append("time slider does not set the hour")
+		if (atmo.get("_lights") as Array).size() > 6: fails.append("budget: more than 6 real lamp lights")
+		var fxn := atmo.get("fx") as Node
+		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -874,7 +877,7 @@ func _init() -> void:
 	p.set("aim_override", true)
 	await _wait(0.6)
 	if ak_anim.current_animation == "Rifle_Aim": fails.append("authored aim played although no Rifle_Aim clip exists")
-	p.set("aim_override", false)
+	p.set("aim_override", false); p.set("_hot", 0.0)
 	var ak_pose := func(ak_name: String, ak_bone: String, ak_deg: float, ak_len: float) -> void:
 		var ak_a := Animation.new(); ak_a.length = ak_len; ak_a.loop_mode = Animation.LOOP_LINEAR if ak_name == "Rifle_Aim" else Animation.LOOP_NONE
 		var ak_t := ak_a.add_track(Animation.TYPE_ROTATION_3D); ak_a.track_set_path(ak_t, NodePath("Skeleton3D:" + ak_bone))
@@ -897,7 +900,7 @@ func _init() -> void:
 	if ak_anim.current_animation != "Rifle_Aim": fails.append("authored Rifle_Aim was not played (%s)" % ak_anim.current_animation)
 	if (ak_arms.get("hands_weight") as float) > 0.05: fails.append("keep-hands flag on: hands_weight is %.2f, want 0" % ak_arms.get("hands_weight"))
 	if ak_elbow[0] > 12.0: fails.append("keep-hands flag on: the right elbow is %.0f deg from the authored pose" % ak_elbow[0])
-	p.set("aim_override", false)
+	p.set("aim_override", false); p.set("_hot", 0.0)
 	await _wait(1.0)
 	if (ak_arms.get("hands_weight") as float) < 0.95: fails.append("keep-hands flag off: hands_weight stayed %.2f after the clip ended" % ak_arms.get("hands_weight"))
 	ak_sk.skeleton_updated.disconnect(ak_rec)
@@ -972,6 +975,17 @@ func _init() -> void:
 	if (am.call("pool", am_names, "alert", "rifle", "Rifle_Idle") as Array).has("Rifle_Idle"): fails.append("idle pool: the base idle must not be its own variation")
 	if am.call("ambient_clip", am_names, "sit") != "Sit_Idle" or am.call("ambient_clip", am_names, "drink") != "Drinking" or am.call("ambient_clip", am_names, "lean") != "Leaning_Wall": fails.append("ambient clips are not found by name")
 	if am.call("ambient_clip", am_names, "dance") != "": fails.append("ambient: no dance clip uploaded, must return empty")
+	# shooting while standing still: the plain idle only (no idle variation, no fidget) while the gun is hot
+	p.set("fp", false); _key(KEY_W, false)
+	await _wait(11.0)      # long enough that a fidget would be due
+	p.call("fire")
+	var sh_bad := ""
+	for sh_i in 24:
+		await _wait(0.1)
+		var sh_c := (p.get("anim") as AnimationPlayer).current_animation
+		if sh_c == "Rifle_Rubbing_Eyes" or sh_c == "Rifle_Idle_1": sh_bad = sh_c
+		if sh_i % 6 == 0: p.call("fire")
+	if sh_bad != "": fails.append("idle variation %s played while shooting" % sh_bad)
 	# per-gun-class clips and movement clips are picked by role from the library: pistol aim/reload/recoil/strafe, jump, turn, vault
 	var gc_p := p as CharacterBody3D
 	var gc_anim := p.get("anim") as AnimationPlayer
@@ -992,12 +1006,14 @@ func _init() -> void:
 	await _wait(0.8)
 	if gc_anim.current_animation != "Pistol_Aim": fails.append("pistol aim: Pistol_Aim not played (%s)" % gc_anim.current_animation)
 	if (gc_arms.get("hands_weight") as float) > 0.1: fails.append("pistol aim: the authored clip should keep its hands (weight %.2f)" % gc_arms.get("hands_weight"))
-	p.set("aim_override", false)
+	p.set("aim_override", false); p.set("_hot", 0.0)
 	await _wait(0.5)
 	p.call("fire")
 	await physics_frame
 	if gc_arms.get("recoil_clip") == null or absf((gc_arms.get("recoil_clip") as Animation).length - 0.3) > 0.01: fails.append("pistol recoil: Pistol_Recoil not started on a shot")
-	await _wait(0.6)
+	await _wait(0.3)
+	if gc_anim.current_animation != "Pistol_Aim": fails.append("shooting from the hip standing still: the pistol aim clip should play, not %s" % gc_anim.current_animation)
+	await _wait(0.3)
 	gc_gun.call("reload")
 	await _wait(0.4)
 	if gc_anim.current_animation != "Pistol_Reload": fails.append("pistol reload: Pistol_Reload not played (%s)" % gc_anim.current_animation)
@@ -1013,7 +1029,7 @@ func _init() -> void:
 	p.set("aim_override", true)
 	await _wait(0.6)
 	if gc_anim.current_animation == "Pistol_Aim": fails.append("a pistol clip was used with the rifle in hand")
-	p.set("aim_override", false)
+	p.set("aim_override", false); p.set("_hot", 0.0)
 	await _wait(0.5)
 	# turning on the spot
 	p.set("yaw", 0.0)
