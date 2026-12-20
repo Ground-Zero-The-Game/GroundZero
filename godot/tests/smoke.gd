@@ -980,6 +980,29 @@ func _init() -> void:
 				var mnid := mp.call("add", {"kind": "prop", "art": "SM_Prop_Barricade_03", "pos": [2.0, 0.0, 2.0], "yaw": 0.0, "scale": 1.0}) as int
 				if mw.call("node_of", mnid) == null: fails.append("a prop added to the map did not appear")
 				mp.call("remove", mnid)
+
+				# terrain cell (world/terrain_cell.gd): a heightmap patch, solid, hides the land plates under it, brush preview, removal restores them
+				var tc_far := Vector2.ZERO; var tc_plate := -1
+				for gid2: int in mp.get("objects"):
+					var go2: Dictionary = (mp.get("objects") as Dictionary)[gid2]
+					if (go2["extra"] as Dictionary).get("geo", "") == "land" and Vector2(float((go2["pos"] as Array)[0]), float((go2["pos"] as Array)[2])).length() > tc_far.length(): tc_far = Vector2(float((go2["pos"] as Array)[0]), float((go2["pos"] as Array)[2])); tc_plate = gid2
+				var tc_h := PackedFloat32Array(); tc_h.resize(129 * 129); tc_h.fill(7.0)
+				var tc_arr: Array = []; for tc_i in 129 * 129: tc_arr.append(7.0)
+				var tc_id := mp.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [tc_far.x, 0.0, tc_far.y], "yaw": 0.0, "scale": 1.0, "extra": {"size": 128.0, "res": 1.0, "heights": tc_arr, "water": -1000.0, "deleted": false}}) as int
+				var tc_node := mw.call("node_of", tc_id) as Node3D
+				if tc_node == null: fails.append("terrain cell did not spawn")
+				else:
+					await _wait(0.2)
+					var tc_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(tc_far.x + 3.0, 60.0, tc_far.y + 3.0), Vector3(tc_far.x + 3.0, -20.0, tc_far.y + 3.0), 1))
+					if tc_ray.is_empty() or absf((tc_ray.position as Vector3).y - 7.0) > 0.05: fails.append("terrain cell collider is not at its height: " + str(tc_ray.get("position")))
+					if tc_plate >= 0 and (mw.call("node_of", tc_plate) as Node3D).visible: fails.append("the land plate under a terrain cell was not hidden")
+					tc_h.fill(9.0); mw.call("terrain_preview", tc_id, tc_h, Rect2i(0, 0, 129, 129)); await _wait(0.2)
+					var tc_ray2 := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(tc_far.x + 3.0, 60.0, tc_far.y + 3.0), Vector3(tc_far.x + 3.0, -20.0, tc_far.y + 3.0), 1))
+					if tc_ray2.is_empty() or absf((tc_ray2.position as Vector3).y - 9.0) > 0.05: fails.append("terrain_preview did not update the collider")
+				mp.call("remove", tc_id)
+				if tc_plate >= 0 and not (mw.call("node_of", tc_plate) as Node3D).visible: fails.append("removing a terrain cell did not bring the land plate back")
+				var tc_wait := 0.0
+				while not (lv.get("nav").call("settled") as bool) and tc_wait < 60.0: await _wait(1.0); tc_wait += 1.0      # the cover/uncover rebakes the navmesh: let it finish before the checks that walk it
 	# World (M5): regions are real, movable scenes with their own navmesh; a plate with no pack map stays "missing".
 	if lv != null:
 		var reg_blank: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(5000, 0, 0)))

@@ -8,6 +8,7 @@ extends Node
 # The map file is `res://editor/maps/live.json` when it exists; otherwise the geography is exported fresh from the city.
 const ArtCatalog := preload("res://world/art_catalog.gd")
 const MapData := preload("res://world/map_data.gd")
+const TerrainCell := preload("res://world/terrain_cell.gd")
 const LIVE := "res://editor/maps/live.json"
 const GEO := [["Mountains", "mountain"], ["Beach", "coast"], ["SemiCircle", "backdrop"], ["BackgroundCard", "backdrop"], ["Generic_Ground_0", "land"], ["Tunnel_Entrance", "tunnel"]]
 
@@ -16,6 +17,7 @@ var map: MapData
 var city: Node
 var _nodes := {}                # id -> Node3D (instanced objects and bound legacy nodes)
 var holder: Node3D
+var _covered := {}              # legacy land plate id -> true while an editable terrain cell lies over it (plate hidden, not deleted)
 
 func setup(lv: Node, c: Node) -> void:
 	level = lv; city = c
@@ -37,6 +39,7 @@ func bind_all() -> int:
 			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
 		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region"]) and (o["art"] as String) != "":
 			spawn_object(o)
+	_recover()
 	return n
 
 func export_geography() -> int:
@@ -67,6 +70,7 @@ func _apply(id: int) -> void:
 	if o.is_empty() or node == null: return
 	var ex := o["extra"] as Dictionary
 	var p := o["pos"] as Array
+	if o["kind"] == "terrain": TerrainCell.apply(node, o); _recover(); return
 	if ex.has("legacy"):
 		if not node.has_meta("orig_xf"):
 			node.set_meta("orig_xf", node.global_transform); var g0 := node.global_transform; node.set_meta("orig_pos", [g0.origin.x, g0.origin.y, g0.origin.z]); node.set_meta("orig_yaw", g0.basis.orthonormalized().get_euler().y); node.set_meta("orig_scale", float(ex.get("scale0", 1.0)))
@@ -75,7 +79,7 @@ func _apply(id: int) -> void:
 			node.set_meta("orig_layers", lay)
 		var op := node.get_meta("orig_pos") as Array
 		var moved: bool = Vector3(op[0], op[1], op[2]).distance_to(Vector3(float(p[0]), float(p[1]), float(p[2]))) > 0.001 or not is_equal_approx(float(node.get_meta("orig_yaw")), float(o["yaw"])) or not is_equal_approx(float(node.get_meta("orig_scale")), float(o["scale"]))
-		var gone := bool(ex.get("deleted", false))
+		var gone := bool(ex.get("deleted", false)) or _covered.has(id)
 		if moved:
 			var eu := ex["euler"] as Array; var s3 := ex["scale3"] as Array
 			var k := float(o["scale"]) / maxf(float(ex.get("scale0", 1.0)), 0.0001)
@@ -96,6 +100,8 @@ func _apply(id: int) -> void:
 func spawn_object(o: Dictionary) -> Node3D:
 	var id := int(o["id"])
 	if _nodes.has(id): return _nodes[id]
+	if o["kind"] == "terrain":
+		var tn := TerrainCell.build(o); holder.add_child(tn); tn.set_meta("map_id", id); _nodes[id] = tn; _recover(); return tn
 	var scn := ArtCatalog.scene(o["art"] as String)
 	if scn == null: return null
 	var n := scn.instantiate() as Node3D
@@ -106,9 +112,35 @@ func free_object(id: int) -> void:
 	var n: Node3D = _nodes.get(id)
 	if n == null: return
 	if (map.objects.get(id, {}).get("extra", {}) as Dictionary).has("legacy"): return           # legacy nodes are hidden via extra.deleted, never freed
+	var was_terrain: bool = n.has_meta("terrain")
 	_nodes.erase(id); n.queue_free()
+	if was_terrain: _recover()
 
 func node_of(id: int) -> Node3D: return _nodes.get(id)
+
+# Brush strokes (editor, <= 15/s): rebuild only the dirty rows of the cell's mesh and collider; the map record is not touched.
+func terrain_preview(id: int, heights: PackedFloat32Array, dirty: Rect2i) -> void:
+	var n: Node3D = _nodes.get(id)
+	if n != null: TerrainCell.preview(n, heights, dirty)
+
+# Which baked land plates lie under an editable terrain cell: those are hidden (and un-solid), the others untouched. Rebakes the navmesh when it changed.
+func _recover() -> void:
+	var cells: Array[Rect2] = []
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]
+		if o["kind"] == "terrain" and _nodes.has(id): cells.append(TerrainCell.footprint(o))
+	var now := {}
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]; var ex := o["extra"] as Dictionary
+		if not ex.has("legacy") or ex.get("geo", "") != "land": continue
+		var p := o["pos"] as Array
+		for r in cells:
+			if r.has_point(Vector2(float(p[0]), float(p[2]))): now[id] = true; break
+	if now.hash() == _covered.hash() and now.size() == _covered.size(): return
+	var changed := _covered.duplicate(); changed.merge(now)
+	_covered = now
+	for id: int in changed: if _nodes.has(id): _apply(id)
+	if level != null and level.get("nav") != null: level.nav.mark_dirty()
 
 func _on_changed(id: int, op: String) -> void:
 	match op:
