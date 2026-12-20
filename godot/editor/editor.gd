@@ -10,6 +10,8 @@ const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
 const Geo := preload("res://editor/geo.gd")
 const Roads := preload("res://editor/roads.gd")
+const LineTool := preload("res://editor/line_tool.gd")
+var lt := LineTool.new()               # drag-to-build line tool (key 8)
 const TBrush := preload("res://editor/terrain_brush.gd")
 const RegionLoader := preload("res://editor/region_loader.gd")
 const Widgets := preload("res://ui/widgets.gd")
@@ -336,6 +338,7 @@ func _sync_node(id: int) -> void:
 	var k := o["kind"] as String
 	if k in PATH_KINDS:
 		if k == "road": _build_road(id, o)
+		elif k == "line_build": _build_line(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
 	var n: Node3D = nodes.get(id)
@@ -358,7 +361,14 @@ func _build_road(id: int, o: Dictionary) -> void:
 	if with_art and not tl.is_empty():
 		var n := Roads.node(tl); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
 
-const PATH_KINDS := ["road", "region", "zone", "route"]
+func _build_line(id: int, o: Dictionary) -> void:
+	var ex: Dictionary = o["extra"]; var p := map.pos_of(id)
+	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y))
+	_road_tiles[id] = d["count"]
+	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
+	var n := LineTool.LB.node(d, with_art); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
+
+const PATH_KINDS := ["road", "region", "zone", "route", "line_build"]
 var _path_mi: MeshInstance3D
 func _draw_all_paths() -> void:
 	if _path_mi == null:
@@ -461,6 +471,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			_yaw -= m.relative.x * 0.004; _pitch = clampf(_pitch - m.relative.y * 0.004, -1.55, 1.2); _apply_cam()
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and topdown:
 			cam.global_position += (-cam.global_basis.x * m.relative.x + cam.global_basis.y * m.relative.y) * 0.05 * cam.global_position.y / 14.0
+		elif lt.drawing(): lt.move(self, _ground_hit(m.position))
 		elif not _drag.is_empty(): _drag_to(m.position)
 		elif tool == "terrain" and _tb_id > 0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _stroke_dab(_ground_hit(m.position), m.shift_pressed)
 		elif tool == "place" and art != "" and not art.begins_with("tpl.") and not art.begins_with("note.") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and m.shift_pressed:
@@ -473,7 +484,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
+		elif b.button_index == MOUSE_BUTTON_RIGHT and lt.drawing(): lt.cancel()
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if lt.drawing(): lt.release(self, _ground_hit((e as InputEventMouseButton).position)); _refresh()
 		_end_drag()
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var k := e as InputEventKey
@@ -485,7 +498,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.ctrl_pressed and k.keycode == KEY_V and not _clip.is_empty(): selected = pl.paste(_clip, snapv(_ground_hit(get_viewport().get_mouse_position())), 0.0); _refresh()
 		elif k.keycode == KEY_DELETE or k.keycode == KEY_BACKSPACE: delete_selected()
 		elif k.keycode == KEY_ENTER: finish_path()
-		elif k.keycode == KEY_ESCAPE: pts.clear(); _clear_ghost(); tool = "select"; _draw_lines(); _refresh()
+		elif k.keycode == KEY_ESCAPE: lt.cancel(); pts.clear(); _clear_ghost(); tool = "select"; _draw_lines(); _refresh()
 		elif k.keycode == KEY_Q: _turn(-deg_to_rad(1.0 if k.shift_pressed else 15.0), "yaw")
 		elif k.keycode == KEY_E: _turn(deg_to_rad(1.0 if k.shift_pressed else 15.0), "yaw")
 		elif k.keycode == KEY_Z: _turn(-deg_to_rad(1.0 if k.shift_pressed else 15.0), "pitch")
@@ -512,6 +525,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_5: set_tool("zone")
 		elif k.keycode == KEY_6: set_tool("route")
 		elif k.keycode == KEY_7: set_tool("terrain")
+		elif k.keycode == KEY_8: set_tool("line")
 		elif k.keycode == KEY_N and tool == "terrain": new_terrain_cell(_ground_hit(get_viewport().get_mouse_position()))
 		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
 			var s: float = pl.snap_step()
@@ -586,6 +600,7 @@ func _click(sp: Vector2, add: bool) -> void:
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
 		"terrain": _stroke_begin(g)
+		"line": lt.press(self, g, add)
 		"road", "region", "zone", "route":
 			if tool == "road": at = _road_snap(g)
 			pts.append([at.x, at.z]); _draw_lines()
@@ -762,7 +777,7 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
 	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
-	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"]]:
+	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))

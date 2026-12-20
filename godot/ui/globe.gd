@@ -339,9 +339,7 @@ func _current_seed() -> int:
 
 # ---- the low-poly planet: an icosphere, flat shaded, face colours from a real land/sea mask (Natural Earth, public domain) ----
 func _build_planet(subdiv: int) -> ArrayMesh:
-	var tex := load("res://ui/art/globe_land.png") as Texture2D
-	_land = tex.get_image() if tex != null else null
-	if _land != null and _land.is_compressed(): _land.decompress()
+	_land = load_land_mask()
 	var tris := _icosphere(subdiv)
 	var verts := PackedVector3Array(); var cols := PackedColorArray(); var uvs := PackedVector2Array(); var norms := PackedVector3Array()
 	var bary := [Vector2(1, 0), Vector2(0, 1), Vector2(0, 0)]
@@ -381,6 +379,20 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_TEX_UV] = uvs
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+
+# The land mask ships as JSON (base64 PNG): it works in patches, needs no import and cannot be git-ignored.
+static func load_land_mask() -> Image:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://ui/globe_land.json"))
+	if not (d is Dictionary): return null
+	var img := Image.new()
+	if img.load_png_from_buffer(Marshalls.base64_to_raw(String((d as Dictionary).get("png", "")))) != OK: return null
+	return img
+
+static func land_fraction(img: Image) -> float:
+	if img == null: return 0.0
+	var n := 0
+	for y in img.get_height(): for x in img.get_width(): if img.get_pixel(x, y).r > 0.5: n += 1
+	return float(n) / float(img.get_width() * img.get_height())
 
 func face_count() -> int: return 20 * int(pow(4, 4))
 
