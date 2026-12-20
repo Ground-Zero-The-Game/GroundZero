@@ -7,7 +7,7 @@
 - **Left (mountain side), a big grid:** a huge base / factory complex laid out on the land beyond the mountains (rows and columns of buildings). "Factories, like straight huge bases, and we're doing it on a global scale."
 - A building icon above the city = bases/factories can be placed in or near towns too.
 - A scribbled word with an arrow onto the slope between the mountain and the city, read as "Bridge!": clarified by the user, it is **the tunnel through the mountain** (see below).
-- **Blue ship on the water:** naval side: ports, ships, later the aircraft carrier (endgame, see progression vision and the military contact note).
+- **Blue ship on the water:** naval side: ports, ships, later the aircraft carrier (mid-game, see progression vision and the military contact note).
 
 ## How it fits what we already have
 - One continuous giant map from stitched regions (M5), with tunnels breakable and drivable (user, Dec 20: the tunnel wall is a barrier to blow through into the next region, no loading screen).
@@ -19,9 +19,11 @@
 World (regions, bridges/roads, water), RTS (base/factory production, outposts), Map Editor (base-site and bridge tools), HQ (production chain design).
 
 
-## Clarified by the user (typed, Dec 20) - the late-game home base
+## Clarified by the user (typed, Dec 20) - the MID-GAME home base
 - The **blue ship is the aircraft carrier.** The **grid (beyond the mountains) is the NEXT MAP** (a huge base/factory zone).
 - The "bridge" is **the tunnel in the mountain, the ONLY choke point** into the city peninsula (the tunnel wall is breakable and drivable, see M5 note). Late game you can also reach the area quickly **by helicopter**.
-- Late game: you **conquer the entire city and convert it into a factory**; then **the aircraft carrier comes in** and the peninsula becomes your **home base with ONE choke point**, so you stack defenses at the tunnel for the zombie waves (sandbag lines, trenches, turrets: the drag-to-build barricade system in `design-procedural-barricades.md` is the tool for this).
-- Design consequences (direction only): (1) the starter city is also the endgame base, so it must stay a good defensive peninsula (one land entrance, sea on the rest; helicopters and the carrier are the other ways in); (2) zombie pressure on the tunnel should be a measurable wave system the player can defend (rule: waves arrive through the tunnel unless the player opens other routes); (3) "convert city to factory" = production buildings placed in town buildings (outposts upgrade path, B6); (4) carrier = fast-travel/supply/airstrike hub, docks on the coast.
+- Mid game: you **conquer the entire city and convert it into a factory**; then **the aircraft carrier comes in** and the peninsula becomes your **home base with ONE choke point**, so you stack defenses at the tunnel for the zombie waves (sandbag lines, trenches, turrets: the drag-to-build barricade system in `design-procedural-barricades.md` is the tool for this).
+- Design consequences (direction only): (1) the starter city is also the mid-game base, so it must stay a good defensive peninsula (one land entrance, sea on the rest; helicopters and the carrier are the other ways in); (2) zombie pressure on the tunnel should be a measurable wave system the player can defend (rule: waves arrive through the tunnel unless the player opens other routes); (3) "convert city to factory" = production buildings placed in town buildings (outposts upgrade path, B6); (4) carrier = fast-travel/supply/airstrike hub, docks on the coast.
 - **Fly in and out** (user): the player can fly helicopters/aircraft in and out of the home base and the carrier (landing pad on the carrier deck and on factory roofs); the carrier is the way back to the base from anywhere on the giant map. Direction only, with vehicles (shelved until after the slice).
+
+**Timing correction (user, Dec 20): the home base / carrier / factory-city stage is MID GAME, not the endgame.** It is a step in the middle of the progression (starter town -> explore/recruit -> faction city/base -> military -> this home-base stage -> ...). The real endgame is still further out (global war). Progression vision in `docs/backlog.md` stays the master order.
