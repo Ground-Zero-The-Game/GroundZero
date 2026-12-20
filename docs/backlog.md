@@ -1,5 +1,9 @@
 # Ground Zero backlog (from the user, Dec 17)
 
+## Procedural drag-to-build barricades (user, Dec 20): sandbags first
+Drag a line, the game generates the structure along it from one small piece (courses, running bond, per-bag variation, terrain-following, one MultiMesh). Editor tool first, then in-game drag + builder animation. See `docs/design-procedural-barricades.md`. Owners: Map Editor (tool + generator), RTS (in-game order/ghost/job), Animation (builder clips), World (collision/nav).
+
+
 ## Design note: Military contact, Black Hawk drop (user, Dec 20)
 Direction only, after the Steam slice. See `docs/design-military-contact.md`: early helicopter tease cutscene on a map trigger, soldier favour unlocks airstrikes/advisors, soldiers in a squad give better tactics (all-soldier squads best).
 

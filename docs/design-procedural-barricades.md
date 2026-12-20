@@ -1,0 +1,32 @@
+# Procedural drag-to-build barricades (user idea, Dec 20)
+
+User, typed: "procedurally generated building. Like sandbags: I don't want three different sandbag styles. I want to drag my mouse and that's where you lay the sandbags. The animation and the sandbag model need to work with that, fluid, realistic and good, generated along the path we're marking."
+
+## Goal
+Draw a line (freehand or click-points, like the road tool and the RTS freehand line); the game generates the structure along it from ONE small piece, instead of fixed wall presets. First piece: **sandbags**. Then the same system for: fences, barbed wire, concrete barriers (Jersey), boards/planks over windows, trench lines, tank traps, plain wooden walls.
+
+## How it works
+1. **Path**: polyline from the drag, resampled every few cm. Corners get smoothed so bags curve.
+2. **Courses (rows)**: bags laid end to end along the path, each course offset half a bag from the one below (running bond), 2-4 courses high (height set by a wheel or a number key), thicker at the base (pyramid profile option).
+3. **Per-bag variation**: tiny random yaw/pos/scale/squash and 2-3 materials/tints so it never looks stamped. Seed from the path so it is stable on save/load.
+4. **Ends and gaps**: an end cap (use `SM_Prop_Sandbag_Wall_End_01` or a stacked half-bag), optional gap for a door/walkway that auto-breaks the line.
+5. **Terrain**: each bag drops to the ground by raycast; courses stack on whatever is below. Works on slopes and across a kerb.
+6. **Performance**: one MultiMesh per structure (one draw call), merged collision (capsule/box segments along the path, not one body per bag), nav obstacle carved along the path; hard cap on bags per structure; far = just the merged mesh (rule 11).
+7. **Gameplay**: cover value (low/high cover by courses), blocks movement, zombies can climb/break low ones, health per segment, repairable.
+
+## Assets (rule 1)
+Synty Military has `SM_Prop_Sandbag_01` (single bag), `SM_Prop_Sandbag_Wall_01..03` and `_End_01`. Use the single bag as the instance; if its shape looks too clean, build a squashed variant in code. Anything missing: row in `docs/missing-assets.md`.
+
+## Two places it shows up
+- **Map Editor (dev)**: a "Build line" tool next to the Road tool, shared path code; saved in the map file like roads.
+- **In game (RTS / outposts)**: the player drags a line, builders walk the path and place bags one after another (build animation: pick up a bag, carry, lay it; faster with more builders). A ghost preview shows exactly where it will go and what it costs.
+
+## Owners
+- **Map Editor**: path tool + generator module `editor/line_build.gd` (pure data → instances), saved as `kind: "line_build"`; shared with RTS.
+- **RTS**: in-game drag order, ghost preview, builder job, costs (sandbags/planks as colony resources), cover/health, outposts B6 link.
+- **Animation**: builder clips (pick up / carry / place; Mixamo packs when in).
+- **World**: collision and nav carve for line structures; zombies breaking/climbing.
+- **Weapons/Atmosphere**: bullet hits on bags (dust puffs), minor.
+
+## First slice (before anything else)
+Sandbags only, editor tool first (drag line → 2-course bag wall with random variation, one MultiMesh, merged collision, nav carve, saved in the map, undo). Then the in-game drag + builder animation.
