@@ -603,4 +603,37 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if (s2.get("trust") as float) <= 0.0 and (s2.get("cooldown") as float) <= 0.0: fails.append("rts: holding interact beside a survivor did not start a conversation")
 	rec_node.get("survivors").erase(s2); s2.queue_free()
 	if m.get("rts") as bool: m.call("toggle_rts")
+	# the recruit end to end: the one who joined follows the player and fights what attacks (third person, no orders), and the recruited
+	# squad plus the survivors still waiting survive a save/load round trip through real JSON
+	var rj: Node3D = null
+	for ru: Node3D in ctl.get("units"): if ru.has_meta("recruit_art_key"): rj = ru
+	if rj == null: fails.append("rts: no recruited unit to test following and fighting")
+	else:
+		var rwalk: Array[Vector3] = [] if not (m.get("level").get("nav").get("ready_to_use") as bool) else _open_walk(m, plr2.global_position, 25.0)
+		if rwalk.is_empty(): fails.append("rts: no open walk for the recruit follow check")
+		else:
+			for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
+			rj.global_position = rwalk[0] + Vector3(0, 0.3, 0); plr2.global_position = rwalk[0] + Vector3(1.0, 0.3, 0)
+			await tree.create_timer(0.5).timeout
+			plr2.global_position = rwalk[1] + Vector3(0, 0.3, 0)                    # the player walks off 25 m
+			t = 0.0
+			while t < 15.0 and _flat(rj.global_position, plr2.global_position) > 10.0:
+				await tree.create_timer(0.5).timeout; t += 0.5
+			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 15 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
+			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(9.0, 0.3, 0.0))
+			var zhp0: float = zf.get("hp")
+			t = 0.0
+			while t < 12.0 and is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0:
+				await tree.create_timer(0.5).timeout; t += 0.5
+			if is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0: fails.append("rts: the recruit did not shoot a zombie that came at the squad in 12 s")
+			if is_instance_valid(zf): zf.queue_free()
+		var rname: String = rj.get("unit_name")
+		var surv_n: int = (rec_node.get("survivors") as Array).size()
+		var saved2: Dictionary = JSON.parse_string(JSON.stringify(ctl.call("to_data")))
+		ctl.call("from_data", saved2)
+		await tree.process_frame
+		var found := false
+		for ru: Node3D in ctl.get("units"): if ru.has_meta("recruit_art_key") and ru.get("unit_name") == rname: found = true
+		if not found: fails.append("rts: the recruited squad member did not survive a save/load round trip")
+		if (rec_node.get("survivors") as Array).size() != surv_n: fails.append("rts: waiting survivors did not survive a save/load round trip (%d -> %d)" % [surv_n, (rec_node.get("survivors") as Array).size()])
 	return fails

@@ -11,6 +11,7 @@ extends Resource
 @export var wariness_min: float = 0.6         # each survivor rolls a wariness between these: low means harder to win over
 @export var wariness_max: float = 1.0
 @export var decay_per_minute: float = 4.0     # trust fades if you leave them alone
-@export var spawn_count: int = 2              # survivors placed in survival mode
+@export var wander_radius: float = 8.0        # survivors stroll this far from where they were found (0 = stand still)
+@export var spawn_count: int = 4              # survivors placed in survival mode
 @export var spawn_min_dist: float = 40.0      # how far from the player the first ones stand
 @export var spawn_max_dist: float = 110.0

@@ -1,0 +1,13 @@
+# The first minute (survival start): the flow RTS built, for UI and World to tie into
+
+Owner: RTS thread. Status: prototype on main, smoke-checked. Data: `godot/rts/recruit_rules.tres` (recruiting), `godot/rts/rts.tres` (RTS, outposts, follow).
+
+1. **Spawn alone.** Menu > Survival sets `GameMode.survival`; `apply_survival` calls `rts_ctl.start_alone()`: only the player, no squad. Four lone survivors are placed 40-110 m away (`recruit_rules.spawn_count`, `spawn_min_dist`, `spawn_max_dist`). World can replace `Recruit.spawn_rare` with real lone-NPC spots: only `spawn_survivor(pos, i, spec)` is needed.
+2. **Loot a house.** Walk into a building and press E on furniture (World's containers), or Tab to the RTS view and order a building (right-click the building: Clear / Loot / Barricade / Outpost). With a squad the job walks World's `level.sweep` rooms, opens doors, searches real containers into `player_inv`. Alone, the player loots by hand. UI hook: a toast line says what was found.
+3. **Meet a survivor.** Survivors wander within `wander_radius` (8 m) of where they were found and stop when you come within talk range. The HUD prompt line reads "Hold [E]: talk to NAME (trust a/b) - need beans x2".
+4. **Recruit (hard, earned).** Hold E `hold_seconds` (1.6) for one conversation: trust += `trust_per_talk` x their wariness (0.6-1.0), then a `talk_cooldown` of 25 s. Handing over `need_item` x `need_count` (beans x2, from loot) is a gift worth `gift_trust`. At `trust_to_join` (60) they join: `rts_ctl.recruit(spec)`. Trust decays `decay_per_minute` if you leave them. Several visits are needed. Joined survivors keep their name and show a live head portrait on the RTS bar.
+5. **They follow and fight.** In third person a recruit left more than `follow_dist` (8 m) behind walks to within `follow_close` (3 m); in RTS they take orders like any unit. They shoot what attacks (defensive stance).
+6. **Claim an outpost.** Select recruits in RTS view, right-click and hold a building, pick Outpost (down). They clear, loot, board up, then set a radio on a table in the first room: `rts_ctl.outposts[name] = {pos, level, node}` and signal `outpost_claimed(name, pos)` (UI/Bases: unlock the base builder here). Order Outpost on it again to upgrade, up to `outpost_max` (10) levels.
+7. **Save/load.** `Save.save` writes `d["rts"] = rts_ctl.to_data()`: outposts and levels, building state, recruited squad members (name, model, hp), survivors still waiting (position, trust, gifted). `from_data` restores them.
+
+Open for UI/World: a proper recruit dialogue UI instead of the hold-E prompt, real survivor spawn spots, outpost build menu on `outpost_claimed`, survivor art/voices (`docs/missing-assets.md`).
