@@ -6,6 +6,7 @@ const WeaponStats := preload("res://weapons/weapon_stats.gd")
 const Recoil := preload("res://weapons/recoil.gd")
 const Attachment := preload("res://weapons/attachment.gd")
 const Loadout := preload("res://weapons/loadout.gd")
+const AmmoTable := preload("res://weapons/ammo_table.gd")
 const GameMode := preload("res://ui/game_mode.gd")      # creative mode: unlimited ammo
 const Horde := preload("res://enemies/horde.gd")
 const LOADOUT := preload("res://weapons/loadout.tres")      # preloaded, not loaded on the first switch
@@ -49,6 +50,9 @@ var _att_nodes := {}                    # slot -> its model
 var positional_sound: bool = false      # true for anyone who is not the player (sound comes from the gun)
 var _fx: Node
 var _vis: Node3D                        # the gun model
+var box_taker: Callable                 # set by the holder that has a limited ammo supply (the player): func(ammo id) -> bool, takes one box from the inventory. Not set = unlimited (squad, NPCs).
+var box_counter: Callable               # func(ammo id) -> int boxes carried (for the HUD and for the empty check)
+static var _loose := {}                 # ammo id -> loose rounds already taken out of a box
 var loadout: Loadout                    # the guns carried (number keys); loaded on the first switch
 var slot: int = 0
 var _ammo_in := {}                      # rounds left in each carried gun, by slot
@@ -144,8 +148,27 @@ func is_reloading() -> bool: return _reload > 0.0
 func is_firing() -> bool: return _since_shot < 0.35 or _swing >= 0.0
 
 func reload() -> void:
-	if _reload <= 0.0 and ammo < stats.mag_size:
+	if _reload <= 0.0 and ammo < stats.mag_size and reserve() > 0:      # nothing to load: the gun stays as it is
 		_reload = stats.reload_time; _reload_k = 0.0; _dry_wait = 0.0
+
+func limited() -> bool: return box_taker.is_valid() and stats.ammo_type != "" and not GameMode.creative
+
+# Rounds the holder can still load: loose ones plus the boxes carried. Unlimited holders report a huge number.
+func reserve() -> int:
+	if not limited(): return 1 << 20
+	return (_loose.get(stats.ammo_type, 0) as int) + (box_counter.call(stats.ammo_type) as int if box_counter.is_valid() else 0) * AmmoTable.table().rounds(stats.ammo_type)
+
+# Moves up to `n` rounds from the reserve into the gun, opening boxes as needed.
+func _take_rounds(n: int) -> int:
+	if not limited(): return n
+	var id := stats.ammo_type; var got := 0
+	while got < n:
+		if (_loose.get(id, 0) as int) <= 0:
+			if not (box_taker.call(id) as bool): break
+			_loose[id] = AmmoTable.table().rounds(id)
+		var take := mini(n - got, _loose[id] as int)
+		_loose[id] = (_loose[id] as int) - take; got += take
+	return got
 
 func _sound(l: Resource) -> void:
 	var fx := _effects()
@@ -283,9 +306,9 @@ func _process(dt: float) -> void:
 		if not reload_by_clip: support.position = stats.support.lerp(stats.magazine + Vector3(0, -0.12 * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
 		if _reload <= 0.0:
 			if stats.reload_per_round:
-				ammo += 1
-				if ammo < stats.mag_size: _reload = stats.reload_time; _reload_k = 0.0
-			else: ammo = stats.mag_size
+				ammo += _take_rounds(1)
+				if ammo < stats.mag_size and reserve() > 0: _reload = stats.reload_time; _reload_k = 0.0
+			else: ammo += _take_rounds(stats.mag_size - ammo)
 	if _switch > 0.0:                         # switching: the gun drops out of view, changes, comes back up
 		var half := loadout.switch_time * 0.5
 		var was := _switch; _switch -= dt

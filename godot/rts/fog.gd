@@ -45,7 +45,7 @@ func enter() -> void:
 
 func leave() -> void:
 	on = false; _quad.visible = false
-	for z: Node3D in main.get("zombies"): if is_instance_valid(z): z.visible = true       # the other views see everything
+	for z in main.get("zombies"): if is_instance_valid(z): z.visible = true       # the other views see everything
 
 func _process(dt: float) -> void:
 	if not on: return
@@ -108,5 +108,5 @@ func explored_at(p: Vector3) -> bool:
 	return c.x >= 0 and c.y >= 0 and c.x < w and c.y < w and expl[c.y * w + c.x] > 0
 
 func _hide_enemies() -> void:
-	for z: Node3D in main.get("zombies"):
+	for z in main.get("zombies"):
 		if is_instance_valid(z): z.visible = seen_at(z.global_position) > 0.5

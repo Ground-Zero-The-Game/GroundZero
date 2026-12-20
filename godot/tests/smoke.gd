@@ -448,6 +448,7 @@ func _init() -> void:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
+	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)
@@ -685,6 +686,18 @@ func _init() -> void:
 	if (fx.get("_free_streaks") as Array).size() != free0 - 1: fails.append("a tracer did not take a streak from the pool")
 	await _wait(0.5)
 	if (fx.get("_free_streaks") as Array).size() != free0: fails.append("a tracer streak did not return to the pool")
+	# ammo is limited for the player: no boxes, no reload; a box fills the magazine and is used up
+	var pinv: RefCounted = m.get("player_inv")
+	w.call("switch_to", 0); await _wait(0.8)
+	var rifle_gun := w.get("stats") as Resource
+	w.set("ammo", 0)
+	for sl in range((pinv.get("slots") as Array).size() - 1, -1, -1):
+		if ((pinv.get("slots") as Array)[sl] as Dictionary)["id"] == "ammo_762": pinv.call("remove_at", sl, 99)
+	w.call("reload"); await _wait(0.4)
+	if w.call("is_reloading") as bool: fails.append("reloaded with no ammo in the inventory")
+	pinv.call("add", "ammo_762", 1); w.call("reload"); await _wait((rifle_gun.get("reload_time") as float) + 0.3)
+	if (w.get("ammo") as int) != 30 or (pinv.call("count", "ammo_762") as int) != 0: fails.append("a box did not fill the magazine and get used (ammo %d, boxes %d)" % [w.get("ammo"), pinv.call("count", "ammo_762")])
+	pinv.call("add", "ammo_762", 6)
 	var zs := m.get("zombies") as Array
 	if zs.size() < 1: fails.append("no zombies spawned")
 	else:
@@ -790,8 +803,10 @@ func _init() -> void:
 			for i in range(1, pts.size()): plen += pts[i].distance_to(pts[i - 1])
 			if pts.size() < 4 or plen < a.distance_to(b) - 1.0 or plen > a.distance_to(b) * 1.5: fails.append("odd path across the city: %d points, %.0f m" % [pts.size(), plen])
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
-			var nx := lv.call("next_point", a, b) as Vector3
+			var nx := lv.call("next_point", a, b, 0.6, true) as Vector3      # forced: the crowd shortcut (clear line, frame budget) is checked below
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
+			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
 	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var zn := lv.get("zones") as RefCounted
@@ -1365,7 +1380,7 @@ func _init() -> void:
 	hud.call("subtitle", "[Test]", 0.2); hud.call("item_prompt", "rifle", 1); hud.call("picked_up", "water", 2)      # HUD extras: captions, item popups, log, objectives
 	var objs: RefCounted = hud.get("objectives"); objs.call("add", "t1", "Test", "", 2); objs.call("progress", "t1", 2)
 	if (objs.call("active") as Array).any(func(o: Dictionary) -> bool: return o["id"] == "t1"): fails.append("objective did not complete at its goal")
-	hud.call("item_prompt", "", 0)
+	hud.call("item_prompt", "", 0); hud.call("set_status", "status_bleeding", true); hud.call("set_status", "status_bleeding", false)
 	var mu := load("res://ui/menu.gd").new() as Node          # main menu: holds the game paused once loaded, New game releases it
 	m.add_child(mu); mu.call("loaded")
 	if not m.get_tree().paused: fails.append("main menu did not pause the game after loading")

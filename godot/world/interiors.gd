@@ -128,7 +128,15 @@ func room_at(p: Vector3, within: float = 5.0) -> Dictionary:
 		if d < bd: bd = d; best = r
 	return best
 
+# Pre-warm: for the first 90 frames after the build every interior stays visible, so each furniture material and
+# MultiMesh variant is drawn (and its pipeline compiled) once behind the load screen, not the first time the player
+# walks up to a building. Then the distance rule takes over.
+const PREWARM_FRAMES := 90
+var _frames := 0
+
 func _process(dt: float) -> void:
+	_frames += 1
+	if _frames < PREWARM_FRAMES: return
 	_t -= dt
 	if _t > 0.0 or main == null: return
 	_t = 0.5

@@ -63,6 +63,8 @@ var sky_radius: float = 900.0         # sky objects (dome, sun/moon sphere) are 
 var _weird: bool = true
 var _fog_sig: int = 0
 var _env_sig: int = 0
+var _prewarm_frames: int = 0
+var _prewarm_saved: Array = []
 var _far_in: float = 0.0
 var _halo_mm: MultiMesh
 var _vignette: ColorRect
@@ -115,6 +117,39 @@ func _ready() -> void:
 	var cl := CanvasLayer.new(); cl.layer = 90; add_child(cl); cl.add_child(_label)
 	if _dome != null: _dome_x0 = _dome.uv1_offset.x; _dome.disable_fog = true       # the dome is the sky: fog must not paint over it
 	_apply()
+	_start_prewarm()
+
+# Shader pre-warm: for the first frames every effect that is normally hidden (god-ray pass, shafts, sky sphere, UFO, halo glow) is drawn once,
+# right before the frame is rendered and hidden again right after, so its pipeline compiles during loading, not as a hitch in the middle of play.
+func _start_prewarm() -> void:
+	_prewarm_frames = 3
+	RenderingServer.frame_pre_draw.connect(_prewarm_on)
+	RenderingServer.frame_post_draw.connect(_prewarm_off)
+
+func _prewarm_targets() -> Array:
+	var out: Array = []
+	if godrays != null:
+		out.append(godrays.get("rays")); out.append_array(godrays.get("_shafts") as Array)
+	if skyfx != null: out.append(skyfx.get("_sphere"))
+	if ufo != null: out.append(ufo.get("_quad"))
+	return out.filter(func(n: Variant) -> bool: return n != null)
+
+func _prewarm_on() -> void:
+	if _prewarm_frames <= 0: return
+	_prewarm_saved.clear()
+	for n in _prewarm_targets():
+		_prewarm_saved.append([n, (n as Node3D).visible, (n as Node3D).scale])
+		(n as Node3D).visible = true
+		(n as Node3D).scale = Vector3.ONE * 0.001      # drawn, but too small to see
+
+func _prewarm_off() -> void:
+	if _prewarm_saved.is_empty(): return
+	for e in _prewarm_saved:
+		if is_instance_valid(e[0]): (e[0] as Node3D).visible = e[1] as bool; (e[0] as Node3D).scale = e[2] as Vector3
+	_prewarm_saved.clear()
+	_prewarm_frames -= 1
+	if _prewarm_frames <= 0:
+		RenderingServer.frame_pre_draw.disconnect(_prewarm_on); RenderingServer.frame_post_draw.disconnect(_prewarm_off)
 
 func _find(root: Node, cls: String) -> Node:
 	var r := root.find_children("*", cls, true, false)

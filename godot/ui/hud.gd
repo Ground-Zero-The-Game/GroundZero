@@ -25,6 +25,11 @@ var _hp_box: Control
 var _wp_box: Control
 var _hp_bar: ProgressBar
 var _hp_label: Label
+var _status_row: HBoxContainer
+var _statuses: Dictionary = {}            # status id -> icon (ui/art/icons/<id>.png)
+var _reserve_label: Label
+var _flash: float = 0.0                   # hp bar flash after a hit
+var _clock: float = 0.0
 var _weapon_icon: TextureRect
 var _weapon_label: Label
 var _ammo_label: Label
@@ -74,13 +79,15 @@ func _ready() -> void:
 	_corner.add_theme_color_override("font_color", UITheme.C_MUTED)
 	# health (bottom-left)
 	var hpp := _corner_box(Control.PRESET_BOTTOM_LEFT, "dogear"); var hp := VBoxContainer.new(); hpp.add_child(hp)
+	_status_row = HBoxContainer.new(); _status_row.add_theme_constant_override("separation", 4); hp.add_child(_status_row)           # status icons (pooled, shown on demand)
 	_hp_label = Widgets.label("", 18); hp.add_child(_hp_label)
 	_hp_bar = Widgets.progress(UITheme.C_GOOD, Vector2(240, 14)); hp.add_child(_hp_bar); _hp_box = hpp
 	# weapon + ammo (bottom-right)
 	var wpp := _corner_box(Control.PRESET_BOTTOM_RIGHT, "dogear"); var wp := VBoxContainer.new(); wpp.add_child(wp); wp.custom_minimum_size = Vector2(240, 0)
 	_weapon_icon = Widgets.icon("rifle", 56); _weapon_icon.size_flags_horizontal = Control.SIZE_SHRINK_END; wp.add_child(_weapon_icon)
 	_weapon_label = Widgets.label("", 16, UITheme.C_MUTED); _weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_weapon_label)
-	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label); _wp_box = wpp
+	_ammo_label = Widgets.label("", 34, UITheme.C_ACCENT); _ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_ammo_label)
+	_reserve_label = Widgets.label("", 14, UITheme.C_MUTED); _reserve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT; wp.add_child(_reserve_label); _wp_box = wpp
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
@@ -138,6 +145,16 @@ func item_prompt(id: String, n: int = 1) -> void:
 	var d := Items.def(id)
 	prompt("[E] Take %s%s" % [d["name"], (" x%d" % n) if n > 1 else ""]); _item_tip.text = "%s   %.1f kg" % [d["desc"], (d["weight"] as float) * n]
 
+# Status icons above the health bar: set_status("status_bleeding", true). Any id from ui/art/icons works (status_*, stance_crouch ...).
+# Colour: pass `tint`, default is the warning colour. Systems (needs, wounds) call this when they start/stop; HUD sets crouch, suppressed,
+# encumbered and low health itself.
+func set_status(id: String, on: bool, tint: Color = UITheme.C_WARN) -> void:
+	var icon := _statuses.get(id) as TextureRect
+	if icon == null:
+		if not on: return
+		icon = Widgets.icon(id, 30, tint, id.trim_prefix("status_").trim_prefix("stance_").capitalize()); _status_row.add_child(icon); _statuses[id] = icon
+	icon.modulate = tint; icon.visible = on
+
 func picked_up(id: String, n: int = 1) -> void:
 	toast("+%d %s" % [n, Items.def(id)["name"]], 2.5, Items.color_of(id))
 
@@ -185,6 +202,7 @@ func update_from(main: Node, dt: float) -> void:
 	_count_t -= dt                                  # counting zombies walks the whole horde: 4 times a second is plenty
 	if _count_t <= 0.0:
 		_count_t = 0.25; _alive = 0
+		_slow_update(main, p, hp, maxhp)
 		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
 	var alive := _alive
@@ -207,8 +225,12 @@ func update_from(main: Node, dt: float) -> void:
 	_txt(_weapon_label, "wn", wname)
 	var reloading := weapon.call("is_reloading") as bool
 	var am := weapon.get("ammo") as int; var mag := ws.get("mag_size") as int
-	var ka := am * 4096 + mag * 4 + (1 if reloading else 0) + (2 if GameMode.creative else 0)
-	if ka != _key_ammo: _key_ammo = ka; _ammo_label.text = "RELOADING" if reloading else ("INF" if GameMode.creative else "%d / %d" % [am, mag])
+	var low_ammo := not GameMode.creative and am <= maxi(2, mag / 4)
+	var ka := am * 4096 + mag * 4 + (1 if reloading else 0) + (2 if GameMode.creative else 0) + (1 << 30 if low_ammo else 0)
+	if ka != _key_ammo:
+		_key_ammo = ka
+		_ammo_label.text = "RELOADING" if reloading else ("INF" if GameMode.creative else ("EMPTY  (R)" if am == 0 else "%d / %d" % [am, mag]))
+		_ammo_label.add_theme_color_override("font_color", UITheme.bad() if low_ammo else UITheme.C_ACCENT)
 	_hint.visible = (st["hint"] as bool) and not dead and not rts          # the RTS view prints its own key line
 	_subtitles_on = st["subtitles"] as bool
 	minimap.visible = (st["minimap"] as bool) and rts and not dead
@@ -223,6 +245,7 @@ func update_from(main: Node, dt: float) -> void:
 			if is_instance_valid(z) and not (z.get("dead") as bool):
 				var d := (z as Node3D).global_position.distance_squared_to((p as Node3D).global_position)
 				if d < bd: bd = d; best = z as Node3D
+		_flash = 0.35
 		if best: damage_from(best.global_position)
 		else: _vig_t = 0.35
 	_last_hp = hp
@@ -233,8 +256,15 @@ func update_from(main: Node, dt: float) -> void:
 	if _mark_t > 0.0:
 		_mark_t -= dt
 		if _mark_t <= 0.0: _cross.queue_redraw()
-	if _vig_t > 0.0:
-		_vig_t = maxf(_vig_t - dt, 0.0); _vignette.color.a = _vig_t * 0.6
+	_clock += dt
+	_vig_t = maxf(_vig_t - dt, 0.0)
+	var ratio := hp / maxhp                                              # low health: a red edge that pulses and grows as it gets worse
+	var low_a := 0.0
+	if ratio < 0.35 and not dead: low_a = (0.35 - ratio) / 0.35 * 0.5 * (0.8 + 0.2 * sin(_clock * 3.0))
+	var va := maxf(_vig_t * 0.6, low_a)
+	if absf(va - _vignette.color.a) > 0.004: _vignette.color.a = va
+	if _flash > 0.0:
+		_flash = maxf(_flash - dt, 0.0); _hp_bar.modulate = Color(1, 1, 1).lerp(Color(2.2, 2.2, 2.2), _flash / 0.35)
 	for i in MAX_TOASTS:
 		if _toast_t[i] > 0.0:
 			_toast_t[i] -= dt
@@ -263,6 +293,22 @@ var _count_t: float = 0.0
 var _alive: int = 0
 var _subtitles_on: bool = true
 var _hp_low: bool = false
+
+# 4 Hz: things that need a lookup or a loop (spare ammo from the inventory, automatic status icons).
+func _slow_update(main: Node, p: Node, hp: float, maxhp: float) -> void:
+	var inv: RefCounted = main.get("player_inv")
+	var weapon := p.get("weapon") as Node
+	var wid := ((weapon.get("stats") as Resource).get("display_name") as String).to_lower().replace(" ", "_")
+	var ammo_id := Items.def(wid).get("ammo", "") as String
+	var spare := (inv.call("count", ammo_id) as int) if (inv != null and ammo_id != "") else 0
+	var txt := "" if ammo_id == "" or GameMode.creative else "spare: %d %s" % [spare, "box" if spare == 1 else "boxes"]
+	if txt != _reserve_label.text: _reserve_label.text = txt
+	_reserve_label.add_theme_color_override("font_color", UITheme.bad() if (ammo_id != "" and spare == 0 and not GameMode.creative) else UITheme.C_MUTED)
+	set_status("stance_crouch", p.get("crouch") as bool, UITheme.C_TEXT)
+	set_status("status_suppressed", weapon.get("suppressed") as bool, UITheme.C_TEXT)
+	var heavy := inv != null and (inv.get("max_weight") as float) > 0.0 and (inv.call("weight") as float) > 0.9 * (inv.get("max_weight") as float)
+	set_status("status_encumbered", heavy, UITheme.C_WARN)
+	set_status("status_health", hp < maxhp * 0.3, UITheme.bad())
 
 func _txt(l: Label, key: String, text: String) -> void:
 	if _cache.get(key, "") != text: _cache[key] = text; l.text = text

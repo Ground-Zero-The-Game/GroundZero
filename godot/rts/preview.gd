@@ -5,6 +5,7 @@ extends Node
 # drag = turn the squad's facing. Release commits the order; Esc or left-click cancels.
 const Cmd := preload("res://rts/command.gd")
 const Cover := preload("res://rts/cover.gd")
+const Ghost := preload("res://rts/ghost.gd")
 const SNAP := 3.5                   # a formation spot this close to cover moves onto it
 const SLIDE_NEAR := 2.5             # pressing this close to a cover spot starts slide mode
 const THREAT_RANGE := 40.0
@@ -30,14 +31,11 @@ var _t: float = 0.0
 var _cands_for: Vector3 = Vector3(1e9, 0, 0)
 var _last_g: Vector3 = Vector3(1e9, 0, 0)
 var _path_for: Dictionary = {}      # unit -> the spot its route was last planned to (routes are re-planned only when the spot moves)
-static var _sil: Dictionary = {}    # silhouette textures: &"stand" and &"crouch"
 var _ghosts: Array[MeshInstance3D] = []
-var _gmat: StandardMaterial3D
 
 func setup(c: Node, m: Node) -> void:
 	ctl = c; main = m
-	_gmat = StandardMaterial3D.new(); _gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _gmat.albedo_color = Color(0.3, 0.9, 1.0, 0.6); _gmat.no_depth_test = true
+	pass
 
 # Which way the danger lies: toward the nearest zombie, else the way the squad is heading (so cover works in a quiet street too).
 func _travel_from_squad(dest: Vector3) -> Vector3:
@@ -78,10 +76,10 @@ func compute(dest: Vector3, face: Vector3, with_cover: bool) -> Array[Dictionary
 			var d: float = (u.global_position - s).length_squared()
 			if d < bd: bd = d; best = u
 		left.erase(best)
-		var entry := {"unit": best, "pos": s, "face": f, "cover": false, "kind": &""}
+		var entry := {"unit": best, "pos": s, "face": f, "cover": false, "kind": &"", "peek": 0.0}
 		if with_cover:
 			var c := Cover.nearest(cands, s, SNAP, taken)
-			if not c.is_empty(): taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.face = c.dir
+			if not c.is_empty(): taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.face = c.dir; entry.peek = c.get("peek", 0.0)
 		entry.pos = _walkable(dest, entry.pos as Vector3, out)
 		out.append(entry)
 	return out
@@ -153,10 +151,17 @@ func compute_curve(pts: PackedVector3Array) -> Array[Dictionary]:
 		var nrm := Vector3(-tan.z, 0.0, tan.x)
 		if nrm.dot(chord_normal) < 0.0: nrm = -nrm                                    # local normal on the chord's side, then pick the facing side
 		var face := nrm * face_sign
-		var entry := {"unit": order[i], "pos": spot, "face": face, "cover": false, "kind": &""}
+		if n >= 2 and (i == 0 or i == n - 1):                                         # all-round security: the ends of the line watch along the line, outward
+			var ia := 1 if i == 0 else pts.size() - 2
+			var ib := 0 if i == 0 else pts.size() - 1
+			var out_dir := Vector3(pts[ib].x - pts[ia].x, 0.0, pts[ib].z - pts[ia].z)
+			if out_dir.length() > 0.01: face = out_dir.normalized()
+		var entry := {"unit": order[i], "pos": spot, "face": face, "cover": false, "kind": &"", "peek": 0.0}
 		if use_cover:
 			var c := Cover.nearest(cands, spot, LINE_SNAP, taken)
-			if not c.is_empty(): taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.face = c.dir
+			if not c.is_empty():
+				taken.append(c); entry.pos = c.pos; entry.cover = true; entry.kind = c.kind; entry.peek = c.get("peek", 0.0)
+				if not (n >= 2 and (i == 0 or i == n - 1)): entry.face = c.dir          # the middle watches the threat side; the ends keep their sector along the line
 		out.append(entry)
 	return out
 
@@ -240,58 +245,39 @@ func cancel() -> void:
 	_last_g = Vector3(1e9, 0, 0); _path_for.clear()
 	active = false; plan.clear(); cands.clear(); paths.clear()
 	for gh in _ghosts: gh.visible = false
+	if _marker != null: _marker.visible = false
 
-# A flat person-shaped silhouette that always faces the camera (billboard), standing or crouched, with an arrow on the ground
-# for the facing. Two small textures, one quad per unit: cheap.
-static func _silhouette(crouch: bool) -> ImageTexture:
-	var key: StringName = &"crouch" if crouch else &"stand"
-	if _sil.has(key): return _sil[key]
-	var w := 64; var h := 128 if not crouch else 80
-	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
-	var white := Color(1, 1, 1, 1)
-	var disc := func(cx: int, cy: int, r: int) -> void:
-		for y in range(cy - r, cy + r + 1):
-			for x in range(cx - r, cx + r + 1):
-				if x >= 0 and y >= 0 and x < w and y < h and (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r: img.set_pixel(x, y, white)
-	if not crouch:
-		disc.call(32, 15, 11)
-		img.fill_rect(Rect2i(28, 24, 8, 8), white)
-		img.fill_rect(Rect2i(19, 30, 26, 50), white)                  # torso
-		img.fill_rect(Rect2i(11, 32, 8, 42), white); img.fill_rect(Rect2i(45, 32, 8, 42), white)       # arms
-		img.fill_rect(Rect2i(21, 80, 10, 46), white); img.fill_rect(Rect2i(33, 80, 10, 46), white)     # legs
-	else:
-		disc.call(30, 13, 11)
-		img.fill_rect(Rect2i(17, 24, 26, 26), white)                  # hunched torso
-		img.fill_rect(Rect2i(40, 28, 18, 8), white)                   # arms forward
-		img.fill_rect(Rect2i(17, 50, 34, 12), white)                  # thighs
-		img.fill_rect(Rect2i(17, 62, 11, 16), white); img.fill_rect(Rect2i(36, 62, 11, 16), white)     # shins
-	var t := ImageTexture.create_from_image(img)
-	_sil[key] = t
-	return t
+const MAX_GHOSTS := 24                                              # pooled and capped: never more bodies than this per preview
+var _marker: MeshInstance3D                                         # the yellow handle at the end of a drawn line
 
+# One ghost per planned unit: the unit's body outline in the pose it will take there (stand / crouch / peek), all sharing one
+# mesh per pose and one pulsing material. Pooled: created once, then only moved, re-posed and shown or hidden.
 func _ghosts_update() -> void:
-	while _ghosts.size() < plan.size():
+	var count := mini(plan.size(), MAX_GHOSTS)
+	while _ghosts.size() < count:
 		var g := MeshInstance3D.new(); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var q := QuadMesh.new(); g.mesh = q
-		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; mat.albedo_color = Color(0.3, 0.9, 1.0, 0.7); mat.no_depth_test = true
-		g.material_override = mat; main.add_child(g)
-		var arrow := MeshInstance3D.new(); var bm := PrismMesh.new(); bm.size = Vector3(0.5, 0.8, 0.04); arrow.mesh = bm        # flat triangle on the ground, pointing the way the unit will face
-		arrow.rotation = Vector3(-PI / 2.0, 0.0, 0.0); arrow.position = Vector3(0, 0.05, -0.9); arrow.material_override = _gmat; arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		g.add_child(arrow); _ghosts.append(g)
+		g.material_override = Ghost.material(); main.add_child(g); _ghosts.append(g)
 	for i in _ghosts.size():
 		var gh := _ghosts[i]
-		gh.visible = i < plan.size()
-		if i >= plan.size(): continue
+		gh.visible = i < count
+		if i >= count: continue
 		var e := plan[i]
-		var crouch: bool = e.cover
-		var h := 1.0 if crouch else 1.8                                    # crouched at cover, standing in the open
-		(gh.mesh as QuadMesh).size = Vector2(0.9, h)
-		(gh.material_override as StandardMaterial3D).albedo_texture = _silhouette(crouch)
+		var pose := Ghost.pose_of(e.cover as bool, e.kind as StringName, e.get("peek", 0.0) as float)
+		var m := Ghost.mesh_for(pose)
+		if gh.mesh != m: gh.mesh = m
 		var f: Vector3 = e.face
-		gh.global_position = (e.pos as Vector3) + Vector3(0, h * 0.5, 0)
+		gh.global_position = e.pos as Vector3
 		gh.rotation.y = atan2(-f.x, -f.z) if f.length() > 0.01 else 0.0
-		(gh.get_child(0) as Node3D).position = Vector3(0, -h * 0.5 + 0.05, -0.9)           # arrow stays on the ground whatever the height
+	_marker_update()
+
+func _marker_update() -> void:
+	if _marker == null:
+		_marker = MeshInstance3D.new(); _marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var pm := PrismMesh.new(); pm.size = Vector3(0.5, 0.7, 0.5); _marker.mesh = pm                      # a small yellow arrowhead at the line's end
+		var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color = Color(1.0, 0.86, 0.1); mat.no_depth_test = true
+		_marker.material_override = mat; _marker.rotation.x = PI; main.add_child(_marker)
+	_marker.visible = line_mode and curve.size() >= 2
+	if _marker.visible: _marker.global_position = curve[curve.size() - 1] + Vector3(0, 0.5, 0)
 
 # Screen-space part: route lines and cover shields, drawn by the controller's overlay.
 func draw(c: Control, cam: Camera3D) -> void:
@@ -301,7 +287,7 @@ func draw(c: Control, cam: Camera3D) -> void:
 			if cam.is_position_behind(p): flat.clear(); break
 			flat.append(cam.unproject_position(p + Vector3(0, 0.1, 0)))
 		if flat.size() >= 2: c.draw_polyline(flat, Color(1.0, 0.95, 0.4, 0.9), 2.0)
-	if active and not line_mode:
+	if active and not line_mode and ctl.get("stats").get("show_cover_markers"):
 		for cv in cands:
 			var p := cam.unproject_position((cv.pos as Vector3) + Vector3(0, 0.8, 0))
 			var col := Color(0.4, 0.85, 1.0, 0.9) if cv.kind == &"high" else Color(0.95, 0.85, 0.35, 0.9)

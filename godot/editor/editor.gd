@@ -50,6 +50,8 @@ var _search: LineEdit
 var _yaw: float = 0.0
 var _pitch: float = -0.5
 var _region_biome: String = "forest"
+var _zone_value: float = 0.5           # new zones: density / danger 0..1
+var _zone_faction: String = ""         # new zones and routes: owner (turf, scout routes)
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -61,6 +63,11 @@ func _ready() -> void:
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
+static var _stage_mats: Array = []
+static func _stage_mat(i: int) -> StandardMaterial3D:
+	if _stage_mats.is_empty(): for c: Color in [Color(0.6, 0.6, 0.6, 0.5), Color(0.9, 0.8, 0.2), Color(0.3, 0.8, 0.3), Color(0.85, 0.25, 0.2)]: _stage_mats.append(_flat(c))
+	return _stage_mats[i]
+
 static func _flat(c: Color, nodepth: bool = false, vcol: bool = false) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = c; m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.no_depth_test = nodepth; m.vertex_color_use_as_albedo = vcol; return m
@@ -71,7 +78,7 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
-	if on: set_process(true)
+	if on: set_process(true); _clear_test_zombies()
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
 		var t := get_tree()
@@ -113,10 +120,23 @@ func _render_lite(on: bool) -> void:
 		if not (l is DirectionalLight3D) and l.visible: _lite_saved.append([l, "visible", true]); l.visible = false
 
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
+var test_zombies: int = 6                 # how many to drop around the cursor when play-testing (0 = none)
+var _test_zs: Array[Node3D] = []          # the ones this play-test made: removed again when you return to the editor
 func play_from_cursor() -> void:
 	cursor = _ground_hit(get_viewport().get_mouse_position())
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
+	if main and test_zombies > 0 and main.has_method("spawn_zombies"):
+		var before: Array = (main.get("zombies") as Array).duplicate()
+		main.call("spawn_zombies", test_zombies, cursor, 10.0, 25.0)
+		for z: Node3D in (main.get("zombies") as Array):
+			if not before.has(z): _test_zs.append(z)
+
+func _clear_test_zombies() -> void:
+	for z in _test_zs:
+		if is_instance_valid(z):
+			(main.get("zombies") as Array).erase(z); z.queue_free()
+	_test_zs.clear()
 
 func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Debug
 	box.add_child(Widgets.button("Map editor  (F10)", func() -> void:
@@ -132,7 +152,7 @@ func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
 func rotate_selected(rad: float) -> void: pl.rotate(selected, rad)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
-func finish_path() -> void: pl.path_object(tool, pts, _region_biome); pts.clear(); _draw_lines()
+func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction); pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
 	if tool == "place" and art.begins_with("wr."): return pl.snap_region(v)
 	return pl.snapv(v)
@@ -190,7 +210,7 @@ func _sync_node(id: int) -> void:
 		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 		return
 	var k := o["kind"] as String
-	if k == "road" or k == "region":
+	if k in PATH_KINDS:
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
 	var n: Node3D = nodes.get(id)
@@ -200,24 +220,29 @@ func _sync_node(id: int) -> void:
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
-	if k == "slot": n.scale.y *= [0.1, 0.5, 1.0, 0.35][clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)]      # stage preview: empty, half, full, broken
+	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
+		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
+		n.scale.y *= [0.1, 0.5, 1.0, 0.35][st]
+		for m in n.get_children(): if m is MeshInstance3D: (m as MeshInstance3D).material_override = _stage_mat(st)
 
+const PATH_KINDS := ["road", "region", "zone", "route"]
 var _path_mi: MeshInstance3D
 func _draw_all_paths() -> void:
 	if _path_mi == null:
-		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); add_child(_path_mi)
+		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color.WHITE, true, true); add_child(_path_mi)
 	var im := _path_mi.mesh as ImmediateMesh; im.clear_surfaces()
 	var any := false
 	for id: int in map.objects:
 		var o: Dictionary = map.objects[id]
-		if o["kind"] != "road" and o["kind"] != "region": continue
+		if not (o["kind"] in PATH_KINDS): continue
 		var ps := (o["extra"] as Dictionary)["pts"] as Array
 		if ps.size() < 2: continue
 		if not any: im.surface_begin(Mesh.PRIMITIVE_LINES); any = true
-		for i in ps.size() - (0 if o["kind"] == "road" else -1):
-			if o["kind"] == "road" and i == ps.size() - 1: break
+		var closed: bool = o["kind"] == "region" or o["kind"] == "zone"
+		var col: Color = Palette.ZONES.get(o["art"], Color(0.9, 0.9, 0.5) if o["kind"] != "region" else Color(0.5, 0.9, 0.6))
+		for i in ps.size() if closed else ps.size() - 1:
 			var a := ps[i] as Array; var b := ps[(i + 1) % ps.size()] as Array
-			im.surface_add_vertex(Vector3(a[0], 0.3, a[1])); im.surface_add_vertex(Vector3(b[0], 0.3, b[1]))
+			im.surface_set_color(col); im.surface_add_vertex(Vector3(a[0], 0.3, a[1])); im.surface_set_color(col); im.surface_add_vertex(Vector3(b[0], 0.3, b[1]))
 	if any: im.surface_end()
 
 func _refresh() -> void:
@@ -256,7 +281,7 @@ func _process(dt: float) -> void:
 		_last_mouse = mp; _last_cam = cam.global_transform
 		cursor = _ground_hit(mp)
 		if ghost: ghost.position = snapv(cursor)
-		if tool == "road" or tool == "region": _draw_lines()
+		if tool in ["road", "region", "zone", "route"]: _draw_lines()
 	if Engine.get_process_frames() % 120 == 0: reload_if_changed()
 
 func _ground_hit(sp: Vector2) -> Vector3:
@@ -312,6 +337,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_2: set_tool("place")
 		elif k.keycode == KEY_3: set_tool("road")
 		elif k.keycode == KEY_4: set_tool("region")
+		elif k.keycode == KEY_5: set_tool("zone")
+		elif k.keycode == KEY_6: set_tool("route")
 		elif k.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT] and not selected.is_empty():
 			var s: float = pl.snap_step()
 			move_selected(Vector3((1 if k.keycode == KEY_RIGHT else 0) - (1 if k.keycode == KEY_LEFT else 0), 0, (1 if k.keycode == KEY_DOWN else 0) - (1 if k.keycode == KEY_UP else 0)) * s)
@@ -327,7 +354,11 @@ func set_tool(t: String) -> void:
 	if t == "place" and art != "": _make_ghost()
 	_refresh()
 
-func set_art(a: String) -> void: art = a; set_tool("place")
+func set_art(a: String) -> void:
+	art = a
+	if a.begins_with("zone."): set_tool("zone")
+	elif a.begins_with("route."): set_tool("route")
+	else: set_tool("place")
 
 func _make_ghost() -> void:
 	_clear_ghost(); ghost = Palette.make_node(art, with_art); add_child(ghost)
@@ -341,7 +372,7 @@ func _click(sp: Vector2, add: bool) -> void:
 			if art.begins_with("note."): pl.place(art, "note", at, 0.0, 1.0, {"text": _ask.text.strip_edges()})
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _tpl_yaw); _refresh()
 			elif art != "": place(art, at)
-		"road", "region": pts.append([at.x, at.z]); _draw_lines()
+		"road", "region", "zone", "route": pts.append([at.x, at.z]); _draw_lines()
 		_:
 			var ax := _pick_handle(sp)
 			if ax >= 0 and not selected.is_empty(): _begin_drag(ax, sp); return
@@ -460,7 +491,7 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
 	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
-	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"]]:
+	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
@@ -468,12 +499,13 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: load_map(map.path if map.path != "" else MAPS + "map.json")))
-	top.add_child(Widgets.button("Play here (F9)", play_from_cursor))
+	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
+	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates", "World regions"]: _cat.add_item(c)
+	for c in ["Props", "Buildings", "Markers", "Templates", "World regions", "Zones"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
@@ -494,6 +526,17 @@ func _build_ui() -> void:
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
+	var zv := Widgets.slider("Zone value (density / danger)", 0.0, 1.0, 0.5, func(v: float) -> void:
+		_zone_value = v
+		for id in selected:
+			if map.get_obj(id)["kind"] == "zone": var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["value"] = v; cmds.set_field(id, "extra", ex))
+	rv.add_child(zv)
+	var zf := LineEdit.new(); zf.placeholder_text = "faction (turf / route owner)"
+	zf.text_changed.connect(func(t: String) -> void:
+		_zone_faction = t
+		for id in selected:
+			if map.get_obj(id)["kind"] in ["zone", "route"]: var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["faction"] = t; cmds.set_field(id, "extra", ex))
+	rv.add_child(zf)
 	rv.add_child(Widgets.button("Show / hide region", func() -> void:
 		for id in selected:
 			if pl.is_region(id):
@@ -512,12 +555,13 @@ func _fill_files() -> void:
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else Palette.REGIONS.keys())))
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else (Palette.REGIONS.keys() if _cat.selected == 4 else Palette.ZONES.keys()))))
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
-			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr."): _thumbs.request(k)
+			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr.") and not Palette.ZONES.has(k): _thumbs.request(k)
 			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
+			elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
 
 func _on_thumb(key: String, tex: Texture2D) -> void:
 	for i in _list.item_count:

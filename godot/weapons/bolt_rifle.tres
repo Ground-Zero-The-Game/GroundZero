@@ -105,6 +105,7 @@ far = false
 [resource]
 script = ExtResource("1")
 display_name = "Bolt rifle"
+ammo_type = "ammo_762"
 weapon_class = "sniper"
 art_key = "gun.bolt"
 automatic = false

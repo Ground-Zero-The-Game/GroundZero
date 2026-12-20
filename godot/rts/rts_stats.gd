@@ -31,3 +31,4 @@ extends Resource
 	"storage": [["scrap", 1, 3], ["beans", 1, 2]], "shop": [["water", 1, 2], ["beans", 1, 2], ["scrap", 1, 1]],
 	"default": [["scrap", 1, 2], ["beans", 1, 1]],
 }
+@export var show_cover_markers: bool = false   # the blue/yellow shield icons on every cover spot while right-click is held: off (too cluttered); a debug switch

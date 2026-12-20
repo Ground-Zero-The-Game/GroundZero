@@ -3,6 +3,7 @@ extends Node
 # dust motes near the camera, both tinted by the sun and strongest when the sun is low and in front of the camera.
 # Per preset (data: atmosphere.tres godray_by_quality): Low off, Medium 10 samples, High 20 samples; dust 0 / 120 / 260 motes.
 const RAY_SHADER := preload("res://atmosphere/godray.gdshader")
+const SHAFT_SHADER := preload("res://atmosphere/shaft.gdshader")
 const DUST_SHADER := preload("res://atmosphere/dust.gdshader")
 var data: Resource
 var atmo: Node
@@ -11,6 +12,9 @@ var _mat: ShaderMaterial
 var dust: GPUParticles3D
 var _dust_mat: ShaderMaterial
 var _quality: int = -1
+var _shafts: Array[MeshInstance3D] = []
+var _shaft_mats: Array[ShaderMaterial] = []
+var _shaft_t: float = 0.0
 var _g: Dictionary = {}
 var _last_dust: Color = Color(0, 0, 0, -1)
 var _last_speed: float = -1.0
@@ -35,6 +39,11 @@ func setup(d: Resource, a: Node) -> void:
 	var m := QuadMesh.new(); m.size = Vector2(0.09, 0.09)
 	_dust_mat = ShaderMaterial.new(); _dust_mat.shader = DUST_SHADER; m.material = _dust_mat; dust.draw_pass_1 = m
 	add_child(dust)
+	for i in 5:                                       # five shafts (data: shafts per preset); hidden until the preset asks for them
+		var sh := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(1, 1); sh.mesh = qm
+		var sm := ShaderMaterial.new(); sm.shader = SHAFT_SHADER; sm.set_shader_parameter("seed", float(i) * 1.7)
+		sh.material_override = sm; sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sh.visible = false; sh.extra_cull_margin = 200.0
+		add_child(sh); _shafts.append(sh); _shaft_mats.append(sm)
 
 func set_quality(q: int) -> void:
 	if q == _quality: return
@@ -44,6 +53,9 @@ func set_quality(q: int) -> void:
 	_mat.set_shader_parameter("samples", g.get("samples", 0) as int)
 	dust.amount = maxi(g.get("dust", 0) as int, 1)
 	_g = g
+	if OS.has_environment("GZ_SHAFTS"): _g["shafts"] = OS.get_environment("GZ_SHAFTS").to_int()
+	if OS.has_environment("GZ_SCREENRAYS"): _g["samples"] = OS.get_environment("GZ_SCREENRAYS").to_int()
+	_mat.set_shader_parameter("samples", _g.get("samples", 0) as int)
 
 func _process(_dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -60,6 +72,7 @@ func _process(_dt: float) -> void:
 	var clear := 1.0 - (weather.get("cur") as Dictionary)["grey"] as float if weather != null else 1.0
 	amount = f * (0.35 + 0.65 * low) * energy * clear
 	var sun_pos := cam.global_position + to_sun * 500.0
+	_update_shafts(cam, key, to_sun, amount)
 	var on := samples > 0 and amount > 0.01 and not cam.is_position_behind(sun_pos)
 	rays.visible = on
 	if on:
@@ -78,3 +91,30 @@ func _process(_dt: float) -> void:
 		var c := key.light_color.lerp(Color(1.0, 0.8, 0.5), 0.4)
 		var dc := Color(c.r, c.g, c.b, snappedf((0.25 + 0.75 * low) * energy * clear * (data.get("dust_alpha") as float), 0.02))
 		if dc != _last_dust: _last_dust = dc; (dust.process_material as ParticleProcessMaterial).color = dc
+
+# Sun shafts: a few tall additive quads along the sun's direction around the camera, refreshed on a timer, hidden when the sun is behind.
+func _update_shafts(cam: Camera3D, key: DirectionalLight3D, to_sun: Vector3, amt: float) -> void:
+	var n := _g.get("shafts", 0) as int
+	var strength := amt * (data.get("shaft_strength") as float)
+	for i in _shafts.size():
+		_shafts[i].visible = i < n and strength > 0.01
+	if n <= 0 or strength <= 0.01: return
+	_shaft_t -= get_process_delta_time()
+	if _shaft_t > 0.0: return
+	_shaft_t = 0.25
+	var flat := Vector3(to_sun.x, 0.0, to_sun.z).normalized()
+	var side := flat.cross(Vector3.UP).normalized()
+	var tint := key.light_color.lerp(Color(1.0, 0.6, 0.3), 0.5)
+	var base := Vector3(cam.global_position.x, 0.0, cam.global_position.z)
+	for i in mini(n, _shafts.size()):
+		var u := float(i) - float(n - 1) * 0.5                      # spread across the view
+		var ground := base + flat * (70.0 + 14.0 * float((i * 7) % 3)) + side * (u * 22.0)
+		var length := 90.0
+		var centre := ground + to_sun * (length * 0.5)
+		var width := 15.0 + 6.0 * float(i % 2)
+		var up_axis := to_sun
+		var right := side
+		var nrm := up_axis.cross(right).normalized()
+		var b := Basis(right * width, up_axis * length, nrm)       # quad is 1x1: x = width, y = length
+		_shafts[i].global_transform = Transform3D(b, centre)
+		_shaft_mats[i].set_shader_parameter("tint", tint); _shaft_mats[i].set_shader_parameter("strength", strength)

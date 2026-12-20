@@ -106,6 +106,7 @@ far = false
 [resource]
 script = ExtResource("1")
 display_name = "SMG"
+ammo_type = "ammo_pistol"
 weapon_class = "rifle"
 art_key = "gun.smg"
 automatic = true

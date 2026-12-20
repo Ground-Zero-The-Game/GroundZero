@@ -61,6 +61,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	weapon.melee_hit.connect(_on_melee_hit)
+	weapon.box_taker = _take_ammo_box; weapon.box_counter = func(id: String) -> int: return (main.get("player_inv") as RefCounted).call("count", id) as int      # the player's ammo is limited (weapons/ammo.tres)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
 	_head_bone = skeleton.find_bone("Neck"); _head = Vector3(0, EYE - HEAD_UP, 0)
@@ -209,7 +210,7 @@ func _one_shot(key: String) -> void:
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
 	var still := v.length() < 0.1
-	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
+	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0 or weapon.is_firing()): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
 		if _os_t > 0.0 and not (not still and _os_clip != "start_run") and not (_os_clip == "start_run" and (sprint or crouch or aiming)): return
@@ -228,7 +229,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var authored := ""
 	if still and not fp and not crouch:
 		if weapon.is_reloading(): authored = _cls_clip("reload")
-		elif aiming or _hot > 0.0: authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
+		elif aiming or _hot > 0.0 or weapon.is_firing(): authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
 	weapon.reload_by_clip = authored != "" and weapon.is_reloading()
 	if authored != "":
 		_was_still = true
@@ -241,7 +242,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	if still:
 		_was_still = true
 		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
-		if aiming or _hot > 0.0 or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
+		if aiming or _hot > 0.0 or weapon.is_firing() or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
 			_idle_t = 0.0; _idle_clip_t = 0.0
 			play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 		_idle_t += dt; _idle_clip_t += dt
@@ -271,7 +272,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
 	if d == "F":
 		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; var ctc := _role("crouch_walk", ct.clip as String); play(ctc, minf(sp / _ref(ctc, ct.ref as float), ct.max_scale as float)); return
-		if aiming or _hot > 0.0: var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
+		if aiming or _hot > 0.0 or weapon.is_firing(): var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
 		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; var lcc := _role("walk" if gait == "Walk" else "run", lc.clip as String); play(lcc, sp / _ref(lcc, lc.ref as float)); return
 	var sk := {"L": "strafe_l", "R": "strafe_r", "B": "strafe_back"}.get(d, "") as String      # a strafe clip made for this gun class beats the generic Synty ones
 	if sk != "":
@@ -363,6 +364,13 @@ func fire() -> void:
 	var dir := -cam.global_basis.z
 	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
 		cam.fov += 1.2
+
+# One box of ammo out of the inventory for a reload; false when there is none.
+func _take_ammo_box(id: String) -> bool:
+	var inv: RefCounted = main.get("player_inv")
+	for i in (inv.get("slots") as Array).size():
+		if ((inv.get("slots") as Array)[i] as Dictionary)["id"] == id: inv.call("remove_at", i, 1); return true
+	return false
 
 # A melee blow landed (the weapon already did the damage): same feedback as a bullet hit.
 func _on_melee_hit(c: Object, killed: bool, _head: bool) -> void:

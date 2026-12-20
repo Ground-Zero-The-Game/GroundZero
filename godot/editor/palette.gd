@@ -2,7 +2,9 @@ extends RefCounted
 # Palette data and art keys for the editor. Art key "prop.<name>" -> Apocalypse Props/SM_Prop_<name>.tscn, "bld.<name>" -> Buildings/SM_Bld_<name>.tscn.
 # (Moves into core/art.gd when World's note fixes the key vocabulary.) Markers (spawn, loot) are plain coloured boxes, no art.
 const BASE := "res://Assets/Synty/PolygonApocalypse/Prefabs/"
-const MARKERS := {"spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2), "slot.window_planks": Color(0.6, 0.45, 0.25), "slot.door_barricade": Color(0.5, 0.35, 0.2), "slot.sandbag_line": Color(0.75, 0.68, 0.45), "note.pin": Color(1.0, 0.25, 0.85)}      # note.pin: a note for Claude, text in extra.text
+# World-sim zones and routes (docs/world-sim.md): painted as polygons / polylines, same object model as roads and biome regions.
+const ZONES := {"zone.density_low": Color(0.4, 0.8, 0.4), "zone.density_high": Color(0.9, 0.3, 0.2), "zone.turf": Color(0.3, 0.5, 0.95), "zone.safe": Color(0.9, 0.9, 0.9), "route.scout": Color(1.0, 0.8, 0.1)}
+const MARKERS := {"spawn.lone_npc": Color(0.6, 0.9, 0.95), "spawn.player": Color(0.3, 0.9, 0.3), "spawn.zombie": Color(0.9, 0.2, 0.2), "spawn.survivor": Color(0.3, 0.6, 0.95), "loot.crate": Color(0.95, 0.7, 0.2), "loot.cabinet": Color(0.8, 0.5, 0.2), "slot.window_planks": Color(0.6, 0.45, 0.25), "slot.door_barricade": Color(0.5, 0.35, 0.2), "slot.sandbag_line": Color(0.75, 0.68, 0.45), "note.pin": Color(1.0, 0.25, 0.85)}      # note.pin: a note for Claude, text in extra.text
 # World regions ("wr.<name>"): a whole pack map or biome chunk placed, moved and rotated as ONE unit on the world grid (docs/map-editor.md, M4).
 # Data only: footprint size in metres (x, z), colour and, later, the scene to stream in when the region is near. The editor draws a flat plate + label, never the full scene.
 const REGION_GRID := 128.0
@@ -27,6 +29,8 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 
 static func kind_of(art: String) -> String:
 	if REGIONS.has(art) or art.begins_with("wr."): return "world_region"
+	if art.begins_with("zone."): return "zone"
+	if art.begins_with("route."): return "route"
 	if MARKERS.has(art): return art.get_slice(".", 0)
 	return "building" if art.begins_with("bld.") else "prop"
 
@@ -64,3 +68,17 @@ static func _region_plate(art: String) -> Node3D:
 	m.mesh = b; m.position.y = 0.2; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m)
 	var l := Label3D.new(); l.text = art.trim_prefix("wr."); l.font_size = 256; l.pixel_size = 0.05; l.rotation.x = -PI / 2.0; l.position.y = 0.6; l.no_depth_test = true; root.add_child(l)
 	return root
+
+# Zones, regions, routes and markers have no model: their thumbnail is a small colour swatch (cached, no rendering, works headless).
+static func swatch_color(art: String) -> Color:
+	if ZONES.has(art): return ZONES[art]
+	if MARKERS.has(art): return MARKERS[art]
+	if REGIONS.has(art): return (REGIONS[art] as Dictionary)["color"]
+	return Color(0, 0, 0, 0)
+static func swatch(art: String) -> Texture2D:
+	var key := "sw." + art
+	if _cache.has(key): return _cache[key]
+	var img := Image.create(48, 48, false, Image.FORMAT_RGBA8); img.fill(Color(0.1, 0.1, 0.1))
+	img.fill_rect(Rect2i(3, 3, 42, 42), swatch_color(art))
+	if art.begins_with("zone.") or art.begins_with("route."): img.fill_rect(Rect2i(14, 14, 20, 20), Color(0.1, 0.1, 0.1, 0.35))      # hollow centre: an area, not a thing
+	var t := ImageTexture.create_from_image(img); _cache[key] = t; return t
