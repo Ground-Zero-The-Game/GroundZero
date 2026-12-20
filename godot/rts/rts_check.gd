@@ -377,6 +377,28 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if not pl3.is_empty() and (pl3[0].cover as bool): fails.append("rts: cover snapping stays on with it switched off")
 		pv2.call("cancel")
 		cw.queue_free()
+	# roofs: a unit inside a building makes its roof fade (within 1 s); out again, the roof is back
+	if not OS.has_environment("GZ_NOCITY"):
+		var rf: Node = ctl.get("roofs")
+		rf.call("_build_index")
+		var idx: Array = rf.get("_index")
+		if idx.is_empty(): fails.append("rts: no roofed buildings indexed")
+		else:
+			var e: Dictionary = idx[idx.size() / 2]
+			var box: AABB = e.box
+			var ru: Node3D = units[1]
+			ru.set_physics_process(false)
+			ru.global_position = Vector3(box.get_center().x, box.position.y + 0.6, box.get_center().z)
+			await tree.create_timer(1.2).timeout
+			var parts: Array = e.parts
+			var roof_part: Dictionary = parts[parts.size() - 1] if not parts.is_empty() else {}
+			if roof_part.is_empty() or (roof_part.alpha as float) > 0.2: fails.append("rts: a unit inside %s did not fade the roof (%s)" % [e.node.name, "no parts" if roof_part.is_empty() else "alpha %.2f" % (roof_part.alpha as float)])
+			elif parts.size() > 1 and (parts[0].alpha as float) < 0.95: fails.append("rts: the ground floor faded with the unit standing on it")
+			ru.global_position = Vector3(box.end.x + 12.0, 0.3, box.end.z + 12.0)
+			await tree.create_timer(1.2).timeout
+			for pt: Dictionary in parts:
+				if (pt.alpha as float) < 0.95: fails.append("rts: a floor did not come back after the unit left (alpha %.2f)" % (pt.alpha as float)); break
+			ru.set_physics_process(true)
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")

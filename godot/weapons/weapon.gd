@@ -136,6 +136,10 @@ func press_key(k: int) -> void:
 # The first melee weapon in the inventory (null when there is none or no inventory: NPCs).
 func _find_melee() -> WeaponStats:
 	if inventory == null: return null
+	var eq := (inventory.get("equipment") as Dictionary).get("melee", "") as String      # the gear screen's melee slot wins
+	if eq != "":
+		var eg := Items_gun(eq)
+		if eg != null and eg.weapon_class == "melee": return eg
 	for sl: Dictionary in inventory.get("slots") as Array:
 		var g := Items_gun(sl["id"] as String)
 		if g != null and g.weapon_class == "melee": return g

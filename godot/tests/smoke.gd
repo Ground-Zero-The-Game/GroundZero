@@ -660,6 +660,18 @@ func _init() -> void:
 	w.call("press_key", 1); await _wait(0.9)
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
+	var einv: RefCounted = m.get("player_inv")
+	einv.call("add", "axe", 1)
+	var ai := -1
+	for sl in (einv.get("slots") as Array).size():
+		if ((einv.get("slots") as Array)[sl] as Dictionary)["id"] == "axe": ai = sl
+	if ai >= 0:
+		einv.call("equip", ai); await _wait(0.2)
+		w.call("press_key", 1); await _wait(0.9)
+		if str((w.get("stats") as Resource).get("display_name")) != "Fire axe": fails.append("key 2 did not draw the melee weapon equipped in the gear screen (%s)" % (w.get("stats") as Resource).get("display_name"))
+		w.call("press_key", 1); await _wait(0.9)
+		einv.call("unequip", "melee"); await _wait(0.2)
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():
@@ -690,6 +702,8 @@ func _init() -> void:
 			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
+			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
+			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)

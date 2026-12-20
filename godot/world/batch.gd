@@ -26,6 +26,7 @@ static func run(root: Node, into: Node3D) -> Dictionary:
 		total += 1
 		if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null: continue
 		if String(mi.name).begins_with("SM_Bld_Door_Barricaded"): continue      # breakable: must stay a node (world/containers.gd)
+		if _is_real_building(mi): continue                                      # whole buildings stay nodes: the RTS thread cuts their roof away (rts/roofs.gd)
 		var gt := mi.global_transform
 		if gt.basis.determinant() < 0.0: continue
 		var key := str(mi.mesh.get_rid().get_id()) + "|" + str(mi.material_override.get_rid().get_id() if mi.material_override else 0) \
@@ -63,6 +64,12 @@ static func run(root: Node, into: Node3D) -> Dictionary:
 		batched += list.size(); chunks += 1
 	var merged := _merge(leftovers, into)
 	return {"before": total, "batched": batched, "chunks": chunks, "merged": leftovers.size(), "merged_meshes": merged}
+
+# A whole building (not a door, sign or porch piece): big in plan and tall. About 130 of these stay individual nodes so a roof can fade.
+static func _is_real_building(mi: MeshInstance3D) -> bool:
+	if not String(mi.name).begins_with("SM_Bld_") or mi.mesh == null: return false
+	var sz := mi.mesh.get_aabb().size * mi.global_transform.basis.get_scale()
+	return sz.x >= 8.0 and sz.z >= 8.0 and sz.y >= 4.5
 
 # Things that make the horizon: terrain pieces and mountains stay drawn at any distance.
 static func _keep_far(mi: Node) -> bool:

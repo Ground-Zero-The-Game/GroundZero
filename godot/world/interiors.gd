@@ -73,6 +73,8 @@ func build(city: Node, main_node: Node) -> int:
 		var holder := Node3D.new(); holder.name = "Interior_" + String(b.name); add_child(holder)
 		var g := (groups[key] as Node).duplicate() as Node3D
 		holder.add_child(g); g.global_transform = (b as Node3D).global_transform      # holder stays at the origin: the multimeshes use world transforms
+		for shell in g.get_children():                                                 # the dressing scene carries a second copy of the building itself: it is drawn by the city's own node already (and the RTS roof fade needs exactly one)
+			if String(shell.name).begins_with("SM_Bld_") and not String(shell.name).contains("Door"): shell.queue_free()
 		_collect(String(b.name), key, g, holder)
 		Batch.run(holder, holder)
 		for gi in holder.find_children("*", "GeometryInstance3D", true, false):      # furniture indoors needs no shadow of its own: it halves the cost of a lit interior
