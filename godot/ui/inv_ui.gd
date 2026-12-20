@@ -26,6 +26,7 @@ func is_open() -> bool: return _open
 # Gear changed: a weapon item puts that gun in the player's hands (via weapons/loadout.tres); head/body/back are only stored for now.
 func apply_equipment(slot: String, id: String) -> void:
 	if id == "" or not (slot in ["gun", "melee", "sidearm"]): return
+	if slot == "melee": return                                # the melee weapon goes on the back (weapons/weapon.gd refresh_holster); key 2 draws it
 	var gun := Items.def(id).get("gun", "") as String
 	var p := get_parent().get("player") as Node
 	if gun == "" or p == null: return
