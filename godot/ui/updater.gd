@@ -92,6 +92,7 @@ func _fail(why: String) -> void:
 	_toast("Update failed: %s. Your game is unchanged." % why, _WARN)
 
 func relaunch() -> void:
+	if OS.has_environment("GZ_UPDATE_NO_RELAUNCH"): print("GZ update staged, relaunch skipped (test)"); get_tree().quit(); return
 	OS.create_process(OS.get_executable_path(), OS.get_cmdline_args())
 	get_tree().quit()
 

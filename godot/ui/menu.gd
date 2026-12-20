@@ -64,10 +64,10 @@ func _process(dt: float) -> void:
 	var p := get_parent().get("player") as Node3D
 	if p == null: return
 	if _cam == null:
-		_cam = Camera3D.new(); _cam.fov = 50.0; get_parent().add_child(_cam)
+		_cam = Camera3D.new(); _cam.fov = 55.0; _cam.near = 0.4; get_parent().add_child(_cam)
 	_ang += dt * 0.12
 	var c := p.global_position + Vector3(0, 1.1, 0)
-	_cam.global_position = c + Vector3(sin(_ang) * 4.6, 0.9, cos(_ang) * 4.6)
+	_cam.global_position = c + Vector3(sin(_ang) * 6.5, 1.5, cos(_ang) * 6.5)
 	_cam.look_at(c, Vector3.UP); if not _cam.current: _cam.current = true
 
 func _end_backdrop() -> void:

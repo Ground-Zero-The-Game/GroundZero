@@ -40,6 +40,7 @@ func _ready() -> void:
 	var hint := Label.new(); hint.text = "F8 or Enter = save report      Esc = cancel"; box.add_child(hint)
 	_setup_mic()
 	_http = HTTPRequest.new(); _http.request_completed.connect(_on_sent); add_child(_http)
+	DirAccess.make_dir_recursive_absolute(DIR)            # a fresh profile has no folder yet
 	for f: String in DirAccess.get_files_at(DIR):        # retry anything an earlier run could not send
 		if f.begins_with("report_") and f.ends_with(".zip"): _queue.append(DIR + "/" + f)
 	_send_next()

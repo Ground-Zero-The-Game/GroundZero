@@ -312,7 +312,10 @@ func _world_sim(m: Node, p: Node3D) -> void:
 		var tp := Vector3((r.get("x") as PackedFloat32Array)[target], (r.get("y") as PackedFloat32Array)[target], (r.get("z") as PackedFloat32Array)[target])
 		var before := r.get("count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
-		if not ok or (r.get("count") as int) >= before: fails.append("a bullet through a crowd record did not kill it")
+		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+		if (H.call("positions") as Array).size() < (m.get("zombies") as Array).size() + 100: fails.append("Horde.positions() (the RTS dots) does not include the crowd records")
+		if ((sim.get("render") as Node).get("meshes") as Array).size() < 4: fails.append("the crowd has fewer than 4 body variants")
 	sim.set("force", false)
 
 # Genes: 300 rolls stay inside the caps, a forced mutant is inside them too, the mutant cap holds, and a spawned zombie has genes.
@@ -858,6 +861,12 @@ func _init() -> void:
 			else:
 				var dpos := (dl[0] as Dictionary)["pos"] as Vector3
 				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) < 0: fails.append("nearest_door does not find a door next to it")
+				var hinged := 0
+				for dd: Dictionary in dl: if dd["pivot"] != null: hinged += 1
+				if hinged < 5: fails.append("only %d doors got a hinge (all plain doors must)" % hinged)
+				var tgs := {}
+				for cc: Dictionary in cl: tgs[cc["tag"]] = true
+				if tgs.size() < 9: fails.append("container loot tags are too few: %s" % str(tgs.keys()))
 				var oi := -1
 				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "closed" and (dl[k] as Dictionary)["pivot"] != null: oi = k; break
 				if oi < 0: fails.append("no plain (openable) door found")
@@ -1422,6 +1431,20 @@ func _init() -> void:
 	var alive_after := 0
 	for zz: Node in (m.get("zombies") as Array): if is_instance_valid(zz) and not zz.is_queued_for_deletion() and not (zz.get("dead") as bool): alive_after += 1
 	if alive_after != alive_before: fails.append("load changed the zombie count (%d -> %d)" % [alive_before, alive_after])
+	var ctn: Node = (m.get("level") as Node).get("containers")             # BH-ME-6: looted containers and open doors survive save + load
+	var did := -1                                                           # a door still closed (earlier tests may have broken some)
+	if ctn != null:
+		for di in (ctn.get("doors") as Array).size():
+			if ctn.call("door_state", di) == "closed" and (ctn.get("doors") as Array)[di]["pivot"] != null: did = di; break
+	if did >= 0:
+		ctn.call("set_contents", 0, {"water": 2}, false); ctn.call("search_now", 0, m.get("player_inv"))
+		ctn.call("open_door", did, Vector3.ZERO, true)
+		SV.call("save", m)
+		ctn.call("set_contents", 0, {"water": 2}, false); ctn.call("close_door", did, true)
+		SV.call("apply", m, SV.call("read"))
+		if not (ctn.call("contents", 0) as Dictionary).is_empty(): fails.append("a looted container refilled after load (%s)" % [ctn.call("contents", 0)])
+		if ctn.call("door_state", did) != "open": fails.append("an open door was closed again by load (%s)" % ctn.call("door_state", did))
+		ctn.call("close_door", did, true)
 	DirAccess.remove_absolute(SV.get("PATH") as String)
 	var PT := load("res://ui/patch.gd")                       # updates (L1): version compare, hash-checked staging, mounting a pack, resume flag
 	if (PT.call("cmp", "0.3.250", "0.3.249") as int) != 1 or (PT.call("cmp", "0.3", "0.3.0") as int) != 0 or (PT.call("cmp", "dev", "0.3.1") as int) != -1: fails.append("patch version compare wrong")

@@ -44,12 +44,13 @@ static func scene_path(art: String) -> String:
 	return ""
 
 # One node for an art key: the Synty scene (physics stripped) or, for markers and anything missing, a coloured box.
-static func make_node(art: String, with_art: bool = true) -> Node3D:
+static func make_node(art: String, with_art: bool = true, solid: bool = false) -> Node3D:
 	if art.begins_with("wr."): return _region_plate(art)
 	var p := scene_path(art)
 	if with_art and p != "" and ResourceLoader.exists(p):
 		var n := (load(p) as PackedScene).instantiate() as Node3D
-		_strip(n); return n
+		if not solid: _strip(n)
+		return n
 	var m := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.6, 1.0, 0.6) if MARKERS.has(art) else Vector3(1, 1, 1)
 	var mat := StandardMaterial3D.new(); mat.albedo_color = MARKERS.get(art, Color(0.6, 0.6, 0.65)); b.material = mat
 	m.mesh = b; m.position.y = 0.5; var root := Node3D.new(); root.add_child(m); return root

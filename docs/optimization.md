@@ -56,5 +56,11 @@ Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for i
 - Dec 20 (World): physics queries cost 20-100x more in the city than in the flat level (ray 22.7 us vs 0.9, test_move 111 vs 10); Jolt Physics measures ray 3.9 us, overlap 4.6, test_move 69 (branch gz-jolt, blocked only by RTS vault/cover checks). Interiors stay visible for 90 frames at load (shader/material pre-warm); then 10/14/25 m ranges. Zones/streets/containers are data (world/zones.gd).
 - Dec 20, Atmosphere (software renderer, 1280x720, street view facing the sun, frame ms as a fill-rate proxy; noise about +-30 ms): no rays 761 ms; screen-space god rays 14 taps 815 ms (+7%); 5 sun-shaft quads 792 ms (+4%, one run). Medium now uses 4 shaft quads (no fullscreen pass), High 10-tap screen pass + 5 shafts, Low none. Shader pre-warm: hidden effects are drawn once at load (tiny, before/after frame) so pipelines compile behind the loading screen. Flame/smoke FBX meshes (24/32 tris) were not swapped in: they save at most one particle system per fire (<=8 fires), not worth the animation work.
 
+## World sim v1 (zombie records), Dec 20 (xvfb software GL, city, no real GPU)
+- 780 records (30 per zone x density): sim 0.5 ms/frame average, 1.1 ms max, 40 actors (cap) near the player.
+- 2312 records (90 per zone): sim 1.1 ms/frame average, but one frame at 32 ms (probably a promotion burst or the first draw set; to profile).
+- 7000 records (270 per zone): not measured yet (the run timed out in software GL).
+- Records without an actor are drawn as one MultiMesh per zone (no physics, no scripts); only the 40 nearest are full zombies.
 ### RTS roofs fade (I5)
 `rts/roofs.gd`: a building is split once, on first use, into storey parts + roof by triangle height (shared vertex arrays). Scan 4 Hz over ~30 buildings (box test), tweens only on change; fading parts use transparent material copies, solid parts keep the opaque path. Needs `world/batch.gd` to keep whole buildings unmerged and `world/interiors.gd` to drop the duplicate building shell in each dressing group (it was drawn twice).
+- Data hot reload (editor/data_reload.gd): dev builds only; one 1 Hz timer, 60 file-time checks per tick (about 0.1 ms), no per-frame work; release exports never start it.

@@ -7,6 +7,7 @@ const Rts := preload("res://rts/rts.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
 const MapEditor := preload("res://editor/editor.gd")
+const DataReload := preload("res://editor/data_reload.gd")
 const Perf := preload("res://ui/perf.gd")
 const Fx := preload("res://weapons/fx.gd")
 const Level := preload("res://world/level.gd")
@@ -39,6 +40,7 @@ var version: String = "dev"
 var pause_menu: Pause
 var bug_report: BugReport
 var map_editor: Node
+var data_reload: Node
 
 func _ready() -> void:
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
@@ -56,6 +58,7 @@ func _ready() -> void:
 	gear_ui = GearUI.new(); add_child(gear_ui)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
+	data_reload = DataReload.new(); add_child(data_reload)      # dev builds: .tres/.json hot reload (editor/data_reload.gd)
 	map_editor = MapEditor.new(); map_editor.main = self; add_child(map_editor)      # F10: developer map editor (editor/)
 	if FileAccess.file_exists("res://version.txt"): version = FileAccess.get_file_as_string("res://version.txt").strip_edges()
 	await get_tree().physics_frame
