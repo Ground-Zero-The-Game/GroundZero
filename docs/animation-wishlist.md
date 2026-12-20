@@ -77,3 +77,5 @@ After each intake: cross off what arrived and is used (delete the line), and mov
 - [P2] zombie lunge / leap attack, zombie get up (from knockdown), zombie pounding a door, zombie death falls (2-3 variants), why: all zombies play human clips today (from docs/missing-assets.md), Zombies, 2026-12-20
 - [P2] boss charge (run at the player), boss throw (hurl a prop), boss walk (heavy), why: bosses reuse scaled zombie clips (from docs/missing-assets.md), Zombies, 2026-12-20
 - [P3] baked zombie walk cycle for the far crowd (a vertex-animation texture), why: the crowd is one static pose with shader sway; this is a bake of a walk clip, not a new clip, Zombies, 2026-12-20
+
+- [DONE Dec 20] Recruit gestures: `Player.gesture(key)` and `Survivor.gesture(key)` play beckon / nod / wave / refuse / plead / point / salute / shrug / calm (Synty emote clips, picked by `Ambient.gesture_clip`). Talking to a survivor: player beckons, survivor nods (or refuses while cooling off); a gift gets a nod. Squad command gestures (point/salute) can call the same function.

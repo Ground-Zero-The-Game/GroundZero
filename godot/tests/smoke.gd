@@ -715,6 +715,15 @@ func _init() -> void:
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
+	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
+	var gnames: Array = []
+	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
+	var gam := load("res://animation/ambient.gd") as GDScript
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
+	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
+	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
+	await _wait(0.2); p.set("_os_t", 0.0)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
