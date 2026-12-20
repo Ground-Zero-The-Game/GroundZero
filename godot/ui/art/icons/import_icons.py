@@ -46,3 +46,20 @@ for k, src in FRAMES.items():
     if not os.path.exists(src): print("MISSING", k, src); continue
     im = Image.open(src).convert("RGBA"); im.thumbnail((256, 256), Image.LANCZOS); im.save(f"{FR}/{k}.png", optimize=True)
 print(len(FRAMES), "frames")
+
+# Control shapes + reticles + compass (white masks, tinted in code). Button shape is the octagon scaled to 64 px so its nine-slice margin (14 px) fits a 38 px button.
+MH = M + "/HUD/SPR_HUD_MilitaryCombat_"
+CTRL = {"btn": (FRAMES["octagon"], 64), "arrow_down": (A + "/HUD/SPR_HUD_Arrow_Simple.png", 32),
+        "reticle_cross": (MH + "Reticle_Crosshair_Small_01.png", 128), "reticle_dot": (MH + "Reticle_Dot_Small_01.png", 128),
+        "reticle_ring": (MH + "Reticle_Ring_Small_01.png", 128), "reticle_bracket": (MH + "Reticle_Bracket_Small_01.png", 128),
+        "compass_bar": (A + "/HUD/SPR_HUD_Compass_Bar.png", 512)}
+for k, (src, px) in CTRL.items():
+    if not os.path.exists(src): print("MISSING", k, src); continue
+    im = Image.open(src).convert("RGBA"); im.thumbnail((px, px), Image.LANCZOS); im.save(f"{FR}/{k}.png", optimize=True)
+print(len(CTRL), "control sprites")
+# Fonts (OFL, shipped inside the Military HUD pack): Medium for text, Bold for buttons/titles
+import shutil
+FD = os.path.join(R, "../../fonts"); os.makedirs(FD, exist_ok=True)
+for f in ("Oxanium-Medium.ttf", "Oxanium-Bold.ttf", "OFL.txt"):
+    shutil.copy(ROOT + "/synty/interface-military-combat-hud/SourceFiles/Fonts/Oxanium/" + f, FD + "/" + (f if f != "OFL.txt" else "Oxanium-OFL.txt"))
+print("fonts copied")
