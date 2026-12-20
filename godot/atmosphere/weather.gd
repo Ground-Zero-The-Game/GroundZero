@@ -17,7 +17,10 @@ var bank: float = 0.0                # 0..1 drifting fog bank thickness right no
 var _auto_in: float = 120.0
 var _roof_in: float = 0.0
 var _t: float = 0.0
+var _bolt_t: float = 0.0
 var _last_wet: float = -1.0
+var _bolt: MeshInstance3D
+var _bolt_mat: StandardMaterial3D
 var _rain: GPUParticles3D
 var _quality: int = -1
 var _strike_in: float = 6.0
@@ -46,6 +49,12 @@ func setup(d: Resource, a: Node, city: Node) -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.albedo_color = Color(0.75, 0.82, 0.95, 0.35); mat.disable_fog = false
 	mesh.material = mat; _rain.draw_pass_1 = mesh
 	add_child(_rain)
+	_bolt = MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(1, 1); _bolt.mesh = bq   # forked lightning bolt sprite (Synty Particle FX texture)
+	_bolt_mat = StandardMaterial3D.new(); _bolt_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; _bolt_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_bolt_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; _bolt_mat.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; _bolt_mat.disable_fog = true; _bolt_mat.billboard_keep_scale = true; _bolt_mat.no_depth_test = true; _bolt_mat.render_priority = 5
+	_bolt_mat.albedo_texture = load("res://atmosphere/fx/PolygonParticles_Lightning_02.png") as Texture2D; _bolt_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_bolt.material_override = _bolt_mat; _bolt.visible = false; _bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _bolt.extra_cull_margin = 4000.0
+	add_child(_bolt)
 
 func _collect_mats(city: Node) -> void:
 	var seen := {}
@@ -114,6 +123,19 @@ func _update_rain() -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam != null: _rain.global_position = cam.global_position + Vector3(0, 12.0, 0)
 
+func strike(az: float = -1.0) -> void:       # one lightning strike: flash pulses, a visible bolt, thunder a little later (storm timer, debug, tests)
+	var t := 0.0
+	for i in _rng.randi_range(1, 3):
+		_pulses.append([t, _rng.randf_range(0.6, 1.0)]); t += _rng.randf_range(0.08, 0.22)
+	_thunder.append(_rng.randf_range(0.5, 4.0))
+	var cam := get_viewport().get_camera_3d()
+	if cam != null:
+		var a := _rng.randf() * TAU if az < 0.0 else az; var dist := maxf((atmo.get("sky_radius") as float) * 0.8, 60.0)
+		var h := dist * 1.1
+		_bolt.global_position = cam.global_position + Vector3(sin(a) * dist, h * 0.5 - cam.global_position.y, cos(a) * dist)
+		_bolt.scale = Vector3(h * 0.26 * (1.0 if _rng.randf() < 0.5 else -1.0), h, 1.0)
+		_bolt_t = 0.28
+
 func _update_lightning(dt: float) -> void:
 	var l := cur["lightning"] as float
 	if l > 0.5:
@@ -121,11 +143,11 @@ func _update_lightning(dt: float) -> void:
 		if _strike_in <= 0.0:
 			var ev := data.get("lightning_every") as Vector2
 			_strike_in = _rng.randf_range(ev.x, ev.y)
-			var t := 0.0
-			for i in _rng.randi_range(1, 3):
-				_pulses.append([t, _rng.randf_range(0.6, 1.0)]); t += _rng.randf_range(0.08, 0.22)
-			_thunder.append(_rng.randf_range(0.5, 4.0))
+			strike()
 	flash = maxf(flash - dt * 6.0, 0.0)
+	if _bolt_t > 0.0:
+		_bolt_t -= dt; _bolt.visible = _bolt_t > 0.0
+		_bolt_mat.albedo_color = Color(0.85, 0.9, 1.0, clampf(_bolt_t / 0.28 * 1.4, 0.0, 1.0))
 	for p in _pulses.duplicate():
 		p[0] = (p[0] as float) - dt
 		if (p[0] as float) <= 0.0: flash = maxf(flash, p[1] as float); _pulses.erase(p)

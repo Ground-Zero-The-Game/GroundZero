@@ -61,6 +61,9 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon = Weapon.new(); mount.add_child(weapon); weapon.setup(w)
 	weapon.fired.connect(_on_fired)
 	weapon.melee_hit.connect(_on_melee_hit)
+	weapon.back_skeleton = skeleton; weapon.inventory = main.get("player_inv")      # the melee weapon in the inventory hangs on the back
+	if weapon.inventory != null: (weapon.inventory as RefCounted).connect("changed", weapon.refresh_holster)
+	weapon.refresh_holster()
 	weapon.box_taker = _take_ammo_box; weapon.box_counter = func(id: String) -> int: return (main.get("player_inv") as RefCounted).call("count", id) as int      # the player's ammo is limited (weapons/ammo.tres)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
 	arms.right_target = weapon.grip; arms.left_target = weapon.support; arms.spine_yaw = -0.5
@@ -101,7 +104,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("suppressor"): weapon.set_suppressed(not weapon.suppressed)
 		else:
 			for i in 10:
-				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.switch_to(i)   # the guns are weapons/loadout.tres
+				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.press_key(i)   # 1 rifle, 2 the melee weapon on the back, 3.. the other guns (weapons/weapon.gd)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -205,7 +208,12 @@ func _ref(clip: String, default: float) -> float:       # the ground speed a loc
 func _one_shot(key: String) -> void:
 	var r: Dictionary = ClipTable.T[key]
 	_os_clip = key; _os_t = r.max_s as float
-	anim.play(_role(r.get("role", "") as String, r.clip as String) if r.has("role") else r.clip as String, 0.12); anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
+	var c: String = _role(r.get("role", "") as String, r.clip as String) if r.has("role") else r.clip as String
+	anim.play(c, 0.12)
+	if (key == "draw" or key == "holster") and c != (r.clip as String) and anim.has_animation(c):      # a clip made for this weapon class: play all of it, fitted to the switch
+		anim.seek(0.0, true); anim.speed_scale = anim.get_animation(c).length / maxf(r.max_s as float, 0.1)
+	else:
+		anim.seek(r.from as float, true); anim.speed_scale = r.speed as float
 
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
@@ -364,6 +372,26 @@ func fire() -> void:
 	var dir := -cam.global_basis.z
 	if weapon.try_fire(cam.global_position, dir, [get_rid()], SHOT_MASK):
 		cam.fov += 1.2
+		if weapon.stats.weapon_class == "melee": _melee_body()
+
+# The body of a melee swing: an authored swing clip (the Synty sword-combat set) so the hips and shoulders turn and the feet step; the arms
+# still follow the weapon's own swing through the arm IK. Light blows cycle A/B/C, a heavy weapon chops, a knife stabs. Third person, standing still.
+var _melee_n: int = 0
+func _melee_body() -> void:
+	if fp or crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5: return
+	var l := _roles("melee", [], false)
+	if l.is_empty(): return
+	var t := weapon.stats.swing_time as float
+	var want := "Stab" if t <= 0.35 else ("Heavy" if t >= 0.6 else "Light")      # knife, axe/hammer, bat/machete
+	var pick: Array = []
+	for n: Variant in l:
+		if String(n).contains(want): pick.append(n)
+	if pick.is_empty(): pick = l
+	var clip := pick[_melee_n % pick.size()] as String; _melee_n += 1
+	if not anim.has_animation(clip): return
+	var clen := anim.get_animation(clip).length
+	_os_clip = "melee"; _os_t = t * 1.25
+	anim.play(clip, 0.08); anim.seek(0.0, true); anim.speed_scale = clen / (t * 1.6)      # the blow lands at about 0.55 of the swing; the follow-through runs on
 
 # One box of ammo out of the inventory for a reload; false when there is none.
 func _take_ammo_box(id: String) -> bool:

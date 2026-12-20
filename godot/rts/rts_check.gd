@@ -246,6 +246,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
+		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		ctl.call("order_move", vdest)
@@ -281,6 +282,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		ledge.look_at(Vector3(vdest.x, ledge.global_position.y, vdest.z))
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
+		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		ctl.call("order_move", vdest)
@@ -350,9 +352,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var cwp := vdest + Vector3(0, 0.6, 0)
 		cw.global_position = cwp
 		cw.look_at(Vector3(vstart.x, cwp.y, vstart.z))                             # the wall's long side faces the squad's side
+		for _i in 4: await tree.physics_frame                                       # the wall must be in the physics server before any ray or shape query
 		await tree.process_frame
 		(units[0] as Node3D).global_position = vstart + Vector3(0, 0.2, 0)         # the squad comes from the near side, so the wall lies ahead of it
-		await tree.process_frame
+		for _i in 2: await tree.physics_frame
 		ctl.call("select", [units[0]])
 		var pv2: Node = ctl.get("preview")
 		var click := vdest + (vstart - vdest).normalized() * 1.5                 # 1.5 m on the near side of the wall; the squad comes from vstart's side
@@ -377,6 +380,28 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if not pl3.is_empty() and (pl3[0].cover as bool): fails.append("rts: cover snapping stays on with it switched off")
 		pv2.call("cancel")
 		cw.queue_free()
+	# roofs: a unit inside a building makes its roof fade (within 1 s); out again, the roof is back
+	if not OS.has_environment("GZ_NOCITY"):
+		var rf: Node = ctl.get("roofs")
+		rf.call("_build_index")
+		var idx: Array = rf.get("_index")
+		if idx.is_empty(): fails.append("rts: no roofed buildings indexed")
+		else:
+			var e: Dictionary = idx[idx.size() / 2]
+			var box: AABB = e.box
+			var ru: Node3D = units[1]
+			ru.set_physics_process(false)
+			ru.global_position = Vector3(box.get_center().x, box.position.y + 0.6, box.get_center().z)
+			await tree.create_timer(1.2).timeout
+			var parts: Array = e.parts
+			var roof_part: Dictionary = parts[parts.size() - 1] if not parts.is_empty() else {}
+			if roof_part.is_empty() or (roof_part.alpha as float) > 0.2: fails.append("rts: a unit inside %s did not fade the roof (%s)" % [e.node.name, "no parts" if roof_part.is_empty() else "alpha %.2f" % (roof_part.alpha as float)])
+			elif parts.size() > 1 and (parts[0].alpha as float) < 0.95: fails.append("rts: the ground floor faded with the unit standing on it")
+			ru.global_position = Vector3(box.end.x + 12.0, 0.3, box.end.z + 12.0)
+			await tree.create_timer(1.2).timeout
+			for pt: Dictionary in parts:
+				if (pt.alpha as float) < 0.95: fails.append("rts: a floor did not come back after the unit left (alpha %.2f)" % (pt.alpha as float)); break
+			ru.set_physics_process(true)
 	# building orders (city only: the flat level has no rooms): a squad given "barricade" clears, loots and boards up a small building
 	if not OS.has_environment("GZ_NOCITY"):
 		var bl: Object = ctl.get("buildings")
@@ -421,5 +446,44 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var inv: Object = m.get("player_inv")
 					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
+	# survival start: alone with only the player; survivors are placed; winning one over takes a gift and several talks, then they join
+	ctl.call("start_alone")
+	await tree.process_frame
+	if (ctl.call("live_units") as Array).size() != 1 or not (ctl.call("is_alone") as bool): fails.append("rts: start_alone left %d squad members" % (ctl.call("live_units") as Array).size())
+	var rec_node: Object = ctl.get("recruiting")
+	var sv: Array = rec_node.get("survivors")
+	if sv.is_empty(): fails.append("rts: no survivors were placed for survival mode")
+	else:
+		var sur: Node3D = sv[0]
+		var msg1: String = rec_node.call("talk", sur)
+		if (sur.get("trust") as float) <= 0.0: fails.append("rts: talking earned no trust")
+		if not (rec_node.call("talk", sur) as String).contains("doesn't want to talk yet"): fails.append("rts: a survivor can be talked at without a cooldown")
+		var inv2: Object = m.get("player_inv")
+		var need_id := ""                                            # an item the player does not carry, so "no item" is a real state
+		for iid: String in (load("res://ui/items.gd") as GDScript).get_script_constant_map()["TABLE"]:
+			if (inv2.call("count", iid) as int) == 0 and (((load("res://ui/items.gd") as GDScript).call("def", iid) as Dictionary)["weight"] as float) < 1.0: need_id = iid; break
+		(rec_node.get("rules") as Resource).set("need_item", need_id)
+		if not (rec_node.call("gift", sur) as String).contains("needs"): fails.append("rts: a gift was accepted without the item")
+		inv2.call("add", need_id, (rec_node.get("rules") as Resource).get("need_count") as int)
+		var trust_before := sur.get("trust") as float
+		rec_node.call("gift", sur)
+		if (sur.get("trust") as float) <= trust_before: fails.append("rts: a gift earned no trust")
+		var joined := false
+		var units_before: int = (ctl.get("units") as Array).size()
+		for k in 8:
+			if not (rec_node.get("survivors") as Array).has(sur): joined = true; break          # recruited survivors leave the list (the node frees at frame end)
+			sur.set("cooldown", 0.0); rec_node.call("talk", sur)
+		if not (rec_node.get("survivors") as Array).has(sur): joined = true
+		if not joined or (ctl.get("units") as Array).size() != units_before + 1: fails.append("rts: a survivor with enough trust did not join the squad")
+	# the real input path: standing beside a survivor and holding the interact key for the hold time starts a conversation
+	if m.get("rts") as bool: m.call("toggle_rts")
+	var plr2: Node3D = m.get("player")
+	var s2: Node3D = rec_node.call("spawn_survivor", plr2.global_position + Vector3(1.5, 0.0, 0.0), 1)
+	await tree.create_timer(0.4).timeout                             # the proximity scan runs 10 times a second
+	Input.action_press("interact")
+	await tree.create_timer(2.4).timeout
+	Input.action_release("interact")
+	if (s2.get("trust") as float) <= 0.0 and (s2.get("cooldown") as float) <= 0.0: fails.append("rts: holding interact beside a survivor did not start a conversation")
+	rec_node.get("survivors").erase(s2); s2.queue_free()
 	if m.get("rts") as bool: m.call("toggle_rts")
 	return fails

@@ -61,3 +61,5 @@ Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for i
 - 2312 records (90 per zone): sim 1.1 ms/frame average, but one frame at 32 ms (probably a promotion burst or the first draw set; to profile).
 - 7000 records (270 per zone): not measured yet (the run timed out in software GL).
 - Records without an actor are drawn as one MultiMesh per zone (no physics, no scripts); only the 40 nearest are full zombies.
+### RTS roofs fade (I5)
+`rts/roofs.gd`: a building is split once, on first use, into storey parts + roof by triangle height (shared vertex arrays). Scan 4 Hz over ~30 buildings (box test), tweens only on change; fading parts use transparent material copies, solid parts keep the opaque path. Needs `world/batch.gd` to keep whole buildings unmerged and `world/interiors.gd` to drop the duplicate building shell in each dressing group (it was drawn twice).

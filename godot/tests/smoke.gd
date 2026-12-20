@@ -650,6 +650,28 @@ func _init() -> void:
 		if (w.get("muzzle") as Node3D).position.z > -0.15: fails.append("%s muzzle is not at the front of the gun" % gs.get("display_name"))
 	for zf in (m.get("zombies") as Array):
 		if is_instance_valid(zf): zf.set_physics_process(true)
+	# key 2 draws the melee weapon that hangs on the back; pressing it again puts it away and goes back to the gun
+	w.call("switch_to", 0); await _wait(0.8)
+	var back_vis: Node3D = w.get("_back_vis")
+	if back_vis == null or not back_vis.visible: fails.append("the melee weapon is not visible on the back while holstered")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") != "melee": fails.append("key 2 did not draw the melee weapon")
+	if back_vis != null and back_vis.visible: fails.append("the back copy stays visible while the weapon is in hand")
+	w.call("press_key", 1); await _wait(0.9)
+	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
+	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
+	var einv: RefCounted = m.get("player_inv")
+	einv.call("add", "axe", 1)
+	var ai := -1
+	for sl in (einv.get("slots") as Array).size():
+		if ((einv.get("slots") as Array)[sl] as Dictionary)["id"] == "axe": ai = sl
+	if ai >= 0:
+		einv.call("equip", ai); await _wait(0.2)
+		w.call("press_key", 1); await _wait(0.9)
+		if str((w.get("stats") as Resource).get("display_name")) != "Fire axe": fails.append("key 2 did not draw the melee weapon equipped in the gear screen (%s)" % (w.get("stats") as Resource).get("display_name"))
+		w.call("press_key", 1); await _wait(0.9)
+		einv.call("unequip", "melee"); await _wait(0.2)
 	# melee: a swing hits what is in front (damage, noise from the table), is not a gunshot, and the hands stay on the grips
 	var melee_i := -1
 	for gi in (lo.get("guns") as Array).size():
@@ -680,6 +702,8 @@ func _init() -> void:
 			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
+			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
+			if not mcl.begins_with("Melee_"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
@@ -833,7 +857,19 @@ func _init() -> void:
 			if dl.size() < 15: fails.append("too few barricaded doors: %d" % dl.size())
 			else:
 				var dpos := (dl[0] as Dictionary)["pos"] as Vector3
-				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) != 0: fails.append("nearest_door does not find a door next to it")
+				if (ct.call("nearest_door", dpos + Vector3(0.5, 0.0, 0.0)) as int) < 0: fails.append("nearest_door does not find a door next to it")
+				var oi := -1
+				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "closed" and (dl[k] as Dictionary)["pivot"] != null: oi = k; break
+				if oi < 0: fails.append("no plain (openable) door found")
+				else:
+					var pvn := (dl[oi] as Dictionary)["pivot"] as Node3D
+					ct.call("open_door", oi, (dl[oi] as Dictionary)["pos"] + Vector3(0.0, 0.0, 3.0), true)
+					if (ct.call("door_state", oi) as String) != "open" or absf(absf(pvn.rotation.y) - PI * 0.5) > 0.05: fails.append("door did not swing open (%s, %.2f)" % [ct.call("door_state", oi), pvn.rotation.y])
+					ct.call("close_door", oi, true)
+					if (ct.call("door_state", oi) as String) != "closed" or absf(pvn.rotation.y) > 0.05: fails.append("door did not close again")
+				var bi := -1
+				for k in dl.size(): if (dl[k] as Dictionary)["state"] == "locked": bi = k; break
+				if bi < 0 or (ct.call("open_door", bi, Vector3.ZERO, true) as bool): fails.append("a barricaded door should be locked (not openable)")
 				ct.call("break_door", 0)
 				var dn := (dl[0] as Dictionary)["node"] as Node3D
 				var still := false
@@ -1321,8 +1357,10 @@ func _init() -> void:
 	await _wait(0.3)
 	if (m.get("zombies") as Array).size() <= zb: fails.append("Debug tab spawn button did not add zombies (%d -> %d; player at %s, spots in 4-70 m: %d, player dead %s)" % [zb, (m.get("zombies") as Array).size(), (m.get("player") as Node3D).global_position, (m.get("level").call("spawn_spots", (m.get("player") as Node3D).global_position, 10, 4.0, 70.0) as Array).size(), m.get("player").get("dead")])
 	var Wg := load("res://ui/widgets.gd")                     # Synty UI icons: every item has an icon, unknown ids fall back, art panel style loads
-	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
-		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+	var ItemsS := load("res://ui/items.gd")
+	for iid: String in (ItemsS.get("TABLE") as Dictionary):
+		var ic: String = ItemsS.call("icon_id", iid)
+		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
 	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()
@@ -1334,6 +1372,23 @@ func _init() -> void:
 	for xi in 4:                                              # remove the test squad again so the RTS checks below see the normal five
 		var xu: Node = (m.get("squad") as Array).pop_back()
 		(m.get("rts_ctl").get("units") as Array).erase(xu); if is_instance_valid(xu): xu.free()
+	var gu := m.get("gear_ui") as Node                          # gear screen: opens, builds slots and the pack grid, drag-equip path, closes
+	gu.call("open"); await _wait(0.3)
+	var gi: RefCounted = m.get("player_inv"); gi.call("add", "bat", 1)
+	var bat_i := -1
+	for bi in (gi.get("slots") as Array).size():
+		if (gi.get("slots") as Array)[bi]["id"] == "bat": bat_i = bi
+	if not (gu.call("_slot_accepts", "melee", {"from": "pack", "i": bat_i}) as bool) or (gu.call("_slot_accepts", "gun", {"from": "pack", "i": bat_i}) as bool): fails.append("gear screen slot rules wrong for the bat")
+	gu.call("_equip_index", bat_i)
+	if (gi.get("equipment") as Dictionary).get("melee", "") != "bat": fails.append("dropping the bat on the melee slot did not equip it")
+	gu.call("_unequip", "melee")
+	if (gi.get("equipment") as Dictionary).has("melee"): fails.append("unequip from the gear screen failed")
+	gu.call("close")
+	(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.2)         # back to the rifle for the checks below
+	var sc_inv: RefCounted = (load("res://ui/inventory.gd") as GDScript).new(); sc_inv.call("add", "water", 2)       # search flow: bar fills, then the panel opens
+	(m.get("inv_ui") as Node).call("search_container", "Test cabinet", sc_inv, 0.3); await _wait(0.8)
+	if not ((m.get("inv_ui") as Node).call("is_open") as bool): fails.append("search_container did not open the container after the search")
+	(m.get("inv_ui") as Node).call("close")
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])
@@ -1352,8 +1407,8 @@ func _init() -> void:
 		if (ivp.get("slots") as Array)[si]["id"] == "pistol": pidx = si
 	if pidx < 0 or not (ivp.call("equip", pidx) as bool): fails.append("could not equip the pistol item")
 	else:
-		(m.get("inv_ui") as Node).call("apply_equipment", "weapon", "pistol"); await _wait(1.0)
-		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun")
+		(m.get("inv_ui") as Node).call("apply_equipment", "sidearm", "pistol"); await _wait(1.0)
+		if ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name") != "Pistol": fails.append("equipping the pistol did not switch the player's gun (holding %s)" % ((m.get("player") as Node).get("weapon").get("stats") as Resource).get("display_name"))
 		(m.get("player") as Node).get("weapon").call("switch_to", 0); await _wait(1.0)
 	var SV := load("res://ui/save.gd")                        # save/load round trip: position, hp, inventory, time
 	var alive_before := 0
