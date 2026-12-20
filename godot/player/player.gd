@@ -44,6 +44,8 @@ var _was_still: bool = true
 var _sw_phase: int = 0              # weapon switch: 0 none, 1 holstered, 2 drawn
 var _keep_out: float = 0.15         # blend-out time of the last keep-hands clip
 var _yaw_prev: float = 0.0
+var _aim_q: PhysicsRayQueryParameters3D
+var _idle_loops := {}
 var _vault: Dictionary = {}        # a vault/climb in progress (player/vault.gd)
 var _vault_t: float = 0.0
 var _vault_mask: int = 1
@@ -162,6 +164,12 @@ func _physics_process(dt: float) -> void:
 
 # The clip for a role (idle, walk, run, ...) for the weapon in hand: an uploaded/authored clip for that gun class if one exists
 # (ClipTable ROLE rules read the clip names), else the rifle's, else the old fixed one. Cached per class.
+func _loops_for(n: int) -> Array:      # two loops per uploaded idle variant, built once per count
+	if not _idle_loops.has(n):
+		var l: Array = []
+		l.resize(n); l.fill(2)
+		_idle_loops[n] = l
+	return _idle_loops[n]
 var _role_cache := {}
 var _role_cls := ""
 var _role_cnt := 0
@@ -242,7 +250,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		if _idle_t > limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
 			_idle_t = 0.0; _one_shot("fidget"); return
 		var idle: Dictionary = ClipTable.T.idle
-		var names: Array = _roles("idle", idle.clips as Array); var loops: Array = idle.loops if names == (idle.clips as Array) else (names.map(func(_n): return 2))
+		var names: Array = _roles("idle", idle.clips as Array); var loops: Array = idle.loops if names == (idle.clips as Array) else _loops_for(names.size())
 		var cur := names.find(anim.current_animation)
 		if cur < 0: cur = 0; play(names[0] as String); _idle_clip_t = 0.0
 		elif _idle_clip_t > (loops[cur] as int) * anim.current_animation_length:
@@ -289,7 +297,9 @@ func _aim_and_camera(dt: float) -> void:
 	var low_ready := not fp and not aiming and not sprinting and _hot <= 0.0 and not weapon.is_reloading()
 	# the barrel converges on where the crosshair points: the camera ray's hit, or 25 m out (never closer than 5 m)
 	var ray_o := cam.global_position; var ray_d := -cam.global_basis.z
-	var aim_hit := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(ray_o, ray_o + ray_d * 25.0, SHOT_MASK, [get_rid()]))
+	if _aim_q == null: _aim_q = PhysicsRayQueryParameters3D.create(ray_o, ray_o, SHOT_MASK, [get_rid()])      # one query object reused every frame
+	_aim_q.from = ray_o; _aim_q.to = ray_o + ray_d * 25.0
+	var aim_hit := get_world_3d().direct_space_state.intersect_ray(_aim_q)
 	var aim_dist := 25.0 if aim_hit.is_empty() else clampf(ray_o.distance_to(aim_hit.position as Vector3), 2.5, 25.0)
 	weapon.aim_point = ray_o + ray_d * aim_dist
 	# carry poses follow where the camera looks (down more, up to level), but never rise above the horizon

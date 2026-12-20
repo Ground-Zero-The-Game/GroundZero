@@ -101,3 +101,5 @@ fog_curve = 1.6
 fog_height_scale = 8.0
 far_margin = 1.15
 ufo_every = Vector2(900, 2700)
+weather_weights = {"clear": 0.1, "overcast": 0.4, "light_rain": 0.25, "fog": 0.15, "storm": 0.1}
+auto_every = Vector2(120, 300)

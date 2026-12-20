@@ -328,6 +328,31 @@ func _perf(m: Node) -> void:
 	for z: Node3D in (m.get("zombies") as Array):
 		if (z.get("hp") as float) > 1e5: z.set("hp", 3.0); z.set("state", &"idle"); z.set("tgt", null)
 
+# Performance budget (rule 10): the city start view must stay inside the limits in tests/perf_budget.json, so a regression fails CI.
+# Headless has no renderer (draw calls read 0), so the budget counts what feeds the renderer: visible meshes, MultiMesh instances,
+# lights and nodes. Those are deterministic. Real draw calls and triangles are checked too whenever the renderer reports them (local runs).
+func _budget(m: Node) -> void:
+	var lim := JSON.parse_string(FileAccess.get_file_as_string("res://tests/perf_budget.json")) as Dictionary
+	var meshes := 0; var multis := 0; var instances := 0; var lights := 0; var shadow_lights := 0
+	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
+		var vi := n as VisualInstance3D
+		if not vi.is_visible_in_tree(): continue
+		if vi is MultiMeshInstance3D:
+			multis += 1; var mm := (vi as MultiMeshInstance3D).multimesh
+			if mm: instances += mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		elif vi is MeshInstance3D: meshes += 1
+		elif vi is Light3D:
+			lights += 1
+			if (vi as Light3D).shadow_enabled: shadow_lights += 1
+	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
+	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
+	for k: String in got:
+		if (got[k] as int) > int(lim.get(k + "_max", 1 << 30)): fails.append("perf budget: %s is %d, limit %d (tests/perf_budget.json)" % [k, got[k], int(lim.get(k + "_max", 0))])
+	if calls > 0 and calls > int(lim.get("draw_calls_max", 1 << 30)): fails.append("perf budget: %d draw calls, limit %d" % [calls, int(lim["draw_calls_max"])])
+	if tris > 0 and tris / 1000 > int(lim.get("triangles_k_max", 1 << 30)): fails.append("perf budget: %dk triangles, limit %dk" % [tris / 1000, int(lim["triangles_k_max"])])
+
 # Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
 func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
@@ -352,6 +377,8 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
 	elif (a.get("anim") as AnimationPlayer).current_animation != "Death_Head_L": fails.append("a kill from the left did not play the left death")
 	b.set("hp", 1000.0)
+	b.set("_kd", 0); b.set("crawling", false); b.set("_burst", 0.0); b.set("_stagger", 0.0); b.set("state", &"idle")      # a known starting state: standing, not already down
+	(b.get("zone_dmg") as Dictionary).clear()
 	b.call("hit_zone", &"torso", 5.0, Vector3.INF, -b.global_basis.z)     # a blast knocks it down; it is not dead
 	if (b.get("_kd") as int) != 1 or (b.get("dead") as bool): fails.append("a heavy blast did not knock the zombie down")
 	b.call("hit_zone", &"leg_l", (b.get("hp") as float) * 0.9)
@@ -649,6 +676,10 @@ func _init() -> void:
 	else:
 		var nl := (atmo.get("_lamps") as Array).size()
 		if not OS.has_environment("GZ_NOCITY") and nl < 20: fails.append("atmosphere found only %d street lamps" % nl)
+		var wx0 := atmo.get("weather") as Node          # the world starts grey; the checks below want a clear sky
+		if wx0 != null:
+			wx0.set("auto", false); wx0.call("set_weather", "clear")
+			wx0.set("cur", ((atmo.get("data").get("weathers") as Dictionary)["clear"] as Dictionary).duplicate()); await _wait(0.3)
 		var sun := atmo.get("_key") as DirectionalLight3D
 		var e0 := sun.light_energy
 		atmo.call("set_hour", 22.0)
@@ -722,6 +753,18 @@ func _init() -> void:
 			elif Vector2(pts[pts.size() - 1].x - b.x, pts[pts.size() - 1].z - b.z).length() > 3.0: fails.append("path does not reach its goal")
 			var nx := lv.call("next_point", a, b) as Vector3
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
+	# World (S3): zone table, container zone/slot, street lanes as data for the far simulation.
+	if lv != null and not OS.has_environment("GZ_NOCITY"):
+		var zn := lv.get("zones") as RefCounted
+		if zn == null: fails.append("no zone table")
+		else:
+			var zl := zn.get("zones") as Array; var sn := zn.get("street_nodes") as Array
+			if zl.size() != 100 or sn.size() < 300: fails.append("zones/streets: %d zones, %d street nodes" % [zl.size(), sn.size()])
+			var ctl := (lv.get("containers") as Node).get("list") as Array
+			var zc := ctl[0] as Dictionary
+			if not zc.has("zone") or not zc.has("slot") or (zn.call("zone_of", zc["pos"]) as int) != (zc["zone"] as int): fails.append("container records lack a matching zone/slot")
+			if (zn.call("nearest_street_node", Vector3.ZERO) as int) < 0: fails.append("no street node near the start")
+			if typeof((lv.get("containers") as Node).call("contents", 0)) != TYPE_DICTIONARY: fails.append("contents() did not return a dictionary")
 	# World (I2): lootable containers: found near furniture, loot made by room tag, searched state, squad search_now moves items.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var ct := lv.get("containers") as Node
@@ -1299,6 +1342,7 @@ func _init() -> void:
 	_bosses(m)
 	await _night(m, p)
 	await _stealth(m, p)
+	if not OS.has_environment("GZ_NOCITY"): _budget(m)
 	await _perf(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	fails.append_array(await (load("res://editor/editor_check.gd") as GDScript).new().run(self, m))      # map editor
