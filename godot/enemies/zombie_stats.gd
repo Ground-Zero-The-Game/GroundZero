@@ -74,11 +74,13 @@ extends "res://core/character_stats.gd"
 @export var mutant_chance: float = 0.005           # about 1 in 200
 @export var mutant_max_alive: int = 3
 # Mutant kinds: gene values (inside the caps), a tint colour (placeholder until the Boss pack models), forced runner.
+# Specials (rare): speed/size/strength/sight/hearing/night are genes; hp = health multiplier, resist = how much of a flinch it ignores (0..1),
+# alert = how much farther its sighting moan carries (screamer = whole street), tint = look of a mutant without boss art.
 @export var mutants: Dictionary = {
-	"brute": {"speed": 0.8, "size": 1.25, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
-	"sprinter": {"speed": 1.6, "size": 1.0, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
-	"climber": {"speed": 1.1, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
-	"screamer": {"speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
+	"brute": {"hp": 4.0, "resist": 0.8, "alert": 1.0, "speed": 0.8, "size": 1.25, "strength": 2.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.7, 0.1, 0.1, 0.35), "runner": false},
+	"sprinter": {"hp": 0.6, "resist": 0.0, "alert": 1.0, "speed": 1.6, "size": 1.0, "strength": 0.8, "sight": 1.2, "hearing": 1.2, "night": 1.2, "tint": Color(0.9, 0.8, 0.1, 0.35), "runner": true},
+	"climber": {"hp": 1.6, "resist": 0.3, "alert": 1.0, "speed": 1.1, "size": 1.0, "strength": 1.0, "sight": 1.0, "hearing": 1.0, "night": 1.0, "tint": Color(0.2, 0.7, 0.2, 0.35), "runner": false},
+	"screamer": {"hp": 0.8, "resist": 0.0, "alert": 3.0, "speed": 0.9, "size": 1.0, "strength": 0.7, "sight": 1.2, "hearing": 1.6, "night": 1.0, "tint": Color(0.6, 0.2, 0.8, 0.35), "runner": false}}
 # Light and night (brain step 3). Sight range is multiplied by sight_day by day and by sight_night * the zombie's night gene in the
 # dark (a lit target is seen as if it were lighter: up to lit_sight). Lights that make noise lure idle zombies at night.
 @export var sight_day: float = 1.0

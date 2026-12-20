@@ -7,6 +7,7 @@ const Commands := preload("res://editor/commands.gd")
 const Palette := preload("res://editor/palette.gd")
 const Placement := preload("res://editor/placement.gd")
 const Thumbs := preload("res://editor/thumbs.gd")
+const Geo := preload("res://editor/geo.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
@@ -41,6 +42,7 @@ var _status: Label
 var _info: Label
 var _list: ItemList
 var _thumbs: Thumbs
+var geo: Geo
 var _file_pick: OptionButton
 var _ask: TextEdit
 var _tpl_yaw: float = 0.0
@@ -66,6 +68,7 @@ func _ready() -> void:
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
 	map.changed.connect(_on_changed); set_process(false)
+	geo = Geo.new(main)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
 	if FileAccess.file_exists(LIVE): load_map(LIVE)      # the hand-built map is part of the game from the first frame
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
@@ -177,7 +180,10 @@ func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction); pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
-	if tool == "place" and art.begins_with("wr."): return pl.snap_region(v)
+	if tool == "place" and art.begins_with("wr."):
+		var sz := Palette.region_size(art)
+		if int(roundf(absf(_g_rot.y) / (PI / 2.0))) % 2 == 1: sz = Vector2(sz.y, sz.x)
+		return pl.snap_region(v, 0, sz)
 	return pl.snapv(v)
 
 func save_map(name: String = "") -> bool:
@@ -215,6 +221,7 @@ var _pending: Array = []
 var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
+	geo.release_all()
 	nodes.clear(); _paths_dirty = true
 	_pending = map.objects.keys()
 	if _pending.size() <= 300: _drain(1e9)
@@ -236,7 +243,12 @@ func _cull(n: Node3D, kind: String) -> void:
 
 func _sync_node(id: int) -> void:
 	var o: Dictionary = map.get_obj(id)
+	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
+		if geo.ready(): geo.apply(id, o)
+		else: _geo_wait.append(id); set_process(true)
+		return
 	if o.is_empty():
+		geo.release(id)
 		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 		return
 	var k := o["kind"] as String
@@ -293,10 +305,14 @@ func _describe() -> String:
 # ---------- camera ----------
 func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
+var _geo_wait: Array = []
 func _process(dt: float) -> void:
+	if not _geo_wait.is_empty() and geo.ready():
+		for gid: int in _geo_wait: if map.objects.has(gid): geo.apply(gid, map.objects[gid])
+		_geo_wait.clear()
 	if not _pending.is_empty() or _paths_dirty: _drain(2.0)
 	if not active:
-		if _pending.is_empty() and not _paths_dirty: set_process(false)     # idle: no per-frame work at all
+		if _pending.is_empty() and not _paths_dirty and _geo_wait.is_empty(): set_process(false)     # idle: no per-frame work at all
 		return
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
@@ -464,11 +480,33 @@ func _click(sp: Vector2, add: bool) -> void:
 # nearest object along the mouse ray (sphere test, radius from the node's size)
 func _pick_object(sp: Vector2) -> int:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp); var best := 0; var bt := 1e9
+	var gid := _pick_geo_owned(o, d)                      # an adopted city node (mountain, tree...) under the ray
 	for id: int in nodes:
 		var n := nodes[id] as Node3D; var r := maxf(_radius(n), 0.6)
 		var c := n.global_position + Vector3(0, r * 0.5, 0); var t := (c - o).dot(d)
 		if t > 0.0 and (o + d * t).distance_to(c) < r and t < bt: bt = t; best = id
+	if gid > 0 and best == 0: return gid
+	if best == 0 and geo.city() != null:                  # nothing placed there: adopt the city node under the ray
+		var n := geo.pick(o, d)
+		if n != null: return adopt_node(n)
 	return best
+func _pick_geo_owned(o: Vector3, d: Vector3) -> int:
+	var best := 0; var bt := 1e9
+	for id: int in map.objects:
+		if map.objects[id]["kind"] != "geo": continue
+		var p := geo.city().get_node_or_null((map.objects[id]["extra"] as Dictionary)["path"] as String) as MeshInstance3D if geo.city() else null
+		if p == null: continue
+		var inv := p.global_transform.affine_inverse()
+		var hit: Variant = p.get_aabb().intersects_ray(inv * o, (inv.basis * d).normalized())
+		if hit != null:
+			var t := o.distance_to(p.global_transform * (hit as Vector3))
+			if t < bt: bt = t; best = id
+	return best
+# Adopting is a normal command (one undo step); deleting or undoing it puts the city node back.
+func adopt_node(n: Node3D) -> int:
+	for id: int in map.objects:
+		if map.objects[id]["kind"] == "geo" and (map.objects[id]["extra"] as Dictionary)["path"] == geo.path_of(n): return id
+	return cmds.add(geo.object_for(n))
 func _radius(n: Node3D) -> float:
 	if n.has_meta("r"): return n.get_meta("r")
 	var r := 1.0
@@ -535,7 +573,7 @@ func _drag_to(sp: Vector2) -> void:
 	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
 	for id: int in _drag["from"]:
 		var p := (_drag["from"][id] as Vector3) + delta
-		if ax != 1: p = pl.snap_region(p) if pl.is_region(id) else snapv(p)
+		if ax != 1: p = pl.snap_region(p, id) if pl.is_region(id) else snapv(p)
 		map.set_field(id, "pos", [p.x, p.y, p.z])
 	_draw_gizmo()
 func _end_drag() -> void:
@@ -616,7 +654,7 @@ func _build_ui() -> void:
 	rv.add_child(zf)
 	rv.add_child(Widgets.button("Show / hide region", func() -> void:
 		for id in selected:
-			if pl.is_region(id):
+			if pl.is_region(id) or map.get_obj(id)["kind"] == "geo":
 				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
