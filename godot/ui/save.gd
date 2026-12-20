@@ -21,7 +21,7 @@ static func save(main: Node) -> bool:
 	var inv: RefCounted = main.get("player_inv")
 	var d := {"version": VERSION, "player": {"pos": [p.global_position.x, p.global_position.y, p.global_position.z], "yaw": p.get("yaw"), "pitch": p.get("pitch"), "hp": p.get("hp")},
 		"inventory": {"slots": inv.get("slots"), "equipment": inv.get("equipment")}, "objectives": (main.get("hud_ui") as Node).get("objectives").to_data(),
-		"squad": _squad(main), "zombies": _zombies(main), "creative": GameMode.creative}
+		"squad": _squad(main), "zombies": _zombies(main), "creative": GameMode.creative, "world": _world(main)}
 	var a := _atmosphere(main)
 	if a != null:
 		d["time"] = {"hour": a.get("hour"), "auto": a.get("auto_cycle"), "minutes": a.get("cycle_minutes")}
@@ -45,6 +45,44 @@ static func _zombies(main: Node) -> Array:
 		if out.size() >= 400: break
 		if is_instance_valid(z) and not (z.get("dead") as bool): out.append({"pos": _v(z.global_position), "hp": z.get("hp"), "art": z.get("art")})
 	return out
+
+# World state that must survive a Continue: contents of every container that was touched (looted houses stay looted) and door states.
+# Ids are indices into world/containers.gd (list / doors), stable because the level builds them in the same order from the same seed.
+static func _containers(main: Node) -> Node:
+	var lv := main.get("level") as Node
+	return null if lv == null else lv.get("containers") as Node
+
+static func _world(main: Node) -> Dictionary:
+	var c := _containers(main)
+	if c == null: return {}
+	var looted := {}
+	var inv: Dictionary = c.get("_inv")
+	for id: int in inv: looted[str(id)] = c.call("contents", id)
+	var doors := {}
+	var dl: Array = c.get("doors")
+	for i in dl.size():
+		var d: Dictionary = dl[i]
+		if d["state"] != "closed" or d.get("broken", false): doors[str(i)] = {"state": d["state"], "sign": d.get("sign", 0.0)}
+	return {"containers": looted, "doors": doors}
+
+static func _apply_world(main: Node, w: Dictionary) -> void:
+	var c := _containers(main)
+	if c == null or w.is_empty(): return
+	var lst: Array = c.get("list")
+	for k: String in (w.get("containers", {}) as Dictionary):
+		var id := int(k)
+		if id < 0 or id >= lst.size(): continue
+		var items := {}
+		for it: String in (w["containers"][k] as Dictionary): items[it] = int((w["containers"][k] as Dictionary)[it])
+		c.call("set_contents", id, items, true)
+	var dl: Array = c.get("doors")
+	for k: String in (w.get("doors", {}) as Dictionary):
+		var id := int(k)
+		if id < 0 or id >= dl.size(): continue
+		var st := str(w["doors"][k]["state"]); var d: Dictionary = dl[id]
+		if st == "broken": c.call("break_door", id)
+		elif st == "open" and d["state"] == "closed": d["sign"] = float(w["doors"][k].get("sign", 1.5708)); d["state"] = "open"; c.call("_swing", d, d["sign"], true)
+		elif st == "locked": d["state"] = "locked"
 
 static func read() -> Dictionary:
 	if not exists(): return {}
@@ -80,6 +118,7 @@ static func apply(main: Node, d: Dictionary) -> bool:
 		a.set("auto_cycle", bool(t.get("auto", false))); a.set("cycle_minutes", float(t.get("minutes", 5.0))); a.call("set_hour", float(t.get("hour", 18.0)))
 	if a != null and d.has("weather") and a.get("weather") != null: (a.get("weather") as Node).call("set_weather", str(d["weather"]))
 	GameMode.creative = bool(d.get("creative", false))
+	_apply_world(main, d.get("world", {}) as Dictionary)
 	_apply_squad_and_zombies(main, d)
 	return true
 
