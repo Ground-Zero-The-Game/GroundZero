@@ -102,7 +102,7 @@ static func classify(pack: String, title: String) -> Dictionary:
 			if dir == "l": roles.append("strafe_l")
 			elif dir == "r": roles.append("strafe_r")
 			elif dir == "b": roles.append("strafe_back")
-			if crouch and dir != "f": tags.append("crouch")
+		if crouch: tags.append("crouch")
 		if cls == "injured": roles.append("wounded")
 		return {"class": cls, "roles": roles, "dir": dir, "gait": gait, "tags": tags, "arc": arc}
 	# ---- the rest ----

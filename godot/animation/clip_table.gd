@@ -169,9 +169,10 @@ static func role_clips(names: Array, role: String, wclass: String, generic: bool
 			return found
 	return []
 
-# The clip for a gait and a move direction ("f", "fl", "fr", "l", "r", "b", "bl", "br"), by class with the same fallback as role_clips; "" when there is none.
-# Clips come from clip_meta.json (the Drive packs). `tag` ("arc", "crouch", ...) must be in the clip's tags when given; "no_arc" skips arcs.
-static func dir_clip(names: Array, gait: String, dir: String, wclass: String, tag: String = "") -> String:
+# The clips for a gait ("walk", "run", "sprint") and a move direction ("f", "fl", "fr", "l", "r", "b", "bl", "br"), by class with the same fallback as role_clips,
+# sorted; [] when there is none. Clips come from clip_meta.json (the Drive packs). `tag` "crouch" asks for the crouching ones (and only then), "arc" for the curved
+# walks (`arc` = "l" or "r" picks the side).
+static func dir_clips(names: Array, gait: String, dir: String, wclass: String, tag: String = "", arc: String = "") -> Array:
 	var order: Array = [wclass, "rifle", "unarmed"]
 	if wclass == "melee": order = ["melee", "unarmed"]
 	elif wclass == "injured" or wclass == "zombie" or wclass == "farm": order = [wclass]
@@ -182,14 +183,26 @@ static func dir_clip(names: Array, gait: String, dir: String, wclass: String, ta
 			var m: Dictionary = META[n]
 			if m.get("class", "") != c or m.get("gait", "") != gait or m.get("dir", "") != dir: continue
 			var tags: Array = m.get("tags", [])
-			if tag == "" and tags.has("arc"): continue
-			if tag != "" and not tags.has(tag): continue
+			if tag != "arc" and tags.has("arc"): continue
+			if tag == "arc" and (not tags.has("arc") or (arc != "" and m.get("arc", "") != arc)): continue
+			if tag == "crouch" and not tags.has("crouch"): continue
 			if tag != "crouch" and tags.has("crouch"): continue
 			found.append(n)
 		if not found.is_empty():
 			found.sort()
-			return found[0] as String
-	return ""
+			return found
+	return []
+static func dir_clip(names: Array, gait: String, dir: String, wclass: String, tag: String = "", arc: String = "") -> String:
+	var l := dir_clips(names, gait, dir, wclass, tag, arc)
+	return "" if l.is_empty() else l[0] as String
+
+# Clips of exactly one class that have the role (no fallback to other classes).
+static func class_clips(names: Array, role: String, cls: String) -> Array:
+	var out: Array = []
+	for n: String in names:
+		if clip_class(n) == cls and clip_roles(n).has(role): out.append(n)
+	out.sort()
+	return out
 
 # Every clip of a class that has the role and the tag (any class order, no fallback): for pools (zombie, farm, taunts, kicks ...).
 static func tagged_clips(names: Array, role: String, wclass: String, tag: String = "") -> Array:

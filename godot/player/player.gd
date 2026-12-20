@@ -8,6 +8,7 @@ const ClipTable := preload("res://animation/clip_table.gd")
 const Vault := preload("res://player/vault.gd")
 const AnimTune := preload("res://animation/tuning.gd")
 const Reactions := preload("res://animation/reactions.gd")
+const INJURED_ROLES := ["idle", "walk", "run", "jump", "turn", "strafe_back"]      # roles whose limping version (class "injured") plays when badly hurt
 const THUMB_CURL := 0.6
 const FP_HAND_SCALE := 0.65      # first-person hands, so the fist near the camera is not huge
 const EYE := 1.62
@@ -107,6 +108,9 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.is_action_pressed("view"): fp = not fp
 		elif e.is_action_pressed("reload"): weapon.reload()
 		elif e.is_action_pressed("suppressor"): weapon.set_suppressed(not weapon.suppressed)
+		elif e.is_action_pressed("kick"): kick()
+		elif e.is_action_pressed("taunt"): taunt()
+		elif e.is_action_pressed("emote"): emote()
 		else:
 			for i in 10:
 				if e.is_action_pressed("weapon_%d" % (i + 1)): weapon.press_key(i)   # 1 rifle, 2 the melee weapon on the back, 3.. the other guns (weapons/weapon.gd)
@@ -193,13 +197,16 @@ func _wclass() -> String:      # cached per weapon: no string work every frame
 	return _wc
 func _roles(role: String, fallback: Array, generic: bool = true) -> Array:
 	var c := _wclass()
+	var inj := _hurt() and INJURED_ROLES.has(role)      # badly hurt: the limping clips first
 	var cnt := anim.get_animation_library("").get_animation_list_size()      # no array made per call
-	if c != _role_cls or cnt != _role_cnt: _role_cls = c; _role_cnt = cnt; _role_cache.clear(); _keep_cache.clear()      # a new weapon class or newly loaded clips: look again
+	var ck0 := c + ("!i" if inj else "")
+	if ck0 != _role_cls or cnt != _role_cnt: _role_cls = ck0; _role_cnt = cnt; _role_cache.clear(); _keep_cache.clear()      # a new weapon class or newly loaded clips: look again
 	var ck := role if generic else role + "!"
 	if not _role_cache.has(ck):
 		var names: Array = []
 		for n in anim.get_animation_list(): names.append(String(n))
-		var l := ClipTable.role_clips(names, role, c, generic)
+		var l: Array = ClipTable.class_clips(names, role, "injured") if inj else []
+		if l.is_empty(): l = ClipTable.role_clips(names, role, c, generic)
 		_role_cache[ck] = l if not l.is_empty() else fallback
 	return _role_cache[ck]
 func _cls_clip(role: String) -> String:      # a clip made for this gun class (or the rifle); "" = none, use the code / generic version
@@ -210,10 +217,142 @@ func _role(role: String, fallback: String) -> String:
 func _ref(clip: String, default: float) -> float:       # the ground speed a locomotion clip was captured at (stored on the clip when baked)
 	return anim.get_animation(clip).get_meta("speed", default) as float if anim.has_animation(clip) else default
 
+# ---- every clip in the packs has a job (docs/animation-coverage.md) ----------------------------------------------------------------------------
+var _loco_var: int = 0             # which of several equal clips this stretch of walking uses (picked when you start moving)
+var _yaw_d: float = 0.0            # signed turn this frame (+ = left)
+var _was_air: bool = false
+var _was_crouch: bool = false
+var _last_gait: String = ""
+var _idle_limit: float = 14.0      # seconds of standing still before an idle variation plays (random 8-30)
+var _last_var: String = ""
+var _melee_last_t: float = -9.0
+var blocking: bool = false
+
+func _names() -> Array:
+	if _names_cnt != anim.get_animation_library("").get_animation_list_size():
+		_names_cnt = anim.get_animation_library("").get_animation_list_size(); _names_list.clear()
+		for n in anim.get_animation_list(): _names_list.append(String(n))
+	return _names_list
+var _names_list: Array = []
+var _names_cnt: int = -1
+
+func _hurt() -> bool: return hp < stats.max_hp * 0.35 and not aiming
+# The class whose clips play for locomotion and idles: "injured" when badly hurt (limping idles, walks and runs), else the weapon's.
+func _eff_class() -> String: return "injured" if _hurt() else _wclass()
+
+func _once(clip: String, spd: float = 1.0, max_s: float = 0.0, key: String = "once") -> void:
+	if not anim.has_animation(clip): return
+	var clen := anim.get_animation(clip).length
+	anim.play(clip, 0.1); anim.seek(0.0, true); anim.speed_scale = spd
+	_os_clip = key; _os_t = clen / spd - 0.03 if max_s <= 0.0 else minf(max_s, clen / spd - 0.03)
+
+# One of the 8 move directions from the local velocity (forward is -Z, left is -X here).
+func _dir8(v: Vector3) -> String:
+	var ang := atan2(-v.x, -v.z)      # 0 forward, + toward the left
+	var k := int(roundf(ang / (PI / 4.0))) % 8
+	return ["f", "fl", "l", "bl", "b", "br", "r", "fr"][k if k >= 0 else k + 8] as String
+
+# The clips for a gait and direction (injured class first when hurt, then the weapon's); the diagonal falls back to the straight direction.
+func _loco_list(gait: String, dir: String, tag: String = "", arc: String = "") -> Array:
+	var names := _names()
+	var chain: Array = [dir]
+	if dir.length() == 2: chain.append(dir.substr(0, 1) if (dir.begins_with("f") or dir.begins_with("b")) else dir)
+	for cls: String in ([_eff_class(), _wclass()] if _hurt() else [_wclass()]):
+		for dd: String in chain:
+			var l := ClipTable.dir_clips(names, gait, dd, cls, tag, arc)
+			if not l.is_empty():
+				return l
+	return []
+
+# A random idle variation for the situation: the class's own look-around / search / wounded variations plus the NPC idle pool for the mood (alert with a gun, wounded when hurt,
+# relaxed with a melee weapon or bare hands, bored and tired mixed in).
+func _idle_variation() -> String:
+	var names := _names()
+	var pool: Array = []
+	var cls := _eff_class()
+	for role: String in ["variation", "look", "search"]:
+		pool.append_array(ClipTable.class_clips(names, role, cls))
+	var state := "wounded" if _hurt() else ("alert" if _wclass() in ["rifle", "pistol", "shotgun", "smg", "bolt", "revolver"] else "relaxed")
+	pool.append_array(Ambient.pool(names, state, _wclass()))
+	if state != "wounded": pool.append_array(Ambient.pool(names, "bored" if state == "relaxed" else "relaxed", _wclass()))
+	var out: Array = []
+	for n: Variant in pool: if n != _last_var and not out.has(n): out.append(n)
+	return "" if out.is_empty() else (out[randi() % out.size()] as String)
+
+# Q: a kick (the melee pack's kick clips); it lands a shove on what is in front at the moment the foot arrives.
+func kick() -> void:
+	if dead or fp or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5 or weapon.is_reloading(): return
+	var l := ClipTable.tagged_clips(_names(), "attack", "melee", "kick")
+	if l.is_empty(): return
+	var clip := l[randi() % l.size()] as String
+	var contact: float = (ClipTable.META.get(clip, {}) as Dictionary).get("contact", 0.5)
+	var spd := clampf(contact / 0.25, 0.8, 2.5)
+	_once(clip, spd, 0.0, "kick")
+	get_tree().create_timer(contact / spd).timeout.connect(_kick_strike)
+
+func _kick_strike() -> void:
+	if dead: return
+	var fwd := -global_basis.z; fwd.y = 0.0; fwd = fwd.normalized()
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 0.55; q.shape = sh
+	q.transform = Transform3D(Basis(), global_position + Vector3(0, 1.0, 0) + fwd * 1.0)
+	q.collision_mask = SHOT_MASK; q.exclude = [get_rid()]
+	for r: Dictionary in get_world_3d().direct_space_state.intersect_shape(q, 6):
+		var c: Object = r.collider
+		if c == null: continue
+		if c.has_method("hit") and c.get_method_argument_count("hit") >= 4: c.call("hit", 6.0, false, (c as Node3D).global_position + Vector3(0, 1.0, 0), fwd)
+		if c is CharacterBody3D: (c as CharacterBody3D).velocity += fwd * 5.0
+
+# Z: a taunt (battle cry, chest thump).
+func taunt() -> void:
+	if dead or fp or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5 or weapon.is_reloading(): return
+	var l := ClipTable.tagged_clips(_names(), "taunt", "melee")
+	if not l.is_empty(): _once(l[randi() % l.size()] as String, 1.0, 0.0, "taunt")
+
+# B: a random social emote (wave, nod, point, salute, cheer, dance, shrug, beckon, calm down...).
+func emote() -> void:
+	var keys := ["wave", "nod", "point", "salute", "cheer", "dance", "shrug", "beckon", "calm", "stretch"]
+	gesture(keys[randi() % keys.size()] as String)
+
+# The rifle's own death clips (Mixamo): by where the blow came from, a head shot, a crouch, or a run.
+func _death_pick(side: String, zone: String) -> String:
+	if _wclass() != "rifle": return ""
+	var names := _names(); var l: Array = []
+	var head := zone == "head"
+	if Vector2(velocity.x, velocity.z).length() > 2.0:
+		l = ClipTable.tagged_clips(names, "death", "rifle", "moving")
+	elif crouch and head and side == "F":
+		l = ClipTable.tagged_clips(names, "death", "rifle", "crouch")
+	else:
+		var tag := {"F": "front", "B": "back", "R": "right"}.get(side, "front") as String
+		for n: Variant in ClipTable.tagged_clips(names, "death", "rifle", tag):
+			var hs := ((ClipTable.META.get(String(n), {}) as Dictionary).get("tags", []) as Array).has("headshot")
+			var cr := ((ClipTable.META.get(String(n), {}) as Dictionary).get("tags", []) as Array).has("crouch")
+			if cr: continue
+			if hs == head: l.append(n)
+		if l.is_empty(): l = ClipTable.tagged_clips(names, "death", "rifle", tag)
+	return "" if l.is_empty() else (l[randi() % l.size()] as String)
+
+func _turn_clip(left: bool) -> String:
+	var l := _roles("crouch_turn" if crouch else "turn", [])
+	var side := "l" if left else "r"
+	var m: Array = []
+	for n: Variant in l:
+		if String(n).length() > 0 and (ClipTable.META.get(String(n), {}) as Dictionary).get("dir", "") == side: m.append(n)
+	if m.is_empty(): m = l
+	return "" if m.is_empty() else (m[_loco_var % m.size()] as String)
+
+func _pick(l: Array) -> String: return l[_loco_var % l.size()] as String
+
 func _one_shot(key: String) -> void:
 	var r: Dictionary = ClipTable.T[key]
 	_os_clip = key; _os_t = r.max_s as float
 	var c: String = _role(r.get("role", "") as String, r.clip as String) if r.has("role") else r.clip as String
+	if key == "draw" or key == "holster":      # a pistol comes out from the side, a melee weapon off the back: the matching clip of the packs
+		var tg := "underarm" if _wclass() in ["pistol", "revolver", "smg"] else ("over_shoulder" if _wclass() == "melee" else "")
+		if tg != "":
+			for n: String in _names():
+				var m: Dictionary = ClipTable.META.get(n, {})
+				if (m.get("roles", []) as Array).has(key) and (m.get("tags", []) as Array).has(tg): c = n; break
 	anim.play(c, 0.12)
 	if (key == "draw" or key == "holster") and c != (r.clip as String) and anim.has_animation(c):      # a clip made for this weapon class: play all of it, fitted to the switch
 		var clen := anim.get_animation(c).length; var spd := minf(clen / maxf(r.max_s as float, 0.1), 2.5)      # not faster than 2.5x: the part that fits plays (the end of a draw, the start of a holster)
@@ -238,34 +377,69 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		if _sw_phase == 1 and left <= half: _sw_phase = 2; _one_shot("draw"); return
 	elif not weapon.is_switching(): _sw_phase = 0
 	if _air > 0.2:
-		var ac := _role("jump", "") if velocity.y > 0.2 else ""
+		var ac := ""
+		if velocity.y > 0.2:
+			var hv := Vector2(velocity.x, velocity.z)
+			if hv.length() > 1.5:      # jumping while moving: the forward / backward jump clips
+				var back := (-global_basis.z).dot(Vector3(velocity.x, 0, velocity.z)) < 0.0
+				var jl := ClipTable.tagged_clips(_names(), "jump_move", _wclass(), "back" if back else "forward")
+				if jl.is_empty(): jl = ClipTable.tagged_clips(_names(), "jump_move", "unarmed", "back" if back else "forward")
+				if not jl.is_empty(): ac = _pick(jl)
+			if ac == "": ac = _role("jump", "")
 		if ac == "": ac = _role("fall", "InAir_FallShort")
-		play(ac); _was_still = false; return
+		play(ac); _was_still = false; _was_air = true; return
+	if _was_air:      # touching down
+		_was_air = false
+		var lcl := _role("land", "")
+		if lcl != "" and still and not crouch: _once(lcl, 1.4, 0.45); return
+	if crouch != _was_crouch:      # kneeling down / standing up: a transition clip if this weapon class has one (the pistol does)
+		_was_crouch = crouch
+		var cc := _role("crouch_enter" if crouch else "crouch_exit", "")
+		if cc != "" and still and not fp: _once(cc, 1.5, 0.8); return
+	blocking = false
+	if weapon.stats.weapon_class == "melee" and aiming and not fp and still and not sprint:      # right mouse with a melee weapon: guard (takes a third of the damage)
+		var bc := _cls_clip("block")
+		if bc != "": blocking = true; _was_still = true; play(bc); return
 	# authored Rifle_Reload / Rifle_Aim clips (from Blender) replace the code versions when they exist; third person, standing still
 	var authored := ""
 	if still and not fp and not crouch:
 		if weapon.is_reloading(): authored = _cls_clip("reload")
-		elif aiming or _hot > 0.0 or weapon.is_firing(): authored = _cls_clip("aim")      # shooting from the hip uses the aim clip too
+		elif aiming or _hot > 0.0 or weapon.is_firing():
+			if weapon.is_firing() and not aiming:      # shooting from the hip: this class's own firing stance if it has one
+				var fpl := ClipTable.class_clips(_names(), "fire_pose", _wclass())
+				if not fpl.is_empty(): authored = fpl[0] as String
+			if authored == "": authored = _cls_clip("aim")
+	elif still and not fp and crouch and (aiming or _hot > 0.0 or weapon.is_firing()) and not weapon.is_reloading():
+		var acl := ClipTable.class_clips(_names(), "aim_crouch", _wclass())
+		if not acl.is_empty(): authored = acl[0] as String      # kneeling behind the sights
 	weapon.reload_by_clip = authored != "" and weapon.is_reloading()
 	if authored != "":
 		_was_still = true
 		play(authored, anim.get_animation(authored).length / maxf(weapon.stats.reload_time, 0.1) if weapon.is_reloading() else 1.0)
 		return
-	var yaw_rate := absf(angle_difference(_yaw_prev, yaw)) / maxf(dt, 0.001); _yaw_prev = yaw
-	if still and yaw_rate > 1.5 and not aiming and not crouch:      # turning on the spot: a turn clip if one was uploaded
-		var tc := _role("turn", "")
+	_yaw_d = angle_difference(_yaw_prev, yaw)
+	var yaw_rate := absf(_yaw_d) / maxf(dt, 0.001); _yaw_prev = yaw
+	if still and yaw_rate > 1.5 and not aiming:      # turning on the spot: the turn clip for that side (several equal ones: one per turn)
+		var tc := _turn_clip(_yaw_d > 0.0)
 		if tc != "": play(tc); _was_still = true; return
 	if still:
-		_was_still = true
+		var stopping := not _was_still and _last_gait == "walk"
+		_was_still = true; _last_gait = ""
+		if stopping and not aiming and not crouch and not fp:      # coming to a halt from a walk: the stop-walking clip, if the class has one
+			var spl := ClipTable.tagged_clips(_names(), "stop_walk", _wclass()); var sp2: Array = []
+			for n: Variant in spl: if not ((ClipTable.META.get(String(n), {}) as Dictionary).get("tags", []) as Array).has("back"): sp2.append(n)
+			if not sp2.is_empty(): _once(sp2[0] as String, 2.2, 0.8); return
 		if crouch: play(_role("crouch_idle", ClipTable.T.crouch_idle.clip as String)); return
 		if aiming or _hot > 0.0 or weapon.is_firing() or weapon.is_reloading():      # aiming / shooting / reloading: the plain idle only, no variations, no fidget
 			_idle_t = 0.0; _idle_clip_t = 0.0
 			play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 		_idle_t += dt; _idle_clip_t += dt
 		var fid: Dictionary = ClipTable.T.fidget
-		var limit: float = fid.after_s_hurt if hp < stats.max_hp * (fid.hurt_below as float) else fid.after_s
-		if _idle_t > limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
-			_idle_t = 0.0; _one_shot("fidget"); return
+		if _idle_t > _idle_limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
+			_idle_t = 0.0; _idle_limit = randf_range(8.0, 30.0)      # standing around: now and then a different idle, never the same twice in a row
+			var vc := _idle_variation()
+			if vc != "": _once(vc, 1.0, 14.0, "fidget"); _last_var = vc; return
+			_one_shot("fidget"); return
 		var idle: Dictionary = ClipTable.T.idle
 		var names: Array = _roles("idle", idle.clips as Array); var loops: Array = idle.loops if names == (idle.clips as Array) else _loops_for(names.size())
 		var cur := names.find(anim.current_animation)
@@ -277,28 +451,48 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	_idle_t = 0.0
 	var d0 := "F" if absf(v.z) >= absf(v.x) and v.z < 0.0 else "x"
 	if _was_still and d0 == "F" and not sprint and not crouch and not aiming and _hot <= 0.0 and sp > stats.walk_speed * 1.2:
-		_was_still = false; _one_shot("start_run"); return
+		_was_still = false; _loco_var = randi(); _one_shot("start_run"); return
+	var walking := not sprint and not crouch and sp <= stats.walk_speed * 1.2
+	if _was_still:
+		_loco_var = randi()
+		if d0 == "F" and walking and not aiming and _hot <= 0.0 and not fp:      # setting off at a walk: the start-walking clip, if the class has one
+			var swl: Array = []
+			for n: Variant in ClipTable.tagged_clips(_names(), "start_walk", _wclass()):
+				if not ((ClipTable.META.get(String(n), {}) as Dictionary).get("tags", []) as Array).has("back"): swl.append(n)
+			if not swl.is_empty():
+				_was_still = false; _last_gait = "walk"; _once(swl[0] as String, 2.2, 0.6, "start_run"); return
 	_was_still = false
-	if sprint: var spc := _role("sprint", "Sprint_F"); play(spc, sp / _ref(spc, 6.2)); return
-	var gait := "Crouch" if crouch else ("Walk" if sp <= stats.walk_speed * 1.2 else "Run")
-	var ref := 1.4 if crouch else (1.5 if gait == "Walk" else 4.0)
+	var gkey := "sprint" if sprint else ("walk" if (crouch or walking) else "run")
+	_last_gait = "sprint" if sprint else ("crouch" if crouch else ("walk" if walking else "run"))
+	var dir8 := _dir8(v)
+	var def_ref := 6.2 if sprint else (1.4 if crouch else (1.5 if walking else 3.0))
+	# walking a curve (turning while moving forward): the arc clips (pistol, injured)
+	if dir8 == "f" and not sprint and not crouch and absf(_yaw_d) / maxf(dt, 0.001) > 1.1:
+		var al := _loco_list(gkey, "f", "arc", "l" if _yaw_d > 0.0 else "r")
+		if not al.is_empty(): var ac2 := _pick(al); play(ac2, sp / _ref(ac2, def_ref)); return
+	if dir8 == "f" and (aiming or _hot > 0.0 or weapon.is_firing()) and not sprint and not crouch:
+		var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking forward with the gun up
+	var tag := "crouch" if crouch else ""
+	var list := _loco_list(gkey, dir8, tag)
+	if dir8 == "f":      # the older rifle clips join the new ones as one more variant
+		var legacy := _role("crouch_walk" if crouch else ("sprint" if sprint else ("walk" if walking else "run")), "")
+		if legacy != "" and not list.has(legacy): list = list.duplicate(); list.append(legacy)
+	if not list.is_empty():
+		var lc := _pick(list); play(lc, minf(sp / _ref(lc, def_ref), 3.2)); return
+	# nothing in the library for this direction: the older Synty strafes
+	var gait := "Crouch" if crouch else ("Walk" if walking else "Run")
 	var d := "F"
 	if absf(v.z) >= absf(v.x): d = "F" if v.z < 0.0 else "B"
 	else: d = "L" if v.x < 0.0 else "R"
-	# Mixamo rifle clips (captured at these ground speeds, m/s) for forward movement; Synty clips for sidestep/back.
-	if d == "F":
-		if crouch: var ct: Dictionary = ClipTable.T.crouch_walk; var ctc := _role("crouch_walk", ct.clip as String); play(ctc, minf(sp / _ref(ctc, ct.ref as float), ct.max_scale as float)); return
-		if aiming or _hot > 0.0 or weapon.is_firing(): var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking with the gun up
-		var lc: Dictionary = ClipTable.T.walk if gait == "Walk" else ClipTable.T.run; var lcc := _role("walk" if gait == "Walk" else "run", lc.clip as String); play(lcc, sp / _ref(lcc, lc.ref as float)); return
-	var sk := {"L": "strafe_l", "R": "strafe_r", "B": "strafe_back"}.get(d, "") as String      # a strafe clip made for this gun class beats the generic Synty ones
+	var sk := {"L": "strafe_l", "R": "strafe_r", "B": "strafe_back"}.get(d, "") as String
 	if sk != "":
 		var scl := _cls_clip(sk)
-		if scl != "": play(scl, sp / _ref(scl, ref)); return
+		if scl != "": play(scl, sp / _ref(scl, def_ref)); return
 	var clip := gait + "_"
 	if d == "F": clip += "FwdStrafeF" if crouch else "F"
 	elif d == "B": clip += "BckStrafeB"
 	else: clip += "FwdStrafe" + d
-	play(clip, sp / _ref(clip, ref))      # the clip's measured planted-foot speed (animation/bake_anims.gd), so the feet stay still on the ground
+	play(clip, sp / _ref(clip, def_ref))
 
 func _aim_and_camera(dt: float) -> void:
 	var k := clampf(dt * 12.0, 0.0, 1.0)
@@ -400,22 +594,35 @@ func gesture(key: String) -> void:
 	_os_clip = "gesture"; _os_t = anim.get_animation(c).length
 	anim.play(c, 0.15); anim.seek(0.0, true); anim.speed_scale = 1.0
 func _melee_body() -> void:
-	if crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5: return      # first and third person: the clip moves the hand, the weapon rides it
-	var l := _roles("melee", [], false)
-	if l.is_empty(): return
+	if crouch or _air > 0.2: return
+	var hv := Vector2(velocity.x, velocity.z).length()
 	var t := weapon.stats.swing_time as float
-	var want := "Stab" if t <= 0.35 else ("Heavy" if t >= 0.6 else "Light")      # knife, axe/hammer, bat/machete
-	var pick: Array = []
-	for n: Variant in l:
-		if String(n).contains(want): pick.append(n)
-	if pick.is_empty(): pick = l
-	var clip := pick[_melee_n % pick.size()] as String; _melee_n += 1
+	var strike := maxf(t * weapon.stats.swing_hit_at, 0.05)      # when the weapon lands its blow
+	var names := _names()
+	var pool: Array = []
+	if hv > 3.5 and not fp:      # a blow on the run: the lunging attack
+		pool = ClipTable.tagged_clips(names, "attack", "melee", "jump")
+	elif hv > 0.5: return
+	else:
+		var want := "Stab" if t <= 0.35 else ("Heavy" if t >= 0.6 else "Light")      # knife, axe/hammer, bat/machete
+		for n: Variant in _roles("melee", [], false):
+			if String(n).contains(want): pool.append(n)      # the sword-combat swings
+		var tags: Array = ["horizontal", "backhand"] if want == "Light" else (["downward", "360"] if want == "Heavy" else [])
+		for tg: String in tags: pool.append_array(ClipTable.tagged_clips(names, "attack", "melee", tg))      # the axe pack's blows for the weapon's weight
+		if pool.is_empty(): pool = _roles("melee", [], false)
+	var ok: Array = []
+	for n: Variant in pool:
+		var cn := String(n)
+		var contact: float = ClipTable.MELEE_CONTACT.get(cn, (ClipTable.META.get(cn, {}) as Dictionary).get("contact", anim.get_animation(cn).length * 0.42) if anim.has_animation(cn) else 0.4)
+		if contact / strike <= 2.8 and contact / strike >= 0.5: ok.append(cn)      # a clip that has to be sped up more than that looks wrong: skip it for this weapon
+	if ok.is_empty(): ok = pool
+	if ok.is_empty(): return
+	var clip := ok[_melee_n % ok.size()] as String; _melee_n += randi() % 2 + 1      # varied, not a fixed cycle
 	if not anim.has_animation(clip): return
 	var clen := anim.get_animation(clip).length
-	var contact: float = ClipTable.MELEE_CONTACT.get(clip, clen * 0.42)
-	var strike := t * weapon.stats.swing_hit_at      # when the weapon lands its blow
-	var spd := clampf(contact / maxf(strike, 0.05), 0.6, 3.0)      # speed the clip up or down so its blow is that moment
-	_os_clip = "melee"; _os_t = minf(clen / spd, t * 2.0)
+	var contact2: float = ClipTable.MELEE_CONTACT.get(clip, (ClipTable.META.get(clip, {}) as Dictionary).get("contact", clen * 0.42))
+	var spd := clampf(contact2 / strike, 0.6, 3.0)      # speed the clip up or down so its blow is that moment
+	_os_clip = "melee"; _os_t = minf(clen / spd, t * 2.2)
 	anim.play(clip, 0.06); anim.seek(0.0, true); anim.speed_scale = spd
 
 # One box of ammo out of the inventory for a reload; false when there is none.
@@ -449,15 +656,26 @@ func _on_fired(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
 	if dead: return
 	if main != null and main.get("god_mode") == true: _regen = 0.0; return      # god mode (main.gd): the blow lands visually, health never drops
+	if blocking: n *= 0.35      # guarding with a melee weapon
 	hp -= n; _regen = 0.0
 	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
-	if hp > 0.0 and n >= 5.0 and velocity.length() < 0.5:
+	if hp > 0.0 and blocking:
+		var br := _cls_clip("block_react")
+		if br != "": _once(br, 1.3, 0.0, "hit")
+	elif hp > 0.0 and n >= 5.0 and velocity.length() < 0.5:
 		if dir == Vector3.ZERO: _one_shot("hit")
 		else:
 			var row: Dictionary = ClipTable.T.hit
-			anim.play(Reactions.hit_clip(zone, side, n), 0.1); anim.speed_scale = Reactions.SPEED
+			var hc := Reactions.hit_clip(zone, side, n)
+			if n >= Reactions.HEAVY_DAMAGE and randf() < 0.5:      # a big blow: sometimes the heavy reaction (staggers, grabs the gut)
+				var hh := ClipTable.tagged_clips(_names(), "hit_heavy", "melee", "front" if side == "F" else ("left" if side == "L" else ("right" if side == "R" else "")))
+				if hh.is_empty(): hh = ClipTable.tagged_clips(_names(), "hit_heavy", "melee")
+				if not hh.is_empty(): hc = hh[randi() % hh.size()] as String
+			anim.play(hc, 0.1); anim.speed_scale = Reactions.SPEED
 			_os_clip = "hit"; _os_t = row.max_s as float
 	if hp <= 0.0:
 		dead = true; fp = false; arms.active = false; weapon.visible = false
 		var dclip: String = _role("death", ClipTable.T.death.clip as String) if dir == Vector3.ZERO else Reactions.death_clip(side, zone, randf())
+		var dp := _death_pick(side, zone) if dir != Vector3.ZERO else ""
+		if dp != "": dclip = dp
 		play(dclip, 1.0, 0.1)
