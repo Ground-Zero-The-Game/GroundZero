@@ -453,3 +453,6 @@ Addendum (user): ammo is a very valuable resource, treat it like currency/the ke
 
 ## C1. Creative mode on the main menu (user, Dec 19)
 A "Creative mode" button on the home menu. Start with teams (squads), guns and **unlimited ammo**. Separate from survival (S1, E-ammo): no scarcity, no save-progress pressure. Minimum: pick team size/teams, all guns available, ammo and reload free, healing/god toggle optional, spawn zombies/units/items from the debug menu, access to map editor. Owners: UI (menu button, mode flag `GameMode.creative`), Weapons (unlimited ammo flag), RTS (start with squad/teams), Zombies (spawn controls). One shared flag so every thread can check it.
+
+## Decision (user, Dec 20): keep first person
+User chose to keep working on first person, third person (direct control) and RTS. No camera mode is dropped. Keep weapons/animation work camera-agnostic where possible (one weapon rig, one animation set) so each new gun or clip works in all views.
