@@ -90,7 +90,7 @@ func set_active(on: bool) -> void:
 		if main and main.get("player"): at = (main.get("player") as Node3D).global_position
 		cam.global_position = at + Vector3(0, 14, 12); _yaw = 0.0; _pitch = -0.7; _apply_cam(); cam.current = true
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		_render_lite(true)
+		_view_range = -1.0; _render_lite(true)
 		_rebuild_all()
 	else:
 		_render_lite(false)
@@ -107,8 +107,8 @@ func _render_lite(on: bool) -> void:
 	if not on:
 		for r: Array in _lite_saved:
 			if is_instance_valid(r[0]): (r[0] as Object).set(r[1] as String, r[2])
-		_lite_saved.clear(); cam.far = 3000.0; return
-	cam.far = 700.0
+		_lite_saved.clear(); cam.far = 3000.0; _view_range = -1.0; _set_view_range(-1.0); return
+	cam.far = 700.0; _set_view_range(_wanted_range())
 	if main == null: return
 	for n in main.find_children("*", "WorldEnvironment", true, false):
 		var env := (n as WorldEnvironment).environment
@@ -121,6 +121,18 @@ func _render_lite(on: bool) -> void:
 		var l := n as Light3D
 		if l.shadow_enabled: _lite_saved.append([l, "shadow_enabled", true]); l.shadow_enabled = false
 		if not (l is DirectionalLight3D) and l.visible: _lite_saved.append([l, "visible", true]); l.visible = false
+
+# The city hides every mesh beyond the fog distance (world/level.gd _apply_fog, measured from the camera). The editor camera is high
+# up, so ground and road chunks vanished (black holes) and the land below showed through (blue patches). While editing, the range
+# follows the camera height; on leave the game's own fog distance is put back.
+var _view_range: float = -1.0
+func _wanted_range() -> float: return clampf(cam.global_position.y * 6.0, 300.0, 2500.0)
+func _set_view_range(r: float) -> void:
+	if main == null or main.get("level") == null: return
+	var lv: Node = main.get("level")
+	if not lv.has_method("_apply_fog"): return
+	if r < 0.0: lv.call("_apply_fog", (main.get_meta("fog_end") as float) if main.has_meta("fog_end") else 300.0); return
+	lv.call("_apply_fog", r); cam.far = r + 300.0
 
 # F9: put the player at the cursor and play; pressing F9/F10 in the game returns to the editor.
 var test_zombies: int = 6                 # how many to drop around the cursor when play-testing (0 = none)
@@ -292,7 +304,10 @@ func _process(dt: float) -> void:
 		cursor = _ground_hit(mp)
 		if ghost: ghost.position = snapv(cursor)
 		if tool in ["road", "region", "zone", "route"]: _draw_lines()
-	if Engine.get_process_frames() % 120 == 0: reload_if_changed()
+	if Engine.get_process_frames() % 120 == 0:
+		reload_if_changed()
+		var want := _wanted_range()
+		if absf(want - _view_range) > 120.0: _view_range = want; _set_view_range(want)
 
 func _ground_hit(sp: Vector2) -> Vector3:
 	var o := cam.project_ray_origin(sp); var d := cam.project_ray_normal(sp)
