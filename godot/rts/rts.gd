@@ -81,6 +81,8 @@ func setup(m: Node) -> void:
 	fog = Fog.new(); add_child(fog); fog.setup(self, m)
 	recruiting = Recruit.new(); add_child(recruiting); recruiting.setup(self, m)
 	roofs = Roofs.new(); add_child(roofs); roofs.setup(self, m)
+	var dr: Node = m.get("data_reload")                                       # live tuning: .tres edits land while the game runs (docs/live-dev-plan.md)
+	if dr != null: dr.connect("reloaded", func(paths: Array) -> void: _on_data_reloaded(paths))
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
 
 # --- the squad ---------------------------------------------------------------------
@@ -200,7 +202,6 @@ func order_building(bname: String, kind: StringName) -> void:
 
 # The squad finished clearing, looting and boarding the building and sets a radio on a table in its first room: it is now an outpost.
 # Placeholder look (art key prop.radio_table); the claim is the data in `outposts`, the base builder listens to outpost_claimed.
-const OUTPOST_MAX := 10
 func establish_outpost(bname: String, pos: Vector3) -> void:
 	if outposts.has(bname): return
 	var node := Node3D.new(); main.add_child(node); node.global_position = pos
@@ -211,15 +212,20 @@ func establish_outpost(bname: String, pos: Vector3) -> void:
 	node.add_child(tb); node.add_child(radio)
 	outposts[bname] = {"pos": pos, "level": 1, "node": node}
 	outpost_claimed.emit(bname, pos)
-	_say("Outpost established: the radio is up. Right-click the building again to upgrade (level 1 of %d)." % OUTPOST_MAX)
+	_say("Outpost established: the radio is up. Right-click the building again to upgrade (level 1 of %d)." % (stats.get("outpost_max") as int))
 
 func upgrade_outpost(bname: String) -> void:
 	var o: Dictionary = outposts[bname]
-	if (o.level as int) >= OUTPOST_MAX: _say("This outpost is already at level %d." % OUTPOST_MAX); return
+	if (o.level as int) >= (stats.get("outpost_max") as int): _say("This outpost is already at level %d." % (stats.get("outpost_max") as int)); return
 	o.level = (o.level as int) + 1
 	var flag := MeshInstance3D.new(); var fm := BoxMesh.new(); fm.size = Vector3(0.1, 0.1, 0.1) ; flag.mesh = fm     # a pip per level on the table
 	flag.position = Vector3(-0.5 + 0.1 * ((o.level as int) - 1), 0.85, 0.25); (o.node as Node3D).add_child(flag)
-	_say("Outpost upgraded to level %d of %d." % [o.level, OUTPOST_MAX])
+	_say("Outpost upgraded to level %d of %d." % [o.level, (stats.get("outpost_max") as int)])
+
+# rts.tres and recruit_rules.tres are reloaded in place (same objects), so everything that reads them per use is current at once;
+# only values cached at setup need a nudge: the fog mask grid depends on fog_cell.
+func _on_data_reloaded(paths: Array) -> void:
+	for p in paths: if String(p).begins_with("res://rts/"): fog.reconfigure(); return
 
 # A line on the HUD (toast), so an order never feels like nothing happened.
 func _say(text: String) -> void:
