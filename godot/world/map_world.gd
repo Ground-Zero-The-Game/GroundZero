@@ -68,14 +68,27 @@ func _apply(id: int) -> void:
 	var ex := o["extra"] as Dictionary
 	var p := o["pos"] as Array
 	if ex.has("legacy"):
-		var eu := ex["euler"] as Array; var s3 := ex["scale3"] as Array
-		var k := float(o["scale"]) / maxf(float(ex.get("scale0", 1.0)), 0.0001)
-		var basis := Basis.from_euler(Vector3(float(eu[0]), float(o["yaw"]), float(eu[2]))) * Basis.from_scale(Vector3(float(s3[0]), float(s3[1]), float(s3[2])) * k)
-		node.global_transform = Transform3D(basis, Vector3(float(p[0]), float(p[1]), float(p[2])))
+		if not node.has_meta("orig_xf"):
+			node.set_meta("orig_xf", node.global_transform); var g0 := node.global_transform; node.set_meta("orig_pos", [g0.origin.x, g0.origin.y, g0.origin.z]); node.set_meta("orig_yaw", g0.basis.orthonormalized().get_euler().y); node.set_meta("orig_scale", float(ex.get("scale0", 1.0)))
+			var lay := {}
+			for c in node.find_children("*", "CollisionObject3D", true, false): lay[c.get_path()] = [(c as CollisionObject3D).collision_layer, (c as CollisionObject3D).collision_mask]
+			node.set_meta("orig_layers", lay)
+		var op := node.get_meta("orig_pos") as Array
+		var moved: bool = Vector3(op[0], op[1], op[2]).distance_to(Vector3(float(p[0]), float(p[1]), float(p[2]))) > 0.001 or not is_equal_approx(float(node.get_meta("orig_yaw")), float(o["yaw"])) or not is_equal_approx(float(node.get_meta("orig_scale")), float(o["scale"]))
 		var gone := bool(ex.get("deleted", false))
+		if moved:
+			var eu := ex["euler"] as Array; var s3 := ex["scale3"] as Array
+			var k := float(o["scale"]) / maxf(float(ex.get("scale0", 1.0)), 0.0001)
+			var basis := Basis.from_euler(Vector3(float(eu[0]), float(o["yaw"]), float(eu[2]))) * Basis.from_scale(Vector3(float(s3[0]), float(s3[1]), float(s3[2])) * k)
+			node.global_transform = Transform3D(basis, Vector3(float(p[0]), float(p[1]), float(p[2])))
+		else:
+			node.global_transform = node.get_meta("orig_xf")
 		node.visible = not gone
+		var lay0: Dictionary = node.get_meta("orig_layers")
 		for c in node.find_children("*", "CollisionObject3D", true, false):
-			(c as CollisionObject3D).collision_layer = 0 if gone else 1; (c as CollisionObject3D).collision_mask = 0
+			var co := c as CollisionObject3D
+			var l: Array = lay0.get(co.get_path(), [co.collision_layer, co.collision_mask])
+			co.collision_layer = 0 if gone else int(l[0]); co.collision_mask = 0 if gone else int(l[1])
 	else:
 		node.global_position = Vector3(float(p[0]), float(p[1]), float(p[2])); node.rotation.y = float(o["yaw"]); node.scale = Vector3.ONE * float(o["scale"])
 
