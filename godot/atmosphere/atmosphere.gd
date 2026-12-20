@@ -13,6 +13,7 @@ const Windows := preload("res://atmosphere/windows.gd")
 const AmbientFx := preload("res://atmosphere/fx.gd")
 const Ufo := preload("res://atmosphere/ufo.gd")
 const RtsMist := preload("res://atmosphere/rtsmist.gd")
+const WaterMist := preload("res://atmosphere/watermist.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -53,6 +54,7 @@ var skyfx: Node
 var fx: Node
 var ufo: Node
 var rtsmist: Node
+var watermist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
@@ -107,6 +109,7 @@ func _ready() -> void:
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
 	rtsmist = RtsMist.new(); add_child(rtsmist); rtsmist.call("setup", data, self)
+	watermist = WaterMist.new(); add_child(watermist); watermist.call("setup", data, self)
 	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
@@ -169,7 +172,7 @@ func _on_data_reload(paths: Array) -> void:
 	if not hit: return
 	data = ResourceLoader.load(DATA_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
 	if biome != null: set_biome(biome)
-	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist]:
+	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist, watermist]:
 		if n != null: n.set("data", data)
 	_build_keys()
 	_env_sig = 0; _fog_sig = 0; _last_em = -1.0

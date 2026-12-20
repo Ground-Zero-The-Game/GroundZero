@@ -962,6 +962,11 @@ func _init() -> void:
 			atmo.call("set_biome", bl)
 			if absf((atmo.get("data").get("fog_clear_m") as float) - 30.0) > 0.01: fails.append("biome fog_clear_m not applied")
 			atmo.call("set_biome", null)
+		atmo.set("_quality", 1)                                                       # water mist: any node named Water gets mist sheets
+		var wt := MeshInstance3D.new(); wt.name = "Water"; var wpm := PlaneMesh.new(); wpm.size = Vector2(20, 20); wt.mesh = wpm; m.add_child(wt)
+		await process_frame
+		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
+		wt.queue_free()
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:

@@ -129,3 +129,4 @@ street_fog_night_blue = 0.8
 street_fog_ref_m = 56.0
 fog_clear_m = 30.0
 fog_drift = 1.0
+water_mist_by_quality = PackedFloat32Array(0.0, 0.35, 0.5)
