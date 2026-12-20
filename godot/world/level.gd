@@ -8,11 +8,13 @@ const Interiors := preload("res://world/interiors.gd")
 const Containers := preload("res://world/containers.gd")
 const Clutter := preload("res://world/clutter.gd")
 const NavLinks := preload("res://world/nav_links.gd")
+const Occluders := preload("res://world/occluders.gd")
 const START := Vector3(0.0, 0.2, 0.0)      # where the player starts
 const GROUND_LAYER := 17                   # layer 1 = world, 16 marks the fallback ground
 
 var city: Node                             # the Synty city scene; null in the flat test level
 var nav: Nav                               # street navigation: level.path(from, to)
+var occluders: Array[Dictionary] = []      # box occluders inside large buildings (world/occluders.gd)
 var clutter: Clutter                       # scattered war-torn props (A-C)
 var containers: Containers                 # lootable furniture and bodies (I2)
 var interiors: Interiors                   # furnished buildings and their room tags (I1)
@@ -36,10 +38,14 @@ func _ready() -> void:
 		if interiors != null:
 			containers = Containers.new(); containers.name = "Containers"; add_child(containers)
 			print("GZ level: ", containers.build(interiors, city, get_parent()), " lootable containers")
+		if not OS.has_environment("GZ_NOOCCLUDERS"):
+			get_viewport().use_occlusion_culling = true
+			occluders = Occluders.build(city, self)
+			print("GZ level: ", occluders.size(), " building occluders")
 		if not OS.has_environment("GZ_NOBATCH"):          # GZ_NOBATCH=1: draw the city unbatched, for comparing
 			var t0 := Time.get_ticks_msec()
 			var b := Batch.run(city, self); batch_stats = b
-			print("GZ level: ", b.batched, " of ", b.before, " meshes batched into ", b.chunks, " multimeshes in ", Time.get_ticks_msec() - t0, " ms")
+			print("GZ level: ", b.batched, " of ", b.before, " meshes batched into ", b.chunks, " multimeshes, ", b.merged, " singles merged into ", b.merged_meshes, " meshes, in ", Time.get_ticks_msec() - t0, " ms")
 	_fallback_ground()
 	nav = Nav.new(); add_child(nav)
 	if city != null: _finish_city()        # the flat test level has no buildings to path around
@@ -70,6 +76,65 @@ func _make_links() -> void:
 	var cls := {}
 	for l in nav.links: cls[l["cls"]] = int(cls.get(l["cls"], 0)) + 1
 	print("GZ level: ", nav.links.size(), " vault/climb links ", cls, " in ", Time.get_ticks_msec() - t, " ms")
+
+# --- fog distance ----------------------------------------------------------------------------------
+# Atmosphere publishes where fog is fully opaque (main.get_meta("fog_end"), metres; it follows the quality preset and a
+# slider). Nothing past it can be seen, so nothing past it is drawn: every city mesh and batch chunk gets that as its
+# visibility range (plus a margin; chunks are measured to their centre, so they get half a chunk more). Land and
+# mountains are exempt. Re-applied whenever the fog distance moves.
+const FOG_MARGIN := 40.0
+const CHUNK_PAD := 70.0
+var _fog_nodes: Array = []                 # [GeometryInstance3D, base range (0 = none), pad]
+var _fog_applied := -1.0
+var _fog_t := 0.0
+
+func _collect_fog_nodes() -> void:
+	_fog_nodes.clear()
+	var roots: Array[Node] = [city]
+	if clutter != null: roots.append(clutter)
+	for r in roots:
+		for g in r.find_children("*", "GeometryInstance3D", true, false):
+			var gi := g as GeometryInstance3D
+			if gi is MeshInstance3D and not gi.visible: continue          # batched originals
+			if gi.has_meta("keep_far") or Batch._keep_far(gi): continue
+			_fog_nodes.append([gi, gi.visibility_range_end, CHUNK_PAD if gi is MultiMeshInstance3D else 0.0])
+	for c in get_children():
+		if (c is MultiMeshInstance3D or (c is MeshInstance3D and c.get_parent() == self)) and not c.has_meta("keep_far") and c is GeometryInstance3D:
+			_fog_nodes.append([c, (c as GeometryInstance3D).visibility_range_end, CHUNK_PAD])
+
+func _apply_fog(end: float) -> void:
+	_fog_applied = end
+	for row: Array in _fog_nodes:
+		var gi := row[0] as GeometryInstance3D
+		if not is_instance_valid(gi): continue
+		var lim := end + FOG_MARGIN + (row[2] as float)
+		var base := row[1] as float
+		gi.visibility_range_end = minf(base, lim) if base > 0.0 else lim
+
+var _occ_t := 0.0
+func _process(dt: float) -> void:
+	if city == null: return
+	_occ_t -= dt
+	if _occ_t <= 0.0 and not occluders.is_empty():
+		_occ_t = 0.2
+		var pl := get_parent().get("player") as Node3D if get_parent() != null else null
+		if pl != null:
+			var p := pl.global_position
+			for o in occluders:       # the player's own building (and the roof it stands on) must not occlude from inside
+				var bx := (o["box"] as AABB).grow(1.5)
+				(o["node"] as OccluderInstance3D).visible = not bx.has_point(p + Vector3(0, 1.0, 0))
+	_fog_t -= dt
+	if _fog_t > 0.0: return
+	_fog_t = 1.0
+	var main := get_parent()
+	var end := (main.get_meta("fog_end") as float) if main != null and main.has_meta("fog_end") else 300.0
+	if _fog_nodes.is_empty() and batch_stats.size() > 0: _collect_fog_nodes()
+	if absf(end - _fog_applied) > 8.0: _apply_fog(end)
+
+# Milliseconds the world's own work took recently, for the F3 breakdown (main.level.perf()).
+func perf() -> Dictionary:
+	return {"nav_ms": nav.stat_ms if nav != null else 0.0, "nav_paths": nav.stat_queries if nav != null else 0, "nav_clear": nav.stat_clear if nav != null else 0,
+		"nav_skipped": nav.stat_skipped if nav != null else 0, "fog_nodes": _fog_nodes.size(), "fog_end": _fog_applied}
 
 # Points to walk from one spot to another around buildings and cars; the straight line until the
 # navigation mesh is baked (a second or so after load) and in the flat test level.

@@ -28,3 +28,20 @@ Rule: measure before and after (draw calls, triangles, ms per frame via F3 / smo
 
 ## Measurements
 - Dec 19 22:32 UTC, user's PC (specs unknown), F3: **25 FPS** (location/quality not given). Target: 60 FPS on Medium.
+
+## World measurements (Dec 19, software GL, level only, draw calls / triangles at the start view)
+- Before today's pass: 6,517 draws (with interiors, clutter), 7.5M tris.
+- Fog-distance visibility ranges (main.get_meta("fog_end") + 40 m; land and mountains exempt): fog 130 vs 230: 4,751 vs 5,343 draws at the start view, long street 3,256 vs 4,360.
+- Building box occluders (59) + viewport occlusion culling: start 5,343 -> 5,117, commercial 2,339 -> 1,930.
+- Merge singles per material and 40 m chunk (`world/batch.gd _merge`): start 5,117 -> 2,933 draws (8.5M tris, +13%), long street 4,203 -> 2,658, town 2,546 -> 1,594. Interiors are drawn only within 14/22/35 m in game (not in this measurement).
+- Zombie paths: `nav.next_point` now returns a clear straight line without a path query, shares a 2 ms/physics-frame budget, and reports `level.perf()` (nav ms/s, paths, clear, skipped) for F3.
+
+## RTS thread: what was measured and fixed (Dec 19-20)
+Headless CPU timings in the real city (ms per call, before -> after):
+- `Cover.find` radius 7: 166 -> 3 (it called `nav.snap`, about 1 ms, for every grid point; now one ray per point and a snap only for hits). Radius 10: 355 -> 4 (coarser grid for wide searches).
+- Right-click order preview (begin + update): 257 -> 13 (straight-line ray replaces a path query per formation spot; at most 2 route queries per update; update only when the mouse moved 0.4 m, 5 times a second).
+- Fog of war mask update: 5.5 -> 1.2 (only the cells that changed are rewritten).
+- Squad bar and hint text refresh: 5 times a second, not every frame; portraits refresh every 12-18 s (each is a full extra 3D render), staggered.
+- Squad members animate at a lower rate with camera distance (20 Hz beyond 45 m, 8 Hz beyond 100 m); `live_units()` is scanned once per frame.
+- Still open: 4 extra full skinned characters with IK in the world all the time (the squad). A squad of one or a "far squad" LOD would cut more; the shader fog costs fragment time on low GPUs (turn off with `rts.fog_enabled = false` on the Low preset).
+Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for it if needed.

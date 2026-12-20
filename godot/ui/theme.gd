@@ -57,6 +57,16 @@ static func art_panel() -> StyleBox:
 	sb.modulate_color = Color(0.12, 0.10, 0.085, 0.95)
 	return sb
 
+# HUD box from a Synty frame shape (ui/art/frames/<name>.png, white mask): tinted dark, nine-sliced so the cut corners stay crisp.
+static func frame_box(name: String, tint: Color = Color(0.09, 0.08, 0.07, 0.8), margin: int = 64, pad: int = 14) -> StyleBox:
+	var path := "res://ui/art/frames/%s.png" % name
+	if not ResourceLoader.exists(path): return box(Color(tint.r, tint.g, tint.b, 0.8), C_BORDER, 1, pad)
+	var sb := StyleBoxTexture.new(); sb.texture = load(path) as Texture2D
+	sb.texture_margin_left = margin; sb.texture_margin_right = margin; sb.texture_margin_top = margin; sb.texture_margin_bottom = margin
+	sb.content_margin_left = pad + 8; sb.content_margin_right = pad + 8; sb.content_margin_top = pad; sb.content_margin_bottom = pad
+	sb.modulate_color = tint
+	return sb
+
 static func _build() -> Theme:
 	var t := Theme.new()
 	var f := FontFile.new(); f.load_dynamic_font(FONT_REGULAR)

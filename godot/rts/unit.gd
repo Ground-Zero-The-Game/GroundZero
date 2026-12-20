@@ -23,6 +23,11 @@ var _ambushing: bool = false
 var _returning: bool = false
 var _in_cover: bool = false
 var _delay: float = 0.0
+var _tier: int = 0                  # animation level of detail by distance to the camera: 0 full rate, 1 about 20 Hz, 2 about 8 Hz
+var _tier_t: float = 0.0
+var _anim_acc: float = 0.0
+const TIER_DIST := [45.0, 100.0]    # metres from the camera where tier 1 and tier 2 start
+const TIER_HZ := [60.0, 20.0, 8.0]
 var _vault: Dictionary = {}         # a vault or climb in progress (player/vault.gd): {start, apex, land, dur, clip, speed}
 var _vt: float = 0.0
 var _blocked: float = 0.0           # seconds walking into something
@@ -96,6 +101,25 @@ func _finish_sequence() -> void:
 	main.get("rts_ctl").call("sequence_done", self, cmd)
 	action_lock = false; set_crouch(stance == &"stealth"); _next_order()
 
+# Distant squad members animate at a lower rate (same idea as the zombie horde tiers): skeleton and clip are stepped by hand.
+func _process(dt: float) -> void:
+	_tier_t -= dt
+	if _tier_t <= 0.0:
+		_tier_t = 0.5
+		var cam := get_viewport().get_camera_3d()
+		var d := cam.global_position.distance_to(global_position) if cam != null else 0.0
+		var t := 0 if d < (TIER_DIST[0] as float) else (1 if d < (TIER_DIST[1] as float) else 2)
+		if t != _tier:
+			_tier = t
+			var manual := t > 0
+			anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if manual else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+			skeleton.modifier_callback_mode_process = Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_MANUAL if manual else Skeleton3D.MODIFIER_CALLBACK_MODE_PROCESS_IDLE
+			_anim_acc = 0.0
+	if _tier == 0: return
+	_anim_acc += dt
+	if _anim_acc >= 1.0 / (TIER_HZ[_tier] as float):
+		anim.advance(_anim_acc); skeleton.advance(_anim_acc); _anim_acc = 0.0
+
 # Starts a work action: plays its clip (animation/actions.gd) and returns how long it lasts.
 func _start_action(a: String) -> float:
 	var loots: Array[String] = ["loot_low", "loot_mid", "loot_high"]
@@ -140,9 +164,30 @@ func _try_vault(dt: float) -> void:
 	var dir := (((cmd.pos as Vector3) - global_position) if detour and cmd.has("pos") else d)
 	dir.y = 0.0
 	var o := Vault.probe(self, dir.normalized())
+	if o.is_empty(): o = _ledge_hop(dir.normalized())            # a kerb or step the mesh allows (0.5 m) but a walking step (0.4 m) cannot
 	if o.is_empty(): _vault_cd = 0.4; return
 	_vault = o; _vt = 0.0; _blocked = 0.0
 	anim.play(o.clip as String, 0.1); anim.speed_scale = o.speed as float; action_lock = true
+
+# The nav mesh lets agents climb 0.5 m but a unit only steps up 0.4 m (core/actor.gd), and player/vault.gd starts at 0.45: a ledge
+# between those wedged units for good. Hop over it: a short arc onto the top, same mechanism as a vault.
+func _ledge_hop(dir: Vector3) -> Dictionary:
+	var space := get_world_3d().direct_space_state
+	var feet := global_position
+	var ex := [get_rid()]
+	var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet + Vector3(0, 0.2, 0), feet + Vector3(0, 0.2, 0) + dir * 0.9, 1, ex))
+	if hit.is_empty() or absf((hit.normal as Vector3).y) > 0.5: return {}
+	var c: Vector3 = hit.position
+	var q := c + dir * 0.3
+	var top := space.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(q.x, feet.y + 1.0, q.z), Vector3(q.x, feet.y - 0.1, q.z), 1, ex))
+	if top.is_empty(): return {}
+	var h: float = (top.position as Vector3).y - feet.y
+	if h < 0.15 or h > 0.7: return {}
+	if not space.intersect_ray(PhysicsRayQueryParameters3D.create((top.position as Vector3) + Vector3(0, 0.1, 0), (top.position as Vector3) + Vector3(0, 1.7, 0), 1, ex)).is_empty(): return {}      # no headroom
+	var land: Vector3 = top.position
+	land += dir * 0.2
+	var apex := Vector3((feet.x + land.x) * 0.5, land.y + 0.25, (feet.z + land.z) * 0.5)
+	return {"cls": "hop", "start": feet, "apex": apex, "land": land, "dur": 0.4, "clip": move_clip, "speed": 1.0}
 
 func _physics_process(dt: float) -> void:
 	if not _vault.is_empty():                                       # mid-vault: the arc moves the body, nothing else

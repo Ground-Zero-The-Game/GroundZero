@@ -496,9 +496,9 @@ func _init() -> void:
 	for pair: Array in [["meshcollider sm_veh_car_01 ", "metal"], ["capsulecollider sm_env_tree_02 ", "wood"], ["boxcollider sm_env_sidewalk_straight ", "concrete"], ["meshcollider sm_env_dirt_flat ", "dirt"]]:
 		if surf.call("from_name", pair[0]) != pair[1]: fails.append("surface of '%s' is not %s" % [pair[0], pair[1]])
 	var fx := m.get_tree().get_first_node_in_group("fx")
-	var kids0 := fx.get_child_count()
+	var kids0 := (fx.get("_bits") as Array).size()
 	fx.call("impact", p.global_position + Vector3(0, 0.5, -3), Vector3.UP, null)
-	if fx.get_child_count() < kids0 + 5: fails.append("a concrete impact made no debris")
+	if (fx.get("_bits") as Array).size() < kids0 + 5: fails.append("a concrete impact made no debris")
 	fx.call("shell", Transform3D(Basis(), p.global_position + Vector3(2, 1.2, 0)), p.global_position.y)
 	var casing: Object = (fx.get("_bits") as Array).back()
 	await _wait(2.5)
@@ -604,6 +604,12 @@ func _init() -> void:
 				p.call("fire"); await _wait(0.9)
 			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s, bodies overlapped %s, pitch %.2f)" % [zm.global_position.distance_to(p.global_position), zm.get("dead"), w.get("strike_shapes"), p.get("pitch")])
 			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
+			w.set("stamina", 0.0); w.set("_cool", 0.0); w.set("_swing", -1.0)      # too tired: no swing at all
+			p.call("fire"); await _wait(0.1)
+			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
+			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
+			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
+			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
@@ -1038,6 +1044,25 @@ func _init() -> void:
 	for gc_n2 in ["Pistol_Aim", "Pistol_Reload", "Pistol_Recoil", "Pistol_Strafe_Left", "Turn_Left", "Vault_Over"]: gc_lib.remove_animation(gc_n2)
 	gc_gun.call("switch_to", _last_ranged())
 	await _wait(1.2)
+	# animation LOD (animation/lod.gd): a squad unit behind the camera stops animating and running arm IK, and resumes in front of it
+	var lod_u: Node3D = null
+	for lod_x in ((m.get("rts_ctl") as Node).get("units") as Array):
+		if lod_x != null and is_instance_valid(lod_x) and (lod_x as Node).get("anim") != null and (lod_x as Node).get("weapon") != null and not ((lod_x as Node).get("dead") as bool): lod_u = lod_x as Node3D; break
+	if lod_u != null:
+		var lod_cam := (p.get("cam") as Camera3D)
+		p.set("fp", false)
+		var lod_back: Vector3 = (p as Node3D).global_position + lod_cam.global_basis.z * 20.0
+		var lod_old := lod_u.global_position
+		lod_u.global_position = Vector3(lod_back.x, lod_old.y, lod_back.z)
+		await _wait(1.0)
+		if (lod_u.get("anim") as AnimationPlayer).active or (lod_u.get("arms") as Node).get("active") as bool: fails.append("animation LOD: a unit 20 m behind the camera still animates or runs arm IK")
+		var lod_front: Vector3 = (p as Node3D).global_position - lod_cam.global_basis.z * 8.0
+		lod_u.global_position = Vector3(lod_front.x, lod_old.y, lod_front.z)
+		await _wait(1.0)
+		if not (lod_u.get("anim") as AnimationPlayer).active or not ((lod_u.get("arms") as Node).get("active") as bool): fails.append("animation LOD: a unit 8 m in front of the camera does not animate or run arm IK")
+		lod_u.global_position = lod_old
+		await _wait(0.5)
+	else: fails.append("animation LOD: no squad unit found to test with")
 	# work actions table (looting, hammering, stealth kill...): every clip exists and plays on the player's animation player
 	var act_t: Dictionary = (load("res://animation/actions.gd") as GDScript).get_script_constant_map()["T"]
 	var act_lib := load("res://animation/polygon_anims.res") as AnimationLibrary
@@ -1174,6 +1199,16 @@ func _init() -> void:
 	for iid: String in (load("res://ui/items.gd").get("TABLE") as Dictionary):
 		if Wg.call("icon_tex", iid) == null or (Wg.call("icon_tex", iid) == Wg.call("icon_tex", "unknown") and iid != "radio" and iid != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
+	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
+	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()
+	GM.set("creative", true); GM.set("extra_squads", 1); GM.call("apply", m)
+	if (m.get("player_inv").call("count", "shotgun") as int) < 1 or (m.get("squad") as Array).size() != squad0 + 4: fails.append("creative apply: guns %d squad %d->%d" % [m.get("player_inv").call("count", "shotgun"), squad0, (m.get("squad") as Array).size()])
+	(m.get("player") as Node).call("fire"); await _wait(0.5)
+	if (cm_wpn.get("ammo") as int) < cm_a0 and cm_a0 > 0 and not cm_wpn.call("is_reloading"): fails.append("creative mode used ammo (%d -> %d)" % [cm_a0, cm_wpn.get("ammo")])
+	GM.call("reset")
+	for xi in 4:                                              # remove the test squad again so the RTS checks below see the normal five
+		var xu: Node = (m.get("squad") as Array).pop_back()
+		(m.get("rts_ctl").get("units") as Array).erase(xu); if is_instance_valid(xu): xu.free()
 	var K := load("res://ui/keys.gd")                          # input actions: defaults bound, rebinding swaps and restores
 	if not InputMap.has_action("fire") or (K.call("codes_of", "move_fwd") as Array) != ["k:W"]: fails.append("input actions missing or W is not move_fwd: %s" % [K.call("codes_of", "move_fwd")])
 	K.call("bind", "reload", ["k:G"])

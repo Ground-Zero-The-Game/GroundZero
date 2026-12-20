@@ -4,10 +4,10 @@ extends Node
 # path queries. Until the bake finishes, path() just returns the straight line, so callers need no
 # special case. Shared numbers (agent size, bake box) are the constants below.
 const CELL := 0.25                # fine enough that a 1 m doorway stays open after the agent radius is taken off
-const CELL_H := 0.25
+const CELL_H := 0.2                # vertical cell: a 0.4 m climb is exactly 2 cells (0.25 would round it down to one)
 const AGENT_RADIUS := 0.25        # a person is 0.35: corners are cut by 10 cm, doorways stay passable
 const AGENT_HEIGHT := 1.75
-const MAX_CLIMB := 0.5            # same as actor.STEP_HEIGHT
+const MAX_CLIMB := 0.4            # exactly what actors step up (core/actor.gd STEP_HEIGHT): the mesh must not promise a ledge they cannot climb
 const MAX_SLOPE := 45.0
 const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 5.0, 660))   # the city; up to 3.5 m: no roofs
 
@@ -93,9 +93,45 @@ func path(from: Vector3, to: Vector3, mask: int = 3) -> PackedVector3Array:     
 	var p := NavigationServer3D.map_get_path(map, from, to, true, mask)
 	return p if p.size() > 0 else PackedVector3Array([from, to])
 
+# Crowd rules (a horde asking every 0.4 s was the periodic multi-second stall): a clear straight line needs no path, and the
+# paths computed in one physics frame share a time budget; over it, a caller just walks straight for another 0.4 s.
+const BUDGET_US := 2000
+const CLEAR_MAX := 45.0
+var _spent_us := 0
+var stat_queries := 0          # queries answered by a real path this second (for F3)
+var stat_clear := 0            # answered by a clear straight line
+var stat_skipped := 0          # answered straight because the frame budget was spent
+var stat_ms := 0.0             # milliseconds spent on paths this second
+var _stat_t := 0.0
+var _acc_us := 0
+
+func _physics_process(dt: float) -> void:
+	_spent_us = 0
+	_stat_t += dt
+	if _stat_t >= 1.0:
+		_stat_t = 0.0; stat_ms = _acc_us / 1000.0; _acc_us = 0
+		stat_queries = _q; stat_clear = _c; stat_skipped = _sk; _q = 0; _c = 0; _sk = 0
+var _q := 0
+var _c := 0
+var _sk := 0
+
+func _line_clear(from: Vector3, to: Vector3) -> bool:
+	if from.distance_to(to) > CLEAR_MAX: return false
+	var w := (get_parent() as Node3D).get_world_3d()
+	var a := from + Vector3(0, 0.9, 0); var b := to + Vector3(0, 0.9, 0)
+	if not w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty(): return false
+	var lo := from + Vector3(0, 0.3, 0); var lo2 := to + Vector3(0, 0.3, 0)       # low things (curbs are stepped, barricades are not)
+	return w.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(lo, lo2, 1)).is_empty()
+
 # The next spot to head for on the way to `to`: the first path point further than `reach` away.
 func next_point(from: Vector3, to: Vector3, reach: float = 0.6) -> Vector3:
+	if not ready_to_use: return to
+	if _line_clear(from, to): _c += 1; return to
+	if _spent_us > BUDGET_US: _sk += 1; return to
+	var t0 := Time.get_ticks_usec()
 	var p := path(from, to)
+	var dt_us := Time.get_ticks_usec() - t0
+	_spent_us += dt_us; _acc_us += dt_us; _q += 1
 	for i in range(1, p.size()):
 		if Vector2(p[i].x - from.x, p[i].z - from.z).length() > reach: return p[i]
 	return to

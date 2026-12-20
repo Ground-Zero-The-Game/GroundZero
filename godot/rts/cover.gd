@@ -15,15 +15,12 @@ static func find(world: World3D, nav: Node, centre: Vector3, threat_dir: Vector3
 	if d.length() < 0.01: return out
 	d = d.normalized()
 	var space := world.direct_space_state
-	var n := int(radius / STEP)
+	var step := STEP if radius <= 7.0 else STEP * 1.5                # wide searches (long line moves) use a coarser grid
+	var n := int(radius / step)
 	for ix in range(-n, n + 1):
 		for iz in range(-n, n + 1):
-			var p := centre + Vector3(ix * STEP, 0.0, iz * STEP)
+			var p := centre + Vector3(ix * step, 0.0, iz * step)
 			if Vector2(p.x - centre.x, p.z - centre.z).length() > radius: continue
-			if nav != null and nav.get("ready_to_use"):
-				var on: Vector3 = nav.call("snap", p)
-				if Vector2(on.x - p.x, on.z - p.z).length() > 0.7: continue
-				p = on
 			var lo := space.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, LOW_Y, 0), p + Vector3(0, LOW_Y, 0) + d * REACH, 1))
 			if lo.is_empty() or (lo.normal as Vector3).y > 0.5: continue          # nothing there, or just the ground
 			var face_pt: Vector3 = lo.position
