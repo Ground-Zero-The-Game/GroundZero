@@ -38,3 +38,6 @@ Same drag-a-line idea, but dug into the ground: draw a line and a trench appears
 - **Needs:** World's editable terrain node (Map Editor's terrain brush contract in `docs/map-editor.md`, `map_world.terrain_preview`) plus collision/nav carve along the trench. So trenches come AFTER the sandbag line tool and World's terrain node; until the terrain exists, a "raised parapet" fake (sandbag courses on both sides of the line, floor stays flat) can stand in.
 - **Same generator module** (`editor/line_build.gd`): a profile per structure type (sandbag wall, fence, trench), so adding a type means adding a profile, not new tools.
 - **Owners:** Map Editor (profile + tool), World (terrain carve, nav), RTS (dig job, cover rules, units in trenches), Animation (dig clip).
+
+## Drawing feel (user, Dec 20: "like the way you draw them" in Defilade)
+One continuous mouse drag, no clicking points: hold, drag the path, and the structure builds under the cursor live as you drag (not after); release to confirm, right-click/Esc to cancel. The path smooths as you draw (no jagged mouse wobble), you can keep dragging past a corner, and you can start a new line from the end of an old one to extend it. Same drawing feel for sandbags, fences and trenches. Click-points mode (like roads) stays as an option for precision in the editor.
