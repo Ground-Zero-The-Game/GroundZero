@@ -27,3 +27,9 @@ Fog is the visibility rule: sight/detection for zombies can use the same distanc
 
 ## First slice
 Atmosphere: height fog at 1.8 m with the visibility distance as data, tuned so a zombie is a vague silhouette at about 25 m; far plane/cull follow it; a perf measurement. Then World/Zombies hook their culling to the same number.
+
+## Look requirements (user, Dec 20, typed)
+"Make it look good." "That fog needs to look super dense, and it needs to really shine in the blue lights at night."
+- **Super dense**: reads as a thick wall of grey at the end of the visibility distance, not a faint haze; soft layered falloff (no hard edge), slow drift/movement, ground-hugging swirls near the floor (cheap noise scroll), thicker in alleys/low spots.
+- **Blue lights at night**: blue lamps and emergency lights (police/ambulance blue, street lamps with the blue option) scatter in the fog: visible glow halos and shafts around each lamp, brighter and larger the denser the fog, light colour tints the fog nearby. Do this cheaply (light-scattering billboards/sprites at lamps or per-light fog contribution, bloom tuned for it), not full volumetrics; lamps are few, so a billboard glow per lamp within the fog distance is fine.
+- Capture-worthy: Atmosphere includes a "Foggy Blue Night" mood preset for screenshots and the trailer (steam-page-plan D10).
