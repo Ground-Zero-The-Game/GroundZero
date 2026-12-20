@@ -96,7 +96,7 @@ var _lite_saved: Array = []
 func _render_lite(on: bool) -> void:
 	if not on:
 		for r: Array in _lite_saved:
-			if is_instance_valid(r[0] as Object): (r[0] as Object).set(r[1] as String, r[2])
+			if is_instance_valid(r[0]): (r[0] as Object).set(r[1] as String, r[2])
 		_lite_saved.clear(); cam.far = 3000.0; return
 	cam.far = 700.0
 	if main == null: return
@@ -133,7 +133,9 @@ func rotate_selected(rad: float) -> void: pl.rotate(selected, rad)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void: pl.path_object(tool, pts, _region_biome); pts.clear(); _draw_lines()
-func snapv(v: Vector3) -> Vector3: return pl.snapv(v)
+func snapv(v: Vector3) -> Vector3:
+	if tool == "place" and art.begins_with("wr."): return pl.snap_region(v)
+	return pl.snapv(v)
 
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
@@ -193,9 +195,11 @@ func _sync_node(id: int) -> void:
 		return
 	var n: Node3D = nodes.get(id)
 	if n == null:
-		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n; _cull(n, k)
+		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
+		if k != "world_region": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
+	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot": n.scale.y *= [0.1, 0.5, 1.0, 0.35][clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)]      # stage preview: empty, half, full, broken
 
 var _path_mi: MeshInstance3D
@@ -226,7 +230,10 @@ func _describe() -> String:
 	if selected.is_empty(): return "Nothing selected"
 	if selected.size() > 1: return "%d selected" % selected.size()
 	var o: Dictionary = map.get_obj(selected[0]); var p := map.pos_of(selected[0])
-	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated"]
+	var extra_txt := ""
+	if o["kind"] == "world_region":
+		var ov := pl.region_overlaps(selected[0]); extra_txt = "\nOVERLAPS " + str(ov) if not ov.is_empty() else "\nno overlap"
+	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated", extra_txt]
 
 # ---------- camera ----------
 func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
@@ -420,7 +427,7 @@ func _drag_to(sp: Vector2) -> void:
 	if ax >= 0: delta = (AXES[ax] as Vector3) * delta.dot(AXES[ax])
 	for id: int in _drag["from"]:
 		var p := (_drag["from"][id] as Vector3) + delta
-		if ax != 1: p = snapv(p)
+		if ax != 1: p = pl.snap_region(p) if pl.is_region(id) else snapv(p)
 		map.set_field(id, "pos", [p.x, p.y, p.z])
 	_draw_gizmo()
 func _end_drag() -> void:
@@ -466,7 +473,7 @@ func _build_ui() -> void:
 	var left := Widgets.panel(Vector2(260, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_cat = OptionButton.new()
-	for c in ["Props", "Buildings", "Markers", "Templates"]: _cat.add_item(c)
+	for c in ["Props", "Buildings", "Markers", "Templates", "World regions"]: _cat.add_item(c)
 	_cat.item_selected.connect(func(_i: int) -> void: _fill_list()); v.add_child(_cat)
 	_search = LineEdit.new(); _search.placeholder_text = "search"; _search.text_changed.connect(func(_t: String) -> void: _fill_list()); v.add_child(_search)
 	_list = ItemList.new(); _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.item_selected.connect(func(i: int) -> void: set_art(_list.get_item_text(i))); v.add_child(_list)
@@ -487,6 +494,10 @@ func _build_ui() -> void:
 	var rv := VBoxContainer.new(); right.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
+	rv.add_child(Widgets.button("Show / hide region", func() -> void:
+		for id in selected:
+			if pl.is_region(id):
+				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
@@ -501,11 +512,11 @@ func _fill_files() -> void:
 
 func _fill_list() -> void:
 	_list.clear(); var q := _search.text.to_lower()
-	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else pl.template_names().map(func(t: String) -> String: return "tpl." + t)))
+	var src: Array = Palette.list("prop") if _cat.selected == 0 else (Palette.list("bld") if _cat.selected == 1 else (Palette.MARKERS.keys() if _cat.selected == 2 else (pl.template_names().map(func(t: String) -> String: return "tpl." + t) if _cat.selected == 3 else Palette.REGIONS.keys())))
 	for k: String in src:
 		if q == "" or q in k.to_lower():
 			var i := _list.add_item(k)
-			if _list.item_count <= 40 and not Palette.MARKERS.has(k): _thumbs.request(k)
+			if _list.item_count <= 40 and not Palette.MARKERS.has(k) and not k.begins_with("wr."): _thumbs.request(k)
 			if _thumbs.cache.has(k): _list.set_item_icon(i, _thumbs.cache[k])
 
 func _on_thumb(key: String, tex: Texture2D) -> void:
