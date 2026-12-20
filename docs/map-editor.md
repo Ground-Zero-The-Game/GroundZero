@@ -77,3 +77,6 @@ Potato rules: edits spawn objects through the World hook (instanced, visibility 
 1. Format and path of the map file; whether `MapData` is a class I can call (and its name).
 2. Object kinds list and the exact `art` key vocabulary (the palette is generated from it).
 3. How the world builds one object at runtime (`spawn_object`), and whether Synty city buildings can be moved/deleted individually (today they are one scene).
+
+## World regions (M4, Dec 20)
+Object `kind: "world_region"`, `art: "wr.<name>"` (data table `Palette.REGIONS`: footprint size, colour, later the scene to stream). Placed, moved and turned as one unit: snaps to the 128 m world grid, turns in 90° steps, never scales, `extra.visible` hides it, the inspector shows overlaps with other regions. The editor draws one flat plate and one label per region (two draw calls however big the pack map is); it never loads the pack scene. The same object model carries world-sim zones, turf, scout routes and lone-NPC spots later (new `kind`s, points in `extra.pts`, painted with the road/region tools).
