@@ -9,4 +9,5 @@ Source: https://github.com/gamedev-skills/awesome-gamedev-agent-skills (Apache-2
 | godot-headless-testing/ | CI smoke tests, flaky checks, tests that exit 0 despite errors (everyone writing tests) |
 | survival-crafting/ | loot, needs, carry weight, base building loops (World, RTS, UI, later Bases) |
 | save-systems/ | what a save holds, versioning, migrations (UI, World) |
+| godot-animation/ | AnimationPlayer/AnimationTree, clips that will not play, blends (Animation, Weapons) |
 The Steam skill's SteamPipe scripts folder was not copied (HQ will read it when we get there).
