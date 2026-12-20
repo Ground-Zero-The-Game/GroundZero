@@ -649,6 +649,10 @@ func _init() -> void:
 	else:
 		var nl := (atmo.get("_lamps") as Array).size()
 		if not OS.has_environment("GZ_NOCITY") and nl < 20: fails.append("atmosphere found only %d street lamps" % nl)
+		var wx0 := atmo.get("weather") as Node          # the world starts grey; the checks below want a clear sky
+		if wx0 != null:
+			wx0.set("auto", false); wx0.call("set_weather", "clear")
+			wx0.set("cur", ((atmo.get("data").get("weathers") as Dictionary)["clear"] as Dictionary).duplicate()); await _wait(0.3)
 		var sun := atmo.get("_key") as DirectionalLight3D
 		var e0 := sun.light_energy
 		atmo.call("set_hour", 22.0)
