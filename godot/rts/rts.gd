@@ -44,6 +44,8 @@ var _bar: Bar
 var preview: Preview
 var fog: Fog
 var buildings := Buildings.new()
+var outposts: Dictionary = {}            # building name -> {pos, level, node}: buildings claimed as outposts (radio table set up)
+signal outpost_claimed(bname: String, pos: Vector3)      # hook for the base builder (Bases thread): unlock the build menu here
 var building_state: Dictionary = {}      # name -> {cleared, looted, barricaded}: what the squad has done there
 var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}. The loot system (economy) reads these when it exists.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
@@ -174,25 +176,50 @@ func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.attack_move(e.pos, queued))
 
 # --- building orders (O1-O4) ---------------------------------------------------------
-const RADIAL := [["Clear", &"clear"], ["Loot", &"loot"], ["Barricade", &"barricade"]]
+const RADIAL := [["Clear", &"clear"], ["Loot", &"loot"], ["Barricade", &"barricade"], ["Outpost", &"outpost"]]
 
-# kind: &"clear" (sweep every room), &"loot" (clear, then search each room), &"barricade" (clear, loot, then board up each room).
+# kind: &"clear" (sweep every room), &"loot" (clear, then search each room), &"barricade" (clear, loot, then board up each room),
+# &"outpost" (barricade, then set up the radio table that claims the building as your outpost; ordered again it upgrades).
 func order_building(bname: String, kind: StringName) -> void:
 	var sel: Array[Node3D] = []
 	for u in selected_units(): if u != pilot: sel.append(u)
 	if sel.is_empty(): _say("Select squad members first (the player cannot clear buildings)."); return
+	if kind == &"outpost" and outposts.has(bname): upgrade_outpost(bname); return
 	if not buildings.ready(main.get("level")): _say("The map is still loading: try again in a moment."); return
 	var mid := Vector3.ZERO
 	for u in sel: mid += u.global_position
 	var route: Array[Vector3] = []
 	route.assign(buildings.routes(bname, mid / sel.size(), 1)[0] as Array)
 	if route.is_empty(): _say("No rooms the squad can walk to in that building."); return
-	var verb := {&"clear": "Clearing", &"loot": "Looting", &"barricade": "Barricading"}.get(kind, "Working on") as String
+	var verb := {&"clear": "Clearing", &"loot": "Looting", &"barricade": "Barricading", &"outpost": "Claiming"}.get(kind, "Working on") as String
 	_say("%s the building: %d rooms, %d units." % [verb, route.size(), sel.size()])
 	_job_id += 1
 	var j := Job.new()
 	j.start(self, main, _job_id, bname, kind, sel, route)
 	_job = j
+
+# The squad finished clearing, looting and boarding the building and sets a radio on a table in its first room: it is now an outpost.
+# Placeholder look (art key prop.radio_table); the claim is the data in `outposts`, the base builder listens to outpost_claimed.
+const OUTPOST_MAX := 10
+func establish_outpost(bname: String, pos: Vector3) -> void:
+	if outposts.has(bname): return
+	var node := Node3D.new(); main.add_child(node); node.global_position = pos
+	var tb := MeshInstance3D.new(); var tm := BoxMesh.new(); tm.size = Vector3(1.2, 0.8, 0.7); tb.mesh = tm; tb.position.y = 0.4
+	var radio := MeshInstance3D.new(); var rm := BoxMesh.new(); rm.size = Vector3(0.4, 0.25, 0.2); radio.mesh = rm; radio.position = Vector3(0.2, 0.93, 0)
+	var m1 := StandardMaterial3D.new(); m1.albedo_color = Color(0.4, 0.3, 0.2); tb.material_override = m1
+	var m2 := StandardMaterial3D.new(); m2.albedo_color = Color(0.15, 0.2, 0.15); radio.material_override = m2
+	node.add_child(tb); node.add_child(radio)
+	outposts[bname] = {"pos": pos, "level": 1, "node": node}
+	outpost_claimed.emit(bname, pos)
+	_say("Outpost established: the radio is up. Right-click the building again to upgrade (level 1 of %d)." % OUTPOST_MAX)
+
+func upgrade_outpost(bname: String) -> void:
+	var o: Dictionary = outposts[bname]
+	if (o.level as int) >= OUTPOST_MAX: _say("This outpost is already at level %d." % OUTPOST_MAX); return
+	o.level = (o.level as int) + 1
+	var flag := MeshInstance3D.new(); var fm := BoxMesh.new(); fm.size = Vector3(0.1, 0.1, 0.1) ; flag.mesh = fm     # a pip per level on the table
+	flag.position = Vector3(-0.5 + 0.1 * ((o.level as int) - 1), 0.85, 0.25); (o.node as Node3D).add_child(flag)
+	_say("Outpost upgraded to level %d of %d." % [o.level, OUTPOST_MAX])
 
 # A line on the HUD (toast), so an order never feels like nothing happened.
 func _say(text: String) -> void:
@@ -455,20 +482,21 @@ func _marker_points() -> Array[Vector3]:
 		if fog.seen_at(z.global_position) > 0.5 or (z as Node3D).is_visible_in_tree(): out.append(z.global_position)
 	return out
 
-# Which radial option the mouse points at (up = Loot, left = Clear, right = Barricade), or &"" inside the dead centre.
+# Which radial option the mouse points at (up = Loot, left = Clear, right = Barricade, down = Outpost), or &"" inside the dead centre.
 func _radial_pick(p: Vector2) -> StringName:
 	var d := p - _radial_at
 	if d.length() < 22.0: return &""
 	var a := d.angle()                                     # 0 = right, -PI/2 = up
-	if a > -PI * 5.0 / 6.0 and a < -PI / 6.0: return &"loot"
-	if a >= -PI / 6.0 and a < PI / 2.0: return &"barricade"
+	if a > -PI * 0.75 and a < -PI * 0.25: return &"loot"
+	if a >= -PI * 0.25 and a < PI * 0.25: return &"barricade"
+	if a >= PI * 0.25 and a < PI * 0.75: return &"outpost"
 	return &"clear"
 
 func draw_overlay(c: Control) -> void:
 	if _radial:
 		c.draw_circle(_radial_at, 22.0, Color(0, 0, 0, 0.55))
 		var pick := _radial_pick(_mouse)
-		var spots := {&"clear": Vector2(-70, 12), &"loot": Vector2(0, -62), &"barricade": Vector2(70, 12)}
+		var spots := {&"clear": Vector2(-70, 0), &"loot": Vector2(0, -62), &"barricade": Vector2(70, 0), &"outpost": Vector2(0, 62)}
 		for o: Array in RADIAL:
 			var at: Vector2 = _radial_at + (spots[o[1]] as Vector2)
 			c.draw_circle(at, 34.0, Color(0.2, 0.7, 0.35, 0.85) if o[1] == pick else Color(0.08, 0.09, 0.08, 0.85))
@@ -477,6 +505,11 @@ func draw_overlay(c: Control) -> void:
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
+	for bn: String in outposts:                                  # claimed buildings carry a label over them
+		var op: Dictionary = outposts[bn]
+		if _cam().is_position_behind(op.pos as Vector3): continue
+		var lp := _cam().unproject_position((op.pos as Vector3) + Vector3(0, 3.0, 0))
+		c.draw_string(ThemeDB.fallback_font, lp + Vector2(-34, 0), "OUTPOST %d" % (op.level as int), HORIZONTAL_ALIGNMENT_CENTER, 68.0, 13, Color(0.95, 0.85, 0.4))
 	for zp3 in _marker_points():                                # from 55 m a zombie is a few pixels in muted colours: mark each one
 		if _cam().is_position_behind(zp3): continue
 		var zp := _cam().unproject_position(zp3 + Vector3(0, 0.3, 0))

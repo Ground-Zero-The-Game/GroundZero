@@ -427,7 +427,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				ctl.call("select", ctl.call("live_units"))
 				var planks_before := (ctl.get("planks") as Array).size()
 				var loot_before := (ctl.get("loot_log") as Array).size()
-				ctl.call("order_building", pick_name, &"barricade")
+				ctl.call("order_building", pick_name, &"outpost")
 				var job: Object = ctl.get("_job")
 				if job == null: fails.append("rts: the building order made no job")
 				else:
@@ -446,6 +446,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					for slot_key in (job.get("slot_stage") as Dictionary):
 						if (job.get("slot_stage") as Dictionary)[slot_key] != 2: fails.append("rts: a window slot was left half planked"); break
 					if (ctl.get("planks") as Array).size() <= planks_before: fails.append("rts: barricade put up no planks")
+					var ops: Dictionary = ctl.get("outposts")
+					if not ops.has(pick_name) or (ops[pick_name].level as int) != 1 or not is_instance_valid(ops[pick_name].node): fails.append("rts: the outpost job did not claim %s" % pick_name)
+					else:
+						ctl.call("order_building", pick_name, &"outpost")                      # ordered again: an upgrade, no new job
+						if (ops[pick_name].level as int) != 2: fails.append("rts: ordering an outpost again did not upgrade it")
+						for _u in 12: ctl.call("order_building", pick_name, &"outpost")
+						if (ops[pick_name].level as int) != 10: fails.append("rts: outpost level is not capped at 10 (%d)" % (ops[pick_name].level as int))
 					var inv: Object = m.get("player_inv")
 					if inv != null and (inv.get("slots") as Array).is_empty(): fails.append("rts: looting gave no items to the inventory")
 				if ctl.call("building_at", door_spot) != pick_name: fails.append("rts: a click on a room does not pick its building")
