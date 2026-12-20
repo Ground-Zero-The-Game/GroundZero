@@ -21,3 +21,9 @@ One tool family, two uses:
 - Menu + World later: "New random map" uses the generator with a generated mask (docs/design-globe-dlc.md).
 - Editor · Polish: tooltips, hotkeys, status bar for the brush.
 Steam slice scope: Woodland + one town/city recipe, brush with live generate, saved as mask + seed. Rest is direction.
+
+## One biome per map (user, Dec 20)
+"Not like Borderlands or Minecraft where every biome is on the same map. This one map the same biome, keeping it all in one style." Decision:
+- **Each map has ONE biome profile** (`world/biomes/<name>.json`: ground layers, tree/rock/bush sets, colour grade, weather/fog defaults, allowed recipes and POI templates). The brush and the random generator only offer recipes that fit the map's biome, so everything on a map looks like one place.
+- **The launch map's biome = temperate coastal woodland** (the Apocalypse city's look): city, town, prison, police, woodland, forest all fit. **Alpine does NOT go on this map**; it becomes its own map/region (snow biome) for the globe/DLC list. Other future biomes (desert, tropical, arctic, farmland plains) = separate regions/maps on the globe (design-globe-dlc.md), each one style.
+- Variation inside a map comes from recipes and terrain (hills, rivers, clearings, density), not from mixing climates.
