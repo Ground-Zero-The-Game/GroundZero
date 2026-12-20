@@ -44,6 +44,8 @@ func roll_genes(st: Resource, force: String = "") -> Dictionary:
 		var c := caps[k] as Vector2
 		g[k] = clampf(randfn(population.get(k, 1.0) as float, st.get("gene_spread") as float), c.x, c.y)
 	g["mutant"] = &""
+	g["size"] = 1.0                                                       # no random size: regular zombies differ only by a pick inside the height range
+	g["height"] = randf_range(st.get("height_min") as float, st.get("height_max") as float)
 	var kinds := (st.get("mutants") as Dictionary).keys()
 	var mut := force
 	if mut == "" and force_mutant != "": mut = force_mutant; force_mutant = ""

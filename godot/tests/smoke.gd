@@ -228,6 +228,21 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
 		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
+# Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
+func _heights(m: Node, p: Node3D) -> void:
+	var keys: Array[String] = []
+	for i in 4: keys.append("chr.zombie.%d" % i)
+	for stem: String in ((load("res://enemies/city_zombie.gd") as GDScript).get("MIX") as Array): keys.append("chr.zombie.city." + stem)
+	var lo := 9.0; var hi := 0.0
+	for k in keys:
+		var z := m.call("spawn_zombie_at", p.global_position + Vector3(0, -50.0, 0), k) as Node3D
+		if z == null: continue
+		var h := (z.call("native_height") as float) * (z.get("model") as Node3D).scale.y
+		lo = minf(lo, h); hi = maxf(hi, h)
+		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
+		z.queue_free()
+	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
+
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
 	var st := load("res://enemies/zombie.tres") as Resource
@@ -1485,6 +1500,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _population(m, p)
+	await _heights(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)
