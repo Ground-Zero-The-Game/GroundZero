@@ -57,7 +57,7 @@ func _ready() -> void:
 	cam = Camera3D.new(); cam.far = 3000.0; cam.fov = 70.0; add_child(cam)
 	_lines = MeshInstance3D.new(); _lines.mesh = ImmediateMesh.new(); _lines.material_override = _flat(Color(1, 0.8, 0.2), true); add_child(_lines)
 	_gizmo = MeshInstance3D.new(); _gizmo.mesh = ImmediateMesh.new(); _gizmo.material_override = _flat(Color.WHITE, true, true); add_child(_gizmo)
-	map.changed.connect(_on_changed)
+	map.changed.connect(_on_changed); set_process(false)
 	_thumbs = Thumbs.new(); add_child(_thumbs); _thumbs.ready_key.connect(_on_thumb)
 	_build_ui(); _ui.visible = false
 
@@ -71,6 +71,7 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if on: set_process(true)
 	if on:
 		_prev_cam = get_viewport().get_camera_3d()
 		var t := get_tree()
@@ -157,11 +158,29 @@ func _on_changed(id: int, op: String) -> void:
 	_sync_node(id)
 	_refresh()
 
+# Rebuilding spreads over frames (2 ms each) for big maps; small maps build at once.
+var _pending: Array = []
+var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
-	nodes.clear()
-	for id: int in map.objects: _sync_node(id)
+	nodes.clear(); _paths_dirty = true
+	_pending = map.objects.keys()
+	if _pending.size() <= 300: _drain(1e9)
+	else: set_process(true)
 	_refresh()
+
+func _drain(budget_ms: float) -> void:
+	var t0 := Time.get_ticks_usec()
+	while not _pending.is_empty() and (Time.get_ticks_usec() - t0) / 1000.0 < budget_ms:
+		_sync_node(_pending.pop_back() as int)
+	if _paths_dirty and _pending.is_empty(): _paths_dirty = false; _draw_all_paths()
+
+# Far objects stop drawing (visibility ranges) like the rest of the world: props 150 m, buildings 400 m, no shadows from small props.
+func _cull(n: Node3D, kind: String) -> void:
+	for m in n.find_children("*", "GeometryInstance3D", true, false):
+		var g := m as GeometryInstance3D
+		g.visibility_range_end = 400.0 if kind == "building" else 150.0; g.visibility_range_end_margin = 10.0
+		if kind != "building": g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _sync_node(id: int) -> void:
 	var o: Dictionary = map.get_obj(id)
@@ -170,10 +189,11 @@ func _sync_node(id: int) -> void:
 		return
 	var k := o["kind"] as String
 	if k == "road" or k == "region":
-		_draw_all_paths(); return
+		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
+		return
 	var n: Node3D = nodes.get(id)
 	if n == null:
-		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n
+		n = Palette.make_node(o["art"] as String, with_art); root.add_child(n); nodes[id] = n; _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation.y = float(o["yaw"]); n.scale = Vector3.ONE * float(o["scale"])
 	if k == "slot": n.scale.y *= [0.1, 0.5, 1.0, 0.35][clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)]      # stage preview: empty, half, full, broken
@@ -181,7 +201,7 @@ func _sync_node(id: int) -> void:
 var _path_mi: MeshInstance3D
 func _draw_all_paths() -> void:
 	if _path_mi == null:
-		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); root.add_child(_path_mi)
+		_path_mi = MeshInstance3D.new(); _path_mi.mesh = ImmediateMesh.new(); _path_mi.material_override = _flat(Color(0.9, 0.9, 0.5), true); add_child(_path_mi)
 	var im := _path_mi.mesh as ImmediateMesh; im.clear_surfaces()
 	var any := false
 	for id: int in map.objects:
@@ -212,7 +232,10 @@ func _describe() -> String:
 func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 
 func _process(dt: float) -> void:
-	if not active: return
+	if not _pending.is_empty() or _paths_dirty: _drain(2.0)
+	if not active:
+		if _pending.is_empty() and not _paths_dirty: set_process(false)     # idle: no per-frame work at all
+		return
 	var fo := get_viewport().gui_get_focus_owner()
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
