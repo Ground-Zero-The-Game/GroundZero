@@ -9,6 +9,7 @@ const Vault := preload("res://player/vault.gd")
 const AnimTune := preload("res://animation/tuning.gd")
 const Reactions := preload("res://animation/reactions.gd")
 const THUMB_CURL := 0.6
+const FP_HAND_SCALE := 0.65      # first-person hands, so the fist near the camera is not huge
 const EYE := 1.62
 const EYE_CROUCH := 1.12
 const CAM_TPS := Vector3(0.55, 0.12, 2.7)
@@ -331,6 +332,7 @@ func _aim_and_camera(dt: float) -> void:
 	weapon.aim_weight = lerpf(weapon.aim_weight, 0.0 if (sprinting or low_ready) else 1.0, clampf(dt * 8.0, 0.0, 1.0))
 	arms.support_curl_boost = 0.4 if (fp and aiming) else 0.0
 	arms.anim_elbow = not fp
+	arms.hand_scale = lerpf(arms.hand_scale, FP_HAND_SCALE if fp else 1.0, clampf(dt * 12.0, 0.0, 1.0))
 	arms.thumb_curl = THUMB_CURL      # the thumb wraps over the grip (data: animation/tuning/tuning.json "grip")
 	weapon.scale = weapon.scale.lerp(Vector3.ONE * (0.85 if fp else 1.0), clampf(dt * 12.0, 0.0, 1.0))      # first person: a slimmer viewmodel
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air

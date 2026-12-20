@@ -14,6 +14,7 @@ var recoil_clip: Animation = null      # an authored Rifle_Recoil clip, added on
 var recoil_t: float = -1.0             # seconds into the recoil clip, < 0 = not playing
 var hide_head: bool = false
 var anim_elbow: bool = true             # elbow bends the way the clip's elbow does (off in first person: a steady elbow-down pose)
+var hand_scale: float = 1.0           # first person: a smaller hand (the nearest thing to the camera looked huge)
 var thumb_curl: float = 0.0           # how far the thumb wraps over the grip (0 = as the clip has it); the player sets it per weapon
 var finger_curl: float = 0.9          # right hand (pistol grip)
 var support_curl: float = 0.5
@@ -174,7 +175,7 @@ func _solve(sk: Skeleton3D, side: String, target: Node3D) -> void:
 	fg.basis = Basis(axis, twist * 0.65) * fg.basis
 	sk.set_bone_global_pose(e, fg)
 	var hg := sk.get_bone_global_pose(h)
-	hg.basis = hand_basis
+	hg.basis = hand_basis * Basis.from_scale(Vector3.ONE * hand_scale) if hand_scale != 1.0 else hand_basis
 	sk.set_bone_global_pose(h, hg)
 	var curl := finger_curl if side == "R" else minf(1.0, support_curl + support_curl_boost)
 	if curl > 0.0: _curl(sk, side, hg.basis, curl)
