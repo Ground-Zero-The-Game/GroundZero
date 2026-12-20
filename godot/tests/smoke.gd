@@ -351,7 +351,11 @@ func _voices(m: Node, p: Node3D) -> void:
 	for k: String in (t.get("sounds") as Dictionary):
 		for path: String in (((t.get("sounds") as Dictionary)[k] as Dictionary)["files"] as Array):
 			if load(path) == null: fails.append("zombie sound %s (%s) does not load" % [k, path])
-	if not (v.call("say", "death", p.global_position + Vector3(3, 1, 0), null) as bool): fails.append("a zombie sound next to the player did not play")
+	var played := false
+	for i in 8:                                                     # the voice cap and per-key gaps can be taken by live zombies: try again as they free up
+		if v.call("say", "death", p.global_position + Vector3(3, 1, 0), null) as bool: played = true; break
+		await _wait(0.5)
+	if not played: fails.append("a zombie sound next to the player did not play")
 	if v.call("say", "death", p.global_position + Vector3(300, 1, 0), null) as bool: fails.append("a zombie sound 300 m away played")
 	for i in 60: v.call("say", "idle", p.global_position + Vector3(5 + i * 0.1, 1, 0), null)
 	if (v.call("active") as int) > (t.get("voice_cap") as int): fails.append("more zombie voices than the cap")

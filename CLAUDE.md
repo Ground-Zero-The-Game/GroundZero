@@ -72,6 +72,8 @@ The user is on a flat plan, so what matters is not hitting the plan's 5-hour usa
 - **User answer, Dec 19 ~22:25 UTC (the user's own typed word in HQ chat: "Yeah."), to HQ's "Should Atmosphere keep going with the UFO and the flat RTS view?" after the $5 stop:** yes, Atmosphere continues that one task (A11 tiny UFO, RTS flat view/far ridges/water mist). Narrow to that task; the rate-limit stop still applies.
 - **User answer, Dec 20 ~12:56 UTC (the user's own typed words in HQ chat: "Carry on."), to HQ's "Should the RTS thread keep going with the unit icons, the creative-mode teams and squads vaulting?" after the $5 stop:** yes, RTS continues that one batch (unit icons from ui/art/icons, creative-mode squads via GameMode, squads using vault/nav_links). Narrow to that batch; the rate-limit stop still applies. (The freehand drag/cover-ghost task is separate and was requested directly by the user.)
 
+- **User instruction, Dec 20 ~17:00 UTC (the user's own typed words in HQ chat: "Take off the $5 budget. I don't care about the budget anymore."):** the per-task $5 checkpoint is lifted for every thread; do not stop to ask "Continue?" at $5. STILL IN FORCE: Sonnet only, and the rate-limit stop (if `external_metadata.rate_limit_info.status` is not `allowed`/`allowed_warning`, stop at a safe point and tell HQ), tests green before every push, performance rules. (Cost counters are frozen in some sessions, so this also removes the need to measure.)
+
 ## Engine: moving to Godot 4 (decided Dec 18)
 
 - **The browser version (JavaScript/Three.js) is now the prototyping sandbox:** cheap place to try ideas (AI brains, colony, factions) before they go into Godot. Nothing is copied from it into Godot; only the lessons and designs move over.
