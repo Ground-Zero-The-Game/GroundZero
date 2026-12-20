@@ -106,6 +106,7 @@ far = false
 [resource]
 script = ExtResource("1")
 display_name = "Rifle"
+ammo_type = "ammo_762"
 weapon_class = "rifle"
 art_key = "gun.rifle"
 suppressor = ExtResource("3")

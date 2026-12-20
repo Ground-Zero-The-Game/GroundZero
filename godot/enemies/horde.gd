@@ -23,6 +23,7 @@ var _lights := {}                      # id -> {"pos": Vector3, "radius": m, "st
 var _light_id: int = 0
 var _recent: Array = []                # recent noises: [pos, time]
 var _pop: Node
+var _sim: Node
 var stat_n: int = 0
 var stat_ms: float = 0.0               # cost of the last tick, for F3
 
@@ -89,8 +90,14 @@ func alert(at: Vector3, radius: float) -> void:
 	for a: Array in _alerts:
 		if (a[0] as Vector3).distance_squared_to(at) < 16.0 and (a[1] as float) >= radius: return
 	_alerts.append([at, radius])
+	if _sim != null: _sim.call("noise", at, radius)                         # records far from any actor hear it too
 
-func _on_shot(from: Vector3, _to: Vector3, _hit: Dictionary) -> void:
+func _on_shot(from: Vector3, to: Vector3, hit: Dictionary) -> void:
+	if _sim != null and (hit.is_empty() or not (hit.get("collider") as Object).has_method("hit")):      # the bullet went on: it may hit a crowd record on its line
+		var dmg := 1.0
+		var stats: Variant = _wired.get("stats") if _wired != null else null
+		if stats != null: dmg = (stats as Object).get("damage") as float
+		_sim.call("shoot", from, to, dmg)
 	noise("shot_suppressed" if (_wired != null and (_wired.get("suppressed") as bool)) else "shot", from)
 
 # The one way sound reaches zombies: a noise `id` (see sound_table.tres) at `pos`, optionally from a `source` (its noise_mult scales it). Merged with others in the same tick.
@@ -153,6 +160,7 @@ func _run() -> void:
 		elif not (z.get("dead") as bool): live.append(z as Node3D)
 		i -= 1
 	stat_n = live.size()
+	if _sim == null: _sim = (load("res://sim/zombie_sim.gd") as GDScript).call("of", main) as Node        # the world sim of zombie records
 	if _pop == null: _pop = (load("res://enemies/population.gd") as GDScript).call("of", main) as Node      # the street population starts with the horde manager
 	var mc := 0
 	for z: Node3D in live: if (z.get("genes") as Dictionary).get("mutant", &"") != &"": mc += 1

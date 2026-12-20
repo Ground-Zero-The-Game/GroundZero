@@ -1,0 +1,340 @@
+extends Node
+# World sim for zombies (docs/world-sim.md, S2/S3): zombies are DATA RECORDS first (sim/zombie_records.gd).
+#  - Records live on the whole map and move by cheap math along the street lanes of world/zones.gd, zone by zone, on a slow tick
+#    spread over frames (near zones twice a second, far zones every few seconds), inside a per-frame time budget.
+#  - Records without an actor are drawn by sim/crowd_render.gd (one multimesh per zone): hundreds in view, no physics, no scripts.
+#  - Records near the player/camera (sim_near metres, at most sim_near_max) are PROMOTED to real zombie actors (enemies/zombie.gd:
+#    skeleton, AI, hit zones) and written back when they leave (DEMOTED, 1.3 x the distance: no flicker).
+#  - Noise (Horde.noise) and gunshots reach the records: `noise(pos, radius)` sends records to the spot; `shoot(from, to, dmg)` hits
+#    records on the line of fire, so the crowd can be shot without a body for each zombie.
+# Off in headless runs (tests, CI) unless `force` is set; flat levels without a zone table get a synthetic street lattice.
+const Records := preload("res://sim/zombie_records.gd")
+const Render := preload("res://sim/crowd_render.gd")
+const Art := preload("res://core/art.gd")
+const MIN := Vector2(-320.0, -320.0)
+const ZONE := 64.0
+const N := 10
+const SPACING := 16.0                   # street node spacing of the synthetic lattice
+var force: bool = false
+var r := Records.new()
+var render: Node3D
+var now: float = 0.0
+var seed_world: int = 20241220
+var ticks: int = 0                      # zone ticks done (tests, F3)
+var tick_ms: float = 0.0                # sim time spent last frame
+var promoted: int = 0
+var demoted: int = 0
+var killed: int = 0
+var _st: Resource
+var _main: Node
+var _zlist: Array[PackedInt32Array] = []      # zone id -> record ids
+var _znext := PackedFloat32Array()
+var _zcenter := PackedVector3Array()
+var _zdraw := PackedByteArray()               # 1 = drawn right now (a chunk exists or should)
+var _zdirty := PackedByteArray()
+var _node_pos := PackedVector3Array()
+var _node_links: Array[PackedInt32Array] = []
+var _zone_nodes: Array[PackedInt32Array] = []
+var _actors := {}                             # record id -> zombie actor node
+var _cursor: int = 0
+var _slow: float = 0.0
+var _focus := Vector3.ZERO
+var _keys: Array[String] = []
+var _ready_ok: bool = false
+
+static func of(host: Node) -> Node:
+	var n := host.get_tree().get_first_node_in_group("zombie_sim")
+	if n == null:
+		n = (load("res://sim/zombie_sim.gd") as GDScript).new(); host.add_child(n)
+	return n
+
+func _init() -> void: add_to_group("zombie_sim")
+
+func active() -> bool:
+	return _ready_ok and (force or DisplayServer.get_name() != "headless") and (_st.get("sim_enabled") as bool)
+
+func fog_end() -> float: return clampf(_main.get_meta("fog_end", 150.0) as float, 60.0, 600.0)
+
+func _ready() -> void:
+	_st = load("res://enemies/zombie.tres") as Resource
+	_main = get_parent()
+	var city := (load("res://enemies/city_zombie.gd") as GDScript)
+	for i in 4: _keys.append("chr.zombie.%d" % i)
+	for s: String in (city.get("MIX") as Array): _keys.append("chr.zombie.city." + s)
+	_build_tables()
+	render = Render.new(); add_child(render)
+	_generate()
+	await render.build_mesh(load("res://core/art.gd") as GDScript)          # chunks wait for the baked mesh
+	_ready_ok = true
+
+# ---- zone / street tables: from the level's world/zones.gd when it has one, else a synthetic lattice -------------------------
+func zone_of(x: float, z: float) -> int:
+	var ix := clampi(floori((x - MIN.x) / ZONE), 0, N - 1); var iz := clampi(floori((z - MIN.y) / ZONE), 0, N - 1)
+	return iz * N + ix
+
+func _build_tables() -> void:
+	_zlist.clear(); _zone_nodes.clear()
+	for i in N * N:
+		_zlist.append(PackedInt32Array()); _zone_nodes.append(PackedInt32Array())
+	_znext.resize(N * N); _zdraw.resize(N * N); _zdirty.resize(N * N); _zcenter.resize(N * N)
+	var lv: Object = _main.get("level")
+	var zt: Variant = lv.get("zones") if lv != null else null
+	if zt != null:
+		for i in N * N: _zcenter[i] = ((zt as Object).get("zones") as Array)[i]["center"] as Vector3
+		for sn: Dictionary in ((zt as Object).get("street_nodes") as Array):
+			_node_pos.append(sn["pos"] as Vector3); _node_links.append(PackedInt32Array(sn["links"] as Array))
+			_zone_nodes[zone_of((sn["pos"] as Vector3).x, (sn["pos"] as Vector3).z)].append(sn["id"] as int)
+		for i in N * N: _zdensity.append(((zt as Object).get("zones") as Array)[i]["density"] as float)
+	else:
+		var nx := int(ZONE * N / SPACING)
+		for iz in nx:
+			for ix in nx:
+				var p := Vector3(MIN.x + (ix + 0.5) * SPACING, 0.0, MIN.y + (iz + 0.5) * SPACING)
+				var id := _node_pos.size()
+				_node_pos.append(p)
+				var l := PackedInt32Array()
+				if ix > 0: l.append(id - 1)
+				if ix < nx - 1: l.append(id + 1)
+				if iz > 0: l.append(id - nx)
+				if iz < nx - 1: l.append(id + nx)
+				_node_links.append(l)
+				_zone_nodes[zone_of(p.x, p.z)].append(id)
+		for i in N * N:
+			_zcenter[i] = Vector3(MIN.x + (i % N + 0.5) * ZONE, 0.0, MIN.y + (i / N + 0.5) * ZONE)
+			_zdensity.append(0.25 + 0.75 * float(((i * 73856093) ^ (i * 19349663)) & 0xFFFF) / 65535.0)
+var _zdensity: Array[float] = []
+
+func _generate() -> void:
+	var per := _st.get("sim_per_zone") as int
+	var hp := _st.get("max_hp") as float
+	var idle_share := _st.get("sim_idle_share") as float
+	for zid in N * N:
+		var nodes := _zone_nodes[zid]
+		if nodes.is_empty(): continue
+		var rng := RandomNumberGenerator.new(); rng.seed = seed_world ^ (zid * 7919)
+		var n := roundi(float(per) * _zdensity[zid])
+		for i in n:
+			var nid := nodes[rng.randi() % nodes.size()]
+			var p := _node_pos[nid]
+			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
+			r.t_next[id] = rng.randf_range(0.0, 3.0)
+			r.mode[id] = Records.IDLE if rng.randf() < idle_share else Records.WANDER
+			_zlist[zid].append(id)
+		_znext[zid] = rng.randf_range(0.0, 2.0)
+		_zdirty[zid] = 1
+
+# ---- per frame ------------------------------------------------------------------------------------------------------------
+func _process(dt: float) -> void:
+	if not active(): return
+	now += dt
+	var t0 := Time.get_ticks_usec()
+	var budget := (_st.get("sim_budget_ms") as float) * 1000.0
+	_slow -= dt
+	if _slow <= 0.0:
+		_slow = 0.25
+		_focus_update()
+		_draw_set()
+		_demote_promote()
+	var tn := _st.get("sim_tick_near") as float; var tf := _st.get("sim_tick_far") as float
+	var zc := N * N
+	for k in zc:
+		var zid := (_cursor + k) % zc
+		if _zdirty[zid] != 0 and _zdraw[zid] != 0:
+			_zdirty[zid] = 0; render.update_zone(zid, _zlist[zid], r, now, _zcenter[zid])
+		if now >= _znext[zid]:
+			_tick_zone(zid, tn if _zdraw[zid] != 0 else tf)
+			_znext[zid] = now + (tn if _zdraw[zid] != 0 else tf) * (0.9 + float(zid % 7) * 0.03)
+		if Time.get_ticks_usec() - t0 > budget: _cursor = (zid + 1) % zc; break
+	tick_ms = (Time.get_ticks_usec() - t0) / 1000.0
+
+func _focus_update() -> void:
+	var cam := get_viewport().get_camera_3d()
+	if (_main.get("rts") as bool) and cam != null:
+		var f := -cam.global_basis.z
+		_focus = cam.global_position + f * (cam.global_position.y / maxf(-f.y, 0.05)) if f.y < -0.05 else cam.global_position
+	else:
+		var pl := _main.get("player") as Node3D
+		if pl != null: _focus = pl.global_position
+
+# Which zones are drawn now: within fog end x share + half a zone of the focus. Chunks of zones that left are freed.
+func _draw_set() -> void:
+	var rng := fog_end() * (_st.get("sim_draw_share") as float) + ZONE * 0.7
+	render.draw_range = rng
+	for zid in N * N:
+		var c := _zcenter[zid]
+		var near := Vector2(c.x - _focus.x, c.z - _focus.z).length() < rng
+		if near and _zdraw[zid] == 0: _zdraw[zid] = 1; _zdirty[zid] = 1
+		elif not near and _zdraw[zid] != 0:
+			_zdraw[zid] = 0
+			if render.has_chunk(zid): render.drop_zone(zid)
+
+# ---- the zone tick: cheap math on records ------------------------------------------------------------------------------------
+func _tick_zone(zid: int, dt: float) -> void:
+	ticks += 1
+	var ids := _zlist[zid]
+	var moved := false
+	var leave: Array = []                                  # records that crossed into another zone: [id, new zone]
+	var i := 0
+	while i < ids.size():
+		var id := ids[i]; i += 1
+		if r.actor[id] != 0 or r.alive[id] == 0: continue
+		var m := r.mode[id]
+		if m == Records.IDLE:
+			if now >= r.t_next[id]:                       # now and then an idle zombie starts wandering (deterministic from its own seed)
+				r.t_next[id] = now + 30.0 + r.rnd(id) * 90.0
+				if r.rnd(id) < 0.15: r.mode[id] = Records.WANDER
+			continue
+		var px := r.x[id]; var pz := r.z[id]
+		var dx := r.tx[id] - px; var dz := r.tz[id] - pz
+		var dist := sqrt(dx * dx + dz * dz)
+		if dist < 1.5 or now >= r.t_next[id]:
+			if m == Records.WANDER or dist < 1.5:
+				if m != Records.WANDER:                  # a noise/horde walker arrived: back to wandering from the nearest lane
+					r.mode[id] = Records.WANDER; r.node[id] = _nearest_node(px, pz, zid)
+				var nid := r.node[id]
+				var links: PackedInt32Array = _node_links[nid] if nid >= 0 and nid < _node_links.size() else PackedInt32Array()
+				if links.is_empty(): r.mode[id] = Records.IDLE; r.vx[id] = 0.0; r.vz[id] = 0.0; continue
+				var nn := links[int(r.rnd(id) * links.size()) % links.size()]
+				r.node[id] = nn
+				r.tx[id] = _node_pos[nn].x + (r.rnd(id) - 0.5) * 4.0; r.tz[id] = _node_pos[nn].z + (r.rnd(id) - 0.5) * 4.0
+				r.t_next[id] = now + 6.0 + r.rnd(id) * 20.0
+				dx = r.tx[id] - px; dz = r.tz[id] - pz; dist = sqrt(dx * dx + dz * dz)
+		if dist < 0.01: continue
+		var sp := (1.3 if m == Records.CHASE or m == Records.HORDE else 0.6 + 0.5 * float(r.seed_[id] & 7) / 7.0)
+		var step := minf(sp * dt, dist)
+		r.x[id] = px + dx / dist * step; r.z[id] = pz + dz / dist * step
+		r.vx[id] = dx / dist * sp; r.vz[id] = dz / dist * sp
+		r.yaw[id] = fposmod(atan2(dx, dz), TAU)
+		moved = true
+		var nz := zone_of(r.x[id], r.z[id])
+		if nz != zid: leave.append([id, nz])
+	for l: Array in leave:
+		var id := l[0] as int
+		var idx := _zlist[zid].find(id)
+		if idx >= 0: _zlist[zid].remove_at(idx)
+		r.zone[id] = l[1] as int; _zlist[l[1] as int].append(id); _zdirty[l[1] as int] = 1
+	if moved or _zdirty[zid] != 0: _zdirty[zid] = 1
+
+func _nearest_node(x: float, z: float, zid: int) -> int:
+	var best := -1; var bd := 1e18
+	for nid in _zone_nodes[zid]:
+		var d := Vector2(_node_pos[nid].x - x, _node_pos[nid].z - z).length_squared()
+		if d < bd: bd = d; best = nid
+	return best
+
+# ---- promotion and demotion ------------------------------------------------------------------------------------------------
+func _demote_promote() -> void:
+	var near := _st.get("sim_near") as float
+	var out := near * (_st.get("sim_demote_factor") as float)
+	var f2 := Vector2(_focus.x, _focus.z)
+	for id: int in _actors.keys():
+		var a: Variant = _actors[id]
+		if a == null or not is_instance_valid(a):
+			_actors.erase(id); if r.alive[id] != 0: r.actor[id] = 0
+			continue
+		var z := a as Node3D
+		if z.get("dead") as bool:
+			_actors.erase(id); r.kill(id); killed += 1; _remove_from_zone(id); continue
+		var p := z.global_position
+		if Vector2(p.x, p.z).distance_to(f2) > out:                       # left the active area: write back and free the node
+			r.x[id] = p.x; r.z[id] = p.z; r.y[id] = p.y; r.hp[id] = z.get("hp") as float; r.actor[id] = 0
+			r.mode[id] = Records.WANDER; r.node[id] = _nearest_node(p.x, p.z, zone_of(p.x, p.z)); r.t_next[id] = 0.0
+			r.vx[id] = 0.0; r.vz[id] = 0.0
+			var nzz := zone_of(p.x, p.z)
+			if nzz != r.zone[id]:
+				_remove_from_zone(id); r.zone[id] = nzz; _zlist[nzz].append(id)
+			_zdirty[r.zone[id]] = 1
+			(z as Node).queue_free(); _actors.erase(id); demoted += 1
+	var cap := (_st.get("sim_near_max") as int) - _actors.size()
+	if cap <= 0: return
+	var cands: Array = []
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - f2.x, c.z - f2.y).length() > near + ZONE * 0.75: continue
+		for id in _zlist[zid]:
+			if r.actor[id] != 0 or r.alive[id] == 0: continue
+			var d := Vector2(r.x[id] - f2.x, r.z[id] - f2.y).length()
+			if d < near: cands.append([d, id])
+	cands.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
+	var made := 0
+	for c: Array in cands:
+		if made >= mini(cap, 2): break                                   # two nodes per tick: a zombie actor costs a few ms to build
+		_promote(c[1] as int); made += 1
+
+func _promote(id: int) -> void:
+	var z := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	_main.add_child(z)
+	z.global_position = Vector3(r.x[id], r.y[id] + 0.2, r.z[id])
+	z.call("setup", _main, _st, _keys[r.variant[id]])
+	z.set("hp", r.hp[id])
+	z.rotation.y = r.yaw[id] + PI
+	var zs := _main.get("zombies") as Array
+	zs.append(z); z.tree_exiting.connect(func() -> void: zs.erase(z))
+	if r.mode[id] == Records.WANDER and r.rnd(id) < 0.7: z.call("_wander")
+	elif r.mode[id] == Records.CHASE:
+		z.set("goal", Vector3(r.tx[id], r.y[id], r.tz[id])); z.set("state", &"search")
+	z.set_meta("rec", id)
+	r.actor[id] = z.get_instance_id(); _actors[id] = z
+	_zdirty[r.zone[id]] = 1
+	promoted += 1
+
+func _remove_from_zone(id: int) -> void:
+	var zid := r.zone[id]
+	var idx := _zlist[zid].find(id)
+	if idx >= 0: _zlist[zid].remove_at(idx)
+	_zdirty[zid] = 1
+
+# ---- the outside world reaches the records -----------------------------------------------------------------------------------
+# A noise: records within `radius` (and without an actor: actors hear it themselves) walk to the spot.
+func noise(pos: Vector3, radius: float) -> int:
+	if not active(): return 0
+	var hit := 0
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - pos.x, c.z - pos.z).length() > radius + ZONE * 0.75: continue
+		for id in _zlist[zid]:
+			if r.actor[id] != 0: continue
+			var d := Vector2(r.x[id] - pos.x, r.z[id] - pos.z).length()
+			if d > radius or d < 3.0: continue
+			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 6.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 6.0
+			r.t_next[id] = now + 60.0
+			hit += 1
+		if hit > 0: _znext[zid] = minf(_znext[zid], now + 0.2)                  # react on the next frames, not after the slow tick
+	return hit
+
+# A bullet from `from` to `to` hits the first record on its line (a body 0.6 m wide, 1.8 m tall). Returns true if one was hit.
+func shoot(from: Vector3, to: Vector3, damage: float) -> bool:
+	if not active(): return false
+	var seg := to - from; var len2 := Vector2(seg.x, seg.z).length_squared()
+	if len2 < 0.01: return false
+	var best := -1; var bt := 2.0
+	var steps := ceili(sqrt(len2) / (ZONE * 0.5))
+	var seen := {}
+	for s in steps + 1:
+		var p := from + seg * (float(s) / float(maxi(steps, 1)))
+		var zid := zone_of(p.x, p.z)
+		for dz in [-1, 0, 1]:
+			for dx in [-1, 0, 1]:
+				var zz: int = zid + dz * N + dx
+				if zz < 0 or zz >= N * N or seen.has(zz): continue
+				seen[zz] = true
+				for id in _zlist[zz]:
+					if r.actor[id] != 0: continue
+					var rx := r.x[id] - from.x; var rz := r.z[id] - from.z
+					var t := clampf((rx * seg.x + rz * seg.z) / len2, 0.0, 1.0)
+					var ex := from.x + seg.x * t - r.x[id]; var ez := from.z + seg.z * t - r.z[id]
+					if ex * ex + ez * ez > 0.36: continue
+					var yy := from.y + seg.y * t
+					if yy < r.y[id] - 0.1 or yy > r.y[id] + 1.9: continue
+					if t < bt: bt = t; best = id
+	if best < 0: return false
+	r.hp[best] -= damage
+	if r.hp[best] <= 0.0:
+		_remove_from_zone(best); r.kill(best); killed += 1
+	else:
+		r.mode[best] = Records.CHASE; r.tx[best] = from.x; r.tz[best] = from.z; r.t_next[best] = now + 60.0
+	return true
+
+func records_alive() -> int: return r.count
+func actor_count() -> int: return _actors.size()
+func chunk_count() -> int: return render.chunk_count()

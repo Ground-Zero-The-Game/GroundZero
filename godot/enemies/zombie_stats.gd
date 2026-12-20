@@ -87,7 +87,7 @@ extends "res://core/character_stats.gd"
 # Mutants wear a boss model (art keys chr.zombie.boss.*; they replace the zombie's own look). Missing entry = tinted normal zombie.
 @export var mutant_art: Dictionary = {"brute": "chr.zombie.boss.brute", "screamer": "chr.zombie.boss.blobber", "climber": "chr.zombie.boss.slobber", "sprinter": "chr.zombie.boss.wretch"}
 # Street population (enemies/population.gd): zombies stream in and out around the player. All counts and radii here, one data file.
-@export var pop_enabled: bool = true
+@export var pop_enabled: bool = false     # replaced by the world sim (sim/zombie_sim.gd); kept for flat levels without a zone table
 @export var pop_cap: int = 50                 # most zombies alive at once (set by the graphics preset: Low 25 / Medium 50 / High 90)
 @export var pop_ring_min: float = 30.0        # never spawn closer than this to the player...
 @export var pop_ring_share: float = 0.9       # ...nor further than this share of the fog end (they appear inside the fog, so no pop-in)
@@ -102,3 +102,14 @@ extends "res://core/character_stats.gd"
 @export var pop_start_delay: float = 3.0
 # Melee and other non-gun hits (take_hit): knockback above this knocks the zombie down.
 @export var melee_knockdown: float = 5.0
+# World sim (sim/zombie_sim.gd): zombies are data records first (docs/world-sim.md); actors exist only near the player.
+@export var sim_enabled: bool = true
+@export var sim_per_zone: int = 30             # zombies per 64 m zone at density 1 (world/zones.gd sets the density per zone)
+@export var sim_near: float = 38.0             # records within this many metres of the player/camera become real zombie actors...
+@export var sim_near_max: int = 40             # ...at most this many at once (nearest first)
+@export var sim_demote_factor: float = 1.3     # an actor is written back to its record beyond near x this
+@export var sim_tick_near: float = 0.5         # seconds between ticks of a zone within the fog
+@export var sim_tick_far: float = 5.0          # ...and of a zone beyond it
+@export var sim_budget_ms: float = 1.5         # per-frame budget of the whole sim (tick + promotion + render updates)
+@export var sim_idle_share: float = 0.35       # share of records that stand still (the rest wander along the streets)
+@export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end

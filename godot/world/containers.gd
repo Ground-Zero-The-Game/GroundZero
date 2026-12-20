@@ -87,6 +87,11 @@ func inventory_of(id: int) -> Inventory:
 	var tmax := TIER_MAX.get(c["tier"], 1) as int
 	for k: String in table.keys():
 		if not Items.TABLE.has(k) or (Items.TABLE[k]["tier"] as int) > tmax or (table[k] as float) <= 0.0: table.erase(k)
+	var ammo_t: Resource = load("res://weapons/ammo.tres")            # ammo is scarce: weights from weapons/ammo.tres, none on zombie bodies
+	for k: String in table.keys():
+		if ammo_t.call("has_type", k):
+			if c["tag"] == "body" and not (ammo_t.call("zombie_drop", k) as bool): table.erase(k)
+			else: table[k] = (table[k] as float) * (ammo_t.call("spawn_weight", k) as float)
 	if not table.is_empty() and rng.randf() > EMPTY_CHANCE:
 		for roll in rng.randi_range(1, 3):
 			var pick := _weighted(table, rng)
