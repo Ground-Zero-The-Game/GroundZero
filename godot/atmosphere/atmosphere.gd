@@ -54,7 +54,7 @@ var fx: Node
 var ufo: Node
 var rtsmist: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
-var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F7)
+var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
 var fog_vis_eff: float = 40.0        # metres: eye-level visibility in the street fog right now (A12)
 var fog_end_eff: float = 300.0       # metres: where fog is fully opaque right now (shared with World: main.get_meta("fog_end"))
@@ -441,7 +441,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BRACKETRIGHT: set_hour(hour + step)
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
 		KEY_APOSTROPHE: _cycle_weather()
-		KEY_F7: set_fog_level((fog_level + 2) % 3)         # debug: full -> light -> off -> full
+		KEY_F5: set_fog_level((fog_level + 2) % 3)         # debug: full -> light -> off -> full
 
 func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
 	for m: Dictionary in data.get("moods") as Array:
@@ -548,7 +548,9 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	fog_end_eff = lerpf(fog_end_eff, end, snap)
 	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, snap)
 	var rts_k := 1.0 - clampf((camy - 4.0) / maxf((data.get("street_fog_rts_height") as float) - 4.0, 1.0), 0.0, 1.0)   # 1 at street level, 0 high up (RTS)
-	var fsig := hash([snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, fog_level, _quality, touched])
+	var tt := Time.get_ticks_msec() * 0.001
+	var drift := (sin(tt * 0.07) + sin(tt * 0.031 + 1.3)) * 0.5 * eff_motion() * (data.get("fog_drift") as float)   # slow breathing of the low layer
+	var fsig := hash([snappedf(drift, 0.04), snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, fog_level, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
 	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0))
@@ -573,9 +575,9 @@ func _apply_fog_look(wx: Dictionary) -> void:
 		# is set so that at eye level the layer hides things at fog_vis_eff.
 		var top := data.get("fog_top_m") as float
 		var dense := data.get("fog_dense_m") as float
-		_env.fog_height = top
+		_env.fog_height = top + drift * 0.6
 		_env.fog_density = 1.0
-		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k
+		_env.fog_height_density = (1.0 / maxf(top - dense, 0.2)) * (data.get("street_fog_density") as float) * rts_k * (1.0 + drift * 0.5)
 	else:
 		_env.fog_height_density = (data.get("mist_density") as float) * m * (0.0 if fog_mode == 1 else 1.0)
 
