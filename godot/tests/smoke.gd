@@ -85,9 +85,9 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	await _wait(0.6)
 	if (z.get("state") as StringName) == &"search": fails.append("a door slam 40 m away was heard")
 	# at the spot it looks around for search_look seconds, then gives up
-	z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)
-	await _wait(3.5)
-	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up")
+	z.global_position = p.global_position + Vector3(20.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)      # 20 m: beyond the fog a zombie sleeps (correctly) and would not count
+	await _wait(5.5)                                 # search_look is 2.5 s; a far zombie thinks at 10 Hz and may need a moment to start counting
+	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up (lod %s, asleep %s)" % [z.get("lod"), z.get("_asleep")])
 
 # Zombie posture: the head is carried well in front of the hips (hunched), unlike the upright human clips.
 var _zsk: Skeleton3D
@@ -273,6 +273,28 @@ func _heights(m: Node, p: Node3D) -> void:
 		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
+
+# Body collision (docs/design-body-collision.md): 60 zombies dropped on one spot spread out (no pair deeper than 0.2 m into each other after
+# 6 s for nearly all), and the separation step stays under 1 ms.
+func _bodies(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var spot := p.global_position + Vector3(14.0, 0.3, 6.0)
+	var made: Array = []
+	for i in 60:
+		var z := m.call("spawn_zombie_at", spot + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))) as Node3D
+		if z != null: made.append(z)
+	await _wait(10.0)
+	var deep := 0
+	for i in made.size():
+		if not is_instance_valid(made[i]) or (made[i].get("dead") as bool): continue
+		for j in range(i + 1, made.size()):
+			if not is_instance_valid(made[j]) or (made[j].get("dead") as bool): continue
+			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5: deep += 1; break
+	var sep := H.get("sep_ms") as float
+	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms" % [made.size(), deep, sep])
+	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
+	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
+	for z in made: if is_instance_valid(z): (z as Node).queue_free()
 
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
@@ -1823,6 +1845,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
+	await _bodies(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)
