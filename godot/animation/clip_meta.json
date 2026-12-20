@@ -1,0 +1,2122 @@
+{
+  "Farm_Box_Idle": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": [
+      "box"
+    ]
+  },
+  "Farm_Box_Turn": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": [
+      "box"
+    ]
+  },
+  "Farm_Box_Turn_2": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": [
+      "box"
+    ]
+  },
+  "Farm_Box_Walk_Arc": {
+    "arc": "l",
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk_arc"
+    ],
+    "tags": [
+      "box",
+      "arc"
+    ]
+  },
+  "Farm_Cow_Milking": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "milk",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Dig_And_Plant_Seeds": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "dig",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Holding_Idle": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": [
+      "holding"
+    ]
+  },
+  "Farm_Holding_Turn_Left": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": [
+      "holding"
+    ]
+  },
+  "Farm_Holding_Turn_Right": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": [
+      "holding"
+    ]
+  },
+  "Farm_Holding_Walk": {
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": [
+      "holding"
+    ]
+  },
+  "Farm_Kneeling_Idle": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": [
+      "kneeling"
+    ]
+  },
+  "Farm_Pick_Fruit": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "harvest",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Pick_Fruit_2": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "harvest",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Pick_Fruit_3": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "harvest",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Plant_A_Plant": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "plant",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Plant_Tree": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "plant",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Pull_Plant": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "pull",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Pull_Plant_2": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "pull",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Watering": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "water",
+      "work"
+    ],
+    "tags": []
+  },
+  "Farm_Wheelbarrow_Dump": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "dump"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Farm_Wheelbarrow_Idle": {
+    "class": "farm",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Farm_Wheelbarrow_Walk": {
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Farm_Wheelbarrow_Walk_2": {
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Farm_Wheelbarrow_Walk_Turn": {
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Farm_Wheelbarrow_Walk_Turn_2": {
+    "class": "farm",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": [
+      "wheelbarrow"
+    ]
+  },
+  "Injured_Backwards_Turn_Left": {
+    "class": "injured",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn",
+      "wounded"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Injured_Backwards_Turn_Right": {
+    "class": "injured",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn",
+      "wounded"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Injured_Hurting_Idle": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "wounded",
+      "variation"
+    ],
+    "tags": [
+      "hurt"
+    ]
+  },
+  "Injured_Idle": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Run": {
+    "arc": "",
+    "class": "injured",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Run_Backwards": {
+    "arc": "",
+    "class": "injured",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Run_Backwards_Left_Turn": {
+    "arc": "l",
+    "class": "injured",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "run_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Injured_Run_Backwards_Right_Turn": {
+    "arc": "r",
+    "class": "injured",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "run_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Injured_Run_Jump": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Run_Left_Turn": {
+    "arc": "l",
+    "class": "injured",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Injured_Run_Right_Turn": {
+    "arc": "r",
+    "class": "injured",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Injured_Standing_Jump": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Stumble_Idle": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "wounded",
+      "variation"
+    ],
+    "tags": [
+      "stumble"
+    ]
+  },
+  "Injured_Turn_Left": {
+    "class": "injured",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Turn_Right": {
+    "class": "injured",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Walk": {
+    "arc": "",
+    "class": "injured",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Walk_Backwards": {
+    "arc": "",
+    "class": "injured",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back",
+      "wounded"
+    ],
+    "tags": []
+  },
+  "Injured_Walk_Left_Turn": {
+    "arc": "l",
+    "class": "injured",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Injured_Walk_Right_Turn": {
+    "arc": "r",
+    "class": "injured",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk_arc",
+      "wounded"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Injured_Wave_Idle": {
+    "class": "injured",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "wounded",
+      "variation",
+      "salute"
+    ],
+    "tags": [
+      "wave"
+    ]
+  },
+  "Melee_Standing_Block_Idle": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "block"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Block_React_Large": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "block_react"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Disarm_Over_Shoulder": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "holster"
+    ],
+    "tags": [
+      "over_shoulder"
+    ]
+  },
+  "Melee_Standing_Disarm_Underarm": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "holster"
+    ],
+    "tags": [
+      "underarm"
+    ]
+  },
+  "Melee_Standing_Idle": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Idle_Looking_1": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "look",
+      "variation"
+    ],
+    "tags": [
+      "look"
+    ]
+  },
+  "Melee_Standing_Idle_Looking_2": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "look",
+      "variation"
+    ],
+    "tags": [
+      "look"
+    ]
+  },
+  "Melee_Standing_Jump": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Melee_Attack_360_High": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "360",
+      "high"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_360_Low": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "360",
+      "low"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_Backhand": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "backhand"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_Downward": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "downward"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_Horizontal": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "horizontal"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_Kick_1": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "kick"
+    ]
+  },
+  "Melee_Standing_Melee_Attack_Kick_2": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "kick"
+    ]
+  },
+  "Melee_Standing_Melee_Combo_Attack_1": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "combo"
+    ]
+  },
+  "Melee_Standing_Melee_Combo_Attack_2": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "combo"
+    ]
+  },
+  "Melee_Standing_Melee_Combo_Attack_3": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "combo"
+    ]
+  },
+  "Melee_Standing_Melee_Run_Jump_Attack": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": [
+      "jump"
+    ]
+  },
+  "Melee_Standing_React_Large_From_Left": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "hit",
+      "hit_heavy"
+    ],
+    "tags": [
+      "left"
+    ]
+  },
+  "Melee_Standing_React_Large_From_Right": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "hit",
+      "hit_heavy"
+    ],
+    "tags": [
+      "right"
+    ]
+  },
+  "Melee_Standing_React_Large_Gut": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "hit",
+      "hit_heavy"
+    ],
+    "tags": [
+      "front"
+    ]
+  },
+  "Melee_Standing_Run_Back": {
+    "arc": "",
+    "class": "melee",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Run_Forward": {
+    "arc": "",
+    "class": "melee",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Taunt_Battlecry": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "taunt",
+      "angry"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Taunt_Chest_Thump": {
+    "class": "melee",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "taunt",
+      "cheer"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Turn_Left_90": {
+    "class": "melee",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Turn_Right_90": {
+    "class": "melee",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Walk_Back": {
+    "arc": "",
+    "class": "melee",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Walk_Forward": {
+    "arc": "",
+    "class": "melee",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Walk_Left": {
+    "arc": "",
+    "class": "melee",
+    "dir": "l",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Melee_Standing_Walk_Right": {
+    "arc": "",
+    "class": "melee",
+    "dir": "r",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Pistol_Idle": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": []
+  },
+  "Pistol_Jump": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump"
+    ],
+    "tags": []
+  },
+  "Pistol_Jump_2": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump"
+    ],
+    "tags": []
+  },
+  "Pistol_Kneel_To_Stand": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crouch_exit"
+    ],
+    "tags": []
+  },
+  "Pistol_Kneeling_Idle": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crouch_idle"
+    ],
+    "tags": []
+  },
+  "Pistol_Run": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Pistol_Run_Arc": {
+    "arc": "l",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run_arc"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Pistol_Run_Arc_2": {
+    "arc": "r",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run_arc"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Pistol_Run_Backward": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Pistol_Run_Backward_Arc": {
+    "arc": "l",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "run_arc"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Pistol_Run_Backward_Arc_2": {
+    "arc": "l",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "run_arc"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Pistol_Stand_To_Kneel": {
+    "class": "pistol",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crouch_enter"
+    ],
+    "tags": []
+  },
+  "Pistol_Strafe": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "l",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Pistol_Strafe_2": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "r",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Pistol_Walk": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Pistol_Walk_Arc": {
+    "arc": "r",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk_arc"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Pistol_Walk_Arc_2": {
+    "arc": "r",
+    "class": "pistol",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk_arc"
+    ],
+    "tags": [
+      "arc"
+    ]
+  },
+  "Pistol_Walk_Backward": {
+    "arc": "",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Pistol_Walk_Backward_Arc": {
+    "arc": "l",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "walk_arc"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Pistol_Walk_Backward_Arc_2": {
+    "arc": "l",
+    "class": "pistol",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "walk_arc"
+    ],
+    "tags": [
+      "arc",
+      "back"
+    ]
+  },
+  "Rifle_Aiming_Idle": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "aim"
+    ],
+    "tags": []
+  },
+  "Rifle_Crouching_Turn_90_Left": {
+    "class": "rifle",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "crouch_turn"
+    ],
+    "tags": []
+  },
+  "Rifle_Crouching_Turn_90_Right": {
+    "class": "rifle",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "crouch_turn"
+    ],
+    "tags": []
+  },
+  "Rifle_Death_Crouching_Headshot_Front": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "headshot",
+      "front",
+      "crouch"
+    ]
+  },
+  "Rifle_Death_From_Back_Headshot": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "headshot",
+      "back"
+    ]
+  },
+  "Rifle_Death_From_Front_Headshot": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "headshot",
+      "front"
+    ]
+  },
+  "Rifle_Death_From_Right": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "right"
+    ]
+  },
+  "Rifle_Death_From_The_Back": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Rifle_Death_From_The_Front": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "front"
+    ]
+  },
+  "Rifle_Firing_Rifle": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "fire_pose"
+    ],
+    "tags": []
+  },
+  "Rifle_Idle_Aiming": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "aim"
+    ],
+    "tags": []
+  },
+  "Rifle_Idle_Crouching": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crouch_idle"
+    ],
+    "tags": []
+  },
+  "Rifle_Idle_Crouching_Aiming": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crouch_idle",
+      "aim_crouch"
+    ],
+    "tags": []
+  },
+  "Rifle_Jump_Backward": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump_move"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Rifle_Jump_Down": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "land"
+    ],
+    "tags": []
+  },
+  "Rifle_Jump_Forward": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump_move"
+    ],
+    "tags": [
+      "forward"
+    ]
+  },
+  "Rifle_Jump_Loop": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "fall"
+    ],
+    "tags": []
+  },
+  "Rifle_Jump_Up": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Backward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Backward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "bl",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Backward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "br",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Backwards": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Forward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Forward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fl",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Forward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fr",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "l",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Rifle_Run_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "r",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Backward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "sprint",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Backward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "bl",
+    "gait": "sprint",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Backward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "br",
+    "gait": "sprint",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Forward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "sprint",
+    "roles": [
+      "sprint"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Forward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fl",
+    "gait": "sprint",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Forward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fr",
+    "gait": "sprint",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "l",
+    "gait": "sprint",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Rifle_Sprint_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "r",
+    "gait": "sprint",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Rifle_Start_Walking": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "start_walk"
+    ],
+    "tags": []
+  },
+  "Rifle_Start_Walking_Backwards": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "start_walk"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Rifle_Stop_Walking": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "stop_walk"
+    ],
+    "tags": []
+  },
+  "Rifle_Strafe": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Strafe_2": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Turn_90_Left": {
+    "class": "rifle",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Rifle_Turn_90_Right": {
+    "class": "rifle",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Backward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Backward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "bl",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Backward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "br",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Backwards_Stop": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "stop_walk"
+    ],
+    "tags": [
+      "back"
+    ]
+  },
+  "Rifle_Walk_Crouching_Backward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Backward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "bl",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Backward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "br",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Forward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "crouch_walk"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Crouching_Forward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fl",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Forward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fr",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "l",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Crouching_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "r",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": [
+      "crouch"
+    ]
+  },
+  "Rifle_Walk_Forward": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Forward_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fl",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Forward_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "fr",
+    "gait": "walk",
+    "roles": [
+      "move"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Left": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "l",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Rifle_Walk_Right": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "r",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Rifle_Walking": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Rifle_Walking_Backwards": {
+    "arc": "",
+    "class": "rifle",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Rifle_Walking_To_Dying": {
+    "class": "rifle",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": [
+      "moving"
+    ]
+  },
+  "Unarmed_Equip_Over_Shoulder": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "draw"
+    ],
+    "tags": [
+      "over_shoulder"
+    ]
+  },
+  "Unarmed_Equip_Underarm": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "draw"
+    ],
+    "tags": [
+      "underarm"
+    ]
+  },
+  "Unarmed_Idle": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": []
+  },
+  "Unarmed_Idle_Looking_1": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "look",
+      "variation"
+    ],
+    "tags": [
+      "look"
+    ]
+  },
+  "Unarmed_Idle_Looking_2": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle",
+      "look",
+      "variation"
+    ],
+    "tags": [
+      "look"
+    ]
+  },
+  "Unarmed_Jump": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump"
+    ],
+    "tags": []
+  },
+  "Unarmed_Jump_Running": {
+    "class": "unarmed",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "jump_move"
+    ],
+    "tags": [
+      "forward"
+    ]
+  },
+  "Unarmed_Left_Strafe": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Unarmed_Left_Strafe_Walk": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Unarmed_Left_Strafe_Walking": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_l"
+    ],
+    "tags": []
+  },
+  "Unarmed_Left_Turn": {
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Left_Turn_2": {
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Left_Turn_90": {
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Strafe": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Strafe_Walk": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Strafe_Walking": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_r"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Turn": {
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Turn_2": {
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Right_Turn_90": {
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Run_Back": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "b",
+    "gait": "run",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Unarmed_Run_Forward": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Unarmed_Running": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Unarmed_Turn_Left_90": {
+    "class": "unarmed",
+    "dir": "l",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Turn_Right_90": {
+    "class": "unarmed",
+    "dir": "r",
+    "gait": "",
+    "roles": [
+      "turn"
+    ],
+    "tags": []
+  },
+  "Unarmed_Walk_Back": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "b",
+    "gait": "walk",
+    "roles": [
+      "move",
+      "strafe_back"
+    ],
+    "tags": []
+  },
+  "Unarmed_Walk_Forward": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Unarmed_Walking": {
+    "arc": "",
+    "class": "unarmed",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  },
+  "Zombie_Attack": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "melee",
+      "attack"
+    ],
+    "tags": []
+  },
+  "Zombie_Biting": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "bite"
+    ],
+    "tags": []
+  },
+  "Zombie_Biting_2": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "bite"
+    ],
+    "tags": []
+  },
+  "Zombie_Crawl": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crawl"
+    ],
+    "tags": []
+  },
+  "Zombie_Death": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death"
+    ],
+    "tags": []
+  },
+  "Zombie_Dying": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "death",
+      "death_slow"
+    ],
+    "tags": []
+  },
+  "Zombie_Idle": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "idle"
+    ],
+    "tags": []
+  },
+  "Zombie_Neck_Bite": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "bite",
+      "bite_kill"
+    ],
+    "tags": []
+  },
+  "Zombie_Run": {
+    "class": "zombie",
+    "dir": "f",
+    "gait": "run",
+    "roles": [
+      "run"
+    ],
+    "tags": []
+  },
+  "Zombie_Running_Crawl": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "crawl",
+      "crawl_run"
+    ],
+    "tags": []
+  },
+  "Zombie_Scream": {
+    "class": "zombie",
+    "dir": "",
+    "gait": "",
+    "roles": [
+      "roar"
+    ],
+    "tags": []
+  },
+  "Zombie_Walk": {
+    "class": "zombie",
+    "dir": "f",
+    "gait": "walk",
+    "roles": [
+      "walk"
+    ],
+    "tags": []
+  }
+}
