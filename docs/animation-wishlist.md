@@ -73,3 +73,6 @@ After each intake: cross off what arrived and is used (delete the line), and mov
 - [P1] open drawer/cabinet (crouch, pull, rummage, push shut) in low/mid/high versions, why: I4 loot walks to a container and plays loot_low/mid/high from Actions.play placeholders, RTS, 2026-12-19
 - [P2] door kick open (rifle), why: clearing rooms should open doors with a kick, RTS, 2026-12-19
 - [P2] hammer a plank onto a window frame (standing, two-handed swing loop), why: I4 barricade stages use the sword swing placeholder, RTS, 2026-12-19
+- [P2] zombie lunge / leap attack, zombie get up (from knockdown), zombie pounding a door, zombie death falls (2-3 variants), why: all zombies play human clips today (from docs/missing-assets.md), Zombies, 2026-12-20
+- [P2] boss charge (run at the player), boss throw (hurl a prop), boss walk (heavy), why: bosses reuse scaled zombie clips (from docs/missing-assets.md), Zombies, 2026-12-20
+- [P3] baked zombie walk cycle for the far crowd (a vertex-animation texture), why: the crowd is one static pose with shader sway; this is a bake of a walk clip, not a new clip, Zombies, 2026-12-20
