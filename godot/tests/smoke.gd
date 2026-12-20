@@ -220,9 +220,13 @@ func _idle_variation(m: Node, p: Node3D) -> void:
 	z.set("state", &"idle")
 	await _wait(0.6)
 	z.global_position = p.global_position + Vector3(70.0, 0.3, 0.0)
+	z.call("build_idle_pool")
 	var pool := z.get("_idle_pool") as Array
 	if pool.is_empty(): fails.append("a zombie's idle-variation pool is empty (expected at least the shuffle clip)")
-	elif (z.get("anim") as AnimationPlayer).current_animation == "Sway_Drunk_Loop" and not (dir.call("playing") as bool) and (dir.get("last") as String) == "": fails.append("a standing zombie never started an idle variation")
+	else:
+		dir.set("wait", 0.0); dir.set("until", 0.0)
+		for i in 5: z.call("_idle_variation", 0.1)         # drive it directly: a far zombie's tick may be skipped
+		if (dir.get("last") as String) == "" and not (dir.call("playing") as bool): fails.append("a standing zombie never started an idle variation")
 
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
@@ -1084,6 +1088,14 @@ func _init() -> void:
 	if (am.call("pool", am_names, "alert", "rifle", "Rifle_Idle") as Array).has("Rifle_Idle"): fails.append("idle pool: the base idle must not be its own variation")
 	if am.call("ambient_clip", am_names, "sit") != "Sit_Idle" or am.call("ambient_clip", am_names, "drink") != "Drinking" or am.call("ambient_clip", am_names, "lean") != "Leaning_Wall": fails.append("ambient clips are not found by name")
 	if am.call("ambient_clip", am_names, "dance") != "": fails.append("ambient: no dance clip uploaded, must return empty")
+	# the Synty Idles/Emotes clips really are in the library and reach their pools and ambient actions
+	var am_real: Array = []
+	for am_n in (load("res://animation/polygon_anims.res") as AnimationLibrary).get_animation_list(): am_real.append(String(am_n))
+	for am_state: String in ["relaxed", "alert", "wounded", "tired", "afraid", "bored"]:
+		if (am.call("pool", am_real, am_state, "unarmed", "Idle_Standing") as Array).is_empty(): fails.append("idle pool '%s' has no clip in the library" % am_state)
+	for am_key: String in ["lean", "drink", "eat", "look", "dance", "cheer", "cry", "pray", "stretch", "beckon", "nod", "refuse", "plead", "salute", "point", "roar", "wave"]:
+		if am.call("ambient_clip", am_real, am_key) == "": fails.append("ambient action '%s' has no clip in the library" % am_key)
+
 	# shooting while standing still: the plain idle only (no idle variation, no fidget) while the gun is hot
 	p.set("fp", false); _key(KEY_W, false)
 	await _wait(11.0)      # long enough that a fidget would be due

@@ -1,6 +1,37 @@
 [gd_resource type="Resource" load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://weapons/weapon_stats.gd" id="1"]
+[ext_resource type="Script" path="res://weapons/sound_layer.gd" id="sl"]
+[ext_resource type="AudioStream" path="res://weapons/audio/melee/body_hit_5.wav" id="a_body_hit_5"]
+[ext_resource type="AudioStream" path="res://weapons/audio/melee/swing_heavy_2.wav" id="a_swing_heavy_2"]
+[ext_resource type="AudioStream" path="res://weapons/audio/melee/wood_hit_1.wav" id="a_wood_hit_1"]
+
+[sub_resource type="Resource" id="sw0"]
+script = ExtResource("sl")
+stream = ExtResource("a_swing_heavy_2")
+volume_db = -5.0
+pitch = 0.9
+pitch_var = 0.06
+volume_var = 1.0
+far = true
+
+[sub_resource type="Resource" id="ht0"]
+script = ExtResource("sl")
+stream = ExtResource("a_wood_hit_1")
+volume_db = -2.0
+pitch = 0.9
+pitch_var = 0.06
+volume_var = 1.0
+far = true
+
+[sub_resource type="Resource" id="ht1"]
+script = ExtResource("sl")
+stream = ExtResource("a_body_hit_5")
+volume_db = -8.0
+pitch = 0.85
+pitch_var = 0.06
+volume_var = 1.0
+far = true
 
 [resource]
 script = ExtResource("1")
@@ -35,3 +66,5 @@ hold_hip = Vector3(0.195, -0.33, -0.07)
 hold_aim = Vector3(0.195, -0.33, -0.07)
 hold_fp_hip = Vector3(0.155, -0.24, -0.07)
 hold_fp_aim = Vector3(0.155, -0.24, -0.07)
+swing_layers = Array[ExtResource("sl")]([SubResource("sw0")])
+hit_layers = Array[ExtResource("sl")]([SubResource("ht0"), SubResource("ht1")])

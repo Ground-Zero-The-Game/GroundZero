@@ -32,11 +32,14 @@ beds = {
 "rain": {"file": "res://atmosphere/audio/sonniss/amb_rain_thunder_texas_loop.ogg", "db": -10.0, "gain": "rain"},
 "storm": {"file": "res://atmosphere/audio/sonniss/amb_storm_night_city_loop.ogg", "db": -11.0, "gain": "storm"},
 "crickets": {"file": "res://atmosphere/audio/sonniss/amb_night_crickets_forest_loop.ogg", "db": -14.0, "from": 20.0, "to": 5.0, "fade": 1.5},
+"city_hum": {"file": "res://atmosphere/audio/sonniss/amb_factory_hum_loop.ogg", "db": -27.0},
+"rain_roof": {"file": "res://atmosphere/audio/sonniss/amb_rain_roof_loop.ogg", "db": -9.0, "gain": "roof"},
 "drone": {"file": "res://atmosphere/audio/sonniss/amb_dark_industrial_loop.ogg", "db": -27.0, "from": 21.0, "to": 5.0, "fade": 2.0}
 }
 oneshots = {
 "far_gun": {"files": ["res://atmosphere/audio/sonniss/amb_distant_firefight.ogg"], "slice": Vector2(3, 8), "db": -6.0, "pitch": Vector2(0.9, 1.05), "dist": Vector2(110, 260), "every": Vector2(25, 70)},
 "far_groan": {"files": ["res://enemies/audio/moan1.ogg", "res://enemies/audio/moan2.ogg", "res://enemies/audio/moan3.ogg", "res://enemies/audio/zombie-16.ogg", "res://atmosphere/audio/sonniss/sfx_creature_growl.ogg", "res://atmosphere/audio/sonniss/sfx_creature_exhale.ogg"], "db": -2.0, "pitch": Vector2(0.75, 0.95), "dist": Vector2(50, 110), "every": Vector2(30, 80)},
+"far_dog": {"files": ["res://atmosphere/audio/sonniss/sfx_dog_barks.ogg"], "slice": Vector2(2, 4), "db": -8.0, "pitch": Vector2(0.9, 1.05), "dist": Vector2(60, 140), "every": Vector2(60, 200)},
 "clang": {"files": ["res://atmosphere/audio/clang_1.ogg", "res://atmosphere/audio/clang_2.ogg", "res://atmosphere/audio/sonniss/sfx_metal_hit_low.ogg", "res://atmosphere/audio/sonniss/sfx_metal_scrape_low.ogg"], "db": -6.0, "pitch": Vector2(0.7, 1.0), "dist": Vector2(35, 100), "every": Vector2(35, 100)}
 }
 weathers = {

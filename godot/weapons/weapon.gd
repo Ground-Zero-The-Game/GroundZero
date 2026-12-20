@@ -223,7 +223,9 @@ func _try_swing(dir: Vector3, exclude: Array[RID], mask: int) -> bool:
 	_cool = stats.fire_interval; _swing = 0.0; _swing_done = false
 	_swing_dir = dir; _swing_ex = exclude; _swing_mask = mask
 	var fx := _effects()
-	if fx != null: fx.call("swing_whoosh", stats.swing_pitch, positional_sound, global_position)
+	if fx != null:
+		if stats.swing_layers.is_empty(): fx.call("swing_whoosh", stats.swing_pitch, positional_sound, global_position)
+		else: fx.call("play_layers", stats.swing_layers, global_position if positional_sound else Vector3.INF)
 	return true
 
 func _melee_strike() -> void:
@@ -259,7 +261,10 @@ func _melee_strike() -> void:
 		if c.get_method_argument_count("hit") >= 4: c.call("hit", stats.damage, false, pos, _swing_dir)
 		else: c.call("hit", stats.damage, false)
 		var dead := c.get("dead") as bool
-		if fx != null: fx.call("impact", pos, -_swing_dir, c); fx.call("melee_thud", dead, positional_sound, pos)
+		if fx != null:
+			fx.call("impact", pos, -_swing_dir, c)
+			if stats.hit_layers.is_empty(): fx.call("melee_thud", dead, positional_sound, pos)
+			else: fx.call("play_layers", stats.hit_layers, pos if positional_sound else Vector3.INF)
 		melee_hit.emit(c, dead, false)
 		recoil.jolt(1.2)
 	if not hit_any:                                          # nothing alive: did it strike a wall?

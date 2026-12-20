@@ -45,10 +45,15 @@ func _init() -> void:
 		print("ref check ", b, " anim=", rs.get_bone_global_rest(rs.find_bone(b)).origin, " char=", cs.get_bone_global_rest(cs.find_bone(b)).origin)
 	var hips_scale: float = cs.get_bone_global_rest(cs.find_bone("Hips")).origin.y / rs.get_bone_global_rest(rs.find_bone("Hips")).origin.y
 	var lib := AnimationLibrary.new()
-	var dir := DirAccess.open(SRC)
-	for f in dir.get_files():
-		if not f.ends_with(".fbx"): continue
-		var scene: Node = (load(SRC + f) as PackedScene).instantiate()
+	var paths: Array[String] = []
+	for folder in [SRC, SRC + "curated/"]:      # curated/ = clips taken out of the Synty Idles and Emotes zips by curate_synty.py (not committed)
+		var dir := DirAccess.open(folder)
+		if dir == null: continue
+		for fn in dir.get_files():
+			if fn.ends_with(".fbx"): paths.append(folder + fn)
+	for path in paths:
+		var f := path.get_file()
+		var scene: Node = (load(path) as PackedScene).instantiate()
 		var sk := _skel(scene)
 		var ap := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
 		var src: Animation = ap.get_animation(ap.get_animation_list()[0])
@@ -56,6 +61,7 @@ func _init() -> void:
 		var out := Animation.new(); out.length = src.length
 		for l in LOOPS:
 			if nm.begins_with(l): out.loop_mode = Animation.LOOP_LINEAR
+		if nm.ends_with("_Loop"): out.loop_mode = Animation.LOOP_LINEAR
 		var tr := {}
 		for b in bones:
 			tr[b] = out.add_track(Animation.TYPE_ROTATION_3D); out.track_set_path(tr[b], NodePath("Skeleton3D:" + b))
@@ -81,6 +87,7 @@ func _init() -> void:
 				out.rotation_track_insert_key(tr[b], t, (pb.inverse() * (gc[b] as Basis)).get_rotation_quaternion())
 			var hpos := _fk(sk, sk.find_bone("Hips")).origin * hips_scale
 			out.position_track_insert_key(hp, t, hpos)
+		_simplify(out)
 		lib.add_animation(nm, out)
 		print("baked ", nm, " len=", snappedf(src.length, 0.01), " loop=", out.loop_mode)
 		scene.free()
@@ -88,6 +95,29 @@ func _init() -> void:
 	var err := ResourceSaver.save(lib, OUT)
 	print("saved ", OUT, " err=", err, " clips=", lib.get_animation_list().size())
 	quit()
+
+# Drops keys that a straight line between their neighbours already gives (and collapses still tracks to one key): the library stays small.
+func _simplify(a: Animation) -> void:
+	for t in a.get_track_count():
+		var ty := a.track_get_type(t)
+		var n := a.track_get_key_count(t)
+		if n < 3: continue
+		var keep: Array[int] = [0]
+		for k in range(1, n - 1):
+			var prev := keep[-1]
+			var t0 := a.track_get_key_time(t, prev); var t1 := a.track_get_key_time(t, k + 1); var tk := a.track_get_key_time(t, k)
+			var u := (tk - t0) / maxf(t1 - t0, 0.0001)
+			var close := false
+			if ty == Animation.TYPE_ROTATION_3D:
+				var q0: Quaternion = a.track_get_key_value(t, prev); var q1: Quaternion = a.track_get_key_value(t, k + 1)
+				close = q0.slerp(q1, u).angle_to(a.track_get_key_value(t, k) as Quaternion) < 0.0015
+			elif ty == Animation.TYPE_POSITION_3D:
+				var p0: Vector3 = a.track_get_key_value(t, prev); var p1: Vector3 = a.track_get_key_value(t, k + 1)
+				close = p0.lerp(p1, u).distance_to(a.track_get_key_value(t, k) as Vector3) < 0.0006
+			if not close: keep.append(k)
+		keep.append(n - 1)
+		for k in range(n - 1, -1, -1):
+			if not keep.has(k): a.track_remove_key(t, k)
 
 # Global pose by walking up the parents. Skeleton3D.get_bone_global_pose() returns a stale pose for
 # a skeleton that is not in the scene tree, which bakes every key as the same frozen pose.

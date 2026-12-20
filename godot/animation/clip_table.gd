@@ -82,7 +82,22 @@ const ROLE_RULES := {
 	"carry": ["carry", "carrying", "hold_heavy"],
 	"wounded": ["wounded", "injured", "limp", "hurt", "drunk", "sway", "shuffle", "stumble", "tired"],
 	"flee": ["flee", "panic", "scared", "terrified", "run_away", "cower"],
-	"salute": ["salute", "wave", "point", "come_here", "gesture", "command", "thumbs", "cheer", "talk", "clap", "nod"],
+	"salute": ["salute", "wave", "point", "come_here", "gesture", "command", "thumbs", "cheer", "talk", "clap", "nod", "beckon", "greet", "bow", "calm", "shrug"],
+	"roar": ["roar", "scream", "bellow"],
+	"variation": ["relaxed_", "bored_", "tired_", "alert_", "afraid_", "wounded_", "grumpy", "armsfolded", "handsonhips", "weightshift", "posture", "thoughtful", "inspect"],      # an idle variation for a state pool (ambient.gd STATE_WORDS)
+	"refuse": ["refuse", "headshake", "head_shake", "wave_away"],
+	"plead": ["plead", "beg"],
+	"dance": ["dance"],
+	"cheer": ["cheer", "celebrat", "fist_pump", "victory"],
+	"eat": ["eat_", "eating"],
+	"drink": ["drink_"],
+	"angry": ["angry", "menacing", "tantrum"],
+	"look": ["look_", "looking"],
+	"stretch": ["stretch", "yawn"],
+	"lean": ["lean_", "leaning"],
+	"pray": ["pray"],
+	"cry": ["cry", "sob"],
+	"bored": ["bored", "foottap", "checkwatch"],
 }
 # Clips that are deliberately not mapped to a role, with the reason (the smoke test requires every clip to be mapped or listed here).
 const UNUSED := {

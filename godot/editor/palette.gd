@@ -10,6 +10,10 @@ const MARKERS := {"spawn.lone_npc": Color(0.6, 0.9, 0.95), "spawn.player": Color
 const REGION_GRID := 128.0
 const REGIONS := {
 	"wr.city": {"size": [300.0, 300.0], "color": Color(0.5, 0.5, 0.6), "scene": "city"},
+	"wr.town": {"size": [384.0, 384.0], "color": Color(0.75, 0.6, 0.45), "scene": "synty/town-godot Demo.tscn"},      # sizes of the pack maps below are GUESSES until measured (docs/missing-assets.md)
+	"wr.prison": {"size": [256.0, 256.0], "color": Color(0.55, 0.55, 0.55), "scene": "synty/prison-map-fbx"},
+	"wr.police": {"size": [128.0, 128.0], "color": Color(0.35, 0.45, 0.7), "scene": "synty/police-station-fbx"},
+	"wr.woodland": {"size": [512.0, 512.0], "color": Color(0.25, 0.5, 0.3), "scene": "synty/woodland-map-fbx"},
 	"wr.blank_256": {"size": [256.0, 256.0], "color": Color(0.4, 0.6, 0.4)},
 	"wr.blank_512": {"size": [512.0, 512.0], "color": Color(0.4, 0.5, 0.6)},
 	"wr.forest_256": {"size": [256.0, 256.0], "color": Color(0.2, 0.5, 0.25)},

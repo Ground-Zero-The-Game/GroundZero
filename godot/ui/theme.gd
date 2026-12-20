@@ -3,8 +3,11 @@ extends RefCounted
 # Use: `const UITheme := preload("res://ui/theme.gd")`, then `control.theme = UITheme.get_theme()` on the root Control of a screen (children inherit it).
 # Change the look of the whole game by changing the constants here (colours, spacing, fonts).
 
-const FONT_REGULAR := "res://ui/fonts/Inter-Regular.otf"
-const FONT_BOLD := "res://ui/fonts/Inter-SemiBold.otf"
+const FONT_REGULAR := "res://ui/fonts/Oxanium-Medium.ttf"     # Synty Military HUD pack font (OFL); Inter is the fallback
+const FONT_BOLD := "res://ui/fonts/Oxanium-Bold.ttf"
+const FONT_FALLBACK := "res://ui/fonts/Inter-Regular.otf"
+const FONT_FALLBACK_BOLD := "res://ui/fonts/Inter-SemiBold.otf"
+const BTN_ART := "res://ui/art/frames/btn.png"               # Synty Military HUD chamfered shape (white mask), tinted per state; the bevelled Modern Menus slab smears when stretched wide
 # Palette: dusty, warm golden-hour. Alpha keeps the world visible behind panels.
 const C_BG := Color(0.09, 0.08, 0.07, 0.88)
 const C_PANEL := Color(0.14, 0.12, 0.10, 0.92)
@@ -67,10 +70,24 @@ static func frame_box(name: String, tint: Color = Color(0.09, 0.08, 0.07, 0.8), 
 	sb.modulate_color = tint
 	return sb
 
+# Imported font resource (works in exported builds); falls back to Inter when the file is not in this build (an older base build under a newer patch).
+static func _font(path: String, fallback: String) -> Font:
+	if ResourceLoader.exists(path): return load(path) as Font
+	return load(fallback) as Font
+
+# Button/tab look: the Synty slab nine-sliced and tinted; falls back to a flat box when the sprite is missing.
+static func btn_box(tint: Color, accent: bool = false) -> StyleBox:
+	if not ResourceLoader.exists(BTN_ART): return box(tint, C_ACCENT if accent else C_BORDER)
+	var sb := StyleBoxTexture.new(); sb.texture = load(BTN_ART) as Texture2D
+	sb.texture_margin_left = 14; sb.texture_margin_right = 14; sb.texture_margin_top = 14; sb.texture_margin_bottom = 14
+	sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 4; sb.content_margin_bottom = 4
+	sb.modulate_color = tint.lerp(C_ACCENT, 0.35) if accent else tint
+	return sb
+
 static func _build() -> Theme:
 	var t := Theme.new()
-	var f := FontFile.new(); f.load_dynamic_font(FONT_REGULAR)
-	var fb := FontFile.new(); fb.load_dynamic_font(FONT_BOLD)
+	var f := _font(FONT_REGULAR, FONT_FALLBACK)
+	var fb := _font(FONT_BOLD, FONT_FALLBACK_BOLD)
 	t.default_font = f; t.default_font_size = FS
 	t.set_font("font", "Label", f)
 	for ty: String in ["Button", "CheckButton", "CheckBox", "TabContainer", "TabBar"]: t.set_font("font", ty, fb)
@@ -82,13 +99,15 @@ static func _build() -> Theme:
 	t.set_stylebox("panel", "Panel", box(C_PANEL))
 	# Buttons
 	for ty: String in ["Button", "OptionButton"]:
-		t.set_stylebox("normal", ty, box(C_RAISED)); t.set_stylebox("hover", ty, box(C_HOVER, C_ACCENT))
-		t.set_stylebox("pressed", ty, box(C_PRESSED, C_ACCENT)); t.set_stylebox("focus", ty, box(Color(0, 0, 0, 0), C_ACCENT, 2))
-		t.set_stylebox("disabled", ty, box(C_BG, C_BORDER))
+		t.set_stylebox("normal", ty, btn_box(Color(0.42, 0.37, 0.31))); t.set_stylebox("hover", ty, btn_box(Color(0.62, 0.5, 0.34), true))
+		t.set_stylebox("pressed", ty, btn_box(Color(0.78, 0.5, 0.22), true)); t.set_stylebox("focus", ty, box(Color(0, 0, 0, 0), C_ACCENT, 2))
+		t.set_stylebox("disabled", ty, btn_box(Color(0.2, 0.18, 0.16)))
 		t.set_color("font_color", ty, C_TEXT); t.set_color("font_hover_color", ty, Color.WHITE); t.set_color("font_pressed_color", ty, Color.WHITE)
 		t.set_color("font_disabled_color", ty, C_MUTED); t.set_color("font_focus_color", ty, C_TEXT)
 	# Toggles use the Button look + a text tick
 	for ty: String in ["CheckButton", "CheckBox"]:
+		t.set_stylebox("normal", ty, box(C_RAISED)); t.set_stylebox("hover", ty, box(C_HOVER, C_ACCENT)); t.set_stylebox("pressed", ty, box(C_PRESSED, C_ACCENT))
+		t.set_stylebox("hover_pressed", ty, box(C_PRESSED, C_ACCENT)); t.set_stylebox("disabled", ty, box(C_BG))
 		t.set_color("font_color", ty, C_TEXT); t.set_color("font_hover_color", ty, Color.WHITE); t.set_color("font_pressed_color", ty, C_ACCENT)
 		t.set_stylebox("focus", ty, box(Color(0, 0, 0, 0), C_ACCENT, 1))
 	# Slider
@@ -100,8 +119,8 @@ static func _build() -> Theme:
 	t.set_stylebox("background", "ProgressBar", box(C_BG, C_BORDER, 1, 0)); t.set_stylebox("fill", "ProgressBar", box(C_ACCENT, C_ACCENT, 0, 0))
 	t.set_color("font_color", "ProgressBar", C_TEXT); t.set_constant("outline_size", "ProgressBar", 3); t.set_color("font_outline_color", "ProgressBar", Color.BLACK)
 	# Tabs
-	t.set_stylebox("tab_selected", "TabContainer", box(C_PRESSED, C_ACCENT)); t.set_stylebox("tab_unselected", "TabContainer", box(C_RAISED))
-	t.set_stylebox("tab_hovered", "TabContainer", box(C_HOVER, C_ACCENT)); t.set_stylebox("tab_focus", "TabContainer", box(Color(0, 0, 0, 0), C_ACCENT, 1))
+	t.set_stylebox("tab_selected", "TabContainer", btn_box(Color(0.78, 0.5, 0.22), true)); t.set_stylebox("tab_unselected", "TabContainer", btn_box(Color(0.3, 0.26, 0.22)))
+	t.set_stylebox("tab_hovered", "TabContainer", btn_box(Color(0.55, 0.45, 0.32), true)); t.set_stylebox("tab_focus", "TabContainer", box(Color(0, 0, 0, 0), C_ACCENT, 1))
 	t.set_stylebox("panel", "TabContainer", box(C_BG, C_BORDER, 1, PAD))
 	t.set_color("font_selected_color", "TabContainer", Color.WHITE); t.set_color("font_unselected_color", "TabContainer", C_MUTED); t.set_color("font_hovered_color", "TabContainer", Color.WHITE)
 	# Tooltip

@@ -141,11 +141,11 @@ func _input(e: InputEvent) -> void:
 
 func _build_gameplay(b: VBoxContainer) -> void:
 	_slider(b, "Mouse sensitivity", "mouse_sens", 0.2, 3.0); _slider(b, "Field of view", "fov", 50.0, 100.0, "%d°", 1.0)
-	var xh := Widgets.option(["Crosshair: Cross", "Crosshair: Dot", "Crosshair: Off"], settings.v["crosshair"] as int, func(i: int) -> void: _put("crosshair", i))
+	var xh := Widgets.option(["Crosshair: Cross", "Crosshair: Dot", "Crosshair: Off", "Crosshair: Ring", "Crosshair: Brackets"], settings.v["crosshair"] as int, func(i: int) -> void: _put("crosshair", i))
 	b.add_child(xh); _syncers.append(func() -> void: xh.selected = settings.v["crosshair"] as int)
 	_slider(b, "UI scale", "ui_scale", 0.8, 1.6, "%d%%", 100.0)
 	_check(b, "Colour-blind safe markers", "colorblind"); _check(b, "Sound captions (subtitles)", "subtitles"); _check(b, "Minimap in RTS view", "minimap")
-	_check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
+	_check(b, "Compass strip", "compass"); _check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
 func _build_debug(b: VBoxContainer) -> void:
