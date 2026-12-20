@@ -92,6 +92,16 @@ func alert(at: Vector3, radius: float) -> void:
 	_alerts.append([at, radius])
 	if _sim != null: _sim.call("noise", at, radius)                         # records far from any actor hear it too
 
+# Every living enemy's position (RTS dots): the zombie actors and the crowd records around the squad/player.
+func positions() -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	for z in get_parent().get("zombies"):
+		if is_instance_valid(z) and not (z.get("dead") as bool): out.append((z as Node3D).global_position)
+	if _sim != null:
+		var focus: Variant = _sim.get("_focus")
+		out.append_array(_sim.call("record_points", focus if focus != null else Vector3.ZERO, 260.0) as Array[Vector3])
+	return out
+
 func _on_shot(from: Vector3, to: Vector3, hit: Dictionary) -> void:
 	if _sim != null and (hit.is_empty() or not (hit.get("collider") as Object).has_method("hit")):      # the bullet went on: it may hit a crowd record on its line
 		var dmg := 1.0

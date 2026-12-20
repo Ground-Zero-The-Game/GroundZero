@@ -58,9 +58,7 @@ func fog_end() -> float: return clampf(_main.get_meta("fog_end", 150.0) as float
 func _ready() -> void:
 	_st = load("res://enemies/zombie.tres") as Resource
 	_main = get_parent()
-	var city := (load("res://enemies/city_zombie.gd") as GDScript)
-	for i in 4: _keys.append("chr.zombie.%d" % i)
-	for s: String in (city.get("MIX") as Array): _keys.append("chr.zombie.city." + s)
+	_keys.assign(Render.crowd_keys())
 	_build_tables()
 	render = Render.new(); add_child(render)
 	_generate()
@@ -335,12 +333,31 @@ func shoot(from: Vector3, to: Vector3, damage: float) -> bool:
 					if yy < r.y[id] - 0.1 or yy > r.y[id] + 1.9: continue
 					if t < bt: bt = t; best = id
 	if best < 0: return false
+	if from.distance_to(Vector3(r.x[best], from.y, r.z[best])) < 90.0 and _actors.size() < (_st.get("sim_near_max") as int) + 8:
+		_promote(best)                                                    # hit near enough to matter: it becomes a real zombie that flinches, bleeds and dies properly
+		var z := _actors.get(best) as Node
+		if z != null and is_instance_valid(z):
+			z.call("take_hit", damage, seg.normalized(), 0.0, null, Vector3(r.x[best], r.y[best] + 1.4, r.z[best]))
+			return true
 	r.hp[best] -= damage
 	if r.hp[best] <= 0.0:
 		_remove_from_zone(best); r.kill(best); killed += 1
 	else:
 		r.mode[best] = Records.CHASE; r.tx[best] = from.x; r.tz[best] = from.z; r.t_next[best] = now + 60.0
 	return true
+
+# Where the crowd is (for the RTS dots): every record with no actor within `radius` of `center` (actors are listed by the horde).
+func record_points(center: Vector3, radius: float) -> Array[Vector3]:
+	var out: Array[Vector3] = []
+	if not active(): return out
+	var r2 := radius * radius
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - center.x, c.z - center.z).length() > radius + ZONE: continue
+		for id in _zlist[zid]:
+			if r.actor[id] != 0 or r.alive[id] == 0: continue
+			if Vector2(r.x[id] - center.x, r.z[id] - center.z).length_squared() < r2: out.append(Vector3(r.x[id], r.y[id], r.z[id]))
+	return out
 
 func records_alive() -> int: return r.count
 func actor_count() -> int: return _actors.size()

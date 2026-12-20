@@ -43,72 +43,96 @@ func _init() -> void:
 	var tex := load("res://CityZombies/Textures/PolygonZombie_Texture_01_A.png") as Texture2D
 	if tex != null: material.set_shader_parameter("palette", tex)
 
-# Bake a walking City zombie into one static mesh (needs a rendering server that keeps mesh data; headless falls back to a capsule).
+# Bake walking City zombies (VARIANTS different ones) into static meshes (needs a rendering server that keeps mesh data; headless uses a capsule).
+const VARIANTS := 6
+static func crowd_keys() -> Array[String]:      # the City zombies the crowd bakes: a record's variant is an index into this list (promotion uses the same key)
+	var stems := (load("res://enemies/city_zombie.gd") as GDScript).get("MIX") as Array
+	var out: Array[String] = []
+	for k in VARIANTS: out.append("chr.zombie.city." + (stems[(k * 2) % stems.size()] as String))
+	return out
+var meshes: Array[Mesh] = []
 func build_mesh(art: GDScript) -> void:            # a coroutine: the skeleton's pose reaches the rendering server one frame after the animation sets it
-	var v := art.call("visual", "chr.zombie.city.businessman_male_01") as Node3D
+	var keys := crowd_keys()
+	for k in VARIANTS:
+		var baked: ArrayMesh = null
+		if DisplayServer.get_name() != "headless":
+			baked = await _bake(art, keys[k])
+		if baked != null and baked.get_surface_count() > 0 and baked.get_aabb().size.length() > 0.5: meshes.append(baked)
+		else:
+			var cap := CapsuleMesh.new(); cap.radius = 0.3; cap.height = 1.7; cap.radial_segments = 6; cap.rings = 2
+			meshes.append(cap)
+	mesh = meshes[0]
+
+func _bake(art: GDScript, key: String) -> ArrayMesh:
+	var v := art.call("visual", key) as Node3D
+	if v == null: return null
 	add_child(v)
 	var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
-	var ap := v.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var mi: MeshInstance3D = null
-	for c in sk.get_children(): if c is MeshInstance3D: mi = c
+	if sk != null:
+		for c in sk.get_children(): if c is MeshInstance3D and (c as MeshInstance3D).skin != null: mi = c
 	var baked: ArrayMesh = null
 	if mi != null and mi.mesh != null:
 		var ap2 := AnimationPlayer.new(); v.add_child(ap2)
 		ap2.add_animation_library("", load("res://animation/polygon_anims.res") as AnimationLibrary)
 		ap2.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
-		ap2.play("Walk_F"); ap2.advance(0.3)
+		ap2.play("Walk_F"); ap2.advance(0.3 + 0.17 * float(randi() % 4))
 		sk.force_update_all_bone_transforms()
 		await get_tree().process_frame; await get_tree().process_frame
 		baked = mi.bake_mesh_from_current_skeleton_pose()
 	v.queue_free()
-	if baked != null and baked.get_surface_count() > 0 and baked.get_aabb().size.length() > 0.5: mesh = baked
-	else:
-		var cap := CapsuleMesh.new(); cap.radius = 0.3; cap.height = 1.7; cap.radial_segments = 6; cap.rings = 2
-		mesh = cap
+	return baked
 
-func has_chunk(zid: int) -> bool: return _chunks.has(zid)
+func has_chunk(zid: int) -> bool: return _chunks.has(zid * 8)
 func chunk_count() -> int: return _chunks.size()
 
-# Write zone `zid`'s drawable records (those with no actor) into its multimesh. ids: the zone's record ids; r: the records.
+# Write zone `zid`'s drawable records (those with no actor) into its multimeshes, one per baked variant.
 func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, center: Vector3) -> void:
-	var mmi := _chunks.get(zid) as MultiMeshInstance3D
-	var n := 0
-	for id in ids: if (r.get("actor") as PackedInt64Array)[id] == 0: n += 1
-	if n == 0:
-		if mmi != null: (mmi.multimesh as MultiMesh).visible_instance_count = 0
-		return
-	if mmi == null:
-		mmi = MultiMeshInstance3D.new()
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh
-		mm.instance_count = maxi(32, n + 16)
-		mmi.multimesh = mm; mmi.material_override = material
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.extra_cull_margin = 4.0; mmi.visibility_range_end = draw_range * 1.1
-		mmi.custom_aabb = AABB(Vector3(center.x - 44.0, -3.0, center.z - 44.0), Vector3(88.0, 8.0, 88.0))      # the whole zone (instances carry world positions; zombies drift a little between ticks)
-		add_child(mmi); _chunks[zid] = mmi
-	var mm2 := mmi.multimesh
-	if n > mm2.instance_count: mm2.instance_count = n + 16
-	var buf := PackedFloat32Array(); buf.resize(mm2.instance_count * FLOATS)
+	var acts := r.get("actor") as PackedInt64Array; var vars := r.get("variant") as PackedByteArray
+	var counts := PackedInt32Array(); counts.resize(VARIANTS)
+	for id in ids: if acts[id] == 0: counts[vars[id] % VARIANTS] += 1
 	var xs := r.get("x") as PackedFloat32Array; var ys := r.get("y") as PackedFloat32Array; var zs := r.get("z") as PackedFloat32Array
 	var vxs := r.get("vx") as PackedFloat32Array; var vzs := r.get("vz") as PackedFloat32Array; var yaws := r.get("yaw") as PackedFloat32Array
-	var acts := r.get("actor") as PackedInt64Array; var vars := r.get("variant") as PackedByteArray
 	var tnow := fmod(now, 3600.0)
-	var i := 0
-	for id in ids:
-		if acts[id] != 0: continue
-		var o := i * FLOATS
-		buf[o] = 1.0; buf[o + 5] = 1.0; buf[o + 10] = 1.0                       # identity basis: yaw is done in the shader
-		buf[o + 3] = xs[id]; buf[o + 7] = ys[id]; buf[o + 11] = zs[id]
-		buf[o + 12] = vxs[id]; buf[o + 13] = vzs[id]; buf[o + 14] = tnow
-		buf[o + 15] = float(vars[id] & 15) + clampf(yaws[id] / TAU, 0.0, 0.99)
-		i += 1
-	mm2.buffer = buf
-	mm2.visible_instance_count = n
 	drawn = 0
-	for k in _chunks.keys(): drawn += ((_chunks[k] as MultiMeshInstance3D).multimesh as MultiMesh).visible_instance_count
+	for slot in VARIANTS:
+		var n := counts[slot]
+		var key := zid * 8 + slot
+		var mmi := _chunks.get(key) as MultiMeshInstance3D
+		if n == 0:
+			if mmi != null: (mmi.multimesh as MultiMesh).visible_instance_count = 0
+			continue
+		if mmi == null:
+			mmi = MultiMeshInstance3D.new()
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = meshes[slot] if slot < meshes.size() else mesh
+			mm.instance_count = maxi(16, n + 16)
+			mmi.multimesh = mm; mmi.material_override = material
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.extra_cull_margin = 4.0; mmi.visibility_range_end = draw_range * 1.1
+			mmi.custom_aabb = AABB(Vector3(center.x - 44.0, -3.0, center.z - 44.0), Vector3(88.0, 8.0, 88.0))      # the whole zone (instances carry world positions; zombies drift a little between ticks)
+			add_child(mmi); _chunks[key] = mmi
+		var mm2 := mmi.multimesh
+		if n > mm2.instance_count: mm2.instance_count = n + 16
+		var buf := PackedFloat32Array(); buf.resize(mm2.instance_count * FLOATS)
+		var i := 0
+		for id in ids:
+			if acts[id] != 0 or vars[id] % VARIANTS != slot: continue
+			var o := i * FLOATS
+			buf[o] = 1.0; buf[o + 5] = 1.0; buf[o + 10] = 1.0                       # identity basis: yaw is done in the shader
+			buf[o + 3] = xs[id]; buf[o + 7] = ys[id]; buf[o + 11] = zs[id]
+			buf[o + 12] = vxs[id]; buf[o + 13] = vzs[id]; buf[o + 14] = tnow
+			buf[o + 15] = float(vars[id] & 15) + clampf(yaws[id] / TAU, 0.0, 0.99)
+			i += 1
+		mm2.buffer = buf
+		mm2.visible_instance_count = n
+		drawn += n
 
 func drop_zone(zid: int) -> void:
-	var mmi := _chunks.get(zid) as MultiMeshInstance3D
-	if mmi != null: mmi.queue_free(); _chunks.erase(zid)
+	for slot in VARIANTS:
+		var mmi := _chunks.get(zid * 8 + slot) as MultiMeshInstance3D
+		if mmi != null: mmi.queue_free(); _chunks.erase(zid * 8 + slot)
 
-func zone_ids() -> Array: return _chunks.keys()
+func zone_ids() -> Array:
+	var out := {}
+	for k: int in _chunks.keys(): out[k / 8] = true
+	return out.keys()
