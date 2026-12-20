@@ -7,6 +7,7 @@ G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
 if [ "$1" = "fast" ]; then export GZ_NOCITY=1; fi
 # fresh container: the pack slices (Town, Military) are copies made by setup.sh; make them here too so the region checks do not fail on a machine that never ran it
 [ -e Assets/PolygonTown ] || { [ -d ../synty/town-godot ] && ./tools/slice_town.sh >/dev/null 2>&1; } || true
+[ -e Assets/PolygonPrison ] || { [ -d ../synty/prison-map-fbx ] && ./tools/slice_kit.sh ../synty/prison-map-fbx/SourceFiles Assets/PolygonPrison >/dev/null 2>&1; } || true
 "$G" --headless --import --path . >/dev/null 2>&1     # picks up FBX/WAV files that arrived in a merge
 OUT=$(timeout 600 "$G" --headless --fixed-fps 60 --path . -s res://tests/smoke.gd 2>&1)
 echo "$OUT" | grep -E "SMOKE|SCRIPT ERROR|Parse Error"
