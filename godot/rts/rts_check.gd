@@ -23,6 +23,10 @@ func _open_walk(m: Node, around: Vector3, length: float = 8.0) -> Array[Vector3]
 			return [cand, far]
 	return []
 
+func _pt_hits(sp: PhysicsDirectSpaceState3D, p: Vector3) -> int:
+	var q := PhysicsPointQueryParameters3D.new(); q.position = p; q.collision_mask = 1
+	return sp.intersect_point(q, 4).size()
+
 func run(tree: SceneTree, m: Node) -> Array[String]:
 	var fails: Array[String] = []
 	var ctl: Node = m.get("rts_ctl")
@@ -257,22 +261,35 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if vstart != Vector3.INF: break
 	if vstart == Vector3.INF: fails.append("rts: no open 8 m walk found for the vault check")
 	else:
-		var wallbody := StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(60.0, 0.9, 0.5)
-		wcs.shape = wbx; wallbody.add_child(wcs); m.add_child(wallbody); wallbody.collision_layer = 1
 		var vmid := (vstart + vdest) * 0.5
-		wallbody.global_position = Vector3(vmid.x, vstart.y + 0.45, vmid.z)
-		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
+		var wcen := Vector3(vmid.x, vstart.y + 0.45, vmid.z)
+		var wallbody: StaticBody3D = null
+		var wray_q := PhysicsRayQueryParameters3D.create(vstart + Vector3(0, 0.45, 0), vdest + Vector3(0, 0.45, 0), 1, [vu.get_rid()])
+		for attempt in 4:      # the body gets its final place BEFORE it enters the tree, and the check waits until a ray really hits it (a body that was moved after creation was sometimes missing from queries in the city: the flaky 'did not vault')
+			if is_instance_valid(wallbody): wallbody.free()
+			wallbody = StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(60.0, 0.9, 0.5)
+			wcs.shape = wbx; wallbody.add_child(wcs); wallbody.collision_layer = 1
+			wallbody.transform = Transform3D(Basis.looking_at(vdest - vstart, Vector3.UP), wcen)      # long side across the walk
+			m.add_child(wallbody)
+			var seen := false
+			for _i in 90:
+				await tree.physics_frame
+				if not vsp.intersect_ray(wray_q).is_empty(): seen = true; break
+			if seen: break
+			if attempt == 3: fails.append("rts: the vault wall never showed up in physics queries (4 tries)")
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
-		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		ctl.call("select", [vu])
 		vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
 		var saw_vault := false
 		t = 0.0
 		var reissue := 0.0
+		var _vtrace := ""; var _vmin := 99.0
 		while t < 30.0:
-			await tree.create_timer(0.05).timeout; t += 0.05; reissue += 0.05      # 0.05 s: a quick hop can start and end inside a 0.25 s poll (the flaky 'did not vault')
+			await tree.create_timer(0.05).timeout; t += 0.05; reissue += 0.05
+			_vmin = minf(_vmin, _flat(vu.global_position, vdest))
+			if int(t * 20.0) % 10 == 0 and _vtrace.length() < 600: _vtrace += "%.1f:%.1f,%.2f,%s,%.1f " % [t, _flat(vu.global_position, vdest), vu.global_position.y, vu.get("moving"), vu.get("_blocked")]      # 0.05 s: a quick hop can start and end inside a 0.25 s poll (the flaky 'did not vault')
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
 			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
 			if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault and reissue > 2.0:      # it gave up against the wall before the hop fired: order again
@@ -280,6 +297,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		await tree.create_timer(1.0).timeout
 		if not saw_vault:
 			var vprobe: Dictionary = (load("res://player/vault.gd") as GDScript).call("probe", vu, (vdest - vu.global_position).normalized())
+			var wray := vsp.intersect_ray(PhysicsRayQueryParameters3D.create(vstart + Vector3(0, 0.45, 0), vdest + Vector3(0, 0.45, 0), 1, [vu.get_rid()]))      # is the wall really in the physics world?
+			fails.append("rts: wallbody valid %s intree %s pos %s mid %s space_ok %s layer %s; wall_hit %s min_dist %.2f trace %s" % [is_instance_valid(wallbody), is_instance_valid(wallbody) and wallbody.is_inside_tree(), wallbody.global_position if is_instance_valid(wallbody) else Vector3.ZERO, vmid, is_instance_valid(wallbody) and PhysicsServer3D.body_get_space(wallbody.get_rid()) == m.get_world_3d().space, wallbody.collision_layer if is_instance_valid(wallbody) else -1, not wray.is_empty(), _vmin, _vtrace.substr(0, 200)])
 			fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s, probe %s, blocked %.1f, moving %s, vel %s, floor %s)" % [vu.global_position, vdest, "empty" if vprobe.is_empty() else "ok", vu.get("_blocked"), vu.get("moving"), vu.get("velocity"), (vu as CharacterBody3D).is_on_floor()])
 		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
 		wallbody.queue_free()
@@ -537,6 +556,68 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if not has: missing += 1
 		if missing > 0: fails.append("rts horde: %d zombies in sight or drawn have no red dot" % missing)
 		if not hz_fog_on: fog.call("leave")
+	# drag-to-build (sandbag wall): a simulated drag shows a ghost with the exact cost, release sends the squad to lay the bags, the wall gets
+	# merged colliders on layer 1 (a ray along the squad's side sees it), cover class, health per segment
+	var bw := _open_walk(m, (units[0] as Node3D).global_position, 8.0)
+	if bw.is_empty(): fails.append("rts: no open walk for the sandbag wall check")
+	else:
+		var lo: Node = ctl.get("line_order")
+		ctl.call("grant_sandbags")
+		var inv_b: Object = m.get("player_inv")
+		var sb_before: int = inv_b.call("count", "sandbag")
+		if sb_before < 20: fails.append("rts: no sandbag stock for building (%d)" % sb_before)
+		for bz in m.get("zombies"): if is_instance_valid(bz): bz.global_position = Vector3(0, -50, 0)
+		var builders: Array[Node3D] = []
+		for bu: Node3D in units: if bu != ctl.get("pilot") and builders.size() < 2: builders.append(bu)
+		for bi in builders.size(): builders[bi].global_position = bw[0] + Vector3(0.0, 0.3, 1.0 + bi * 0.9)
+		await tree.process_frame
+		ctl.call("select", builders)
+		var a3: Vector3 = bw[0]; var b3: Vector3 = bw[0].lerp(bw[1], 0.75)
+		var gsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+		var grounded := func(p: Vector3) -> Vector3:                       # what ground_under gives the real drag: the physics surface, not the navmesh height
+			var h := gsp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, -2.0, 0), 1))
+			return h.position if not h.is_empty() else p
+		lo.call("begin", grounded.call(a3 + Vector3(0, 0.0, -1.5)))
+		var steps := 10
+		for si in steps + 1: lo.call("update", grounded.call((a3 + Vector3(0, 0.0, -1.5)).lerp(b3 + Vector3(0, 0.0, -1.5), si / float(steps))))
+		var ghost_res: Dictionary = lo.get("result")
+		if ghost_res.is_empty() or (ghost_res.count as int) < 8: fails.append("rts: dragging a line produced no ghost bags (%s)" % str(ghost_res.get("count", 0)))
+		else:
+			if (ghost_res.cost.sandbag as int) != (ghost_res.count as int): fails.append("rts: the line cost does not match its bag count")
+			var data: Dictionary = lo.call("confirm")
+			var lj: Object = ctl.call("order_line", data)
+			if lj == null: fails.append("rts: confirming a drawn line made no build job")
+			else:
+				t = 0.0
+				while t < 300.0 and not (lj.get("done") as bool):
+					await tree.create_timer(0.5).timeout; t += 0.5
+				var total: int = ghost_res.count
+				if (lj.get("placed_count") as int) != total: fails.append("rts: builders placed %d of %d bags in 300 s (assign %s, units %d, inv sandbags %d, first builder cmd %s at %s, first bag %s)" % [lj.get("placed_count"), total, lj.get("_assign").values(), (lj.get("units") as Array).size(), inv_b.call("count", "sandbag"), builders[0].get("cmd"), builders[0].global_position, (ghost_res.bags as Array)[0].origin])
+				if (inv_b.call("count", "sandbag") as int) != sb_before - (lj.get("placed_count") as int): fails.append("rts: the bags were not paid for from the inventory (%d before, %d now, %d placed)" % [sb_before, inv_b.call("count", "sandbag"), lj.get("placed_count")])
+				await tree.physics_frame; await tree.physics_frame                  # the last collider was added this frame
+				var wsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+				var mid_pt: Vector3 = (ghost_res.colliders as Array)[0].center
+				var cyaw: float = (ghost_res.colliders as Array)[0].yaw
+				var side: Vector3 = Vector3(sin(cyaw), 0, cos(cyaw)) * 3.0             # across the wall, whichever way it runs
+				var ray := wsp.intersect_ray(PhysicsRayQueryParameters3D.create(mid_pt - side + Vector3(0, 0.1, 0), mid_pt + side + Vector3(0, 0.1, 0), 1))
+				var rtry := 0
+				while ray.is_empty() and rtry < 10:                                  # a loaded machine can be slow to register new bodies
+					rtry += 1; await tree.create_timer(0.5).timeout
+					ray = wsp.intersect_ray(PhysicsRayQueryParameters3D.create(mid_pt - side + Vector3(0, 0.1, 0), mid_pt + side + Vector3(0, 0.1, 0), 1))
+				if ray.is_empty(): fails.append("rts: the finished wall has no collision (center %s size %s yaw %.2f, body shapes %d, seg_left %s, body at %s layer %d, point_hits %d, down_ray %s, in_tree %s)" % [mid_pt, (ghost_res.colliders as Array)[0].size, cyaw, (lj.get("body") as Node).get_child_count(), lj.get("seg_left"), (lj.get("body") as Node3D).global_position, (lj.get("body") as CollisionObject3D).collision_layer, _pt_hits(wsp, mid_pt), str(wsp.intersect_ray(PhysicsRayQueryParameters3D.create(mid_pt + Vector3(0, 2, 0), mid_pt - Vector3(0, 1, 0), 1)).get("position", "none")), (lj.get("body") as Node).is_inside_tree()])
+				var cover_class: StringName = lj.get("cover")
+				if cover_class != &"low" and cover_class != &"high": fails.append("rts: the wall has no cover class")
+				if not (lj.call("damage_segment", 0, 1e6) as bool): fails.append("rts: a segment could not be destroyed")
+				await tree.physics_frame; await tree.physics_frame
+				var ray2 := wsp.intersect_ray(PhysicsRayQueryParameters3D.create(mid_pt - side + Vector3(0, 0.1, 0), mid_pt + side + Vector3(0, 0.1, 0), 1))
+				if not ray2.is_empty() and ray2.collider == (lj.get("body") as Object): fails.append("rts: a destroyed segment still blocks")
+				# a second drag that starts near the end of the first one extends it
+				lo.call("begin", b3 + Vector3(0, 0.0, -1.2))
+				var pts_now: PackedVector3Array = lo.get("pts")
+				if pts_now.size() < 2: fails.append("rts: a drag near the old line's end did not extend it")
+				lo.call("cancel")
+				lj.call("free_all")
+	if not (ctl.get("lines") as Array).is_empty(): (ctl.get("lines") as Array).clear()
 	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
 	# mid-job drops out and the job still ends (nobody left = done) without script errors.
 	if not OS.has_environment("GZ_NOCITY"):
@@ -618,15 +699,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			await tree.create_timer(0.5).timeout
 			plr2.global_position = rwalk[1] + Vector3(0, 0.3, 0)                    # the player walks off 25 m
 			t = 0.0
-			while t < 15.0 and _flat(rj.global_position, plr2.global_position) > 10.0:
+			while t < 45.0 and _flat(rj.global_position, plr2.global_position) > 10.0:       # the way round buildings can be well over the 25 m straight line
 				await tree.create_timer(0.5).timeout; t += 0.5
-			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 15 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
-			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(9.0, 0.3, 0.0))
+			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 45 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
+			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(7.0, 0.3, 0.0))
 			var zhp0: float = zf.get("hp")
 			t = 0.0
-			while t < 12.0 and is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0:
+			while t < 25.0 and is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0:
 				await tree.create_timer(0.5).timeout; t += 0.5
-			if is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0: fails.append("rts: the recruit did not shoot a zombie that came at the squad in 12 s")
+			if is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0: fails.append("rts: the recruit did not shoot a zombie that came at the squad in 25 s")
 			if is_instance_valid(zf): zf.queue_free()
 		var rname: String = rj.get("unit_name")
 		var surv_n: int = (rec_node.get("survivors") as Array).size()

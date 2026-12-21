@@ -3,20 +3,29 @@ extends RefCounted
 # is GENERATED from their pieces by a layout function. Everything is data: LAYOUTS says where each piece goes, MATS gives each role a tileable
 # texture (placeholder look, rule 1). `build(kit)` returns a Node3D (call it on a worker thread; nothing is in the tree yet).
 # Pieces are placed by the centre of their footprint with their base on y = 0, so the exact pivot of a piece does not matter.
-const PACK := {"prison": "res://Assets/PolygonPrison/"}
-# role -> [texture file, uv scale hint (unused), alpha-cut]
+const ForestGen := preload("res://world/forest_gen.gd")
+const PACK := {"prison": "res://Assets/PolygonPrison/", "police": "res://Assets/PolygonPolice/", "woodland": "res://Assets/PolygonAlpine/", "alpine": "res://Assets/PolygonAlpine/"}
+# kit -> role -> [texture file, alpha-cut, uv tiling for ground-like roles]
 const MATS := {
-	"fence": ["Prison_Wire_01.png", true], "wall": ["Brick_Large_01.png", false], "roof": ["Prison_Corrugated_01.png", false],
-	"tower": ["Stucco_01.png", false], "prop": ["Stucco_01.png", false], "ground": ["Grass_Dry_01.png", false], "floor": ["Tile_Ground_01.png", false],
+	"prison": {"fence": ["Prison_Wire_01.png", true], "wall": ["Brick_Large_01.png", false], "roof": ["Prison_Corrugated_01.png", false],
+		"tower": ["Stucco_01.png", false], "prop": ["Stucco_01.png", false], "ground": ["Grass_Dry_01.png", false, 40.0], "floor": ["Tile_Ground_01.png", false]},
+	"police": {"fence": ["", false], "wall": ["PolygonPoliceStation_Wall_Brick_01.png", false], "roof": ["PolygonPoliceStation_Roof_01.png", false],
+		"prop": ["PolygonPoliceStation_Texture_01_A.png", false], "ground": ["PolygonPoliceStation_Concrete_01.png", false, 30.0], "road": ["PolygonPoliceStation_Road_01.png", false, 1.0],
+		"side": ["PolygonPoliceStation_Concrete_01.png", false, 1.0]},
+	"woodland": {"atlas": ["PolygonNatureBiomesS2_Alpine_Texture_01.png", false], "ground": ["Synty_Alpine_Ground_GrassPine_01_basecolor.png", false, 18.0]},
+	"alpine": {"atlas": ["PolygonNatureBiomesS2_Alpine_Texture_01.png", false], "ground": ["Snow_01.png", false, 25.0]},
 }
+const SEEDS := {"woodland": 1207, "alpine": 4412}
 const GRASS := Color(0.45, 0.47, 0.32)
 
-static func build(kit: String, size: float = 256.0) -> Node3D:
+static func build(kit: String, size: float = 256.0, seed: int = 0) -> Node3D:
 	var root := Node3D.new(); root.name = "Kit_" + kit
 	var ctx := {"kit": kit, "root": root, "scenes": {}, "mats": {}, "aabbs": {}}
 	_ground(ctx, size)
 	match kit:
 		"prison": _prison(ctx)
+		"police": _police(ctx)
+		"woodland", "alpine": scatter(ctx, Rect2(-size * 0.5, -size * 0.5, size, size), kit, seed if seed != 0 else int(SEEDS[kit]))
 	return root
 
 # --- placing -------------------------------------------------------------------
@@ -28,11 +37,12 @@ static func _scene(ctx: Dictionary, fbx: String) -> PackedScene:
 static func _mat(ctx: Dictionary, role: String) -> Material:
 	var ms: Dictionary = ctx["mats"]
 	if ms.has(role): return ms[role]
-	var def: Array = MATS[role]
+	var def: Array = (MATS[ctx["kit"]] as Dictionary)[role]
 	var m := StandardMaterial3D.new(); m.roughness = 1.0
 	var path := (PACK[ctx["kit"]] as String) + "Textures/" + (def[0] as String)
-	if ResourceLoader.exists(path): m.albedo_texture = load(path)
-	if role == "ground": m.uv1_scale = Vector3(40, 40, 1)
+	if (def[0] as String) != "" and ResourceLoader.exists(path): m.albedo_texture = load(path)
+	else: m.albedo_color = Color(0.5, 0.52, 0.55)      # no texture for this role: flat grey (placeholder)
+	if def.size() > 2: m.uv1_scale = Vector3(def[2], def[2], 1)
 	if def[1] as bool: m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.5; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	ms[role] = m; return m
 
@@ -67,6 +77,15 @@ static func _ground(ctx: Dictionary, size: float) -> void:
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(size, 1.0, size); cs.shape = bx; cs.position = Vector3(0, -0.5, 0); body.add_child(cs)
 	var mi := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(size, size); mi.mesh = pm; mi.material_override = _mat(ctx, "ground"); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(mi); (ctx["root"] as Node3D).add_child(body)
+
+# A flat slab (box) with a role material: roofs, roads, sidewalks where the kit has no single piece for the area. `pos` = centre of its top face.
+static func slab(ctx: Dictionary, pos: Vector3, size: Vector3, role: String, solid: bool = true) -> Node3D:
+	var wrap := Node3D.new(); wrap.position = pos - Vector3(0, size.y * 0.5, 0)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm; mi.material_override = _mat(ctx, role); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; wrap.add_child(mi)
+	if solid:
+		var body := StaticBody3D.new(); body.collision_layer = 1; body.collision_mask = 0
+		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size; cs.shape = sh; body.add_child(cs); wrap.add_child(body)
+	(ctx["root"] as Node3D).add_child(wrap); return wrap
 
 # A straight run of equal pieces along +x from `a` to `b` (both on y = 0), `w` metres each. Returns the count.
 static func run(ctx: Dictionary, fbx: String, a: Vector3, b: Vector3, w: float, role: String, skip: Array = []) -> int:
@@ -116,3 +135,92 @@ static func _hall(ctx: Dictionary, centre: Vector3, w: float, d: float, beds: bo
 			piece(ctx, "SM_Bld_Roof_Corrugated_01", Vector3(x0 + 2.5 * (i + 0.5), 3.0, z0 + 2.5 * (j + 0.5)), 0.0, "roof", false)
 	if beds:
 		for i in int(w / 5.0) - 1: piece(ctx, "SM_Prop_Prison_Bunkbed_01", Vector3(x0 + 4.0 + i * 5.0, 0, z0 + 2.0), 0.0, "prop")
+
+# --- the Police Station ----------------------------------------------------------------
+# 128 m region: a 40 x 20 m station (2.5 m wall pieces: windows and doors, an entrance bay, parapet, flat roof with a heli pad), a sidewalk and a road strip on the
+# south edge, and a fenced car park to the east with a gate, parking lines and parked cars. A few trees.
+static func _police(ctx: Dictionary) -> void:
+	var cx := -22.0; var cz := -18.0; var w := 40.0; var d := 20.0; var h := 3.0
+	var x0 := cx - w * 0.5; var z0 := cz - d * 0.5
+	for i in int(w / 2.5):                                         # north and south walls; the south wall has the entrance bay in the middle
+		var x := x0 + 2.5 * (i + 0.5)
+		piece(ctx, "SM_Bld_Wall_Window_Large_01" if i % 2 == 0 else "SM_Bld_Wall_Cell_01", Vector3(x, 0, z0), PI, "wall")
+		if absf(x - cx) < 3.0: continue
+		piece(ctx, "SM_Bld_Wall_Door_01" if i == 3 else ("SM_Bld_Wall_Window_Large_01" if i % 2 == 0 else "SM_Bld_Wall_Cell_01"), Vector3(x, 0, z0 + d), 0.0, "wall")
+	piece(ctx, "SM_Bld_Wall_Entrance_01", Vector3(cx, 0, z0 + d + 2.0), 0.0, "wall")
+	for j in int(d / 2.5):                                         # west and east walls
+		var z := z0 + 2.5 * (j + 0.5)
+		piece(ctx, "SM_Bld_Wall_Window_Large_01" if j % 2 == 0 else "SM_Bld_Wall_Cell_01", Vector3(x0, 0, z), -PI / 2.0, "wall")
+		piece(ctx, "SM_Bld_Wall_Window_Large_01" if j % 2 == 0 else "SM_Bld_Wall_Cell_01", Vector3(x0 + w, 0, z), PI / 2.0, "wall")
+	slab(ctx, Vector3(cx, h + 0.15, cz), Vector3(w, 0.3, d), "roof")                    # flat roof (the kit has edge pieces only)
+	for i in int(w / 2.5):                                         # parapet
+		piece(ctx, "SM_Bld_Roof_Edge_01", Vector3(x0 + 2.5 * (i + 0.5), h + 0.3, z0 - 0.1), 0.0, "wall", false)
+		piece(ctx, "SM_Bld_Roof_Edge_01", Vector3(x0 + 2.5 * (i + 0.5), h + 0.3, z0 + d + 0.1), PI, "wall", false)
+	piece(ctx, "SM_Bld_HeliPad_01", Vector3(cx + 8.0, h + 0.3, cz), 0.0, "prop")
+	slab(ctx, Vector3(0, 0.0, 29.0), Vector3(128.0, 0.1, 2.5), "side", false)          # sidewalk and road strips (flat, no collision: the ground plate is under them)
+	for i in 13: slab(ctx, Vector3(-60.0 + i * 10.0, 0.02, 36.25), Vector3(10.0, 0.04, 10.0), "road", false)
+	var lx := 36.0; var lz := -14.0; var lw := 40.0; var ld := 30.0                  # car park, fenced; the gate in the middle of the south side
+	for i in int(lw / 2.5):
+		var x := lx - lw * 0.5 + 2.5 * (i + 0.5)
+		piece(ctx, "SM_Bld_Fence_01", Vector3(x, 0, lz - ld * 0.5), 0.0, "fence")
+		if absf(x - lx) > 2.6: piece(ctx, "SM_Bld_Fence_01", Vector3(x, 0, lz + ld * 0.5), 0.0, "fence")
+	piece(ctx, "SM_Bld_Fence_Gate_01", Vector3(lx, 0, lz + ld * 0.5), 0.0, "fence", false)
+	for j in int(ld / 2.5):
+		piece(ctx, "SM_Bld_Fence_01", Vector3(lx - lw * 0.5, 0, lz - ld * 0.5 + 2.5 * (j + 0.5)), PI / 2.0, "fence")
+		piece(ctx, "SM_Bld_Fence_01", Vector3(lx + lw * 0.5, 0, lz - ld * 0.5 + 2.5 * (j + 0.5)), PI / 2.0, "fence")
+	for i in 3: slab(ctx, Vector3(lx - 10.0 + i * 10.0, 0.03, lz - 5.0), Vector3(10.0, 0.04, 10.0), "road", false)
+	for i in 3: piece(ctx, "SM_Veh_Car_01", Vector3(lx - 10.0 + i * 10.0, 0, lz - 5.0), PI / 2.0, "prop")
+	for t in [Vector3(-55, 0, 10), Vector3(-45, 0, 22), Vector3(10, 0, 22), Vector3(55, 0, 20), Vector3(60, 0, -50)]: piece(ctx, "SM_Env_Tree_01", t, 0.0, "prop")
+
+# --- forests and biomes ----------------------------------------------------------------
+# Scatter a profile (forest_gen.gd) over `rect`: items are grouped per mesh and 64 m chunk into MultiMeshes (one draw call each, hidden beyond 130 m),
+# trees and rocks get collision (trunk cylinders / rock boxes, one static body) so the navmesh bake carves around them. The same call serves the
+# editor's tree brush later: pass a painted density Callable instead of the flat one.
+static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: int, density: Callable = Callable()) -> void:
+	if not density.is_valid(): density = func(_x: float, _z: float) -> float: return 1.0
+	var items: Array = ForestGen.generate(rect, density, seed, ForestGen.PROFILES[profile_name])
+	var groups := {}; var meshes := {}
+	for it: Dictionary in items:
+		var key := it["key"] as String
+		if not meshes.has(key): meshes[key] = _mesh_of(ctx, key)
+		var mi: Dictionary = meshes[key]
+		if mi.is_empty(): continue
+		var p := (it["xf"] as Transform3D).origin
+		var gk := "%s|%d,%d" % [key, floori(p.x / 64.0), floori(p.z / 64.0)]
+		if not groups.has(gk): groups[gk] = {"key": key, "xf": []}
+		((groups[gk] as Dictionary)["xf"] as Array).append((it["xf"] as Transform3D) * (mi["local"] as Transform3D))
+	var root := ctx["root"] as Node3D
+	var mat := _mat(ctx, "atlas")
+	for gk: String in groups:
+		var g: Dictionary = groups[gk]; var m: Dictionary = meshes[g["key"]]; var xfs: Array = g["xf"]
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m["mesh"] as Mesh; mm.instance_count = xfs.size()
+		for i in xfs.size(): mm.set_instance_transform(i, xfs[i] as Transform3D)
+		var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = mat; inst.visibility_range_end = 130.0; inst.visibility_range_end_margin = 10.0
+		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (g["key"] as String).contains("Bush") or (g["key"] as String).contains("Branch") or (g["key"] as String).contains("Snow_Mound") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		root.add_child(inst)
+	var body := StaticBody3D.new(); body.name = "Trunks"; body.collision_layer = 1; body.collision_mask = 0
+	for it: Dictionary in items:
+		var kind := it["kind"] as String; var mi: Dictionary = meshes.get(it["key"], {})
+		if mi.is_empty() or (kind != "tree" and kind != "rock"): continue
+		var cs := CollisionShape3D.new(); var xf := it["xf"] as Transform3D
+		if kind == "tree":
+			var cyl := CylinderShape3D.new(); cyl.radius = maxf(it["r"] as float, 0.2); cyl.height = maxf(it["h"] as float, 0.5); cs.shape = cyl
+			cs.position = xf.origin + Vector3(0, cyl.height * 0.5, 0)
+		else:
+			var ab: AABB = (mi["local"] as Transform3D) * (mi["aabb"] as AABB)
+			var bx := BoxShape3D.new(); bx.size = ab.size * xf.basis.get_scale() * 0.85; cs.shape = bx
+			cs.transform = Transform3D(xf.basis.orthonormalized(), xf.origin + xf.basis * (ab.position + ab.size * 0.5))
+		body.add_child(cs)
+	root.add_child(body)
+
+# The first mesh of an FBX piece with its local transform and bounds (cached in ctx).
+static func _mesh_of(ctx: Dictionary, key: String) -> Dictionary:
+	var inst := _scene(ctx, key).instantiate() as Node3D
+	for mi in inst.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		if m.mesh == null: continue
+		var local := Transform3D.IDENTITY; var n: Node = m
+		while n != null and n != inst: local = (n as Node3D).transform * local; n = n.get_parent()
+		var r := {"mesh": m.mesh, "local": local, "aabb": m.mesh.get_aabb()}
+		inst.free(); return r
+	inst.free(); return {}

@@ -24,6 +24,14 @@ const PROFILES := {
 		"piece": "SM_Prop_Barrier_Concrete_01", "along": "z", "bag": Vector3(1.99, 0.9, 0.54), "step": 0.9, "rows": [1], "bond": 0.0,
 		"yaw_jit": 0.01, "pos_jit": 0.01, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "high", "cost_per_bag": {"concrete": 1},
 	},
+	# Trench: a sandbag lining on both sides of the line, standing on the trench floor (the path centre's ground, which editor/trench.gd lowers).
+	# Where the ground was not carved it is a raised parapet either side of a flat floor.
+	"trench": {
+		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965], "center_ground": true,
+		"depth": 1.2, "floor_half": 0.75, "bank": 1.0,
+		"yaw_jit": 0.07, "pos_jit": 0.025, "scale_jit": 0.05, "squash": 0.1, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
+		"cover": "high", "cost_per_bag": {"sandbags": 1},
+	},
 	# Wired barricade (fence): 3.1 m sections, 1.3 m high.
 	"wire": {
 		"piece": "SM_Prop_Barricade_Wired_01", "along": "x", "bag": Vector3(3.1, 1.31, 0.7), "step": 1.31, "rows": [1], "bond": 0.0,
@@ -97,7 +105,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 	var gy := func(x: float, z: float) -> float: return (ground.call(x, z) as float) if ground.is_valid() else 0.0
 	var pitch_len := bag.x * 0.97                       # bags just overlap
 	var bags: Array = []; var rng := RandomNumberGenerator.new()
-	var maxrows := 1
+	var maxrows := 1; var sides: Array = pf.get("sides", [0.0]); var cg: bool = pf.get("center_ground", false)
 	for c in rows.size():
 		var nr := int(rows[c]); maxrows = maxi(maxrows, nr)
 		var shift := pitch_len * float(pf["bond"]) * (c % 2)
@@ -105,22 +113,23 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 		var span := count * pitch_len                       # centre the run on the path so both ends are cut square
 		var s0 := (total - span) * 0.5 + pitch_len * 0.5 + (shift if shift + span <= total else 0.0)
 		for i in count:
-			for r in nr:
-				if bags.size() >= MAX_BAGS: out["truncated"] = true; break
-				var s := s0 + i * pitch_len
-				if s > total or _in_gap(gaps, s, bag.x * 0.5): continue
-				var at := _at(p, cum, s); var pos: Vector2 = at[0]; var t: Vector2 = at[1]; var side := Vector2(-t.y, t.x)
-				rng.seed = hash([seed, c, i, r])
-				var lat := ((r - (nr - 1) * 0.5) * bag.z * 0.92) + rng.randf_range(-1, 1) * float(pf["pos_jit"])
-				var q := pos + side * lat + t * rng.randf_range(-1, 1) * float(pf["pos_jit"])
-				var e0 := q - t * bag.x * 0.4; var e1 := q + t * bag.x * 0.4          # follow the slope: tilt along the path, sit on the lower end
-				var y0: float = gy.call(e0.x, e0.y); var y1: float = gy.call(e1.x, e1.y)
-				var yb := minf(y0, y1) + c * float(pf["step"]) - 0.02
-				var pitch := atan2(y1 - y0, bag.x * 0.8)
-				var yaw := atan2(-t.y, t.x) + (PI * 0.5 if pf.get("along", "x") == "z" else 0.0) + rng.randf_range(-1, 1) * float(pf["yaw_jit"])
-				var sq := 1.0 - rng.randf() * float(pf["squash"]); var sj := float(pf["scale_jit"])
-				bags.append({"pos": Vector3(q.x, yb, q.y), "yaw": yaw, "pitch": pitch if absf(pitch) < 0.6 else 0.0, "course": c, "zlong": pf.get("along", "x") == "z",
-					"scale": Vector3(1.0 + rng.randf_range(-sj, sj), sq, 1.0 + rng.randf_range(-sj, sj)), "tint": rng.randi() % (pf["tints"] as Array).size()})
+			for si in sides.size():
+				for r in nr:
+					if bags.size() >= MAX_BAGS: out["truncated"] = true; break
+					var s := s0 + i * pitch_len
+					if s > total or _in_gap(gaps, s, bag.x * 0.5): continue
+					var at := _at(p, cum, s); var pos: Vector2 = at[0]; var t: Vector2 = at[1]; var side := Vector2(-t.y, t.x)
+					rng.seed = hash([seed, c, i, r] if si == 0 else [seed, c, i, r, si])
+					var lat := float(sides[si]) + ((r - (nr - 1) * 0.5) * bag.z * 0.92) + rng.randf_range(-1, 1) * float(pf["pos_jit"])
+					var q := pos + side * lat + t * rng.randf_range(-1, 1) * float(pf["pos_jit"])
+					var gq := pos if cg else q; var e0 := gq - t * bag.x * 0.4; var e1 := gq + t * bag.x * 0.4          # follow the slope: tilt along the path, sit on the lower end
+					var y0: float = gy.call(e0.x, e0.y); var y1: float = gy.call(e1.x, e1.y)
+					var yb := minf(y0, y1) + c * float(pf["step"]) - 0.02
+					var pitch := atan2(y1 - y0, bag.x * 0.8)
+					var yaw := atan2(-t.y, t.x) + (PI * 0.5 if pf.get("along", "x") == "z" else 0.0) + rng.randf_range(-1, 1) * float(pf["yaw_jit"])
+					var sq := 1.0 - rng.randf() * float(pf["squash"]); var sj := float(pf["scale_jit"])
+					bags.append({"pos": Vector3(q.x, yb, q.y), "yaw": yaw, "pitch": pitch if absf(pitch) < 0.6 else 0.0, "course": c, "zlong": pf.get("along", "x") == "z",
+						"scale": Vector3(1.0 + rng.randf_range(-sj, sj), sq, 1.0 + rng.randf_range(-sj, sj)), "tint": rng.randi() % (pf["tints"] as Array).size()})
 	out["bags"] = bags; out["count"] = bags.size()
 	var cost := {}
 	for k: String in (pf["cost_per_bag"] as Dictionary): cost[k] = int(ceil(bags.size() * float((pf["cost_per_bag"] as Dictionary)[k])))
@@ -136,11 +145,13 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 		var sa: float = sg[0]; var sb: float = sg[1]
 		var a: Vector2 = _at(p, cum, sa)[0]; var b: Vector2 = _at(p, cum, sb)[0]; var m := (a + b) * 0.5; var d := (b - a); var l := d.length()
 		if l < 0.01: continue
-		d /= l; var sd := Vector2(-d.y, d.x) * w * 0.5
+		d /= l; var nrm := Vector2(-d.y, d.x); var ww := w if sides.size() == 1 else bag.z + 0.04; var sd := nrm * ww * 0.5
 		var y := minf(gy.call(a.x, a.y), gy.call(b.x, b.y))
 		var top := maxf(gy.call(a.x, a.y), gy.call(b.x, b.y)) + h
-		(out["boxes"] as Array).append({"centre": Vector3(m.x, (y + top) * 0.5, m.y), "yaw": atan2(-d.y, d.x), "size": Vector3(l + 0.04, top - y, w)})
-		(out["nav"] as Array).append(PackedVector2Array([a - sd, b - sd, b + sd, a + sd]))
+		for so: float in sides:
+			var mm := m + nrm * so; var aa := a + nrm * so; var bb := b + nrm * so
+			(out["boxes"] as Array).append({"centre": Vector3(mm.x, (y + top) * 0.5, mm.y), "yaw": atan2(-d.y, d.x), "size": Vector3(l + 0.04, top - y, ww)})
+			(out["nav"] as Array).append(PackedVector2Array([aa - sd, bb - sd, bb + sd, aa + sd]))
 	return out
 
 static func _in_gap(gaps: Array, s: float, half: float) -> bool:

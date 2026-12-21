@@ -227,15 +227,20 @@ func _process(dt: float) -> void:
 var _hitbody: StaticBody3D
 var _stand_cs: CollisionShape3D
 var _prone_cs: CollisionShape3D
+static var _shape_stand: CapsuleShape3D
+static var _shape_lay: CapsuleShape3D
 func _make_hitbody() -> void:
 	_hitbody = HitBody.new(); (_hitbody as Object).set("zombie", self)
 	_hitbody.collision_layer = 2; _hitbody.collision_mask = 0
-	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 2.0
-	cs.shape = cap; cs.position.y = -0.1; _hitbody.add_child(cs); add_child(_hitbody)
+	if _shape_stand == null:                                              # one shared shape per kind: hundreds of zombies must not each own a resource
+		_shape_stand = CapsuleShape3D.new(); _shape_stand.radius = 0.5; _shape_stand.height = 2.0
+		_shape_lay = CapsuleShape3D.new(); _shape_lay.radius = 0.45; _shape_lay.height = 2.0
+	var cs := CollisionShape3D.new()
+	cs.shape = _shape_stand; cs.position.y = -0.1; _hitbody.add_child(cs); add_child(_hitbody)
 	_hitbody.position.y = 1.0                                              # the body's origin is at chest height: melee (and aim) code measures to a body's position
 	_stand_cs = cs                                                        # a second, lying-down shape is switched on while it crawls or is knocked down
-	_prone_cs = CollisionShape3D.new(); var lay := CapsuleShape3D.new(); lay.radius = 0.45; lay.height = 2.0
-	_prone_cs.shape = lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.7, -0.3)); _prone_cs.disabled = true
+	_prone_cs = CollisionShape3D.new()
+	_prone_cs.shape = _shape_lay; _prone_cs.transform = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, -0.7, -0.3)); _prone_cs.disabled = true
 	_hitbody.add_child(_prone_cs)
 
 func _set_prone(on: bool) -> void:
@@ -481,6 +486,83 @@ func _look_around() -> void:
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 
+# Attacker limit (stats.max_attackers per target): a zombie near its prey keeps a slot alive by asking every frame; slots idle for 1 s are free.
+static var _slots := {}                                                 # target instance id -> {zombie instance id -> last time it asked}
+func _claim_slot() -> bool:
+	if tgt == null or not is_instance_valid(tgt): return true
+	var now := Time.get_ticks_msec() * 0.001
+	var tid := tgt.get_instance_id(); var me := get_instance_id()
+	var m: Dictionary = _slots.get(tid, {})
+	if m.has(me) or m.size() < stats.max_attackers:
+		m[me] = now; _slots[tid] = m; return true
+	for k: int in m.keys():                                              # take over a slot nobody has used for a second
+		if now - (m[k] as float) > 1.0 or not is_instance_valid(instance_from_id(k)):
+			m.erase(k); m[me] = now; return true
+	return false
+
+# Barriers (fences, walls, low cover): a hunter stuck against one for stats.climb_after seconds measures it with rays. Up to stats.vault_max high it
+# hops over (Actions zombie_vault), up to stats.climb_max it climbs (zombie_climb); taller stops it. The jump itself is a scripted hop along a line.
+var _climb_t: float = 0.0
+var _climb_len: float = 1.0
+var _climb_from: Vector3
+var _climb_to: Vector3
+var _climb_arc: float = 0.0
+var _blocked_t: float = 0.0
+func _try_climb(dir: Vector3) -> void:
+	_blocked_t = 0.0
+	dir.y = 0.0
+	if dir.length() < 0.1: return
+	dir = dir.normalized()
+	var sp := get_world_3d().direct_space_state
+	var base := global_position
+	var top := -1.0                                                      # height of the barrier: the lowest ray height that passes clear
+	var steps := _steps_near(base)                                       # zombies standing as steps here lift the height a climber can manage
+	for h: float in [0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.3, 3.7]:
+		var q := PhysicsRayQueryParameters3D.create(base + Vector3(0, h, 0), base + Vector3(0, h, 0) + dir * 1.1, 1, [get_rid()])
+		if sp.intersect_ray(q).is_empty(): top = h; break
+	if top < 0.0 or top > stats.climb_max + steps * stats.pile_step:
+		_join_pile(base)                                                 # too tall alone: it is one of the crowd stuck here
+		return
+	var tall := top > stats.vault_max
+	var depth := 0.0                                                     # thickness: find where the ground is free again, up to 2.5 m
+	var land := Vector3.ZERO
+	for dd: float in [1.2, 1.6, 2.0, 2.5]:
+		var from := base + dir * dd + Vector3(0, top + 1.5, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -(top + 3.0), 0), 1, [get_rid()])
+		var r := sp.intersect_ray(q)
+		if not r.is_empty() and absf((r.position as Vector3).y - base.y) < 0.6 and not test_move(Transform3D(global_basis, r.position + Vector3(0, 0.1, 0)), Vector3(0, 0.01, 0)):
+			land = r.position; depth = dd; break
+	if depth == 0.0: return
+	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
+	rotation.y = atan2(-dir.x, -dir.z)
+
+# Pile-up at a barrier (data: stats.pile_min / pile_steps / pile_step): zombies stuck at a barrier that is too tall register here. When pile_min of them
+# are within 2.5 m, the first pile_steps of them (lowest id) become steps (they stand bowed for pile_hold seconds, a flag, no physics); each step adds
+# pile_step metres to what the others can climb. The pile dissolves when the holds run out.
+static var _pile := {}                                                  # zombie instance id -> [position, time stuck, step until]
+func _steps_near(at: Vector3) -> int:
+	var now := Time.get_ticks_msec() * 0.001; var n := 0
+	for k: int in _pile.keys():
+		var r := _pile[k] as Array
+		if (r[2] as float) > now and (r[0] as Vector3).distance_to(at) < 3.0 and is_instance_valid(instance_from_id(k)): n += 1
+	return n
+func _join_pile(at: Vector3) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	_pile[get_instance_id()] = [at, now, (_pile.get(get_instance_id(), [0, 0, 0.0]) as Array)[2]]
+	var near: Array = []
+	for k: int in _pile.keys():
+		var r := _pile[k] as Array
+		if (now - (r[1] as float) > 4.0 and (r[2] as float) < now) or not is_instance_valid(instance_from_id(k)): _pile.erase(k); continue
+		if (r[0] as Vector3).distance_to(at) < 2.5: near.append(k)
+	if near.size() < stats.pile_min: return
+	near.sort()
+	for i in mini(stats.pile_steps, near.size()):
+		var z := instance_from_id(near[i] as int) as Node3D
+		if (_pile[near[i]] as Array)[2] as float < now:
+			(_pile[near[i]] as Array)[2] = now + stats.pile_hold
+			z.set("_stagger", stats.pile_hold)                           # a step stands still, bowed
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -496,6 +578,12 @@ func _physics_process(dt: float) -> void:
 		var every := 2 if lod == 2 else 6                               # mid: 30 Hz; far or off screen: 10 Hz
 		if _ptick % every != 0: return
 		dt *= every
+	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
+		_climb_t -= dt
+		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
+		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, sin(k * PI) * _climb_arc, 0)
+		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
+		return
 	apply_gravity(dt)
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
@@ -572,12 +660,14 @@ func _physics_process(dt: float) -> void:
 					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
-				if dist <= reach:
+				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
+					pace = top * 0.35; d = d.rotated(Vector3.UP, 1.3 if get_instance_id() % 2 == 0 else -1.3)      # it circles the others (half each way) instead of piling up on one spot
+				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
 						var ac := _variant(["Attack_LightCombo01A", "Zombie_Attack"]); anim.play(ac, 0.1); anim.speed_scale = anim.get_animation(ac).length / maxf(stats.attack_interval, 0.3)
 			&"attack":
-				_wind -= dt
+				_claim_slot(); _wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
 					if dist <= reach * 1.3:
@@ -621,4 +711,6 @@ func _physics_process(dt: float) -> void:
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
+	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and hunting and is_on_wall()) else 0.0
+	if _blocked_t > stats.climb_after and _kd == 0 and not dead and lod < 3: _try_climb(goal - global_position)
 	move_and_slide()

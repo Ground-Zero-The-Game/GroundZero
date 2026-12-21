@@ -169,3 +169,6 @@ Test rules, file ownership and the Playtests folder: `docs/dev-workflow.md` (dat
 
 ## Keep rolling (user, Dec 20 night, typed)
 "Keep everything running for 30 minutes to an hour. If they hit a limit, just keep them rolling. I don't care if we hit our 5 hour limit." So: do not stop early because of the usage window and do not ask the user questions while he is away; keep working down your list. Because a hard limit can still cut a session off, commit and push green work to main every time something is finished (small steps), so nothing is lost. Never leave half-done work unpushed for long. Everything else in "Usage limit" (Sonnet only, tests green before every push) still holds.
+
+## Look review (user, Dec 21)
+The user found the melee-on-the-back "horrendous" after five passes called it done. Rule 1 (no art passes) is about not polishing art; it never excuses floating, clipping or obviously broken placement. Before you say a visible thing is done: render it from several angles (a contact sheet), LOOK at it, fix what is obviously wrong (floating parts, clipping through the body, sticking out, wrong scale), and send HQ the sheet. HQ opens it before telling the user "done". See `docs/investigation-back-sling-review.md`.

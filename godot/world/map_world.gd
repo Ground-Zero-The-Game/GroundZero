@@ -70,7 +70,10 @@ func _apply(id: int) -> void:
 	if o.is_empty() or node == null: return
 	var ex := o["extra"] as Dictionary
 	var p := o["pos"] as Array
-	if o["kind"] == "terrain": TerrainCell.apply(node, o); _recover(); return
+	if o["kind"] == "terrain":
+		TerrainCell.apply(node, o); _recover()
+		if level != null and level.get("nav") != null: level.nav.mark_dirty()      # carved or raised ground changes where units can walk (debounced rebake)
+		return
 	if ex.has("legacy"):
 		if not node.has_meta("orig_xf"):
 			node.set_meta("orig_xf", node.global_transform); var g0 := node.global_transform; node.set_meta("orig_pos", [g0.origin.x, g0.origin.y, g0.origin.z]); node.set_meta("orig_yaw", g0.basis.orthonormalized().get_euler().y); node.set_meta("orig_scale", float(ex.get("scale0", 1.0)))
@@ -130,6 +133,11 @@ func player_spawn() -> Variant:
 func terrain_preview(id: int, heights: PackedFloat32Array, dirty: Rect2i) -> void:
 	var n: Node3D = _nodes.get(id)
 	if n != null: TerrainCell.preview(n, heights, dirty)
+
+# Land painting (editor, <= 15/s): swap the cell's splat texture region; the map record is not touched. dirty is in texel units.
+func terrain_paint_preview(id: int, splat: PackedByteArray, dirty: Rect2i) -> void:
+	var n: Node3D = _nodes.get(id)
+	if n != null: TerrainCell.paint_preview(n, splat, dirty)
 
 # Which baked land plates lie under an editable terrain cell: those are hidden (and un-solid), the others untouched. Rebakes the navmesh when it changed.
 func _recover() -> void:

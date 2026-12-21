@@ -32,22 +32,26 @@ func _init() -> void:
 	ed.set_active(true)
 	await process_frame
 	print("SHOT editor active=", ed.active, " cam current=", ed.cam.current, " menu=", mu, " paused=", paused)
-	# 1. road: 3 lanes, an L shape, laid by the real tool
-	var sp: Vector3 = lv.player_start()                      # on land: next to the start street
-	var rx := sp.x; var rz := sp.z + 22.0
-	ed.tool = "road"; ed._road_lanes = 3; ed.pts = [[rx - 30.0, rz], [rx + 20.0, rz], [rx + 20.0, rz + 40.0]]; ed.finish_path()
-	for i in 6: await process_frame
-	await shot("road_topdown", Vector3(rx, 80, rz + 10), Vector3(rx, 0, rz + 10))
-	await shot("road_low", Vector3(rx - 10, 22, rz - 24), Vector3(rx + 5, 0, rz + 10))
-	# 2. a mountain landmark, before and after a move
-	var mid := 0
-	for id: int in ed.map.objects: if (ed.map.objects[id]["extra"] as Dictionary).get("geo", "") == "mountain": mid = id; break
+	# 1. painted ground: four land tiles side by side, ground layers painted across them, a hill on one
+	var base_x := -1500.0; var base_z := 1500.0
+	for dx in 3: ed.place_land("grass", Vector3(base_x + dx * 128 + 10, 0, base_z + 10))
+	await create_timer(1.5).timeout
+	ed.tb_radius = 22.0; ed.tb_strength = 1.0
+	for spec: Array in [["dirt", 0, 40.0, 64.0], ["sand", 1, 64.0, 40.0], ["rock", 2, 80.0, 70.0]]:
+		var cid: int = ed.terrain_cell_at(base_x + int(spec[1]) * 128 + 64, base_z + 64)
+		if cid == 0: continue
+		var cp: Vector3 = ed.map.pos_of(cid)
+		ed.tb_mode = "paint"; ed.tb_layer = spec[0]
+		ed._stroke_begin(Vector3(cp.x - 64 + float(spec[2]), 0, cp.z - 64 + float(spec[3])))
+		for k in 6: ed._stroke_dab(Vector3(cp.x - 64 + float(spec[2]) + k * 5.0, 0, cp.z - 64 + float(spec[3]) + k * 2.0), false)
+		ed._stroke_end()
+	var mid: int = ed.terrain_cell_at(base_x + 128 + 64, base_z + 64)
 	if mid > 0:
-		var mp: Vector3 = ed.map.pos_of(mid)
-		await shot("mountain_before", mp + Vector3(0, 60, 120), mp)
-		ed.selected.clear(); ed.selected.append(mid); ed.move_selected(Vector3(0, 0, -150))
-		for i in 4: await process_frame
-		await shot("mountain_after", mp + Vector3(0, 60, 120), mp + Vector3(0, 0, -75))
+		var mp2: Vector3 = ed.map.pos_of(mid); ed.tb_mode = "raise"; ed.tb_radius = 26.0; ed.tb_strength = 2.0
+		ed._stroke_begin(Vector3(mp2.x, 0, mp2.z)); for k in 6: ed._stroke_dab(Vector3(mp2.x + k * 2.0, 0, mp2.z), false)
+		ed._stroke_end()
+	await create_timer(1.5).timeout
+	await shot("land_painted", Vector3(base_x + 192, 190, base_z + 190), Vector3(base_x + 192, 0, base_z + 64))
 	# 3. placed regions: the real content must be there (outline instead of a solid plate once loaded)
 	var city_id: int = ed.place("wr.apocalypse", Vector3(1400, 0, 0))
 	var town_id: int = ed.place("wr.town", Vector3(0, 0, -1100))
@@ -56,17 +60,6 @@ func _init() -> void:
 	print("SHOT regions: city=", ed.regions.state.get(city_id, "?"), " town=", ed.regions.state.get(town_id, "?"), " after ", w, " s")
 	await shot("region_city", Vector3(1400, 520, 330), Vector3(1400, 0, 0))
 	await shot("region_town", Vector3(0, 380, -900), Vector3(0, 0, -1100))
-	# 4. land tiles + a hill painted on them
-	for dx in [0, 1]:
-		for dz in [0, 1]: ed.place_land(["grass", "dirt", "sand", "rock"][dx * 2 + dz], Vector3(-1500 + dx * 128 + 10, 0, 1500 + dz * 128 + 10))
-	await create_timer(1.5).timeout
-	var lc: int = ed.terrain_cell_at(-1500 + 64, 1500 + 64)
-	if lc > 0:
-		ed.tb_mode = "raise"; ed.tb_radius = 30.0; ed.tb_strength = 6.0
-		var lp: Vector3 = ed.map.pos_of(lc)
-		ed._stroke_begin(Vector3(lp.x + 20, 0, lp.z)); await create_timer(0.3).timeout; ed._stroke_dab(Vector3(lp.x + 24, 0, lp.z + 4), false); ed._stroke_end()
-	await create_timer(1.0).timeout
-	await shot("land_tiles", Vector3(-1372, 260, 1700), Vector3(-1372, 0, 1564))
 	# 5. the editor UI with the Land palette open
 	ed._cat.select(6); ed._fill_list()
 	await shot("editor_ui", Vector3(0, 40, 60), Vector3(0, 0, 0), false)
