@@ -78,3 +78,4 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Visual references (user idea, Dec 21) | user gathers clips per feature: hordes first, RTS next; docs/references/README.md | HQ/user | WAITING on user |
 | Horde snowball: roaming ball of zombies, joins zombies between it and you as it chases (user, Dec 21) | `design-horde-snowball.md` | Zombies · Spawning + Behaviour | DIRECTION, waiting on plan |
 | QA playthrough as release gate: thread requests a run when ready, QA only tests and reports, thread fixes until PASS (user, Dec 21) | `design-qa-gate.md` | all threads + QA | DESIGNED, QA starts on first request |
+| Art direction question: user says Polygon (Synty) looks cartoonish, "I like realism", low-key regrets the pack (Dec 21). Short term: cull comic zombie outfits (done via Behaviour). Long term: decide realistic vs low-poly | CLAUDE.md art direction v3 | HQ + user | OPEN, waiting on user |
