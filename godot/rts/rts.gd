@@ -12,6 +12,7 @@ const Recruit := preload("res://rts/recruit.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Roofs := preload("res://rts/roofs.gd")
 const LineOrder := preload("res://rts/line_order.gd")
+const CoverMap := preload("res://rts/cover_map.gd")
 const LineJob := preload("res://rts/line_job.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
@@ -514,7 +515,13 @@ func enter() -> void:
 	_overlay.visible = true; _panel.visible = true; _bar.visible = true
 	if pilot != null: pilot.call("show_ring", true)
 	fog.attach(_cam())
+	if not CoverMap.baked: bake_cover()
 	if fog_enabled: fog.enter()
+
+# Every solid collider of the level becomes cover points once (rts/cover_map.gd); call again after the level changes (a streamed region).
+func bake_cover() -> void:
+	var n := CoverMap.bake(main.get("level"))
+	print("RTS cover: %d points from %d shapes in %.0f ms" % [n, CoverMap.shapes_used, CoverMap.bake_ms])
 
 func leave() -> void:
 	active = false; _down = false; _drag = false; _pan = false; _rmb = false; preview.cancel()

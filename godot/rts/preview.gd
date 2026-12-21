@@ -287,6 +287,14 @@ func draw(c: Control, cam: Camera3D) -> void:
 			if cam.is_position_behind(p): flat.clear(); break
 			flat.append(cam.unproject_position(p + Vector3(0, 0.1, 0)))
 		if flat.size() >= 2: c.draw_polyline(flat, Color(1.0, 0.95, 0.4, 0.9), 2.0)
+	if active and cands.size() > 0 and not ctl.get("stats").get("show_cover_markers"):          # small dots on every cover spot while a move is being drawn (user, Dec 21)
+		var shown := 0
+		for cv in cands:
+			if shown >= 150: break
+			var wp: Vector3 = (cv.pos as Vector3) + Vector3(0, 0.15, 0)
+			if cam.is_position_behind(wp): continue
+			var dp := cam.unproject_position(wp)
+			c.draw_circle(dp, 3.0, Color(0.4, 0.85, 1.0, 0.85) if cv.kind == &"high" else Color(0.95, 0.85, 0.35, 0.85)); shown += 1
 	if active and not line_mode and ctl.get("stats").get("show_cover_markers"):
 		for cv in cands:
 			var p := cam.unproject_position((cv.pos as Vector3) + Vector3(0, 0.8, 0))
