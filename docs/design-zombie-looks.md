@@ -16,3 +16,10 @@ Context: he finds the Synty crowd cartoonish and prefers realism (see INDEX art-
 
 ## Owners and order
 Zombies · Behaviour (look pools + zombify layer, with Characters/Gear knowledge of Polyart outfits), Map Editor (zone look-pool field), Atmosphere (blood/dirt shader help if asked), Animation unaffected. First pass: grounded default pool and the zombify shader parameters on one test NPC, then zone pools.
+
+## 3. Death turns people into zombies (user, Dec 21, typed: "if a guy died, he would turn into a zombie")
+- When any person dies (NPC, colonist, squad member, raider, soldier; not killed-by-fire/destroyed/headshot-clean per rules below), the body can **rise as a zombie** after a delay (e.g. 20-90 s, random), keeping their outfit and name, with the zombify layer applied.
+- Data-driven in the zombie stats: `rise_chance` (by cause of death: bitten ~100%, shot e.g. 30-50%, headshot/burnt/explosion 0%), `rise_delay`, optional "twitch" warning so the player can finish the body.
+- Counterplay: head shot or destroying the body stops it; the player's own squad dying creates a threat (drama), and loot stays on the body until it rises.
+- Perf: only bodies within the active tier are tracked; far deaths resolve by data when the player comes near, no per-body timers far away.
+- Hooks: Zombies · Behaviour (rise state, zombie takes outfit from `HUM.look`/look record), RTS/Colony (squad deaths), Weapons (cause of death tag).
