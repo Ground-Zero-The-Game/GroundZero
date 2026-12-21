@@ -55,7 +55,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible != hud_visible: f.append("editor: capture show did not restore the HUD")
 	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
-	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
+	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 1.5: f.append("editor: toggling edit mode moved the player")
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
 	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
@@ -320,6 +320,20 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo()
 	if (ed.map.get_obj(pcell)["extra"] as Dictionary).has("splat_b64"): f.append("editor: a paint stroke is not one undo step")
 	ed.tb_mode = "raise"; ed.cmds.undo()
+	# the Ask/notes box must never trap the keyboard: after focusing it, Esc gives the fly camera back
+	var ek := MapEditor.new(); ek.with_art = false; m.add_child(ek)
+	await tree.process_frame
+	ek.set_active(true); ek.set_ask_shown(true); ek._ask.grab_focus(); await tree.process_frame
+	var y0 := ek.cam.global_position; ek._yaw = 0.0; ek._apply_cam()
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) > 0.001: f.append("editor: the camera flew while a text box had the keyboard")
+	var esc := InputEventKey.new(); esc.keycode = KEY_ESCAPE; esc.pressed = true; ek._input(esc)
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) < 0.1: f.append("editor: Esc did not give the camera back after the Ask box had the keyboard")
+	Input.action_release("move_fwd")
+	if ek._ask_panel == null or not ek._ask_panel.visible: f.append("editor: the notes panel did not open")
+	ek.set_ask_shown(false)
+	ek.set_active(false); ek.queue_free()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))

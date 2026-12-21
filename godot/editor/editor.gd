@@ -60,6 +60,7 @@ var _cursor_layer: CanvasLayer
 var regions: Node
 var _file_pick: OptionButton
 var _ask: TextEdit
+var _ask_panel: PanelContainer         # hidden until asked for: there is no Claude backend yet (it only saves a local request file) and its text box must never hold the keyboard by surprise
 var _tpl_yaw: float = 0.0
 var _g_rot: Vector3 = Vector3.ZERO     # orientation of the next placement (pitch, yaw, roll): Q/E, Z/X, C/V turn it while nothing is selected; the ghost shows it
 var _g_scale: float = 1.0
@@ -422,6 +423,7 @@ func _apply_cam() -> void: cam.rotation = Vector3(_pitch, _yaw, 0.0)
 var _geo_wait: Array = []
 func _process(dt: float) -> void:
 	if active:
+		if not get_tree().paused: get_tree().paused = true                       # something (the bug report closing) unpaused the game under the editor
 		if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN: Input.mouse_mode = Input.MOUSE_MODE_HIDDEN      # something re-captured the mouse (play-test return, a click on a panel): take it back
 		if _cursor != null:
 			var mp0 := get_viewport().get_mouse_position()
@@ -494,6 +496,7 @@ func _unhandled_input(e: InputEvent) -> void:
 			if at.distance_to(_brush_last) >= maxf(pl.snap_step(), 1.0): _brush_last = at; _place_here(at)
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).pressed:
 		var b := e as InputEventMouseButton
+		release_text_focus()                                                     # a click in the 3D view always gives the keyboard back
 		if (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and b.ctrl_pressed:
 			_turn((1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * deg_to_rad(1.0 if b.shift_pressed else 15.0), "yaw")
 		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
@@ -825,6 +828,7 @@ func _build_ui() -> void:
 	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
+	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
 	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
@@ -855,9 +859,9 @@ func _build_ui() -> void:
 	var lr := HBoxContainer.new(); v.add_child(lr)
 	_file_pick = OptionButton.new(); _file_pick.size_flags_horizontal = Control.SIZE_EXPAND_FILL; lr.add_child(_file_pick)
 	lr.add_child(Widgets.button("Open", func() -> void: if _file_pick.selected >= 0 and confirm_discard(): load_map(MAPS + _file_pick.get_item_text(_file_pick.selected) + ".json")))
-	var bot := Widgets.panel(Vector2(0, 110)); bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -190; bot.offset_bottom = -30; bot.offset_left = 310; bot.offset_right = -310; rootc.add_child(bot)
+	var bot := Widgets.panel(Vector2(0, 110)); _ask_panel = bot; bot.visible = false; bot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); bot.offset_top = -190; bot.offset_bottom = -30; bot.offset_left = 310; bot.offset_right = -310; rootc.add_child(bot)
 	var bv := HBoxContainer.new(); bot.add_child(bv)
-	_ask = TextEdit.new(); _ask.placeholder_text = "Ask Claude / note text (type, or Windows voice typing: Win+H)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
+	_ask = TextEdit.new(); _ask.placeholder_text = "NOT CONNECTED YET: this only saves a request file on this PC. Also the text for note markers. (Esc leaves the box)"; _ask.size_flags_horizontal = Control.SIZE_EXPAND_FILL; _ask.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY; bv.add_child(_ask)
 	var bb := VBoxContainer.new(); bv.add_child(bb)
 	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
@@ -1156,3 +1160,18 @@ func place_land(surface: String, at: Vector3) -> int:
 	var ex := (map.objects[ex_id]["extra"] as Dictionary).duplicate(true); ex["surface"] = surface; ex.erase("splat_b64")        # a filled tile: the whole cell is that ground
 	cmds.set_field(ex_id, "extra", ex)
 	return ex_id
+
+func set_ask_shown(on: bool) -> void:
+	_ask_panel.visible = on
+	if not on: release_text_focus()
+
+# Whatever text box has the keyboard lets go: the fly camera and the shortcuts work again (Esc, a click in the 3D view, closing the panel).
+func release_text_focus() -> void:
+	var fo := get_viewport().gui_get_focus_owner()
+	if fo != null: fo.release_focus()
+
+func _input(e: InputEvent) -> void:
+	if not active: return
+	if e is InputEventKey and (e as InputEventKey).pressed and (e as InputEventKey).keycode == KEY_ESCAPE:
+		var fo := get_viewport().gui_get_focus_owner()
+		if fo is TextEdit or fo is LineEdit: release_text_focus(); get_viewport().set_input_as_handled()
