@@ -593,6 +593,36 @@ func _perf(m: Node) -> void:
 	for z: Node3D in (m.get("zombies") as Array):
 		if (z.get("hp") as float) > 1e5: z.set("hp", 3.0); z.set("state", &"idle"); z.set("tgt", null)
 
+# Bug recorder (ui/bug_report.gd): rolling 30 s buffers in memory, F8 saves frames + wav in one zip without pausing.
+func _bugrec(m: Node) -> void:
+	var br: Node = m.get("bug_report")
+	if br == null: fails.append("no bug recorder"); return
+	br.call("_apply")
+	for i in 100: br.call("push_frame", PackedByteArray([0xFF, 0xD8, 0xFF, 0xD9]))               # 50 s of frames at 2 per second
+	var rate := int(AudioServer.get_mix_rate())
+	for s in 40:                                                                                  # 40 s of fake stereo microphone
+		var buf := PackedVector2Array(); buf.resize(rate)
+		for k in rate: buf[k] = Vector2(0.3, 0.3)
+		br.call("push_audio", buf)
+	var b: Dictionary = br.call("buffered_seconds")
+	if absf((b["frames_s"] as float) - 30.0) > 1.0: fails.append("bug recorder keeps %.1f s of frames, want about 30" % b["frames_s"])
+	if absf((b["audio_s"] as float) - 30.0) > 1.0: fails.append("bug recorder keeps %.1f s of audio, want about 30" % b["audio_s"])
+	var was := paused
+	var path := br.call("save_now") as String
+	if paused != was or paused: fails.append("saving a bug report paused the game")
+	var zr := ZIPReader.new()
+	if path == "" or zr.open(path) != OK: fails.append("bug recorder saved no zip"); return
+	var files := zr.get_files(); var nf := 0
+	for f in files:
+		if f.begins_with("frames/"): nf += 1
+	var wav := zr.read_file("voice.wav") if zr.file_exists("voice.wav") else PackedByteArray()
+	zr.close()
+	DirAccess.remove_absolute(path)
+	if nf < 55: fails.append("bug zip has %d frames, want about 60" % nf)
+	if wav.size() < 30 * (rate / 4) * 2 * 0.9: fails.append("bug zip voice.wav is %d bytes, want about 30 s" % wav.size())
+	if not ("state.json" in files): fails.append("bug zip has no state.json")
+	print("BUGREC buffers %.1f s frames, %.1f s audio, zip %d frames, wav %d bytes, recorder cost avg %.3f ms max %.2f ms" % [b["frames_s"], b["audio_s"], nf, wav.size(), (br.call("_collect_state") as Dictionary)["buffer"]["rec_ms_avg"], (br.call("_collect_state") as Dictionary)["buffer"]["rec_ms_max"]])
+
 # Performance budget (rule 10): the city start view must stay inside the limits in tests/perf_budget.json, so a regression fails CI.
 # Headless has no renderer (draw calls read 0), so the budget counts what feeds the renderer: visible meshes, MultiMesh instances,
 # lights and nodes. Those are deterministic. Real draw calls and triangles are checked too whenever the renderer reports them (local runs).
@@ -2064,6 +2094,7 @@ func _init() -> void:
 	await _stealth(m, p)
 	if not OS.has_environment("GZ_NOCITY"): _budget(m)
 	await _perf(m)
+	_bugrec(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	fails.append_array(await (load("res://editor/editor_check.gd") as GDScript).new().run(self, m))      # map editor
 	if fails.is_empty(): print("SMOKE OK")

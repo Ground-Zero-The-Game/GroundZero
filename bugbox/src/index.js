@@ -3,6 +3,7 @@
 //   GET  /reports                -> manifests not yet triaged (oldest first, max 20)
 //   GET  /reports/<id>/zip       -> the zip
 //   POST /reports/<id>/triaged   -> body {"owner":"weapons","issue":"..."} marks it done
+import { readZipFile } from './zip.js';
 const dec = (v, n) => { try { return decodeURIComponent(v || '').slice(0, n); } catch { return ''; } };
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json' } });
 const authed = (req, env) => !!env.TRIAGE_KEY && req.headers.get('Authorization') === 'Bearer ' + env.TRIAGE_KEY;
@@ -56,6 +57,16 @@ export default {
     const manifest = { id, ts: new Date().toISOString(), size: buf.byteLength, triaged: false,
       build: dec(req.headers.get('X-GZ-Build'), 80) || '?', note: dec(req.headers.get('X-GZ-Note'), 600), state: dec(req.headers.get('X-GZ-State'), 1500) };
     await env.BUGS.put(`zips/${id}.zip`, buf);
+    // Claude cannot listen to wav files: turn the voice into text with Workers AI Whisper. A failure never loses the report.
+    manifest.transcript = '';
+    try {
+      const wav = env.AI ? await readZipFile(buf, 'voice.wav') : null;
+      if (wav && wav.length > 1000) {
+        const r = await env.AI.run('@cf/openai/whisper', { audio: [...wav] });
+        manifest.transcript = String(r.text || '').slice(0, 4000);
+        await env.BUGS.put(`transcripts/${id}.txt`, manifest.transcript);
+      }
+    } catch (e) { manifest.transcript_error = String(e).slice(0, 200); }
     await env.BUGS.put(`manifests/${id}.json`, JSON.stringify(manifest));
     return json({ ok: true, id });
   }

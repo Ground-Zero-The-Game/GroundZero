@@ -3,15 +3,15 @@
 **Privacy first:** the GitHub repo is PUBLIC. Reports hold frames and the user's voice, so they never go to GitHub (no `bugreports` branch, no issue with attachments). They go to a **private Cloudflare R2 bucket** through the bugbox Worker.
 
 ## Flow
-1. In game press **F8**: the game pauses and records the mic. Say or type what is wrong, press Enter. (Esc cancels. The panel has an "Open reports folder" button.)
-2. The game writes one zip to `user://bug_reports/`: `frames/*.jpg` (the last 30 s, 2 per second, 640 px), `screenshot.jpg` (full size, at F8), `state.json`, `note.txt`, `voice.wav` (mono, 11 kHz, max 90 s). It stays under 8 MB.
-3. **Interim (no Worker yet, `BUGBOX_URL` empty):** the game opens the reports folder and shows "Drop the zip into Drive: Ground Zero / Playtests". HQ / triage read it there. A Drive upload from the game is not possible without a token inside the game, and the game must never hold a token.
-4. **Later (Worker deployed):** the game POSTs the zip to `BUGBOX_URL`. Toast "Report sent" or "Saved locally, will retry" (retries at next launch; sent zips move to `bug_reports/sent/`).
-5. The Worker stores `zips/<id>.zip` and `manifests/<id>.json` (id, time, build, typed note, short state) in R2.
-6. The hourly triage session reads untriaged reports from the Worker, looks at the frames and note, picks the owner from the table below and sends that thread a `send_message` with the user's words and the key frames. Then it marks the report triaged.
+1. **The game records all the time** (on by default; a small red "REC" shows top right; pause menu > Debug has a switch to turn it off). It keeps the last 30 s of screen (2 frames a second, 640 px) and the last 30 s of microphone (mono, 11 kHz) in MEMORY ONLY, through the pause menu and the RTS view. Nothing is written or sent until you press F8.
+2. Walk through the problem and talk it through. Press **F8** (no pause, no text box): the game writes one zip to `user://bug_reports/` with `frames/*.jpg` (the last 30 s), `screenshot.jpg` (full size, at F8), `voice.wav` (the last 30 s), `state.json`. Toast "Saved". About 3 MB, under the 8 MB limit. The pause menu's Debug tab also has "Send bug report" and "Open bug reports folder".
+3. **Interim (no Worker yet, `BUGBOX_URL` empty):** the toast says: pause menu > Open bug reports folder, drop the zip into Drive: Ground Zero / Playtests. A Drive upload from the game is not possible without a token inside the game, and the game must never hold a token. Claude cannot listen to `voice.wav`; there is no simple offline transcriber in Godot, so until the Worker exists the user's words reach triage only if they also say them in chat. Not blocking.
+4. **Later (Worker deployed):** the game POSTs the zip to `BUGBOX_URL` (toast "Report sent", or "Saved locally, will retry"; unsent zips retry at next launch, sent ones move to `bug_reports/sent/`).
+5. The Worker stores `zips/<id>.zip`, runs **Workers AI Whisper** on `voice.wav` and stores `transcripts/<id>.txt` plus `manifests/<id>.json` (id, time, build, short state, transcript) in R2. A transcription failure never loses the report (`transcript_error` is set).
+6. The hourly triage session reads untriaged reports from the Worker, reads the transcript, looks at the screenshot and frames, picks the owner from the table below and sends that thread a `send_message` with the user's words (transcript) and the key frame names. Then it marks the report triaged.
 
 ## Worker API (`bugbox/`)
-Game: `POST /` zip + headers `X-GZ-Client: gz-bugbox-1`, `X-GZ-Build`, `X-GZ-Note`, `X-GZ-State`. Limits: 8 MB, 5 per minute per IP.
+Game: `POST /` zip + headers `X-GZ-Client: gz-bugbox-1`, `X-GZ-Build`, `X-GZ-State`. Limits: 8 MB, 5 per minute per IP.
 Triage (header `Authorization: Bearer <TRIAGE_KEY>`): `GET /reports` (untriaged manifests), `GET /reports/<id>/zip`, `POST /reports/<id>/triaged` with `{"owner":"..."}`.
 
 ## One-time setup (the user; needs Cloudflare API access first)
@@ -38,5 +38,5 @@ Blocker: the Cloudflare API token (host `api.cloudflare.com`) must be saved by t
 Thread ids: `list_sessions` (titles start `GZ · Godot ·`). If none exists for an owner, tell the user (do not guess another thread).
 
 ## How to test
-1. Interim: F8, type a note, Enter: folder opens, toast shows the Drive hint; unzip: frames (up to 60), screenshot.jpg, state.json, note.txt, voice.wav.
-2. Worker: `curl -X POST -H 'X-GZ-Client: gz-bugbox-1' --data-binary @report.zip <url>` gives `{"ok":true,"id":...}`; `curl -H "Authorization: Bearer <key>" <url>/reports` lists it. Over 8 MB gives 413, 6+ a minute gives 429, a missing header gives 403, no/bad Bearer on `/reports` gives 403.
+1. In game: wait 30 s, press F8: the toast shows the Drive hint, the game does not pause; unzip: up to 60 frames, screenshot.jpg, voice.wav (about 30 s), state.json. The smoke test (`_bugrec` in tests/smoke.gd) checks the buffers are about 30 s, the zip has frames + wav + state, and saving does not pause.
+2. Worker (the Whisper step is unverified until deployed): `curl -X POST -H 'X-GZ-Client: gz-bugbox-1' --data-binary @report.zip <url>` gives `{"ok":true,"id":...}`; `curl -H "Authorization: Bearer <key>" <url>/reports` lists it. Over 8 MB gives 413, 6+ a minute gives 429, a missing header gives 403, no/bad Bearer on `/reports` gives 403.
