@@ -56,6 +56,8 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var holster_pos: Vector3 = Vector3(0.0, 0.0, 0.27)     # where it hangs on the back (Spine_03 bone space) while not in hand
 @export var holster_rot: Vector3 = Vector3(0.0, 0.0, 0.8)        # and how it is turned there (radians)
 @export var holster_scale: Vector3 = Vector3.ONE
+@export var length: float = 0.0                         # the model's real length in metres along its long axis (measured from the mesh; carry placement reads it)
+@export_enum("back_long", "back", "belt") var carry_zone: String = "back"      # where it is carried: back_long = diagonal across the back, angled low so the tip stays inside the body (bat, axe, crowbar, bar); back = hangs lower on the back (machete, baton, wrench); belt = a sheath or loop at the hip (knife, cleaver, hammer)
 @export var holster_bone: String = "Spine_03"            # the bone the carried copy hangs on (UpperLeg_R for a sidearm on the thigh)
 @export var holster_show: bool = false                   # guns: show a copy on the body while it is not in hand (rifle on the back, pistol on the thigh)                # size of the back copy (1 = real size)
 @export var swing_cam_wind: Vector3 = Vector3(2.0, -1.5, -2.0)   # first person: camera pitch, yaw, roll (degrees) at the wind-up of a swing
