@@ -81,7 +81,7 @@ func _spawn_all() -> void:
 	player.setup(self, load("res://player/player.tres"), load("res://weapons/rifle.tres"))
 	rts_ctl = Rts.new(); add_child(rts_ctl); rts_ctl.setup(self)
 	rts_ctl.spawn_squad(start, load("res://weapons/rifle.tres"))
-	spawn_zombies(ZOMBIES, start, 12.0, 35.0)
+	spawn_zombies(ZOMBIES, start, 70.0, 130.0)                          # nobody within 70 m of the start: the player begins in a quiet spot
 	rts_cam = Camera3D.new(); rts_cam.fov = 50.0; rts_cam.far = 1500.0; add_child(rts_cam)
 	print("GZ spawn ok: zombies=", zombies.size())
 	var resumed := Patch.take_resume()                                   # an update just relaunched us: back to where you were

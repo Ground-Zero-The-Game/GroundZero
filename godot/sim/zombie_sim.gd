@@ -42,6 +42,13 @@ var _focus := Vector3.ZERO
 var _keys: Array[String] = []
 var _kinds: Array = []                       # the special zombie kinds from the stats (brute, screamer...)
 var _ready_ok: bool = false
+var _start := Vector3.INF                    # where the player began: the safe start area
+var _t_start: float = 0.0
+var _calm_until: float = 0.0
+var _kill_times: Array[float] = []
+var _recycle_t: float = 0.0
+var recycled: int = 0                        # crowd zombies moved out of the bubble (tests, F3)
+var recycle_min_dist: float = 1e9            # the closest any recycled zombie was placed to the player (tests: must stay >= 45 m)
 
 static func of(host: Node) -> Node:
 	var n := host.get_tree().get_first_node_in_group("zombie_sim")
@@ -153,10 +160,77 @@ func _generate() -> void:
 		_znext[zid] = rng.randf_range(0.0, 2.0)
 		_zdirty[zid] = 1
 
+# ---- breathing room ----------------------------------------------------------------------------------------------------------
+# Crowd zombies (records, with or without an actor) are never allowed to crowd the player: within sim_cap_radius of him there are at most
+# sim_cap_near (sim_cap_calm in a calm spell), and none within sim_safe_start of where he began. The excess is moved to a street spot at
+# least sim_recycle_min away (beyond the fog), so they walk in from the distance instead of appearing next to him.
+func is_calm() -> bool: return now < _calm_until or (now - _t_start) < (_st.get("sim_start_calm_s") as float)
+
+func note_kill() -> void:
+	_kill_times.append(now)
+	var w := _st.get("sim_calm_window") as float
+	while not _kill_times.is_empty() and now - _kill_times[0] > w: _kill_times.pop_front()
+	if _kill_times.size() >= (_st.get("sim_calm_kills") as int): _calm_until = now + (_st.get("sim_calm_s") as float); _kill_times.clear()
+
+func _recycle(initial: bool) -> void:
+	var pl := _main.get("player") as Node3D
+	if pl == null: return
+	var pp := pl.global_position
+	var radius := _st.get("sim_cap_radius") as float
+	var cap := (_st.get("sim_cap_calm") as int) if is_calm() else (_st.get("sim_cap_near") as int)
+	var safe := _st.get("sim_safe_start") as float
+	var near_ids: Array = []
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - pp.x, c.z - pp.z).length() > maxf(radius, safe) + ZONE * 0.75 + 70.0: continue
+		for id in _zlist[zid]:
+			if r.alive[id] == 0: continue
+			var d := Vector2(r.x[id] - pp.x, r.z[id] - pp.z).length()
+			var ds := Vector2(r.x[id] - _start.x, r.z[id] - _start.z).length() if _start != Vector3.INF else 1e9
+			if ds < safe and (now - _t_start) < 600.0: near_ids.append([-1.0, id])        # in the safe start area: always moved out (for the first ten minutes)
+			elif d < radius: near_ids.append([d, id])
+	var inside := 0
+	for e: Array in near_ids: if (e[0] as float) >= 0.0: inside += 1
+	var excess := inside - cap
+	near_ids.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) > (b[0] as float))      # the safe-area ones first (-1 sorts last: handle separately), then the farthest of the bubble
+	var move: Array = []
+	for e: Array in near_ids: if (e[0] as float) < 0.0: move.append(e[1])
+	for e: Array in near_ids:
+		if excess <= 0: break
+		if (e[0] as float) >= 0.0: move.append(e[1]); excess -= 1
+	var rng := RandomNumberGenerator.new(); rng.seed = int(now * 1000.0) ^ move.size()
+	var far := maxf(_st.get("sim_recycle_min") as float, fog_end() * 1.05)
+	for id: int in move:
+		if r.actor[id] != 0: continue                                       # a real zombie is demoted first (it leaves with the bubble), not teleported
+		_relocate(id, pp, far, rng)
+
+func _relocate(id: int, pp: Vector3, far: float, rng: RandomNumberGenerator) -> void:
+	for t in 24:
+		var zid := rng.randi() % (N * N)
+		var nodes := _zone_nodes[zid]
+		if nodes.is_empty(): continue
+		var nid := nodes[rng.randi() % nodes.size()]
+		var p := _node_pos[nid]
+		var d := Vector2(p.x - pp.x, p.z - pp.z).length()
+		if d < far or d > far + 260.0: continue
+		if _start != Vector3.INF and Vector2(p.x - _start.x, p.z - _start.z).length() < (_st.get("sim_safe_start") as float): continue
+		_remove_from_zone(id)
+		r.x[id] = p.x; r.y[id] = p.y; r.z[id] = p.z; r.zone[id] = zid; r.node[id] = nid; r.mode[id] = Records.WANDER; r.vx[id] = 0.0; r.vz[id] = 0.0; r.t_next[id] = 0.0
+		_zlist[zid].append(id); _zdirty[zid] = 1
+		recycled += 1; recycle_min_dist = minf(recycle_min_dist, d)
+		return
+	r.hp[id] = 0.0
+	_remove_from_zone(id); r.kill(id)                                       # nowhere far enough (tiny levels): the crowd just thins
+
 # ---- per frame ------------------------------------------------------------------------------------------------------------
 func _process(dt: float) -> void:
 	if not active(): return
 	now += dt
+	var pl := _main.get("player") as Node3D
+	if pl != null:
+		if _start == Vector3.INF: _start = pl.global_position; _t_start = now; _recycle(true)
+		_recycle_t -= dt
+		if _recycle_t <= 0.0: _recycle_t = 1.0; _recycle(false)
 	var t0 := Time.get_ticks_usec()
 	var budget := (_st.get("sim_budget_ms") as float) * 1000.0
 	_slow -= dt
@@ -230,7 +304,9 @@ func _tick_zone(zid: int, dt: float) -> void:
 				r.t_next[id] = now + 6.0 + r.rnd(id) * 20.0
 				dx = r.tx[id] - px; dz = r.tz[id] - pz; dist = sqrt(dx * dx + dz * dz)
 		if dist < 0.01: continue
-		var sp := (1.3 if m == Records.CHASE or m == Records.HORDE else 0.6 + 0.5 * float(r.seed_[id] & 7) / 7.0)
+		if (m == Records.CHASE or m == Records.HORDE) and now < r.go_at[id]:      # heard it, not reacted yet
+			r.vx[id] = 0.0; r.vz[id] = 0.0; continue
+		var sp := _chase_speed(id) if (m == Records.CHASE or m == Records.HORDE) else 0.6 + 0.5 * float(r.seed_[id] & 7) / 7.0
 		var step := minf(sp * dt, dist)
 		r.x[id] = px + dx / dist * step; r.z[id] = pz + dz / dist * step
 		r.vx[id] = dx / dist * sp; r.vz[id] = dz / dist * sp
@@ -244,6 +320,13 @@ func _tick_zone(zid: int, dt: float) -> void:
 		if idx >= 0: _zlist[zid].remove_at(idx)
 		r.zone[id] = l[1] as int; _zlist[l[1] as int].append(id); _zdirty[l[1] as int] = 1
 	if moved or _zdirty[zid] != 0: _zdirty[zid] = 1
+
+# Each record has its own gait (from its seed, so it never changes): shamblers 0.8-1.5 m/s, about one in eight a runner at 2.6-3.4 m/s.
+func _chase_speed(id: int) -> float:
+	var sd := r.seed_[id]
+	var g := float((sd >> 3) & 15) / 15.0
+	if ((sd >> 8) & 7) == 0: return 2.6 + 0.8 * g
+	return 0.8 + 0.7 * g
 
 func _nearest_node(x: float, z: float, zid: int) -> int:
 	var best := -1; var bd := 1e18
@@ -264,7 +347,7 @@ func _demote_promote() -> void:
 			continue
 		var z := a as Node3D
 		if z.get("dead") as bool:
-			_actors.erase(id); r.kill(id); killed += 1; _remove_from_zone(id); continue
+			_actors.erase(id); r.kill(id); killed += 1; note_kill(); _remove_from_zone(id); continue
 		var p := z.global_position
 		if Vector2(p.x, p.z).distance_to(f2) > out:                       # left the active area: write back and free the node
 			r.x[id] = p.x; r.z[id] = p.z; r.y[id] = p.y; r.hp[id] = z.get("hp") as float; r.actor[id] = 0
@@ -331,7 +414,8 @@ func noise(pos: Vector3, radius: float) -> int:
 			if r.actor[id] != 0: continue
 			var d := Vector2(r.x[id] - pos.x, r.z[id] - pos.z).length()
 			if d > radius or d < 3.0: continue
-			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 6.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 6.0
+			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 24.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 24.0     # a scatter around the spot, not one point
+			r.go_at[id] = now + r.rnd(id) * (1.0 + 6.0 * d / maxf(radius, 1.0))                                                      # farther ones react later: they arrive over time
 			r.t_next[id] = now + 60.0
 			hit += 1
 		if hit > 0: _znext[zid] = minf(_znext[zid], now + 0.2)                  # react on the next frames, not after the slow tick
@@ -371,7 +455,7 @@ func shoot(from: Vector3, to: Vector3, damage: float) -> bool:
 			return true
 	r.hp[best] -= damage
 	if r.hp[best] <= 0.0:
-		_remove_from_zone(best); r.kill(best); killed += 1
+		_remove_from_zone(best); r.kill(best); killed += 1; note_kill()
 	else:
 		r.mode[best] = Records.CHASE; r.tx[best] = from.x; r.tz[best] = from.z; r.t_next[best] = now + 60.0
 	return true

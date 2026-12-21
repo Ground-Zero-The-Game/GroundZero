@@ -85,9 +85,9 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	await _wait(0.6)
 	if (z.get("state") as StringName) == &"search": fails.append("a door slam 40 m away was heard")
 	# at the spot it looks around for search_look seconds, then gives up
-	z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)
-	await _wait(3.5)
-	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up")
+	z.global_position = p.global_position + Vector3(20.0, 0.5, 0.0); z.set("goal", z.global_position); z.set("state", &"search"); z.set("_lost", 0.0)      # 20 m: beyond the fog a zombie sleeps (correctly) and would not count
+	await _wait(5.5)                                 # search_look is 2.5 s; a far zombie thinks at 10 Hz and may need a moment to start counting
+	if (z.get("state") as StringName) == &"search": fails.append("a zombie at the last known spot never gave up (lod %s, asleep %s)" % [z.get("lod"), z.get("_asleep")])
 
 # Zombie posture: the head is carried well in front of the hips (hunched), unlike the upright human clips.
 var _zsk: Skeleton3D
@@ -192,7 +192,29 @@ func _bosses(m: Node) -> void:
 	m.add_child(z); z.global_position = p.global_position + Vector3(80.0, 0.3, 0.0)
 	z.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
 	if (z.get("art") as String) != "chr.zombie.boss.brute": fails.append("a brute mutant did not take the boss model (%s)" % z.get("art"))
+	var hb := ((z.get("model") as Node3D).scale.y) * (z.call("native_height") as float)
+	if hb < 1.7 or hb > 1.9: fails.append("brute height %.2f m is outside 1.73-1.88" % hb)
 	z.free()
+	H.set("force_mutant", "blobber")                                     # a blobber: boss model, own height, slow, bursts on death, scream/bite actions exist
+	var zb := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zb); zb.global_position = p.global_position + Vector3(80.0, 0.3, 10.0)
+	zb.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	if (zb.get("art") as String) != "chr.zombie.boss.blobber": fails.append("a blobber did not take the blobber model (%s)" % zb.get("art"))
+	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
+	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
+	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var got := 0; var crowd: Array = []                                  # attacker limit: of 6 zombies after one target only max_attackers get a slot
+	for i in 6:
+		var zc := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zc); zc.global_position = p.global_position + Vector3(80.0, 0.3, 20.0 + i)
+		zc.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); zc.set("tgt", p); crowd.append(zc)
+		if zc.call("_claim_slot") as bool: got += 1
+	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
+	for zc in crowd: (zc as Node).free()
+	var Act = load("res://animation/actions.gd")
+	for k: String in ["zombie_scream", "zombie_bite"]:
+		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
+	zb.free()
 
 # Spawning over frames: 12 queued zombies all appear, and not all in one frame.
 func _spawn_queue(m: Node, p: Node3D) -> void:
@@ -273,6 +295,80 @@ func _heights(m: Node, p: Node3D) -> void:
 		if h < 1.70 or h > 1.91: fails.append("zombie %s stands %.2f m (native %.2f, scale %.2f, genes %s)" % [k, h, z.call("native_height"), (z.get("model") as Node3D).scale.y, z.get("genes")])
 		z.queue_free()
 	print("HEIGHTS %d variants, %.2f-%.2f m" % [keys.size(), lo, hi])
+
+# Body collision (docs/design-body-collision.md): 60 zombies dropped on one spot spread out (no pair deeper than 0.2 m into each other after
+# 6 s for nearly all), and the separation step stays under 1 ms.
+func _bodies(m: Node, p: Node3D) -> void:
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var spot := p.global_position + Vector3(14.0, 0.3, 6.0)
+	var made: Array = []
+	for i in 60:
+		var z := m.call("spawn_zombie_at", spot + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))) as Node3D
+		if z != null: made.append(z)
+	await _wait(10.0)
+	var deep := 0
+	for i in made.size():
+		if not is_instance_valid(made[i]) or (made[i].get("dead") as bool): continue
+		for j in range(i + 1, made.size()):
+			if not is_instance_valid(made[j]) or (made[j].get("dead") as bool): continue
+			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5: deep += 1; break
+	var sep := H.get("sep_ms") as float
+	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms" % [made.size(), deep, sep])
+	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
+	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
+	for z in made: if is_instance_valid(z): (z as Node).queue_free()
+
+# Scope rule (docs/design-body-collision.md): through a scope a zombie 75 m away in the view is still separated; with the normal view it is not.
+func _scope_sep(m: Node, p: Node3D) -> void:
+	var cam := p.get("cam") as Camera3D
+	if cam == null: return
+	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * clampf((m.get_meta("fog_end", 150.0) as float) - 6.0, 62.0, 75.0) + Vector3(0, 0.3, 0)
+	var a := m.call("spawn_zombie_at", pos) as Node3D
+	var b := m.call("spawn_zombie_at", pos + Vector3(0.1, 0, 0.1)) as Node3D
+	if a == null or b == null: return
+	for z in [a, b]: z.set("state", &"idle"); z.set("_timer", 1e6)
+	await _wait(1.5)
+	var plain_solid := a.get("_solid") as bool                          # normal view: a far background zombie does not collide
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	H.set("force_scoped", true)                  # aiming down sights narrows the view (about 50 degrees): that counts as looking through a scope; the test forces it
+	await _wait(1.5)
+	var scoped_solid := a.get("_solid") as bool
+	H.set("force_scoped", false)
+	print("SCOPESEP far zombie solid: plain %s, through a scope %s" % [plain_solid, scoped_solid])
+	if a.get("_asleep") as bool or (a.global_position.y < -5.0): a.queue_free(); b.queue_free(); return          # no open ground there (city) or hidden by the fog: nothing to measure
+	if plain_solid: fails.append("a zombie 75 m away collides although nothing looks at it through a scope")
+	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
+	a.queue_free(); b.queue_free()
+
+# Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
+# put down closer than 45 m to him (the spawn must never happen in his face).
+func _breathing(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var st := load("res://enemies/zombie.tres") as Resource
+	sim.set("force", true)
+	await _wait(0.5)
+	var start := sim.get("_start") as Vector3
+	if start == Vector3.INF: fails.append("the sim never noted the player's start"); sim.set("force", false); return
+	sim.call("_recycle", true)
+	var r: RefCounted = sim.get("r")
+	var safe := st.get("sim_safe_start") as float
+	var bad := 0
+	for id in r.get("top") as int:
+		if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - start.x, (r.get("z") as PackedFloat32Array)[id] - start.z).length() < safe - 1.0: bad += 1
+	if bad > 0: fails.append("%d crowd zombies inside the %.0f m safe start area" % [bad, safe])
+	var home := p.global_position
+	for leg in 4:
+		p.global_position = home + Vector3(200.0 * float(leg + 1), 0.0, 60.0 * float(leg))
+		await _wait(0.2)
+		sim.call("_recycle", false)
+		var near := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
+		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
+	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
+	p.global_position = home
+	sim.set("force", false)
 
 # Street population, take_hit and sleeping beyond the fog.
 func _population(m: Node, p: Node3D) -> void:
@@ -515,6 +611,12 @@ func _init() -> void:
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
+	# the game starts with nobody within 70 m of the player (a quiet start): the tests that need a zombie close by bring the first ones in
+	var pull := (m.get("level") as Object).call("spawn_spots", p.global_position, 6, 14.0, 40.0) as Array
+	var pi := 0
+	for zz in (m.get("zombies") as Array):
+		if pi >= pull.size(): break
+		if is_instance_valid(zz): (zz as Node3D).global_position = (pull[pi] as Vector3) + Vector3(0, 0.2, 0); pi += 1
 	await _wait(1.5)
 	var p0 := p.global_position
 	await _wait(1.5)
@@ -746,6 +848,35 @@ func _init() -> void:
 	w.call("press_key", 1); await _wait(0.9)
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
+	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
+	w.call("switch_to", 0); await _wait(1.0)
+	w.call("press_key", 1)
+	var mdr_seen: Array = []
+	for mdr_i in 60:
+		await _wait(0.016)
+		var mdr_c := String((p.get("anim") as AnimationPlayer).current_animation)
+		if mdr_seen.is_empty() or mdr_seen[-1] != mdr_c: mdr_seen.append(mdr_c)
+	var mdr_hit := false
+	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
+	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s" % [mdr_seen])
+	await _wait(0.5); w.call("switch_to", 0); await _wait(1.0)
+	# one sling system for the rifle and the melee weapon: put away = it hangs exactly where it did (no drift, no re-snap), drawn = it is in the hand and the copy is hidden
+	var sl_rifle: Node3D = null; var sl_stats: Resource = null
+	for sl_k in (w.get("_slung") as Dictionary).keys():
+		if (sl_k as Resource).get("display_name") == "Rifle": sl_stats = sl_k; sl_rifle = ((w.get("_slung") as Dictionary)[sl_k] as Dictionary)["vis"]
+	if sl_rifle == null: fails.append("no rifle copy on the body when it is put away")
+	else:
+		w.call("switch_to", 1); await _wait(0.9)      # the pistol in hand: the rifle hangs on the back
+		var sl_t0 := sl_rifle.transform
+		if not sl_rifle.visible: fails.append("the rifle is not on the back while the pistol is in hand")
+		await _wait(1.0)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle moved while hanging")
+		w.call("switch_to", 0); await _wait(0.9)
+		if sl_rifle.visible or w.get("stats") != sl_stats: fails.append("drawing the rifle did not take it off the back into the hand")
+		w.call("switch_to", 1); await _wait(0.9); w.call("switch_to", 0); await _wait(0.9)
+		w.call("switch_to", 1); await _wait(0.9)
+		if not sl_rifle.transform.is_equal_approx(sl_t0): fails.append("the slung rifle did not return to the same spot after a draw and stow")
+		w.call("switch_to", 0); await _wait(0.9)
 	# the gear screen's melee slot decides what hangs on the back and what key 2 draws
 	var einv: RefCounted = m.get("player_inv")
 	einv.call("add", "axe", 1)
@@ -812,6 +943,14 @@ func _init() -> void:
 	for fs_n: String in ["Walk_F", "Run_F", "Sprint_F", "Walk_BckStrafeB", "Walk_FwdStrafeL", "Run_FwdStrafeR", "Crouch_FwdStrafeF", "Rifle_Run", "Walk_With_Rifle"]:
 		var fs_sp: float = fs_lib.get_animation(fs_n).get_meta("speed", -1.0) if fs_lib.has_animation(fs_n) else -2.0
 		if fs_sp < 0.8 or fs_sp > 9.0: fails.append("clip %s has no sane foot speed (%.2f): its feet would slide" % [fs_n, fs_sp])
+	# builder actions (animation/actions.gd): pick up, carry, place and hammer play the packs' clips
+	var ba := load("res://animation/actions.gd") as GDScript
+	for ba_k: String in ["pickup", "carry_walk", "place", "put_down", "hammer", "zombie_scream", "zombie_bite", "zombie_neck_bite", "zombie_crawl", "zombie_crawl_run"]:
+		var ba_secs := ba.call("play", p, ba_k) as float
+		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
+		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
+	for zv_k: String in ["zombie_vault", "zombie_climb"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
@@ -822,13 +961,13 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Pistol_Draw")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
 	var gam := load("res://animation/ambient.gd") as GDScript
-	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm", "pack_on", "pack_off", "pack_reach"]:
 		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
 	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
 	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
@@ -900,6 +1039,21 @@ func _init() -> void:
 		if fxn != null and (fxn.get("_fires") as Array).size() > 8: fails.append("budget: more than 8 fires")
 		atmo.call("_on_data_reload", ["res://atmosphere/atmosphere.tres"])          # live data reload keeps working
 		if (atmo.get("data").get("weathers") as Dictionary).is_empty(): fails.append("atmosphere data reload lost the weathers")
+		var bl := load("res://atmosphere/biomes/temperate.tres") as Resource          # biome hook for World
+		if bl == null or bl.get("id") != "temperate": fails.append("temperate biome profile does not load")
+		else:
+			atmo.call("set_biome", bl)
+			if absf((atmo.get("data").get("fog_clear_m") as float) - 30.0) > 0.01: fails.append("biome fog_clear_m not applied")
+			atmo.call("set_biome", null)
+		atmo.set("_quality", 1)                                                       # water mist: any node named Water gets mist sheets
+		var wt := MeshInstance3D.new(); wt.name = "Water"; var wpm := PlaneMesh.new(); wpm.size = Vector2(20, 20); wt.mesh = wpm; m.add_child(wt)
+		await process_frame
+		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
+		wt.queue_free()
+		if not (atmo.call("blast", Vector3(0, 0, -10), "napalm") as bool): fails.append("napalm blast did not start")
+		await process_frame; await process_frame
+		var bl2 := atmo.get("blaster") as Node
+		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -1041,6 +1195,24 @@ func _init() -> void:
 					if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
 					if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
 				lv.call("free_region", reg_town)
+	# World (M5): the Prison is generated from its kit pieces (world/kit_region.gd): fence, towers, halls, solid, with a navmesh.
+	if lv != null and not OS.has_environment("GZ_NOCITY") and not OS.has_environment("GZ_SKIPREG"):
+		if DirAccess.open("res://Assets/PolygonPrison/FBX") == null and not OS.has_environment("CI"): print("SMOKE: SKIP prison region (kit not sliced here: run godot/setup.sh)")
+		else:
+			var reg_pr: int = lv.call("spawn_region", "wr.prison", Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
+			var reg_pt := 0.0
+			while (lv.call("region_state", reg_pr) as String) == "loading" and reg_pt < 60.0: await _wait(1.0); reg_pt += 1.0
+			if (lv.call("region_state", reg_pr) as String) != "ready": fails.append("prison region not ready: " + str(lv.call("region_state", reg_pr)))
+			else:
+				await _wait(2.0)
+				var pr_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 - 75.0, 20.0, 5.0), Vector3(3000.0 - 75.0, -2.0, 5.0), 1))      # on the west fence line
+				if pr_ray.is_empty() or (pr_ray.position as Vector3).y < 3.0: fails.append("prison fence is not solid: " + str(pr_ray.get("position")))
+				if ((lv.call("region_node", reg_pr) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("prison region has no navmesh")
+			lv.call("free_region", reg_pr)
+	# World: the start area is safe (spawn density 0 within 60 m of the start, full density well away).
+	if lv != null and lv.get("zones") != null:
+		if absf(lv.call("spawn_density", Vector3(20, 0, 20)) as float) > 0.001: fails.append("start area is not a safe zone for spawns")
+		if (lv.call("spawn_density", Vector3(0, 0, 200)) as float) <= 0.0 and (lv.call("spawn_density", Vector3(0, 0, -200)) as float) <= 0.0: fails.append("no spawn density away from the start")
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1408,6 +1580,19 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
+	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
+		_key(KEY_W, true); _key(dg[0] as int, true)
+		await _wait(1.0)
+		var dg_mdl := p.get("model") as Node3D
+		var dg_sp := Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()
+		var dg_ref := gc_anim.get_animation(gc_anim.current_animation).get_meta("speed", 0.0) as float
+		var dg_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+		if dg_pm.get("dir", "") not in ["f", "fl", "fr"] or dg_pm.get("gait", "") == "": fails.append("diagonal %s: a forward-ish locomotion clip was not played (%s)" % [dg[2], gc_anim.current_animation])
+		if dg_mdl.rotation.y * (dg[1] as float) < 0.3: fails.append("diagonal %s: the body did not turn toward the move direction (yaw %.2f)" % [dg[2], dg_mdl.rotation.y])
+		if dg_ref > 0.5 and dg_sp > 1.0 and absf(gc_anim.speed_scale * dg_ref - dg_sp) > dg_sp * 0.35: fails.append("diagonal %s: foot speed %.2f does not match velocity %.2f" % [dg[2], gc_anim.speed_scale * dg_ref, dg_sp])
+		_key(KEY_W, false); _key(dg[0] as int, false)
+		await _wait(0.5)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across
@@ -1740,6 +1925,9 @@ func _init() -> void:
 	var gl := mu.get("globe") as Control                      # globe home menu: data loads, pins exist, zoom state machine reaches the region view and back
 	if gl == null: fails.append("menu has no globe")
 	else:
+		var gp := load("res://ui/globe_planet.gd") as GDScript
+		var lf: float = gp.call("land_fraction", gp.call("load_data"))      # the globe's elevation grid must ship and look like Earth
+		if lf < 0.2 or lf > 0.45: fails.append("globe land mask missing or wrong (land fraction %.2f)" % lf)
 		var rg := gl.get("regions") as Array
 		if rg.size() < 3: fails.append("regions.json did not load (%d regions)" % rg.size())
 		var nreg := 0
@@ -1759,6 +1947,9 @@ func _init() -> void:
 	await _voices(m, p)
 	_city_zombies()
 	await _spawn_queue(m, p)
+	await _breathing(m, p)
+	await _bodies(m, p)
+	await _scope_sep(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)

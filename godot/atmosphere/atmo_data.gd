@@ -108,3 +108,11 @@ extends Resource
 @export var lamp_fog_glow: float = 1.0              # and get this much brighter (added to 1) in the street fog
 @export var street_fog_night_min: float = 0.2       # minimum fog brightness (hsv value) so night fog glows blue instead of going black
 @export var street_fog_night_blue: float = 0.8      # how far night street fog is pulled to lamp-blue (0..1)
+@export var street_fog_ref_m: float = 56.0         # visibility at which the layer density is the baseline (1.0); density scales with ref / visibility
+@export var fog_clear_m: float = 30.0              # street fog: nothing is fogged inside this distance; it builds up from here to fog_visibility_m (thick wall)
+@export var fog_drift: float = 1.0                # how much the street fog layer slowly breathes (height and density), scaled by the Calm slider
+@export var water_mist_by_quality: PackedFloat32Array = PackedFloat32Array([0.0, 0.35, 0.5])   # opacity of the mist sheets over water planes (Low off)
+# Fire blast (blast.gd): kind -> {radius, light_range, light_energy (flash peak), light_color, light_height, fall_time (flash decay s), burn_energy (steady glow while burning),
+# burn_time (s), fires (burning patches, max 6), fire_scale}. blast_slots = how many can run at once (pooled, reused).
+@export var blast_slots: int = 2
+@export var blasts: Dictionary = {}

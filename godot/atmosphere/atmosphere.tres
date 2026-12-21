@@ -115,14 +115,23 @@ rts_mist_by_quality = PackedFloat32Array(0.0, 0.28, 0.38)
 rts_mist_min_height = 14.0
 rts_mist_y = 2.5
 street_fog = 1.0
-fog_visibility_m = PackedFloat32Array(40.0, 48.0, 56.0)
+fog_visibility_m = PackedFloat32Array(60.0, 68.0, 70.0)
 fog_dense_m = 1.8
 fog_top_m = 3.0
-street_fog_density = 1.4
+street_fog_density = 0.15
 street_fog_rts_height = 12.0
-fog_backstop_mult = 1.8
+fog_backstop_mult = 1.0
 street_fog_desat = 0.6
 lamp_fog_size = 1.2
 lamp_fog_glow = 0.6
 street_fog_night_min = 0.2
 street_fog_night_blue = 0.8
+street_fog_ref_m = 56.0
+fog_clear_m = 30.0
+fog_drift = 1.0
+water_mist_by_quality = PackedFloat32Array(0.0, 0.35, 0.5)
+blast_slots = 2
+blasts = {
+"napalm": {"radius": 16.0, "light_range": 60.0, "light_energy": 16.0, "light_color": Color(1.0, 0.52, 0.18, 1.0), "light_height": 7.0, "fall_time": 1.6, "burn_energy": 3.5, "burn_time": 16.0, "fires": 6, "fire_scale": 3.0},
+"explosion": {"radius": 7.0, "light_range": 35.0, "light_energy": 9.0, "light_color": Color(1.0, 0.6, 0.25, 1.0), "light_height": 4.0, "fall_time": 0.8, "burn_energy": 1.5, "burn_time": 7.0, "fires": 2, "fire_scale": 2.0}
+}

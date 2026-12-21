@@ -163,3 +163,9 @@ All notes and open user asks are tracked in `docs/INDEX.md`. When the user gives
 
 ## Repo visibility (user decision, Dec 20 ~20:38 UTC)
 The user made the GroundZero repo PUBLIC (free GitHub Actions builds) after being warned twice that it holds Synty/Polyart files whose licences do not allow public sharing. His typed words: "I'm keeping it public". He owns the risk; do not nag or flip it. Still in force: never put secrets, tokens or API keys in the repo (HQ scanned: clean), game never holds a token, update patch (.pck) contains no Synty/Polyart/Sonniss/Mixamo (tests/patch_check.gd), and new raw paid-pack files should be added only when needed.
+
+## Dev workflow
+Test rules, file ownership and the Playtests folder: `docs/dev-workflow.md` (data-only pushes run the fast test; code runs the city smoke once before merging).
+
+## Keep rolling (user, Dec 20 night, typed)
+"Keep everything running for 30 minutes to an hour. If they hit a limit, just keep them rolling. I don't care if we hit our 5 hour limit." So: do not stop early because of the usage window and do not ask the user questions while he is away; keep working down your list. Because a hard limit can still cut a session off, commit and push green work to main every time something is finished (small steps), so nothing is lost. Never leave half-done work unpushed for long. Everything else in "Usage limit" (Sonnet only, tests green before every push) still holds.

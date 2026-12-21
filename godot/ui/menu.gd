@@ -18,7 +18,7 @@ var _status: Label
 var _open: bool = true
 var _ready_to_play: bool = false
 var globe: Globe                      # the home-menu globe (ui/globe.gd): same screen, same state machine as the menu words
-var _left: PanelContainer             # the menu words (left); they fade out while the globe zooms into a region
+var _left: Control             # the menu words (left); they fade out while the globe zooms into a region
 
 static func wanted() -> bool:
 	return DisplayServer.get_name() != "headless" and OS.get_environment("GZ_NOMENU") == ""
@@ -31,32 +31,34 @@ func _ready() -> void:
 	_root = Control.new(); _root.set_anchors_preset(Control.PRESET_FULL_RECT); _root.theme = UITheme.get_theme(); add_child(_root)
 	globe = Globe.new(); _root.add_child(globe)
 	globe.start_map.connect(func(_r: String, _m: String, _s: int) -> void: GameMode.reset(); GameMode.survival = true; _start(false))      # every map loads the starter map until the generator exists
-	var panel := Widgets.panel(Vector2(440, 0)); panel.set_anchors_preset(Control.PRESET_TOP_LEFT); _root.add_child(panel); _left = panel
-	var both := Widgets.vbox(); panel.add_child(both)
-	var box := Widgets.vbox(); box.add_theme_constant_override("separation", 10); both.add_child(box); _main_box = box
-	var t := Widgets.label("GROUND ZERO", 48, UITheme.C_ACCENT); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(t)
-	_status = Widgets.label("Loading...", UITheme.FS, UITheme.C_MUTED); _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(_status)
-	box.add_child(_gap(8))
-	_cont = Widgets.button("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
-	box.add_child(Widgets.button("Play: choose a region", func() -> void: globe.go_region(globe.facing_region()), "Turn the globe to a region, see its areas and maps"))
-	_play = Widgets.button("Survival", func() -> void: GameMode.reset(); GameMode.survival = true; _start(false), "One survivor. Scavenge, hold out, grow."); _play.disabled = true; box.add_child(_play)
-	box.add_child(Widgets.button("Creative mode", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
-	_upd = Widgets.button("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here"); _upd.visible = false; box.add_child(_upd)
-	box.add_child(_gap(8))
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); box.add_child(row)
-	var st := Widgets.button("Settings", _settings); st.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(st)
-	var dv := Widgets.button("Developer", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true), "Map editor")      # editor/editor.gd
-	dv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(dv)
-	var qt := Widgets.button("Quit", func() -> void: get_tree().quit()); qt.size_flags_horizontal = Control.SIZE_EXPAND_FILL; row.add_child(qt)
-	_creative_box = Widgets.vbox(); _creative_box.visible = false; both.add_child(_creative_box)         # the creative-mode start screen
-	var ct := Widgets.label("CREATIVE MODE", 30, UITheme.C_ACCENT); ct.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _creative_box.add_child(ct)
-	_creative_box.add_child(Widgets.label("Unlimited ammo, every gun in your pack, and teams that fight beside you.", UITheme.FS_SMALL, UITheme.C_MUTED))
-	_creative_box.add_child(Widgets.slider("Extra squads (4 each)", 0.0, 5.0, 1.0, func(v: float) -> void: _squads = int(round(v)), "%d", 1.0))
-	_creative_box.add_child(Widgets.button("Start creative", func() -> void: GameMode.creative = true; GameMode.extra_squads = _squads; _start(false)))
-	_creative_box.add_child(Widgets.button("Back", func() -> void: _creative_box.visible = false; _main_box.visible = true))
+	# Clean home menu (user, Dec 20): big plain white words on the left, in the dark space; no boxes, frames or icons.
+	var left := VBoxContainer.new(); left.add_theme_constant_override("separation", 0); _root.add_child(left); _left = left
+	left.set_anchors_preset(Control.PRESET_TOP_LEFT); left.custom_minimum_size = Vector2(620, 0)
+	var both := left
+	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 14); both.add_child(box); _main_box = box
+	var t := Widgets.label("GROUND ZERO", 22, Color(1, 1, 1, 0.55)); t.add_theme_constant_override("outline_size", 0); box.add_child(t)
+	_status = Widgets.label("Loading...", UITheme.FS_SMALL, Color(1, 1, 1, 0.35)); box.add_child(_status)
+	box.add_child(_gap(34))
+	_cont = _item("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
+	_play = _item("Play", func() -> void: globe.go_region("midwest" if globe.region_index("midwest") >= 0 else globe.facing_region()), "Go to the launch region and pick a map"); _play.disabled = true; box.add_child(_play)
+	box.add_child(_item("Creative", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
+	_upd = _item("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here", 40); _upd.visible = false; box.add_child(_upd)
+	box.add_child(_item("Settings", _settings))
+	box.add_child(_item("Quit", func() -> void: get_tree().quit()))
+	box.add_child(_gap(40))
+	var dv := _item("Developer", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true), "Map editor", 20); box.add_child(dv)      # editor/editor.gd
+	dv.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
+	_creative_box = VBoxContainer.new(); _creative_box.visible = false; both.add_child(_creative_box)         # the creative-mode start screen, same plain style
+	_creative_box.add_child(_item("Creative", func() -> void: pass, "", 64)); (_creative_box.get_child(0) as Button).disabled = true
+	_creative_box.add_child(Widgets.label("Unlimited ammo, every gun in your pack, and teams that fight beside you.", UITheme.FS, Color(1, 1, 1, 0.5)))
+	_creative_box.add_child(_gap(14))
+	var sl := Widgets.slider("Extra squads (4 each)", 0.0, 5.0, 1.0, func(v: float) -> void: _squads = int(round(v)), "%d", 1.0); sl.custom_minimum_size = Vector2(360, 0); _creative_box.add_child(sl)
+	_creative_box.add_child(_gap(18))
+	_creative_box.add_child(_item("Start", func() -> void: GameMode.creative = true; GameMode.extra_squads = _squads; _start(false), "", 48))
+	_creative_box.add_child(_item("Back", func() -> void: _creative_box.visible = false; _main_box.visible = true, "", 48))
 	_hud_show(false)
-	var place := func() -> void: panel.position = Vector2(46, maxf(24.0, (get_viewport().get_visible_rect().size.y - panel.size.y) * 0.5)).round()
-	panel.resized.connect(place); get_viewport().size_changed.connect(place); place.call()
+	var place := func() -> void: left.position = Vector2(max(56.0, get_viewport().get_visible_rect().size.x * 0.06), max(40.0, (get_viewport().get_visible_rect().size.y - left.size.y) * 0.42)).round()
+	left.resized.connect(place); get_viewport().size_changed.connect(place); place.call()
 	var up := get_parent().get("updater") as Node
 	if up != null: up.connect("changed", _sync_update); _sync_update()
 	var dr := get_parent().get("data_reload") as Node
@@ -75,7 +77,8 @@ func _end_backdrop() -> void:
 
 # Called by main.gd once the world is ready: hold the game and let the player start.
 func loaded() -> void:
-	_ready_to_play = true; _status.text = "v%s" % (get_parent().get("version") as String)
+	_ready_to_play = true; var ver := str(get_parent().get("version")) if get_parent().get("version") != null else FileAccess.get_file_as_string("res://VERSION").strip_edges()
+	_status.text = ("v" + ver) if ver != "" and ver != "<null>" else ""
 	_play.disabled = false; _play.grab_focus()
 	if Save.exists() and not Save.read().is_empty(): _cont.disabled = false; _cont.tooltip_text = "Load your last save"; _cont.grab_focus()
 	if _open: get_tree().paused = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -102,6 +105,8 @@ func _start(load_save: bool = false) -> void:
 func _hud_show(on: bool) -> void:          # the game HUD stays out of the menu's way
 	var h := get_parent().get("hud_ui") as CanvasLayer
 	if h != null: h.visible = on
+
+func _item(text: String, on_press: Callable, tip: String = "", size: int = 64) -> Button: return Globe.item(text, on_press, tip, size)
 
 func _gap(h: int) -> Control:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, h); return c

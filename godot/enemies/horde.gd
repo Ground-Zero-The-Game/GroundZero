@@ -5,6 +5,11 @@ extends Node
 # (so a pile spreads out instead of stacking), (3) answers alerts (a zombie spotting prey, a gunshot) in one pass.
 # Work per tick is about O(n log n) for the sort plus O(n) for the grid; zombies themselves only read their results.
 const CELL := 3.0
+const BodyGrid := preload("res://sim/body_grid.gd")
+var body_grid = BodyGrid.new()            # the shared body grid (squad/player can add themselves and ask push_at)
+var force_scoped: bool = false          # tests: act as if the player looked through a scope
+var sep_ms: float = 0.0                  # time the separation step took last tick (smoke budget)
+var _sep_tick: int = 0
 const PUSH_R := 1.0
 var tick: float = 0.2
 var _t: float = 0.0
@@ -201,7 +206,10 @@ func _run() -> void:
 		if rts: for q in refs: d2 = minf(d2, live[k].global_position.distance_squared_to(q as Vector3))      # RTS: the nearest of player / squad / camera focus gets the budget
 		keyed[k] = [d2, live[k]]
 	keyed.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
-	var grid := {}
+	var scoped := force_scoped or (cam != null and cam.fov < 55.0 and not rts)            # looking through a scope (ADS narrows the view): whatever is in the view stays collided at any range
+	main.set_meta("scoped_view", scoped)
+	body_grid.clear()
+	var dm := PackedFloat32Array(); dm.resize(keyed.size())
 	for rank in keyed.size():
 		var z := keyed[rank][1] as Node3D
 		var p := z.global_position
@@ -209,23 +217,20 @@ func _run() -> void:
 		var dmin := sqrt(keyed[rank][0] as float)                         # how close the nearest thing that matters is: the player, the RTS view, any squad member
 		for q in refs: dmin = minf(dmin, p.distance_to(q as Vector3))
 		z.call("apply_tier", rank, dmin if rts else sqrt(keyed[rank][0] as float), in_view, dmin)     # RTS: tier by distance to the nearest of squad / where the camera looks, so what the player watches is smooth (the 5-8 Hz tier is for far ones only)
-		var key := Vector2i(int(floorf(p.x / CELL)), int(floorf(p.z / CELL)))
-		if grid.has(key): (grid[key] as Array).append(z)
-		else: grid[key] = [z]
-	for z: Node3D in live:                                                # crowd push from neighbours within PUSH_R (own and the 8 surrounding cells)
-		var p := z.global_position
-		var c := Vector2i(int(floorf(p.x / CELL)), int(floorf(p.z / CELL)))
-		var push := Vector3.ZERO
-		for dx in range(-1, 2):
-			for dz in range(-1, 2):
-				var cell: Variant = grid.get(Vector2i(c.x + dx, c.y + dz))
-				if cell == null: continue
-				for n: Node3D in (cell as Array):
-					if n == z: continue
-					var d := p - n.global_position; d.y = 0.0
-					var d2 := d.length_squared()
-					if d2 < PUSH_R * PUSH_R: push += d / maxf(d2, 0.04)
-		z.set("crowd_push", push.limit_length(1.5))
+		dm[rank] = dmin
+		body_grid.add(z)
+	# Soft separation from the shared grid (docs/design-body-collision.md): full every tick within the clear fog radius, every 3rd tick
+	# (staggered) out to twice that, none beyond (far zombies are not collided at all).
+	var t_sep := Time.get_ticks_usec()
+	_sep_tick += 1
+	var clear_r := float(main.get_meta("fog_clear_m", 30.0))
+	for rank in keyed.size():
+		var z := keyed[rank][1] as Node3D
+		var dd := dm[rank]
+		if scoped and cam.is_position_in_frustum(z.global_position + Vector3(0, 1.0, 0)): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		elif dd < clear_r or (dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		elif dd >= clear_r * 2.0: z.set("crowd_push", Vector3.ZERO)
+	sep_ms = (Time.get_ticks_usec() - t_sep) / 1000.0
 	var d := darkness()                                                   # lit and noisy places lure zombies at night
 	if d > 0.3 and not _lights.is_empty() and not live.is_empty():
 		var st := load("res://enemies/zombie.tres") as Resource

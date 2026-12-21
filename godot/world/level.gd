@@ -50,7 +50,7 @@ func _ready() -> void:
 			containers = Containers.new(); containers.name = "Containers"; add_child(containers)
 			print("GZ level: ", containers.build(interiors, city, get_parent()), " lootable containers")
 			sweep = Sweep.new(self)
-			zones = Zones.new(); zones.build(city, interiors, containers)
+			zones = Zones.new(); zones.build(city, interiors, containers); zones.safe_center = START
 			print("GZ level: ", zones.zones.size(), " zones, ", zones.street_nodes.size(), " street nodes")
 		if OS.has_environment("GZ_OCCLUDERS"):     # OFF by default: on a fast-moving camera (map editor, RTS flight) the box occluders made buildings flicker and cut black holes in ground chunks
 			get_viewport().use_occlusion_culling = true
@@ -169,7 +169,13 @@ func next_point(from: Vector3, to: Vector3, reach: float = 0.6, force: bool = fa
 
 # Stand on whatever surface is at the start point: the damaged road piece there rises to ~1.3 m, and a player placed at y 0.2 starts INSIDE it
 # and is shoved out in a random direction, sometimes through the one-sided mesh collider (the intermittent "player falls out of the world" smoke failure).
+# Zombie spawn weight at a point (0 in the safe start area, the zone's density further out); 1.0 in the flat test level.
+func spawn_density(p: Vector3) -> float: return zones.density_at(p) if zones != null else 1.0
+
 func player_start() -> Vector3:
+	if map_world != null:                                       # a spawn marker from the map editor wins
+		var ms: Variant = map_world.player_spawn()
+		if ms != null: return (ms as Vector3) + Vector3(0, 0.3, 0)
 	if not is_inside_tree() or city == null: return START      # the flat test level has no road piece to start inside
 	var r := _space().intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(START_SPOT.x, 8.0, START_SPOT.z), Vector3(START_SPOT.x, -3.0, START_SPOT.z), 1))
 	return Vector3(START_SPOT.x, (r.position as Vector3).y + 0.05, START_SPOT.z) if not r.is_empty() else START
