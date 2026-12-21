@@ -33,7 +33,8 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 | Gear screen (paperdoll) | backlog G1 | UI | steps 1-3 DONE (worn packs add slots/weight: backpack +8/+12 kg, big +16/+25); vest/pants/boots meshes open |
 | Looting, buildings functional, doors, roofs | backlog I3, I4, I5, I6 | World + RTS | I5 DONE, I4 DONE (room-clear/loot on real containers and doors); I3/I6 doors/containers in bug list |
 | Outposts, recruiting, survival start | backlog S1, `rts-men-of-war.md` | RTS | outpost claim/upgrade DONE, recruit vertical slice DONE (4 survivors, hold E, trust, beans, follow, save/load, smoke; `first-minute-flow.md`); open for UI/World: dialogue UI, real survivor spawn spots, survivor art; S1 DIRECTION |
-| RTS line-draw / cover-ghost polish | backlog R2, R6 | RTS | built; DONE unless the user reports defects |
+| RTS line-draw / cover-ghost polish | backlog R2, R6 | RTS | DONE (QA OK Dec 21): baked cover points (49k in city), animated ghost poses, line-drag feel. Open: selection feedback, move sounds (no sound hooks), real peek/lean + prone clips (wishlist) |
+| RTS cover on every solid obstacle + animated ghost silhouettes + smoother command feel (user, Dec 21) | rts/cover_map.gd | RTS | DONE (QA OK) |
 | Trailer shots needing a GPU (outpost radial, roofs in Forward+) | `steam-page-plan.md` | needs a session with a GPU (Map Editor capture helper F6/F7) | BLOCKED: no GPU in cloud |
 | Progression vision + zone difficulty | backlog "Progression vision" | World | DIRECTION (slice = steps 1-2) |
 | Design feel (no parkour, squads on foot, scarce ammo) | backlog "Design feel" | HQ | DIRECTION |
