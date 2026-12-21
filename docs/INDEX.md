@@ -76,3 +76,4 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 - Only Ground Zero material; Drive: Ground Zero folder only.
 | GZ · QA · Playthroughs thread (user "Yeah.", Dec 21) | Robot playthroughs, logic bug finder/fixer, docs/qa-findings.md | QA | STARTED |
 | Visual references (user idea, Dec 21) | user gathers clips per feature: hordes first, RTS next; docs/references/README.md | HQ/user | WAITING on user |
+| Horde snowball: roaming ball of zombies, joins zombies between it and you as it chases (user, Dec 21) | `design-horde-snowball.md` | Zombies · Spawning + Behaviour | DIRECTION, waiting on plan |
