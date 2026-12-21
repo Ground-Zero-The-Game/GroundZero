@@ -14,6 +14,10 @@ var tgt: Node3D = null
 var idle_clip: String = "Idle_Standing"   # "Idle_Crouching" while an RTS crouch stance is set
 var forced_tgt: Node3D = null       # an RTS attack order: shoot this one, not the nearest
 var speed_mult: float = 1.0          # RTS stance (stealth walks slower)
+var smooth_move: bool = false        # RTS units: ease into and out of a walk (no instant starts and stops)
+var _vs: Vector3 = Vector3.ZERO
+const ACCEL := 14.0                  # m/s^2: full walking speed in about a quarter of a second
+const DECEL := 24.0
 var move_clip: String = "Run_F"      # RTS stealth uses the crouch walk
 var noise_mult: float = 1.0          # read by the zombie side: how loud this unit is (stance data)
 var visibility_mult: float = 1.0     # ... and how easily seen
@@ -76,6 +80,7 @@ func _physics_process(dt: float) -> void:
 		var d := dest - global_position; d.y = 0.0
 		if d.length() < 0.4: moving = false
 		else: v = d.normalized() * 3.8 * speed_mult; face(v, dt)
+	if smooth_move: _vs = _vs.move_toward(v, (ACCEL if v.length() > 0.1 else DECEL) * dt); v = _vs
 	velocity.x = v.x + avoid.x; velocity.z = v.z + avoid.z
 	step_up(dt)
 	move_and_slide()

@@ -344,6 +344,19 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if spots_l[0].distance_to(vstart) > 0.05 or spots_l[2].distance_to(vdest) > 0.05: fails.append("rts: line ends are not at the press and release points")
 			if absf(spots_l[0].distance_to(spots_l[1]) - spots_l[1].distance_to(spots_l[2])) > 0.05: fails.append("rts: line spots are not evenly spaced")
 			if spots_l[1].distance_to(vstart.lerp(vdest, 0.5)) > 0.05: fails.append("rts: the middle unit is not midway along the line")
+			# the ghosts ease toward a moved line instead of snapping: one frame moves them part of the way, half a second all of it
+			var gh0: Node3D = (pv.get("_ghosts") as Array)[0]
+			var before_e: Vector3 = gh0.global_position
+			pv.call("update", 1.0, vdest + (vdest - vstart).rotated(Vector3.UP, PI * 0.5).normalized() * 3.0)
+			var tgt_e: Vector3 = (pv.get("_gt_pos") as Array)[0]
+			var full_e := before_e.distance_to(tgt_e)
+			pv.call("tick", 1.0 / 60.0)
+			var step_e := before_e.distance_to(gh0.global_position)
+			if full_e > 0.5 and (step_e <= 0.0 or step_e > full_e * 0.5): fails.append("rts: ghosts snapped instead of easing (moved %.2f of %.2f m in one frame)" % [step_e, full_e])
+			pv.call("tick", 0.6)
+			if gh0.global_position.distance_to(tgt_e) > 0.08: fails.append("rts: ghosts did not settle on their spots (%.2f m off)" % gh0.global_position.distance_to(tgt_e))
+			pv.call("update", 1.0, vdest)
+			(pv.get("_ghosts") as Array)[0].global_position = (pv.get("_gt_pos") as Array)[0]
 			pv.call("commit", false)
 			for i in 3:
 				var cm: Dictionary = (([units[0], units[1], units[2]][i] as Node).get("cmd") as Dictionary)

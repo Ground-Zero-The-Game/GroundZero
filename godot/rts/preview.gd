@@ -178,6 +178,18 @@ func sample(g: Vector3) -> void:
 			for i in range(0, curve.size(), 2): thin.append(curve[i])
 			curve = thin
 
+var _path_t: float = 0.0
+
+# Mouse wobble out of the drawn path: two passes of a 3-point average on the interior points (ends stay where the player put them).
+static func _smooth_pts(pts: PackedVector3Array) -> PackedVector3Array:
+	if pts.size() < 3: return pts
+	var cur := pts
+	for _pass in 2:
+		var nxt := PackedVector3Array(); nxt.resize(cur.size()); nxt[0] = cur[0]; nxt[cur.size() - 1] = cur[cur.size() - 1]
+		for i in range(1, cur.size() - 1): nxt[i] = cur[i] * 0.5 + (cur[i - 1] + cur[i + 1]) * 0.25
+		cur = nxt
+	return cur
+
 func begin(g0: Vector3, cover_on: bool = true) -> void:
 	active = true; _g0 = g0; _t = 0.0; use_cover = cover_on
 	curve = PackedVector3Array([g0]); _reach = 0.0
@@ -191,8 +203,8 @@ func update(dt: float, g: Vector3) -> void:
 	if not active: return
 	_t -= dt
 	if _t > 0.0: return
-	_t = 0.2
-	if g.distance_to(_last_g) < 0.4 and not plan.is_empty() and dt < 0.9: return                      # the mouse has not moved: nothing to recompute
+	_t = 0.04 if line_mode else 0.2                                      # a drawn line follows the cursor at 25 Hz (the nav routes below stay at 5 Hz)
+	if g.distance_to(_last_g) < (0.12 if line_mode else 0.4) and not plan.is_empty() and dt < 0.9: return                      # the mouse has not moved: nothing to recompute
 	_last_g = g
 	var sel_n: int = (ctl.call("selected_units") as Array).size()
 	_reach = maxf(_reach, Vector2(g.x - _g0.x, g.z - _g0.z).length())
@@ -205,9 +217,10 @@ func update(dt: float, g: Vector3) -> void:
 		var live := curve.duplicate()                                      # the drawn path plus the cursor's current spot as its end
 		if live.is_empty(): live.append(_g0)
 		if Vector2(g.x - live[live.size() - 1].x, g.z - live[live.size() - 1].z).length() > 0.05: live.append(g)
-		plan = compute_curve(live)
-		var lnav: Node = main.get("level").get("nav")
-		_plan_paths(lnav)
+		plan = compute_curve(_smooth_pts(live))
+		_path_t -= 0.04
+		if _path_t <= 0.0:
+			_path_t = 0.2; _plan_paths(main.get("level").get("nav"))
 		_ghosts_update()
 		return
 	var dest := g if _slide else _g0
@@ -237,7 +250,9 @@ func commit(queued: bool) -> void:
 	for e in plan:
 		var c := Cmd.move(e.pos, queued, e.face if (e.face as Vector3).length() > 0.01 else Vector3.ZERO, e.cover as bool)
 		if ctl.call("all_stealth"): c["delay"] = i * 0.7                  # leave one at a time, not as a tight group
+		else: c["delay"] = minf(i * 0.06, 0.35)                           # a slight stagger so the squad does not start as one block
 		(e.unit as Node).call("order", c); i += 1
+		ctl.call("ping", e.pos as Vector3)                                # a ripple at each destination
 	cancel()
 
 func cancel() -> void:
@@ -246,6 +261,7 @@ func cancel() -> void:
 	_last_g = Vector3(1e9, 0, 0); _path_for.clear()
 	active = false; plan.clear(); cands.clear(); paths.clear()
 	for gh in _ghosts: gh.visible = false
+	for j in _gt_set.size(): _gt_set[j] = false
 	if _marker != null: _marker.visible = false
 
 const MAX_GHOSTS := 24                                              # pooled and capped: never more bodies than this per preview
@@ -267,9 +283,27 @@ func _ghosts_update() -> void:
 		var m := Ghost.mesh_for(pose)
 		if gh.mesh != m: gh.mesh = m
 		var f: Vector3 = e.face
-		gh.global_position = e.pos as Vector3
-		gh.rotation.y = atan2(-f.x, -f.z) if f.length() > 0.01 else 0.0
+		var yaw := atan2(-f.x, -f.z) if f.length() > 0.01 else 0.0
+		while _gt_pos.size() <= i: _gt_pos.append(Vector3.ZERO); _gt_yaw.append(0.0); _gt_set.append(false)
+		_gt_pos[i] = e.pos as Vector3; _gt_yaw[i] = yaw
+		if not _gt_set[i]: gh.global_position = _gt_pos[i]; gh.rotation.y = yaw; _gt_set[i] = true        # a new ghost appears in place, it does not fly in
+	for j in range(count, _gt_set.size()): _gt_set[j] = false
 	_marker_update()
+
+var _gt_pos: Array[Vector3] = []
+var _gt_yaw: Array[float] = []
+var _gt_set: Array[bool] = []
+
+# Every frame while previewing: each ghost eases toward its target spot and facing (about 70 ms to settle), so a dragged line flows
+# with the cursor instead of snapping at 5 Hz. No allocations: only the pooled nodes' transforms change.
+func tick(dt: float) -> void:
+	if not active: return
+	var k := 1.0 - exp(-18.0 * dt)
+	for i in mini(_ghosts.size(), _gt_pos.size()):
+		var gh := _ghosts[i]
+		if not gh.visible: continue
+		gh.global_position = gh.global_position.lerp(_gt_pos[i], k)
+		gh.rotation.y = lerp_angle(gh.rotation.y, _gt_yaw[i], k)
 
 func _marker_update() -> void:
 	if _marker == null:

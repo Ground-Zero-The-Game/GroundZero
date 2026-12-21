@@ -188,6 +188,30 @@ func order_move(pos: Vector3, queued: bool = false) -> void:
 func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.attack_move(e.pos, queued))
 
+# A ripple on the ground where an order was confirmed: a pooled ring that grows and fades in 0.5 s (no allocations after the pool exists).
+const PING_SHADER := "shader_type spatial;\nrender_mode unshaded, cull_disabled, depth_draw_never, blend_mix;\ninstance uniform float age = 0.0;\nvoid fragment() { vec2 p = UV * 2.0 - 1.0; float r = length(p); float ring = smoothstep(age - 0.12, age, r) * (1.0 - smoothstep(age, age + 0.06, r)); ALBEDO = vec3(0.6, 1.0, 0.65); ALPHA = ring * (1.0 - age) * 0.9; }"
+var _pings: Array[MeshInstance3D] = []
+var _ping_age: Array[float] = []
+var _ping_next: int = 0
+func ping(pos: Vector3) -> void:
+	if _pings.is_empty():
+		var sh := Shader.new(); sh.code = PING_SHADER
+		var mat := ShaderMaterial.new(); mat.shader = sh
+		for _i in 16:
+			var mi := MeshInstance3D.new(); var qm := QuadMesh.new(); qm.size = Vector2(2.4, 2.4); qm.orientation = PlaneMesh.FACE_Y
+			mi.mesh = qm; mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visible = false
+			main.add_child(mi); _pings.append(mi); _ping_age.append(1.0)
+	var i := _ping_next; _ping_next = (_ping_next + 1) % _pings.size()
+	_pings[i].global_position = pos + Vector3(0, 0.08, 0); _pings[i].visible = true; _ping_age[i] = 0.0
+	_pings[i].set_instance_shader_parameter("age", 0.0)
+
+func _tick_pings(dt: float) -> void:
+	for i in _pings.size():
+		if _ping_age[i] >= 1.0: continue
+		_ping_age[i] += dt * 2.0
+		if _ping_age[i] >= 1.0: _pings[i].visible = false
+		else: _pings[i].set_instance_shader_parameter("age", _ping_age[i])
+
 # --- drag-to-build lines (sandbags first; docs/design-procedural-barricades.md) -----------------------------------------
 # B toggles build mode: hold the left button and drag a line, release builds it (the selected squad lays the bags), right-click or Esc cancels.
 func toggle_build() -> void:
@@ -555,6 +579,7 @@ func _process(dt: float) -> void:
 	if _rmb_building != "":
 		_rmb_t += dt
 		if _rmb_t > (stats.get("radial_hold") as float): _radial = true
+	preview.tick(dt); _tick_pings(dt)
 	if _rmb:
 		var gp: Variant = ground_under(get_viewport().get_mouse_position())
 		if gp != null:

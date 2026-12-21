@@ -46,7 +46,7 @@ func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: fl
 	setup(m, art_key, w, max_hp)
 	max_health = max_hp
 	_ring = Cmd.make_ring(); add_child(_ring)
-	stats = load("res://rts/rts.tres"); post = global_position
+	stats = load("res://rts/rts.tres"); post = global_position; smooth_move = true
 
 func _set_selected(v: bool) -> void:
 	selected = v
