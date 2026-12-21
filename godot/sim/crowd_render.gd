@@ -56,7 +56,7 @@ const VARIANTS := 6
 static func crowd_keys() -> Array[String]:      # the City zombies the crowd bakes: a record's variant is an index into this list (promotion uses the same key)
 	var stems := (load("res://enemies/city_zombie.gd") as GDScript).get("MIX") as Array
 	var out: Array[String] = []
-	for k in VARIANTS: out.append("chr.zombie.city." + (stems[(k * 2) % stems.size()] as String))
+	for k in VARIANTS: out.append("chr.zombie.city." + (stems[(k * stems.size() / VARIANTS + 1) % stems.size()] as String))   # evenly spread over the pool
 	return out
 var meshes: Array[Mesh] = []
 var mesh_h: Array[float] = []                  # each baked mesh's native standing height

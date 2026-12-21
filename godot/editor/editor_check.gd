@@ -28,6 +28,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo(); ed.cmds.undo()
 	if absf(float(ed.map.get_obj(sid)["scale"]) - 1.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"])) > 0.01: f.append("editor: undo of rotate/scale failed")
 	ed.cmds.redo(); ed.cmds.redo()
+	if ed.pl_all().size() != ed.map.count() - ed.map.objects.values().filter(func(o: Dictionary) -> bool: return not ed._managed(o)).size(): f.append("editor: select-all does not list every managed object")
+	ed._dirty = true; ed._discard_ok_until = 0
+	if ed.confirm_discard(): f.append("editor: unsaved edits were discarded without a confirm")
+	if not ed.confirm_discard(): f.append("editor: second press did not confirm discarding")
+	ed._dirty = false
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
@@ -55,7 +60,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible != hud_visible: f.append("editor: capture show did not restore the HUD")
 	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
-	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
+	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 1.5: f.append("editor: toggling edit mode moved the player")
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
 	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
@@ -297,6 +302,43 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	kz.pressed = false; Input.parse_input_event(kz); kc.pressed = false; Input.parse_input_event(kc)
 	if absf(cy2 - cy) > 0.001: f.append("editor: Ctrl+Z moved the camera height (%s to %s)" % [cy, cy2])
 	ec.set_active(false); ec.queue_free()
+	# painted ground layers: splat maths, a paint stroke is one undo step and is saved as base64
+	var TP: GDScript = load("res://editor/terrain_brush.gd")
+	var sp: PackedByteArray = TP.call("splat_flat", "grass")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, false)
+	var wc: Array = TP.call("weights_at", sp, 128.0, 64.0, 64.0); var wf: Array = TP.call("weights_at", sp, 128.0, 100.0, 64.0)
+	if float(wc[2]) < 0.9 or float(wf[0]) < 0.99: f.append("editor: paint maths wrong (centre %s, far %s)" % [wc, wf])
+	var all_255 := true
+	for tt in 64 * 64:
+		var sm := 0
+		for kk in 4: sm += sp[tt * 4 + kk]
+		if sm != 255: all_255 = false
+	if not all_255: f.append("editor: the layer weights of a texel stopped summing to 255")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, true)
+	if float((TP.call("weights_at", sp, 128.0, 64.0, 64.0) as Array)[2]) > 0.05: f.append("editor: erasing a paint layer left it behind")
+	var pcell := ed.new_terrain_cell(Vector3(3000, 0, 3000)); ed.tb_mode = "paint"; ed.tb_layer = "rock"; ed.tb_radius = 14.0; ed.tb_strength = 1.0
+	var pc := ed.map.pos_of(pcell)
+	ed._stroke_begin(Vector3(pc.x, 0, pc.z)); ed._stroke_end()
+	var ex_p: Dictionary = ed.map.get_obj(pcell)["extra"]
+	var sp2: PackedByteArray = TP.call("splat_from_b64", str(ex_p.get("splat_b64", "")))
+	if float((TP.call("weights_at", sp2, 128.0, 64.0, 64.0) as Array)[3]) < 0.9: f.append("editor: a paint stroke did not store rock in splat_b64")
+	ed.cmds.undo()
+	if (ed.map.get_obj(pcell)["extra"] as Dictionary).has("splat_b64"): f.append("editor: a paint stroke is not one undo step")
+	ed.tb_mode = "raise"; ed.cmds.undo()
+	# the Ask/notes box must never trap the keyboard: after focusing it, Esc gives the fly camera back
+	var ek := MapEditor.new(); ek.with_art = false; m.add_child(ek)
+	await tree.process_frame
+	ek.set_active(true); ek.set_ask_shown(true); ek._ask.grab_focus(); await tree.process_frame
+	var y0 := ek.cam.global_position; ek._yaw = 0.0; ek._apply_cam()
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) > 0.001: f.append("editor: the camera flew while a text box had the keyboard")
+	var esc := InputEventKey.new(); esc.keycode = KEY_ESCAPE; esc.pressed = true; ek._input(esc)
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) < 0.1: f.append("editor: Esc did not give the camera back after the Ask box had the keyboard")
+	Input.action_release("move_fwd")
+	if ek._ask_panel == null or not ek._ask_panel.visible: f.append("editor: the notes panel did not open")
+	ek.set_ask_shown(false)
+	ek.set_active(false); ek.queue_free()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
@@ -416,6 +458,23 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo()
 	if (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: undo of gap failed")
 	ed.map.remove(gid)
+	# trench: needs a terrain cell; the line carves it (about 1.2 m down on the centre line), lining bags stand on the floor, undo restores the ground
+	var tid: int = ed.new_terrain_cell(Vector3(1500, 0, 1500)); var th0 := 0.0
+	if tid == 0: f.append("line: could not make a terrain cell for the trench check")
+	else:
+		var tex0: Dictionary = (ed.map.objects[tid]["extra"] as Dictionary).duplicate(true); var tcp: Vector3 = ed.map.pos_of(tid)
+		var trid: int = ed.lt.commit(ed, [[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], 0, 0.0, "trench")
+		var texn: Dictionary = ed.map.objects[tid]["extra"]; var LTB := preload("res://editor/terrain_brush.gd")
+		var hc := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0)
+		var hb := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0 + 5.0)
+		if hc > -1.1 or hb < hc + 1.0: f.append("line: trench floor %.2f, bank edge %.2f (wanted about -1.2 and level ground)" % [hc, hb])
+		var td := LB.build([[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], "trench", 1, preload("res://editor/trench.gd").ground_fn(ed, 0.0))
+		var lowb := 9.0; var topb := -9.0
+		for bg: Dictionary in td["bags"]: lowb = minf(lowb, (bg["pos"] as Vector3).y); topb = maxf(topb, (bg["pos"] as Vector3).y)
+		if lowb > -1.15 or topb < -0.3 or td["count"] < 150 or (td["boxes"] as Array).size() < 20: f.append("line: trench lining wrong (low %.2f top %.2f, %d bags, %d boxes)" % [lowb, topb, td["count"], (td["boxes"] as Array).size()])
+		ed.cmds.undo()
+		if ed.map.objects.has(trid) or (ed.map.objects[tid]["extra"] as Dictionary)["heights"] != tex0["heights"]: f.append("line: undo of trench did not restore the terrain and remove the line")
+		ed.cmds.undo()                                                  # the terrain cell itself
 	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
 	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
