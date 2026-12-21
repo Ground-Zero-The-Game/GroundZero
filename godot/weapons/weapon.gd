@@ -190,11 +190,54 @@ func refresh_holster() -> void:
 	for g: WeaponStats in want:
 		if not _slung.has(g):
 			var att := BoneAttachment3D.new(); att.bone_name = g.holster_bone; back_skeleton.add_child(att)
-			var vis := Art.visual(g.art_key); att.add_child(vis)
-			vis.position = g.holster_pos; vis.rotation = g.holster_rot; vis.scale = g.holster_scale
+			var vis := make_slung(g, att)
 			_slung[g] = {"att": att, "vis": vis}
 		((_slung[g] as Dictionary).vis as Node3D).visible = stats != g          # in hand = off the body
 	_back_stats = m; _back_vis = ((_slung[m] as Dictionary).vis as Node3D) if m != null and _slung.has(m) else null      # (the melee copy, for the tests and the gear screen)
+
+# A carried weapon on the body: the model at its holster_* data plus a visible mount so it never floats: a leather panel on the torso side and two loops around the shaft
+# (melee weapons only; a gun hangs on its sling). The mount is part of the same node, so it follows the bone and the weapon together.
+func make_slung(g: WeaponStats, att: Node3D) -> Node3D:
+	var vis := Art.visual(g.art_key); att.add_child(vis)
+	vis.position = g.holster_pos; vis.rotation = g.holster_rot; vis.scale = g.holster_scale
+	if g.weapon_class == "melee": _mount(g, vis)
+	return vis
+
+func _mount(g: WeaponStats, vis: Node3D) -> void:
+	var box := AABB(); var first := true
+	for mi: Node in vis.find_children("*", "MeshInstance3D", true, false) + ([vis] if vis is MeshInstance3D else []):
+		var bb: AABB = (mi as MeshInstance3D).get_aabb()
+		if mi != vis: bb = (vis.global_transform.affine_inverse() * (mi as Node3D).global_transform) * bb
+		box = bb if first else box.merge(bb); first = false
+	if first: return
+	var ax := 0
+	if box.size.y >= box.size.x and box.size.y >= box.size.z: ax = 1
+	elif box.size.z >= box.size.x: ax = 2
+	var axis: Vector3 = [Vector3.RIGHT, Vector3.UP, Vector3.BACK][ax]
+	var len_l := box.size[ax]
+	var c := box.get_center()
+	var grip := Vector3(-g.grip.x, g.grip.y, -g.grip.z)
+	var e0 := c - axis * len_l * 0.5; var e1 := c + axis * len_l * 0.5
+	var handle := e0 if e0.distance_to(grip) <= e1.distance_to(grip) else e1
+	var dir := (c - handle).normalized()                   # handle -> tip
+	var sc := maxf(vis.scale.x, 0.01)
+	var player := get_parent().get_parent() as Node3D if get_parent() != null and get_parent().get_parent() is Node3D else null
+	var fwd := (-player.global_basis.z) if player != null else Vector3.FORWARD
+	var to_body := vis.global_basis.inverse() * fwd
+	to_body = (to_body - dir * to_body.dot(dir)).normalized()      # perpendicular to the shaft, pointing into the torso
+	var side := dir.cross(to_body).normalized()
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.17, 0.12, 0.08); mat.roughness = 1.0
+	var thick := 0.012 / sc; var wide := 0.075 / sc
+	var panel := MeshInstance3D.new(); var pm := BoxMesh.new(); panel.mesh = pm; panel.material_override = mat
+	var plen := len_l * 0.62
+	var pb := Basis(side, dir, to_body)                      # x across, y along the shaft, z into the torso
+	pm.size = Vector3(wide, plen, thick); panel.transform = Transform3D(pb, handle + dir * (len_l * 0.12 + plen * 0.5) + to_body * (0.028 / sc)); panel.name = "SlingPanel"
+	vis.add_child(panel)
+	for f: float in [0.2, 0.55]:      # two loops (a flat band round the shaft)
+		var ring := MeshInstance3D.new(); var rm := BoxMesh.new(); ring.mesh = rm; ring.material_override = mat
+		rm.size = Vector3(wide * 1.15, 0.022 / sc, 0.075 / sc)
+		ring.transform = Transform3D(pb, handle + dir * (len_l * f) + to_body * (0.012 / sc)); ring.name = "SlingLoop"
+		vis.add_child(ring)
 
 # Fits an attachment (replacing whatever is in its slot). Its model comes from its art key.
 func attach(a: Attachment) -> void:
