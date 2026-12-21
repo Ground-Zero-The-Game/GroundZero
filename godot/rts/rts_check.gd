@@ -706,12 +706,20 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				var fmsg := "rts: the recruit did not follow the player (%.1f m behind after 45 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")]
 				fmsg += " | dest %s post %s vel %s avoid %s blocked %.1f returning %s vault %s stance %s tgt %s" % [rj.get("dest"), rj.get("post"), rj.get("velocity"), rj.get("avoid"), rj.get("_blocked"), rj.get("_returning"), rj.get("_vault"), rj.get("stance"), rj.get("tgt")]
 				fails.append(fmsg)
-			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(7.0, 0.3, 0.0))
+			var hz_spot := Vector3.INF                                           # the recruit shoots what it can see: pick a direction with a clear line of sight
+			var hz_sp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+			for hzk in 8:
+				var hzc := rj.global_position + Vector3(cos(TAU * hzk / 8.0), 0.0, sin(TAU * hzk / 8.0)) * 7.0 + Vector3(0, 0.3, 0)
+				var hzo: Vector3 = m.get("level").get("nav").call("snap", hzc)
+				if Vector2(hzo.x - hzc.x, hzo.z - hzc.z).length() > 0.5 or absf(hzo.y - rj.global_position.y) > 0.3: continue
+				if hz_sp.intersect_ray(PhysicsRayQueryParameters3D.create(rj.global_position + Vector3(0, 1.4, 0), hzo + Vector3(0, 1.2, 0), 1)).is_empty(): hz_spot = hzo + Vector3(0, 0.3, 0); break
+			if hz_spot == Vector3.INF: hz_spot = rj.global_position + Vector3(7.0, 0.3, 0.0)
+			var zf: Node3D = m.call("spawn_zombie_at", hz_spot)
 			var zhp0: float = zf.get("hp")
 			t = 0.0
 			while t < 25.0 and is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0:
 				await tree.create_timer(0.5).timeout; t += 0.5
-			if is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0: fails.append("rts: the recruit did not shoot a zombie that came at the squad in 25 s")
+			if is_instance_valid(zf) and not (zf.get("dead") as bool) and (zf.get("hp") as float) >= zhp0: fails.append("rts: the recruit did not shoot a zombie that came at the squad in 25 s (zombie %s state %s asleep %s hp %.0f, recruit %s tgt %s stance %s hold_fire %s ammo %s, player %s)" % [zf.global_position, zf.get("state"), zf.get("_asleep"), zf.get("hp"), rj.global_position, rj.get("tgt"), rj.get("stance"), rj.get("hold_fire"), rj.get("weapon").get("ammo") if rj.get("weapon") != null else "-", plr2.global_position])
 			if is_instance_valid(zf): zf.queue_free()
 		var rname: String = rj.get("unit_name")
 		var surv_n: int = (rec_node.get("survivors") as Array).size()
