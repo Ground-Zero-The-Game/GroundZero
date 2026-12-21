@@ -201,7 +201,9 @@ func apply_tier(rank: int, d: float, in_view: bool, d_interest: float = 0.0) -> 
 	_sleep(d_interest > fog and not in_view)
 	var modifiers_on := lod < 3 and not _asleep                          # off screen or far: no posture/IK modifiers either
 	if pose != null and pose.active != modifiers_on: pose.active = modifiers_on; if arms != null: arms.active = modifiers_on and _stagger <= 0.0
-	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
+	var reach := float(main.get_meta("fog_clear_m", 30.0)) * 2.0       # collision is on within twice the clear fog radius, and for anything in view through a scope; far background bodies do not collide
+	var scoped := main.get_meta("scoped_view", false) as bool and in_view
+	var solid := rank < stats.solid_max and (d_interest < reach or scoped)                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
 	if solid != _solid:
 		_solid = solid
 		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)

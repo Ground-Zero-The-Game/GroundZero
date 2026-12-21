@@ -7,6 +7,7 @@ extends Node
 const CELL := 3.0
 const BodyGrid := preload("res://sim/body_grid.gd")
 var body_grid = BodyGrid.new()            # the shared body grid (squad/player can add themselves and ask push_at)
+var force_scoped: bool = false          # tests: act as if the player looked through a scope
 var sep_ms: float = 0.0                  # time the separation step took last tick (smoke budget)
 var _sep_tick: int = 0
 const PUSH_R := 1.0
@@ -205,6 +206,8 @@ func _run() -> void:
 		if rts: for q in refs: d2 = minf(d2, live[k].global_position.distance_squared_to(q as Vector3))      # RTS: the nearest of player / squad / camera focus gets the budget
 		keyed[k] = [d2, live[k]]
 	keyed.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
+	var scoped := force_scoped or (cam != null and cam.fov < 55.0 and not rts)            # looking through a scope (ADS narrows the view): whatever is in the view stays collided at any range
+	main.set_meta("scoped_view", scoped)
 	body_grid.clear()
 	var dm := PackedFloat32Array(); dm.resize(keyed.size())
 	for rank in keyed.size():
@@ -224,7 +227,8 @@ func _run() -> void:
 	for rank in keyed.size():
 		var z := keyed[rank][1] as Node3D
 		var dd := dm[rank]
-		if dd < clear_r or (dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		if scoped and cam.is_position_in_frustum(z.global_position + Vector3(0, 1.0, 0)): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		elif dd < clear_r or (dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
 		elif dd >= clear_r * 2.0: z.set("crowd_push", Vector3.ZERO)
 	sep_ms = (Time.get_ticks_usec() - t_sep) / 1000.0
 	var d := darkness()                                                   # lit and noisy places lure zombies at night
