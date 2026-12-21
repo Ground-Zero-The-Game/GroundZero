@@ -27,6 +27,7 @@ func _init() -> void:
 	print("PACKED zombies ", zs.size(), "  files in City dir: ", DirAccess.get_files_at("res://CityZombies/FBX/Characters/").size())
 	var kinds := {}
 	for z: Node3D in zs:
+		if z.get("_asleep") as bool: continue            # a zombie beyond the fog sleeps on purpose (hidden, no brain; the atmosphere rewrites fog_end every frame): only awake ones must show a mesh
 		var sk := z.get("skeleton") as Skeleton3D
 		var ok := false
 		var size := 0.0
