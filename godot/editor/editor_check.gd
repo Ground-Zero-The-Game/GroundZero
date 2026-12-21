@@ -258,6 +258,21 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			var ps: Vector3 = (m.get("level") as Node).call("player_start")
 			if ps.distance_to(Vector3(1900, 0.8, 960)) > 0.6: f.append("editor: level.player_start ignored the spawn marker (%s)" % ps)
 			we.cmds.undo()
+			# world bounds: auto mode grows with new land; unlimited is huge; city mode ignores new land; the mode change is one undo step
+			var ustack0: int = we.cmds.undo_stack.size()
+			we.set_bounds_mode("auto")
+			var bid := we.bounds_id()
+			var rect0: Array = (we.map.get_obj(bid)["extra"] as Dictionary)["rect"]
+			var far_cell := we.new_terrain_cell(Vector3(9000, 0, 0))
+			var rect1: Array = (we.map.get_obj(bid)["extra"] as Dictionary)["rect"]
+			if bid == 0 or float(rect1[2]) < 9000.0 or float(rect0[2]) >= 9000.0: f.append("editor: auto bounds did not grow to a cell placed far away (%s -> %s)" % [rect0, rect1])
+			we.set_bounds_mode("city")
+			var rect2: Array = (we.map.get_obj(bid)["extra"] as Dictionary)["rect"]
+			if float(rect2[2]) >= 9000.0: f.append("editor: city bounds should ignore new land (%s)" % [rect2])
+			we.set_bounds_mode("unlimited")
+			if float(((we.map.get_obj(bid)["extra"] as Dictionary)["rect"] as Array)[2]) < 1.0e6: f.append("editor: unlimited bounds are not huge")
+			while we.cmds.undo_stack.size() > ustack0: we.cmds.undo()
+			if we.bounds_id() != 0: f.append("editor: undoing the bounds changes left the bounds object behind")
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
