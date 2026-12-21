@@ -1284,7 +1284,7 @@ func _init() -> void:
 				lv.call("free_region", reg_town)
 	# World (M5): the kit regions (Prison, Police Station) are generated from their pack pieces (world/kit_region.gd): solid walls/fences, a navmesh.
 	if lv != null and not OS.has_environment("GZ_NOCITY") and not OS.has_environment("GZ_SKIPREG"):
-		for kit_def: Array in [["wr.prison", "PolygonPrison", Vector3(-75.0, 0, 5.0)], ["wr.police", "PolygonPolice", Vector3(-42.0, 0, -17.0)], ["wr.woodland", "PolygonAlpine", Vector3(0, 0, 0)]]:
+		for kit_def: Array in [["wr.prison", "PolygonPrison", Vector3(-75.0, 0, 5.0)], ["wr.police", "PolygonPolice", Vector3(-42.0, 0, -17.0)], ["wr.woodland", "PolygonNature", Vector3(0, 0, 0)]]:
 			var kit_art := kit_def[0] as String; var kit_at := kit_def[2] as Vector3      # a point on a fence/wall line
 			if DirAccess.open("res://Assets/%s/FBX" % kit_def[1]) == null and not OS.has_environment("CI"): print("SMOKE: SKIP %s (kit not sliced here: run godot/setup.sh)" % kit_art); continue
 			var kit_h: int = lv.call("spawn_region", kit_art, Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
@@ -1301,6 +1301,11 @@ func _init() -> void:
 					if kit_ray.is_empty() or (kit_ray.position as Vector3).y < 2.5: fails.append("%s: its fence/wall is not solid: %s" % [kit_art, kit_ray.get("position")])
 				if ((lv.call("region_node", kit_h) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("%s has no navmesh" % kit_art)
 			lv.call("free_region", kit_h)
+	# World: bounds are data. A region far outside the old 1500 m floor grows the world rectangle (and the safety floor with it).
+	if lv != null:
+		var far_h: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(9000, 0, 0)))
+		if not (lv.call("world_rect") as Rect2).has_point(Vector2(9100, 0)): fails.append("world bounds did not grow to a region at x=9000")
+		lv.call("free_region", far_h)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted

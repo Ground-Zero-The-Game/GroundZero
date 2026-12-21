@@ -28,6 +28,8 @@ jobs:
             synty/town-godot
             synty/prison-map-fbx
             synty/police-station-fbx
+            synty/alpine-mountain-fbx
+            synty/nature-fbx
           sparse-checkout-cone-mode: true
       - name: Install Godot + export templates
         run: |

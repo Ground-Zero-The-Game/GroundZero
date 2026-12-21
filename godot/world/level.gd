@@ -181,10 +181,26 @@ func player_start() -> Vector3:
 	return Vector3(START_SPOT.x, (r.position as Vector3).y + 0.05, START_SPOT.z) if not r.is_empty() else START
 
 # --- building the level --------------------------------------------------------
-func _fallback_ground() -> void:   # a huge floor at y=0, so nothing can fall out of the world
+# The safety floor under the world (nothing can fall out of it). It follows the world bounds instead of the city size: it starts at 1500 m and grows
+# (grow_bounds) to cover every placed region and terrain cell plus a margin, so stitched maps have no edge to fall off.
+var bounds := Rect2(-750, -750, 1500, 1500)
+var _ground_cs: CollisionShape3D
+func _fallback_ground() -> void:
 	var g := StaticBody3D.new(); g.collision_layer = GROUND_LAYER
-	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1500, 1, 1500)
-	cs.shape = bx; cs.position = Vector3(0, -0.5, 0); g.add_child(cs); add_child(g)
+	_ground_cs = CollisionShape3D.new(); _ground_cs.shape = BoxShape3D.new()
+	g.add_child(_ground_cs); add_child(g); _fit_ground()
+
+func _fit_ground() -> void:
+	(_ground_cs.shape as BoxShape3D).size = Vector3(bounds.size.x, 1.0, bounds.size.y)
+	_ground_cs.position = Vector3(bounds.position.x + bounds.size.x * 0.5, -0.5, bounds.position.y + bounds.size.y * 0.5)
+
+# Widen the world bounds (and the main navmesh box) to include a world-space rectangle, with a 200 m margin.
+func grow_bounds(r: Rect2) -> void:
+	var b := bounds.merge(r.grow(200.0))
+	if b != bounds:
+		bounds = b
+		if _ground_cs != null: _fit_ground()
+	if nav != null: nav.grow(r)
 
 func _test_level() -> void:   # flat lit ground, for fast tests without the city
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.8, 0.6, 0); l.shadow_enabled = true; add_child(l)
@@ -240,6 +256,7 @@ func _regions() -> Regions:
 	if regions == null: regions = Regions.new(); regions.name = "Regions"; add_child(regions); regions.setup(self)
 	return regions
 func spawn_region(art: String, xform: Transform3D) -> int: return _regions().spawn_region(art, xform)
+func world_rect() -> Rect2: return bounds
 func move_region(h: int, xform: Transform3D) -> void: _regions().move_region(h, xform)
 func free_region(h: int) -> void: _regions().free_region(h)
 func region_state(h: int) -> String: return _regions().region_state(h)

@@ -22,7 +22,7 @@ const SCENES := {
 	"wr.prison": {"kit": "prison", "size": [256.0, 256.0]},          # generated from the Prison kit pieces (world/kit_region.gd)
 	"wr.police": {"kit": "police", "size": [128.0, 128.0]},
 	"wr.woodland": {"kit": "woodland", "size": [512.0, 512.0]},
-	"wr.forest_256": {"kit": "woodland", "size": [256.0, 256.0], "seed": 9031},          # the same forest generator, another seed and size
+	"wr.forest_256": {"kit": "forest", "size": [256.0, 256.0]},          # the same forest generator, another seed and size
 	"wr.alpine_512": {"kit": "alpine", "size": [512.0, 512.0]},
 	"wr.town": {"scene": "res://Assets/PolygonTown/Scenes/Demo.tscn", "size": [384.0, 384.0]},
 }
@@ -46,6 +46,7 @@ func spawn_region(art: String, xform: Transform3D) -> int:
 	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null}
 	_r[h] = rec
 	var def: Dictionary = SCENES.get(art, {})
+	_grow_world(art, xform)
 	if def.has("kit"):
 		if DirAccess.open((KitRegion.PACK.get(def["kit"], "") as String) + "FBX") == null: rec["state"] = "missing"; return h      # kit not sliced here (tools/slice_kit.sh)
 		rec["kit"] = def["kit"]; rec["path"] = ""; rec["step"] = 1; set_process(true); return h
@@ -69,6 +70,15 @@ func zones_of(h: int) -> Array:
 			out.append({"id": "r%d_%d_%d" % [h, ix, iz], "region": h, "center": (rec["xform"] as Transform3D) * local, "size": n, "difficulty": 0, "kind": "region"})
 	return out
 
+# World bounds follow the placed regions (no city-sized limit): the safety floor and the nav box grow to cover the footprint.
+func _grow_world(art: String, xform: Transform3D) -> void:
+	var sz: Array = (SCENES.get(art, {}) as Dictionary).get("size", [256.0, 256.0])
+	var lo := Vector2(1.0e9, 1.0e9); var hi := Vector2(-1.0e9, -1.0e9)
+	for c in [Vector3(-1, 0, -1), Vector3(1, 0, -1), Vector3(1, 0, 1), Vector3(-1, 0, 1)]:
+		var p := xform * Vector3(c.x * float(sz[0]) * 0.5, 0.0, c.z * float(sz[1]) * 0.5)
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z)); hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.z))
+	if _level.has_method("grow_bounds"): _level.call("grow_bounds", Rect2(lo, hi - lo))
+
 func region_state(h: int) -> String: return (_r.get(h, {}) as Dictionary).get("state", "freed")
 func region_node(h: int) -> Node3D: return (_r.get(h, {}) as Dictionary).get("holder")
 func handles() -> Array: return _r.keys()
@@ -76,7 +86,8 @@ func handles() -> Array: return _r.keys()
 func move_region(h: int, xform: Transform3D) -> void:
 	var rec: Dictionary = _r.get(h, {})
 	if rec.is_empty(): return
-	rec["xform"] = xform; (rec["holder"] as Node3D).global_transform = xform        # its NavigationRegion3D is a child, so the navmesh moves with it
+	rec["xform"] = xform; (rec["holder"] as Node3D).global_transform = xform
+	_grow_world(rec["art"] as String, xform)        # its NavigationRegion3D is a child, so the navmesh moves with it
 
 func free_region(h: int) -> void:
 	var rec: Dictionary = _r.get(h, {})
