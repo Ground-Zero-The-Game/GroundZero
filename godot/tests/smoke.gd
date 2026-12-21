@@ -1235,6 +1235,12 @@ func _init() -> void:
 					var tc_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(tc_far.x + 3.0, 60.0, tc_far.y + 3.0), Vector3(tc_far.x + 3.0, -20.0, tc_far.y + 3.0), 1))
 					if tc_ray.is_empty() or absf((tc_ray.position as Vector3).y - 7.0) > 0.05: fails.append("terrain cell collider is not at its height: " + str(tc_ray.get("position")))
 					if tc_plate >= 0 and (mw.call("node_of", tc_plate) as Node3D).visible: fails.append("the land plate under a terrain cell was not hidden")
+					var tc_mat := (tc_node.get_node("Mesh") as MeshInstance3D).material_override as ShaderMaterial
+					if tc_mat == null or tc_mat.get_shader_parameter("splat") == null: fails.append("terrain cell has no splat material")
+					else:
+						var tc_sp := PackedByteArray(); tc_sp.resize(64 * 64 * 4); for tc_t in 64 * 64: tc_sp[tc_t * 4 + 3] = 255      # all rock
+						mw.call("terrain_paint_preview", tc_id, tc_sp, Rect2i(0, 0, 64, 64))
+						if not tc_node.has_meta("splat") or (tc_node.get_meta("splat") as PackedByteArray)[3] != 255: fails.append("terrain_paint_preview did not update the splat texture")
 					tc_h.fill(9.0); mw.call("terrain_preview", tc_id, tc_h, Rect2i(0, 0, 129, 129)); await _wait(0.2)
 					var tc_ray2 := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(tc_far.x + 3.0, 60.0, tc_far.y + 3.0), Vector3(tc_far.x + 3.0, -20.0, tc_far.y + 3.0), 1))
 					if tc_ray2.is_empty() or absf((tc_ray2.position as Vector3).y - 9.0) > 0.05: fails.append("terrain_preview did not update the collider")

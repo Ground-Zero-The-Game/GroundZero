@@ -35,6 +35,7 @@ var _level: Node
 
 func setup(level: Node) -> void:
 	_level = level
+	process_mode = Node.PROCESS_MODE_ALWAYS          # the editor pauses the game tree: region loading must keep stepping or placed regions stay flat squares
 	NavigationServer3D.map_set_edge_connection_margin((level as Node3D).get_world_3d().navigation_map, EDGE_MARGIN)
 	set_process(false)
 
