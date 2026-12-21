@@ -23,6 +23,9 @@ const T := {
 	"zombie_neck_bite": {"role": "bite_kill", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 4.0, "hand": "mid", "note": "the kill on a grabbed victim (Zombie_Neck_Bite)"},
 	"zombie_crawl":     {"role": "crawl", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 5.0, "hand": "low", "note": "dragging itself along (Zombie_Crawl, loops; scale by speed / its meta speed)"},
 	"zombie_crawl_run": {"role": "crawl_run", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 1.0, "hand": "low", "note": "a fast crawl (Zombie_Running_Crawl, loops)"},
+	# zombies going over obstacles: the packs have no zombie vault/climb clip, so they reuse the human one (role vault/climb; Jump_Idle stand-in until real clips arrive). dur matches player/vault.gd CLASSES.
+	"zombie_vault": {"role": "vault", "clip": "Jump_Idle", "speed": 1.0, "dur": 0.75, "hand": "mid", "note": "hop a low barrier (same clip as the human vault)"},
+	"zombie_climb": {"role": "climb", "clip": "Jump_Idle", "speed": 0.7, "dur": 1.5, "hand": "high", "note": "pull up and over a tall one (same clip as the human climb)"},
 	"repair":      {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "dig / stack / pack earth (Farm_Dig_And_Plant_Seeds)"},
 	"stealth_kill": {"role": "melee", "clip": "Attack_LightCombo01A", "speed": 1.4, "dur": 1.0, "hand": "mid",  "note": "quick strike from behind"},
 }

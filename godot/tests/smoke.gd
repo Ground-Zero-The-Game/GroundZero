@@ -135,6 +135,8 @@ func _night(m: Node, p: Node3D) -> void:
 func _city_zombies() -> void:
 	var Art = load("res://core/art.gd")
 	var CZ = load("res://enemies/city_zombie.gd")
+	if (CZ.MIX as Array).size() < 14: fails.append("default look pool has only %d looks" % (CZ.MIX as Array).size())
+	for c: String in CZ.ZONE_POOLS["oddballs"]: if (CZ.MIX as Array).has(c): fails.append("comic look %s is in the default pool" % c)
 	for stem: String in CZ.MIX:
 		var v := Art.visual("chr.zombie.city." + stem) as Node3D
 		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -949,6 +951,8 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
+	for zv_k: String in ["zombie_vault", "zombie_climb"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
@@ -1578,6 +1582,19 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
+	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
+		_key(KEY_W, true); _key(dg[0] as int, true)
+		await _wait(1.0)
+		var dg_mdl := p.get("model") as Node3D
+		var dg_sp := Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()
+		var dg_ref := gc_anim.get_animation(gc_anim.current_animation).get_meta("speed", 0.0) as float
+		var dg_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+		if dg_pm.get("dir", "") not in ["f", "fl", "fr"] or dg_pm.get("gait", "") == "": fails.append("diagonal %s: a forward-ish locomotion clip was not played (%s)" % [dg[2], gc_anim.current_animation])
+		if dg_mdl.rotation.y * (dg[1] as float) < 0.3: fails.append("diagonal %s: the body did not turn toward the move direction (yaw %.2f)" % [dg[2], dg_mdl.rotation.y])
+		if dg_ref > 0.5 and dg_sp > 1.0 and absf(gc_anim.speed_scale * dg_ref - dg_sp) > dg_sp * 0.35: fails.append("diagonal %s: foot speed %.2f does not match velocity %.2f" % [dg[2], gc_anim.speed_scale * dg_ref, dg_sp])
+		_key(KEY_W, false); _key(dg[0] as int, false)
+		await _wait(0.5)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across

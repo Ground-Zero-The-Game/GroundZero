@@ -402,6 +402,7 @@ func _draw_all_paths() -> void:
 	if any: im.surface_end()
 
 func _refresh() -> void:
+	for tn: String in _tool_btns: (_tool_btns[tn] as Button).set_pressed_no_signal(tn == tool)
 	selected = selected.filter(func(i: int) -> bool: return map.objects.has(i))
 	if _info: _info.text = _describe()
 	if _status: _status.text = "%s | snap %s | %d objects | %s%s | sel %d | (%.0f, %.0f)%s" % [tool, "off" if Placement.SNAPS[pl.snap_i] == 0.0 else str(Placement.SNAPS[pl.snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else "", selected.size(), cursor.x, cursor.z, "   * UNSAVED (autosaves every minute)" if _dirty else ""]
@@ -489,6 +490,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif Input.is_mouse_button_pressed(MOUSE_BUTTON_MIDDLE) and topdown:
 			cam.global_position += (-cam.global_basis.x * m.relative.x + cam.global_basis.y * m.relative.y) * 0.05 * cam.global_position.y / 14.0
 		elif lt.drawing(): lt.move(self, _ground_hit(m.position))
+		elif _box_from.x >= 0.0: _box_rect.visible = true; _box_rect.position = Vector2(minf(_box_from.x, m.position.x), minf(_box_from.y, m.position.y)); _box_rect.size = (m.position - _box_from).abs()
 		elif not _drag.is_empty(): _drag_to(m.position)
 		elif tool == "terrain" and _tb_id > 0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _stroke_dab(_ground_hit(m.position), m.shift_pressed)
 		elif tool == "place" and art != "" and not art.begins_with("tpl.") and not art.begins_with("note.") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and m.shift_pressed:
@@ -505,6 +507,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif b.button_index == MOUSE_BUTTON_RIGHT and lt.drawing(): lt.cancel()
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
 		if lt.drawing(): lt.release(self, _ground_hit((e as InputEventMouseButton).position)); _refresh()
+		if _box_from.x >= 0.0: _box_select((e as InputEventMouseButton).position)
 		_end_drag()
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var k := e as InputEventKey
@@ -581,6 +584,22 @@ func set_topdown(on: bool) -> void:
 	if on: _pitch = -1.5; cam.global_position.y = maxf(cam.global_position.y, 60.0)
 	else: _pitch = -0.7
 	_apply_cam()
+
+var _box_from: Vector2 = Vector2(-1, -1)      # select tool: drag on empty ground draws a box (Shift adds)
+var _box_add: bool = false
+var _box_rect: Panel
+var _tool_btns: Dictionary = {}
+
+func _box_select(to: Vector2) -> void:
+	var from := _box_from; _box_from = Vector2(-1, -1); _box_rect.visible = false
+	if from.distance_to(to) < 6.0: return
+	var r := Rect2(Vector2(minf(from.x, to.x), minf(from.y, to.y)), (to - from).abs())
+	if not _box_add: selected.clear()
+	for id: int in pl_all():
+		if not nodes.has(id): continue
+		var p := (nodes[id] as Node3D).global_position
+		if not cam.is_position_behind(p) and r.has_point(cam.unproject_position(p)) and not selected.has(id): selected.append(id)
+	_refresh(); _toast("Selected %d object(s)" % selected.size())
 
 func set_tool(t: String) -> void:
 	tool = t; pts.clear(); _draw_lines(); _clear_ghost()
@@ -660,7 +679,9 @@ func _click(sp: Vector2, add: bool) -> void:
 				if add: (selected.erase(id) if selected.has(id) else selected.append(id))
 				else: selected = [id]
 				_begin_drag(-1, sp)
-			elif not add: selected.clear()
+			else:
+				if not add: selected.clear()
+				_box_from = sp; _box_add = add
 			_refresh()
 
 # nearest object along the mouse ray (sphere test, radius from the node's size)
@@ -824,9 +845,9 @@ func _build_ui() -> void:
 	cl.visible = false
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
-	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
+	var top := HFlowContainer.new(); top.add_theme_constant_override("h_separation", 4); top.add_theme_constant_override("v_separation", 2); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
 	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"]]:
-		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
+		var tb: Button = Widgets.button(t[0], func() -> void: set_tool(t[1]), "Tool: " + t[0]); tb.toggle_mode = true; tb.focus_mode = Control.FOCUS_NONE; top.add_child(tb); _tool_btns[t[1]] = tb
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
@@ -849,7 +870,7 @@ func _build_ui() -> void:
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
-	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var left := Widgets.panel(Vector2(330, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
 	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)
@@ -866,8 +887,9 @@ func _build_ui() -> void:
 	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
 	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "" and confirm_discard(): load_map(map.path)))
-	var right := Widgets.panel(Vector2(220, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
-	var rv := VBoxContainer.new(); right.add_child(rv)
+	var right := Widgets.panel(Vector2(260, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.offset_left = -290; right.offset_right = 0; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
+	var rsc := ScrollContainer.new(); rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
+	var rv := VBoxContainer.new(); rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rsc.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
 	var zv := Widgets.slider("Zone value (density / danger)", 0.0, 1.0, 0.5, func(v: float) -> void:
@@ -901,10 +923,18 @@ func _build_ui() -> void:
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
-	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED))
+	var hint := Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rv.add_child(hint)
+	var relayout := func() -> void:       # top bar wraps onto more rows on narrow windows; the side panels start below it and the Ask panel sits between them
+		var th := maxf(top.size.y, 40.0) + 2.0
+		left.offset_top = th; right.offset_top = th
+		bot.offset_right = -(right.size.x + 10.0); bot.offset_left = left.size.x + 10.0
+		_status.offset_left = left.size.x + 10.0
+	top.resized.connect(relayout); right.resized.connect(relayout); left.resized.connect(relayout); rootc.resized.connect(relayout)
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
+	_box_rect = Panel.new(); _box_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box_rect.visible = false
+	var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(1, 0.8, 0.2, 0.15); bsb.border_color = Color(1, 0.8, 0.2, 0.9); bsb.set_border_width_all(1); _box_rect.add_theme_stylebox_override("panel", bsb); rootc.add_child(_box_rect)
 	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom, T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
+	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom, T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
 	rootc.add_child(_help)
 	if FileAccess.file_exists(AUTOSAVE) and FileAccess.get_modified_time(AUTOSAVE) > FileAccess.get_modified_time(map.path if map.path != "" else LIVE): _autosave_note = true
 	_fill_list(); _fill_files()
