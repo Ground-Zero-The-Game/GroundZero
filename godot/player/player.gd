@@ -172,6 +172,9 @@ func _physics_process(dt: float) -> void:
 			_vault = vo2; _vault_t = 0.0; _vault_mask = collision_mask; collision_mask = 0
 		else: velocity.y = stats.jump_speed
 	step_up(dt)
+	var hd := get_tree().get_first_node_in_group("horde")      # soft push-out from the shared body grid (zombies near us); never creates the horde
+	if hd != null and hd.get("body_grid") != null and _vault.is_empty():
+		push_out((hd.get("body_grid").push_at(global_position, self, body_radius * 2.0 + 0.3, 1.5) as Vector3) * 2.0)
 	if body_push != Vector3.ZERO:      # soft push-out from the shared body grid; goes through move_and_slide so walls/doors/stairs still stop it
 		velocity.x += body_push.x; velocity.z += body_push.z; body_push = Vector3.ZERO
 	move_and_slide()
