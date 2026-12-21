@@ -135,6 +135,8 @@ func _night(m: Node, p: Node3D) -> void:
 func _city_zombies() -> void:
 	var Art = load("res://core/art.gd")
 	var CZ = load("res://enemies/city_zombie.gd")
+	if (CZ.MIX as Array).size() < 14: fails.append("default look pool has only %d looks" % (CZ.MIX as Array).size())
+	for c: String in CZ.ZONE_POOLS["oddballs"]: if (CZ.MIX as Array).has(c): fails.append("comic look %s is in the default pool" % c)
 	for stem: String in CZ.MIX:
 		var v := Art.visual("chr.zombie.city." + stem) as Node3D
 		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
