@@ -226,6 +226,20 @@ func _bosses(m: Node) -> void:
 	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
 	zw.call("_try_climb", Vector3(1, 0, 0))
 	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
+	var pile: Array = []                                                 # pile-up: 5 zombies stuck at the 3.5 m wall -> 2 become steps; a 6th then climbs a 3.0 m one
+	for i in 5:
+		var zq := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zq); zq.global_position = wall.global_position + Vector3(-1.0, -1.7, -2.0 + i * 0.8)
+		zq.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); pile.append(zq)
+		zq.call("_try_climb", Vector3(1, 0, 0))
+	var stepping := 0
+	for zq in pile + [zw]: if (zq.get("_stagger") as float) > 3.0: stepping += 1      # (the zombie from the wall test above is part of the crowd too)
+	if stepping != 2: fails.append("pile-up: %d zombies became steps, expected 2" % stepping)
+	wbox.size = Vector3(0.4, 3.0, 8.0); wall.position.y = 1.5
+	zw.global_position = wall.global_position + Vector3(-1.0, -1.45, 0.0)
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) <= 0.0: fails.append("pile-up: a zombie did not climb a 3 m wall with two steps beside it")
+	for zq in pile: (zq as Node).free()
 	zw.free(); wall.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
@@ -597,6 +611,16 @@ func _budget(m: Node) -> void:
 			if (vi as Light3D).shadow_enabled: shadow_lights += 1
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var census := {}; var nbod := 0      # physics bodies by the node they hang under, to see what eats the Jolt cap
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false):
+		nbod += 1
+		var anc: Node = n.get_parent(); var key := String(n.get_class())
+		for _k in 2:
+			if anc != null and anc != root: key = String(anc.name).rstrip("0123456789@") + "/" + key; anc = anc.get_parent()
+		census[key] = int(census.get(key, 0)) + 1
+	var ck := census.keys(); ck.sort_custom(func(x, y): return census[x] > census[y])
+	if nbod > int(lim.get("physics_bodies_max", 1 << 30)): fails.append("perf budget: %d physics bodies, limit %d (Jolt cap is 40960; hordes and bases need the headroom)" % [nbod, int(lim["physics_bodies_max"])])
+	print("PHYSBODIES total %d top: %s" % [nbod, ", ".join(ck.slice(0, 8).map(func(k): return "%s %d" % [k, census[k]]))])
 	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
 	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
 	for k: String in got:
