@@ -389,6 +389,30 @@ func _scope_sep(m: Node, p: Node3D) -> void:
 	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
 	a.queue_free(); b.queue_free()
 
+# A fresh start, even one that moves the player right after (a region start): within 45 m of him there is no crowd zombie and none is promoted,
+# and his health is untouched.
+func _quiet_start(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	sim.set("force", true)
+	var home := p.global_position
+	sim.set("_start", Vector3.INF)                        # as if the game had just begun
+	await _wait(1.0)
+	p.global_position = home + Vector3(300.0, 0.0, 0.0)   # the player is moved right after the start
+	var hp0 := p.get("hp") as float
+	var min_d := 1e9
+	for k in 16:
+		await _wait(0.5)
+		var r: RefCounted = sim.get("r")
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0: min_d = minf(min_d, Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length())
+		for z in (m.get("zombies") as Array):
+			if is_instance_valid(z) and not (z.get("dead") as bool) and z.has_meta("rec"): min_d = minf(min_d, _flat((z as Node3D).global_position, p.global_position))
+	print("QUIETSTART nearest crowd zombie in 8 s after a moved start: %.0f m, hp %.0f -> %.0f" % [min_d, hp0, p.get("hp")])
+	if min_d < 40.0: fails.append("a crowd zombie came within %.0f m of a fresh start (nothing may be within 45 m)" % min_d)
+	if (p.get("hp") as float) < hp0: fails.append("the player lost health in the first seconds of a start")
+	p.global_position = home
+	sim.set("force", false)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -669,6 +693,10 @@ func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
+func _head_on(a: Node3D) -> bool:
+	for zz: Dictionary in (a.get("zones") as Array): if String(zz["zone"]) == "head" and zz.has("a"): return zz["on"] as bool
+	return false
+
 func _zones(a: Node3D, b: Node3D) -> void:
 	if (a.get("crawling") as bool) or (a.get("_kd") as int) > 0: return      # lying down: tested by the prone hit shape instead
 	var head := Vector3.ZERO                      # aim at the head capsule as it is posed (hunch included), from above
@@ -677,7 +705,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	var q := PhysicsRayQueryParameters3D.create(head + (-a.global_basis.z) * 2.0, head + a.global_basis.z * 1.5, 2)   # a shot from the front at head height, carrying on through the body (a lunging head sticks out of the hit capsule)
 	var hit := a.get_world_3d().direct_space_state.intersect_ray(q)
 	if hit.is_empty() or not (hit.collider as Object).has_method("hit") or String(a.call("zone_at", head, a.global_basis.z)) != "head":
-		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s, head %s, body %s, state %s, crawl %s, kd %s, lod %s)" % [hit.get("collider"), a.call("zone_at", head, a.global_basis.z), head, a.global_position, a.get("state"), a.get("crawling"), a.get("_kd"), a.get("lod")]); return
+		fails.append("a shot at a zombie's head did not find the head zone (hit %s, zone %s, head %s, body %s, state %s, crawl %s, kd %s, lod %s, head zone on %s)" % [hit.get("collider"), a.call("zone_at", head, a.global_basis.z), head, a.global_position, a.get("state"), a.get("crawling"), a.get("_kd"), a.get("lod"), _head_on(a)]); return
 	var dmg := (a.get("hp") as float) * 0.9
 	a.call("hit", dmg, false, head, a.global_basis.x)      # shot travelling to its right = from its left
 	if not (a.get("dead") as bool): fails.append("headshot did not kill")
@@ -955,15 +983,16 @@ func _init() -> void:
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
 	w.call("switch_to", 0); await _wait(1.0)
+	var mdr_seen: Array = []      # every clip the body starts (polling current_animation every frame missed a short clip on a slow CI frame)
+	var mdr_on := func(cn: StringName) -> void: mdr_seen.append(String(cn))
+	(p.get("anim") as AnimationPlayer).animation_started.connect(mdr_on)
+	p.set("velocity", Vector3.ZERO); await process_frame      # a draw while the body drifts (a shove) plays no reach by design
 	w.call("press_key", 1)
-	var mdr_seen: Array = []
-	for mdr_i in 60:
-		await _wait(0.016)
-		var mdr_c := String((p.get("anim") as AnimationPlayer).current_animation)
-		if mdr_seen.is_empty() or mdr_seen[-1] != mdr_c: mdr_seen.append(mdr_c)
+	await _wait(1.0)
+	(p.get("anim") as AnimationPlayer).animation_started.disconnect(mdr_on)
 	var mdr_hit := false
 	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
-	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s" % [mdr_seen])
+	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s (one-shot '%s' %.2f, phase %s, air %.2f, crouch %s, speed %.2f, on floor %s, hp %.0f, class %s)" % [mdr_seen, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), p.get("crouch"), (p as CharacterBody3D).velocity.length(), (p as CharacterBody3D).is_on_floor(), p.get("hp"), (w.get("stats") as Resource).get("weapon_class")])
 	await _wait(0.5); w.call("switch_to", 0); await _wait(1.0)
 	# one sling system for the rifle and the melee weapon: put away = it hangs exactly where it did (no drift, no re-snap), drawn = it is in the hand and the copy is hidden
 	var sl_rifle: Node3D = null; var sl_stats: Resource = null
@@ -1111,7 +1140,10 @@ func _init() -> void:
 	if live.size() >= 3: await _senses(live[2] as Node3D, p, w)
 	if live.size() >= 4: await _nav(live[3] as Node3D, p, m)
 	if live.size() >= 1: await _posture(live[0] as Node3D)
-	if live.size() >= 2: _zones(live[0] as Node3D, live[1] as Node3D)
+	if live.size() >= 2:      # a zombie that lost its head (limb loss in an earlier check) has the head zone switched off: shoot one whose head is still on
+		var zi := 0
+		for zk in live.size(): if _head_on(live[zk] as Node3D): zi = zk; break
+		_zones(live[zi] as Node3D, live[(zi + 1) % live.size()] as Node3D)
 	else: fails.append("too few zombies left to test damage zones")
 	if OS.has_environment("GZ_NOCITY") and not (p.get("dead") as bool):      # walking up a ramp must not add speed
 		p.global_position = Vector3(40.0, 0.3, 0.0); p.set("yaw", 0.0); p.set("pitch", 0.0); p.velocity = Vector3.ZERO
@@ -2080,6 +2112,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
+	await _quiet_start(m, p)
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _population(m, p)

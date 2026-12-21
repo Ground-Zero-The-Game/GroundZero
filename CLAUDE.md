@@ -172,3 +172,6 @@ Test rules, file ownership and the Playtests folder: `docs/dev-workflow.md` (dat
 
 ## Look review (user, Dec 21)
 The user found the melee-on-the-back "horrendous" after five passes called it done. Rule 1 (no art passes) is about not polishing art; it never excuses floating, clipping or obviously broken placement. Before you say a visible thing is done: render it from several angles (a contact sheet), LOOK at it, fix what is obviously wrong (floating parts, clipping through the body, sticking out, wrong scale), and send the sheet to the QA thread (session_01E8CLS13HQbkJpvb9y8yiYB; see `docs/design-qa-gate.md`, "Look review by QA"). Visible changes go to `main` only after QA says OK; nobody marks their own homework. HQ opens the sheet before telling the user "done". See `docs/investigation-back-sling-review.md`.
+
+## Talking to the user (user, Dec 21, typed)
+Say each status update ONCE. Do not repeat what he already knows (e.g. "the spawn bug is top priority", "main build check is due"). He said: "I know, you don't have to tell me. Stop saying that." Only speak when something is new, and answer exactly what he asked.
