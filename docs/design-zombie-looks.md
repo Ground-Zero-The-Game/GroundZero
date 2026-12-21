@@ -23,3 +23,9 @@ Zombies · Behaviour (look pools + zombify layer, with Characters/Gear knowledge
 - Counterplay: head shot or destroying the body stops it; the player's own squad dying creates a threat (drama), and loot stays on the body until it rises.
 - Perf: only bodies within the active tier are tracked; far deaths resolve by data when the player comes near, no per-body timers far away.
 - Hooks: Zombies · Behaviour (rise state, zombie takes outfit from `HUM.look`/look record), RTS/Colony (squad deaths), Weapons (cause of death tag).
+
+## 4. Bite infection timer (user, Dec 21, typed: "Give it like 2 minutes till the bite turns them. Two to 5 minutes.")
+- A bite infects the victim (player, NPC, colonist, squad member). The infection counts down a random **2 to 5 minutes** (`infection_min_s` 120, `infection_max_s` 300 in zombie stats), then the victim turns: if still alive they collapse and rise as a zombie with their outfit and the zombify layer; if already dead they rise when the timer ends (replaces the short rise delay for bitten bodies; non-bite deaths keep section 3's chance and delay).
+- Needs a visible state: infected icon/timer-free hint (no exact countdown shown to the player by default, a fever/vision effect later), `infected` flag on the entity.
+- Counterplay hooks for later: meds/antidote (RES.meds), isolating the infected, the player's own death on infection = game over/respawn rules (decide with user).
+- Open questions for the user (not blocking): does the player turn too (game over) or is the player immune? Can infection be cured with meds?
