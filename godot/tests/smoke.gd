@@ -1544,6 +1544,19 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
+	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
+		_key(KEY_W, true); _key(dg[0] as int, true)
+		await _wait(1.0)
+		var dg_mdl := p.get("model") as Node3D
+		var dg_sp := Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()
+		var dg_ref := gc_anim.get_animation(gc_anim.current_animation).get_meta("speed", 0.0) as float
+		var dg_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+		if dg_pm.get("dir", "") not in ["f", "fl", "fr"] or dg_pm.get("gait", "") == "": fails.append("diagonal %s: a forward-ish locomotion clip was not played (%s)" % [dg[2], gc_anim.current_animation])
+		if dg_mdl.rotation.y * (dg[1] as float) < 0.3: fails.append("diagonal %s: the body did not turn toward the move direction (yaw %.2f)" % [dg[2], dg_mdl.rotation.y])
+		if dg_ref > 0.5 and dg_sp > 1.0 and absf(gc_anim.speed_scale * dg_ref - dg_sp) > dg_sp * 0.35: fails.append("diagonal %s: foot speed %.2f does not match velocity %.2f" % [dg[2], gc_anim.speed_scale * dg_ref, dg_sp])
+		_key(KEY_W, false); _key(dg[0] as int, false)
+		await _wait(0.5)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across

@@ -181,7 +181,9 @@ func _physics_process(dt: float) -> void:
 	_air = 0.0 if is_on_floor() else _air + dt
 	sprinting = sprint
 	v_moving = v.length() > 0.1 and v.z < -0.3 and not crouch
+	_diag_target = 0.0
 	_animate(v, sp, sprint)
+	_diag_turn = lerpf(_diag_turn, _diag_target, clampf(get_physics_process_delta_time() * 10.0, 0.0, 1.0)); model.rotation.y = _diag_turn
 	_aim_and_camera(dt)
 	if ctl and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and Input.is_action_pressed("fire"):
 		fire()
@@ -260,20 +262,32 @@ func _once(clip: String, spd: float = 1.0, max_s: float = 0.0, key: String = "on
 	_os_clip = key; _os_t = clen / spd - 0.03 if max_s <= 0.0 else minf(max_s, clen / spd - 0.03)
 
 # One of the 8 move directions from the local velocity (forward is -Z, left is -X here).
+var _dir_prev: String = "f"
+const DIRS8 := ["f", "fl", "l", "bl", "b", "br", "r", "fr"]
 func _dir8(v: Vector3) -> String:
 	var ang := atan2(-v.x, -v.z)      # 0 forward, + toward the left
+	var pk := DIRS8.find(_dir_prev)
+	if absf(angle_difference(pk * PI / 4.0, ang)) < PI / 4.0 * 0.7: return _dir_prev      # hysteresis: stay in the current sector until clearly out of it (no flicker on the boundary)
 	var k := int(roundf(ang / (PI / 4.0))) % 8
-	return ["f", "fl", "l", "bl", "b", "br", "r", "fr"][k if k >= 0 else k + 8] as String
+	_dir_prev = DIRS8[k if k >= 0 else k + 8] as String
+	return _dir_prev
+
+var _diag_turn: float = 0.0       # how far the model is turned so a forward / back clip runs along a diagonal (the class has no diagonal clip)
+var _diag_target: float = 0.0
+var _diag_fb: bool = false        # set by _loco_list when a diagonal fell back to the straight clip
 
 # The clips for a gait and direction (injured class first when hurt, then the weapon's); the diagonal falls back to the straight direction.
 func _loco_list(gait: String, dir: String, tag: String = "", arc: String = "") -> Array:
 	var names := _names()
 	var chain: Array = [dir]
+	_diag_fb = false
 	if dir.length() == 2: chain.append(dir.substr(0, 1) if (dir.begins_with("f") or dir.begins_with("b")) else dir)
 	for cls: String in ([_eff_class(), _wclass()] if _hurt() else [_wclass()]):
 		for dd: String in chain:
 			var l := ClipTable.dir_clips(names, gait, dd, cls, tag, arc)
+			if not l.is_empty() and dd.length() == 2 and cls != "rifle" and (ClipTable.META.get(String(l[0]), {}) as Dictionary).get("class", cls) != cls: l = []      # another class's diagonal (a rifle carry on a pistol or fists): turn the body instead
 			if not l.is_empty():
+				_diag_fb = dir.length() == 2 and dd != dir
 				return l
 	return []
 
@@ -487,6 +501,10 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking forward with the gun up
 	var tag := "crouch" if crouch else ""
 	var list := _loco_list(gkey, dir8, tag)
+	_diag_target = 0.0
+	if _diag_fb and not fp:      # no diagonal clip for this class: turn the body toward the move direction so the straight clip's feet run along it (no sideways slide)
+		var da := atan2(-v.x, -v.z)
+		_diag_target = clampf(angle_difference(0.0 if dir8.begins_with("f") else PI, da), -0.8, 0.8) * (0.55 if (aiming or _hot > 0.0) else 1.0)
 	if dir8 == "f":      # the older rifle clips join the new ones as one more variant
 		var legacy := _role("crouch_walk" if crouch else ("sprint" if sprint else ("walk" if walking else "run")), "")
 		if legacy != "" and not list.has(legacy): list = list.duplicate(); list.append(legacy)
