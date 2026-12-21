@@ -194,6 +194,13 @@ func _fit_ground() -> void:
 	(_ground_cs.shape as BoxShape3D).size = Vector3(bounds.size.x, 1.0, bounds.size.y)
 	_ground_cs.position = Vector3(bounds.position.x + bounds.size.x * 0.5, -0.5, bounds.position.y + bounds.size.y * 0.5)
 
+# Set the world extent from the map's world_bounds record (map_world._apply_bounds): the floor covers it with the usual 200 m margin and the main navmesh grows to it
+# when the land is bigger than the city (never shrinks below the city, so the start area keeps its bake).
+func set_world_bounds(r: Rect2) -> void:
+	bounds = Rect2(-750, -750, 1500, 1500).merge(r.grow(200.0))
+	if _ground_cs != null: _fit_ground()
+	if nav != null and r.size.x < 5000.0 and r.size.y < 5000.0: nav.grow(r)
+
 # Widen the world bounds (and the main navmesh box) to include a world-space rectangle, with a 200 m margin.
 func grow_bounds(r: Rect2) -> void:
 	var b := bounds.merge(r.grow(200.0))
