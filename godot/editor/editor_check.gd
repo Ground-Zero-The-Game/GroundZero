@@ -297,6 +297,29 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	kz.pressed = false; Input.parse_input_event(kz); kc.pressed = false; Input.parse_input_event(kc)
 	if absf(cy2 - cy) > 0.001: f.append("editor: Ctrl+Z moved the camera height (%s to %s)" % [cy, cy2])
 	ec.set_active(false); ec.queue_free()
+	# painted ground layers: splat maths, a paint stroke is one undo step and is saved as base64
+	var TP: GDScript = load("res://editor/terrain_brush.gd")
+	var sp: PackedByteArray = TP.call("splat_flat", "grass")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, false)
+	var wc: Array = TP.call("weights_at", sp, 128.0, 64.0, 64.0); var wf: Array = TP.call("weights_at", sp, 128.0, 100.0, 64.0)
+	if float(wc[2]) < 0.9 or float(wf[0]) < 0.99: f.append("editor: paint maths wrong (centre %s, far %s)" % [wc, wf])
+	var all_255 := true
+	for tt in 64 * 64:
+		var sm := 0
+		for kk in 4: sm += sp[tt * 4 + kk]
+		if sm != 255: all_255 = false
+	if not all_255: f.append("editor: the layer weights of a texel stopped summing to 255")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, true)
+	if float((TP.call("weights_at", sp, 128.0, 64.0, 64.0) as Array)[2]) > 0.05: f.append("editor: erasing a paint layer left it behind")
+	var pcell := ed.new_terrain_cell(Vector3(3000, 0, 3000)); ed.tb_mode = "paint"; ed.tb_layer = "rock"; ed.tb_radius = 14.0; ed.tb_strength = 1.0
+	var pc := ed.map.pos_of(pcell)
+	ed._stroke_begin(Vector3(pc.x, 0, pc.z)); ed._stroke_end()
+	var ex_p: Dictionary = ed.map.get_obj(pcell)["extra"]
+	var sp2: PackedByteArray = TP.call("splat_from_b64", str(ex_p.get("splat_b64", "")))
+	if float((TP.call("weights_at", sp2, 128.0, 64.0, 64.0) as Array)[3]) < 0.9: f.append("editor: a paint stroke did not store rock in splat_b64")
+	ed.cmds.undo()
+	if (ed.map.get_obj(pcell)["extra"] as Dictionary).has("splat_b64"): f.append("editor: a paint stroke is not one undo step")
+	ed.tb_mode = "raise"; ed.cmds.undo()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
@@ -416,6 +439,23 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo()
 	if (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: undo of gap failed")
 	ed.map.remove(gid)
+	# trench: needs a terrain cell; the line carves it (about 1.2 m down on the centre line), lining bags stand on the floor, undo restores the ground
+	var tid: int = ed.new_terrain_cell(Vector3(1500, 0, 1500)); var th0 := 0.0
+	if tid == 0: f.append("line: could not make a terrain cell for the trench check")
+	else:
+		var tex0: Dictionary = (ed.map.objects[tid]["extra"] as Dictionary).duplicate(true); var tcp: Vector3 = ed.map.pos_of(tid)
+		var trid: int = ed.lt.commit(ed, [[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], 0, 0.0, "trench")
+		var texn: Dictionary = ed.map.objects[tid]["extra"]; var LTB := preload("res://editor/terrain_brush.gd")
+		var hc := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0)
+		var hb := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0 + 5.0)
+		if hc > -1.1 or hb < hc + 1.0: f.append("line: trench floor %.2f, bank edge %.2f (wanted about -1.2 and level ground)" % [hc, hb])
+		var td := LB.build([[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], "trench", 1, preload("res://editor/trench.gd").ground_fn(ed, 0.0))
+		var lowb := 9.0; var topb := -9.0
+		for bg: Dictionary in td["bags"]: lowb = minf(lowb, (bg["pos"] as Vector3).y); topb = maxf(topb, (bg["pos"] as Vector3).y)
+		if lowb > -1.15 or topb < -0.3 or td["count"] < 150 or (td["boxes"] as Array).size() < 20: f.append("line: trench lining wrong (low %.2f top %.2f, %d bags, %d boxes)" % [lowb, topb, td["count"], (td["boxes"] as Array).size()])
+		ed.cmds.undo()
+		if ed.map.objects.has(trid) or (ed.map.objects[tid]["extra"] as Dictionary)["heights"] != tex0["heights"]: f.append("line: undo of trench did not restore the terrain and remove the line")
+		ed.cmds.undo()                                                  # the terrain cell itself
 	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
 	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))

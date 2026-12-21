@@ -201,7 +201,9 @@ func apply_tier(rank: int, d: float, in_view: bool, d_interest: float = 0.0) -> 
 	_sleep(d_interest > fog and not in_view)
 	var modifiers_on := lod < 3 and not _asleep                          # off screen or far: no posture/IK modifiers either
 	if pose != null and pose.active != modifiers_on: pose.active = modifiers_on; if arms != null: arms.active = modifiers_on and _stagger <= 0.0
-	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
+	var reach := float(main.get_meta("fog_clear_m", 30.0)) * 2.0       # collision is on within twice the clear fog radius, and for anything in view through a scope; far background bodies do not collide
+	var scoped := main.get_meta("scoped_view", false) as bool and in_view
+	var solid := rank < stats.solid_max and (d_interest < reach or scoped)                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
 	if solid != _solid:
 		_solid = solid
 		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)
@@ -479,6 +481,20 @@ func _look_around() -> void:
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 
+# Attacker limit (stats.max_attackers per target): a zombie near its prey keeps a slot alive by asking every frame; slots idle for 1 s are free.
+static var _slots := {}                                                 # target instance id -> {zombie instance id -> last time it asked}
+func _claim_slot() -> bool:
+	if tgt == null or not is_instance_valid(tgt): return true
+	var now := Time.get_ticks_msec() * 0.001
+	var tid := tgt.get_instance_id(); var me := get_instance_id()
+	var m: Dictionary = _slots.get(tid, {})
+	if m.has(me) or m.size() < stats.max_attackers:
+		m[me] = now; _slots[tid] = m; return true
+	for k: int in m.keys():                                              # take over a slot nobody has used for a second
+		if now - (m[k] as float) > 1.0 or not is_instance_valid(instance_from_id(k)):
+			m.erase(k); m[me] = now; return true
+	return false
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -570,15 +586,22 @@ func _physics_process(dt: float) -> void:
 					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
-				if dist <= reach:
+				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
+					pace = 0.0; face(d, dt, 4.0)
+				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
 						var ac := _variant(["Attack_LightCombo01A", "Zombie_Attack"]); anim.play(ac, 0.1); anim.speed_scale = anim.get_animation(ac).length / maxf(stats.attack_interval, 0.3)
 			&"attack":
-				_wind -= dt
+				_claim_slot(); _wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
-					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float), tgt.global_position - global_position)        # stepping back in time dodges it
+					if dist <= reach * 1.3:
+						var hit_dmg := stats.attack_damage * (genes["strength"] as float)
+						var fin: Variant = tgt.get("hp")
+						tgt.call("damage", hit_dmg, tgt.global_position - global_position)        # stepping back in time dodges it
+						if fin != null and (fin as float) <= hit_dmg and not crawling and _kd == 0:       # the killing blow: it goes for the neck (triggered action)
+							_stagger = Actions.play(self, "zombie_neck_bite")
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
 		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:

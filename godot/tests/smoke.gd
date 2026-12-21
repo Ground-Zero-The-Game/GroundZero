@@ -203,6 +203,14 @@ func _bosses(m: Node) -> void:
 	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
 	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
 	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var got := 0; var crowd: Array = []                                  # attacker limit: of 6 zombies after one target only max_attackers get a slot
+	for i in 6:
+		var zc := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zc); zc.global_position = p.global_position + Vector3(80.0, 0.3, 20.0 + i)
+		zc.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); zc.set("tgt", p); crowd.append(zc)
+		if zc.call("_claim_slot") as bool: got += 1
+	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
+	for zc in crowd: (zc as Node).free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -309,6 +317,28 @@ func _bodies(m: Node, p: Node3D) -> void:
 	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
 	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
 	for z in made: if is_instance_valid(z): (z as Node).queue_free()
+
+# Scope rule (docs/design-body-collision.md): through a scope a zombie 75 m away in the view is still separated; with the normal view it is not.
+func _scope_sep(m: Node, p: Node3D) -> void:
+	var cam := p.get("cam") as Camera3D
+	if cam == null: return
+	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * clampf((m.get_meta("fog_end", 150.0) as float) - 6.0, 62.0, 75.0) + Vector3(0, 0.3, 0)
+	var a := m.call("spawn_zombie_at", pos) as Node3D
+	var b := m.call("spawn_zombie_at", pos + Vector3(0.1, 0, 0.1)) as Node3D
+	if a == null or b == null: return
+	for z in [a, b]: z.set("state", &"idle"); z.set("_timer", 1e6)
+	await _wait(1.5)
+	var plain_solid := a.get("_solid") as bool                          # normal view: a far background zombie does not collide
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	H.set("force_scoped", true)                  # aiming down sights narrows the view (about 50 degrees): that counts as looking through a scope; the test forces it
+	await _wait(1.5)
+	var scoped_solid := a.get("_solid") as bool
+	H.set("force_scoped", false)
+	print("SCOPESEP far zombie solid: plain %s, through a scope %s" % [plain_solid, scoped_solid])
+	if a.get("_asleep") as bool or (a.global_position.y < -5.0): a.queue_free(); b.queue_free(); return          # no open ground there (city) or hidden by the fog: nothing to measure
+	if plain_solid: fails.append("a zombie 75 m away collides although nothing looks at it through a scope")
+	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
+	a.queue_free(); b.queue_free()
 
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
@@ -1018,6 +1048,10 @@ func _init() -> void:
 		await process_frame
 		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
 		wt.queue_free()
+		if not (atmo.call("blast", Vector3(0, 0, -10), "napalm") as bool): fails.append("napalm blast did not start")
+		await process_frame; await process_frame
+		var bl2 := atmo.get("blaster") as Node
+		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -1913,6 +1947,7 @@ func _init() -> void:
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
 	await _bodies(m, p)
+	await _scope_sep(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)
