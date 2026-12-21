@@ -597,6 +597,16 @@ func _budget(m: Node) -> void:
 			if (vi as Light3D).shadow_enabled: shadow_lights += 1
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var census := {}; var nbod := 0      # physics bodies by the node they hang under, to see what eats the Jolt cap
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false):
+		nbod += 1
+		var anc: Node = n.get_parent(); var key := String(n.get_class())
+		for _k in 2:
+			if anc != null and anc != root: key = String(anc.name).rstrip("0123456789@") + "/" + key; anc = anc.get_parent()
+		census[key] = int(census.get(key, 0)) + 1
+	var ck := census.keys(); ck.sort_custom(func(x, y): return census[x] > census[y])
+	if nbod > int(lim.get("physics_bodies_max", 1 << 30)): fails.append("perf budget: %d physics bodies, limit %d (Jolt cap is 40960; hordes and bases need the headroom)" % [nbod, int(lim["physics_bodies_max"])])
+	print("PHYSBODIES total %d top: %s" % [nbod, ", ".join(ck.slice(0, 8).map(func(k): return "%s %d" % [k, census[k]]))])
 	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
 	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
 	for k: String in got:
