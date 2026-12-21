@@ -607,7 +607,8 @@ func _budget(m: Node) -> void:
 # Navigation: a hunting zombie asks the level for its next waypoint and heads for it.
 func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 	z.global_position = p.global_position + Vector3(15.0, 0.5, 0.0)
-	z.set("state", &"chase"); z.set("tgt", p)
+	z.look_at(Vector3(p.global_position.x, z.global_position.y, p.global_position.z), Vector3.UP)      # facing the player: with its back turned it loses sight on its first think and drops to a search with no last-known spot
+	z.set("state", &"chase"); z.set("tgt", p); z.set("last_known", p.global_position); z.set("last_known_age", 0.0)
 	await _wait(1.0)
 	if z.get("dead") as bool: return
 	if (z.get("_way") as Vector3) == Vector3.ZERO: fails.append("a chasing zombie never asked the level for a path")
