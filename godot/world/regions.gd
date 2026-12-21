@@ -20,6 +20,10 @@ const SCENES := {
 	"wr.city": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
 	"wr.apocalypse": {"scene": "res://Assets/Synty/PolygonApocalypse/Scenes/Demo_City.tscn", "size": [660.0, 660.0]},
 	"wr.prison": {"kit": "prison", "size": [256.0, 256.0]},          # generated from the Prison kit pieces (world/kit_region.gd)
+	"wr.police": {"kit": "police", "size": [128.0, 128.0]},
+	"wr.woodland": {"kit": "woodland", "size": [512.0, 512.0]},
+	"wr.forest_256": {"kit": "woodland", "size": [256.0, 256.0], "seed": 9031},          # the same forest generator, another seed and size
+	"wr.alpine_512": {"kit": "alpine", "size": [512.0, 512.0]},
 	"wr.town": {"scene": "res://Assets/PolygonTown/Scenes/Demo.tscn", "size": [384.0, 384.0]},
 }
 const EDGE_MARGIN := 1.0
@@ -102,9 +106,10 @@ func _process(_dt: float) -> void:
 				if not rec.has("tid"):
 					var ps := rec["scene"] as PackedScene
 					var kit := rec.get("kit", "") as String
+					var kseed := int((SCENES.get(rec["art"], {}) as Dictionary).get("seed", 0))
 					var ksz := float(((SCENES.get(rec["art"], {}) as Dictionary).get("size", [256.0]) as Array)[0])
 					rec["tid"] = WorkerThreadPool.add_task(func() -> void:
-						var n: Node = KitRegion.build(kit, ksz) if kit != "" else ps.instantiate()
+						var n: Node = KitRegion.build(kit, ksz, kseed) if kit != "" else ps.instantiate()
 						for c in n.find_children("*", "", true, false):          # the demo's own camera, sky and sun (by type: their names differ per pack) would take over the game's
 							if c is Camera3D or c is WorldEnvironment or c is DirectionalLight3D or c is AudioListener3D: c.get_parent().remove_child(c); c.free()
 						rec["inst"] = n)

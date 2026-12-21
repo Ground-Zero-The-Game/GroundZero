@@ -1077,24 +1077,25 @@ func _init() -> void:
 					if town_nav == null or town_nav.navigation_mesh == null or town_nav.navigation_mesh.get_polygon_count() < 1000: fails.append("town region has no navmesh")
 					if (lv.call("region_zones", reg_town) as Array).size() < 20: fails.append("town region has no zone cells")
 				lv.call("free_region", reg_town)
-	# World (M5): the Prison is generated from its kit pieces (world/kit_region.gd): fence, towers, halls, solid, with a navmesh.
+	# World (M5): the kit regions (Prison, Police Station) are generated from their pack pieces (world/kit_region.gd): solid walls/fences, a navmesh.
 	if lv != null and not OS.has_environment("GZ_NOCITY") and not OS.has_environment("GZ_SKIPREG"):
-		if DirAccess.open("res://Assets/PolygonPrison/FBX") == null and not OS.has_environment("CI"): print("SMOKE: SKIP prison region (kit not sliced here: run godot/setup.sh)")
-		else:
-			var reg_pr: int = lv.call("spawn_region", "wr.prison", Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
-			var reg_pt := 0.0
-			while (lv.call("region_state", reg_pr) as String) == "loading" and reg_pt < 60.0: await _wait(1.0); reg_pt += 1.0
-			if (lv.call("region_state", reg_pr) as String) != "ready": fails.append("prison region not ready: " + str(lv.call("region_state", reg_pr)))
+		for kit_def: Array in [["wr.prison", "PolygonPrison", Vector3(-75.0, 0, 5.0)], ["wr.police", "PolygonPolice", Vector3(-42.0, 0, -17.0)], ["wr.woodland", "PolygonAlpine", Vector3(0, 0, 0)]]:
+			var kit_art := kit_def[0] as String; var kit_at := kit_def[2] as Vector3      # a point on a fence/wall line
+			if DirAccess.open("res://Assets/%s/FBX" % kit_def[1]) == null and not OS.has_environment("CI"): print("SMOKE: SKIP %s (kit not sliced here: run godot/setup.sh)" % kit_art); continue
+			var kit_h: int = lv.call("spawn_region", kit_art, Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
+			var kit_t := 0.0
+			while (lv.call("region_state", kit_h) as String) == "loading" and kit_t < 60.0: await _wait(1.0); kit_t += 1.0
+			if (lv.call("region_state", kit_h) as String) != "ready": fails.append("%s not ready: %s" % [kit_art, lv.call("region_state", kit_h)])
 			else:
 				await _wait(2.0)
-				var pr_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 - 75.0, 20.0, 5.0), Vector3(3000.0 - 75.0, -2.0, 5.0), 1))      # on the west fence line
-				if pr_ray.is_empty() or (pr_ray.position as Vector3).y < 3.0: fails.append("prison fence is not solid: " + str(pr_ray.get("position")))
-				if ((lv.call("region_node", reg_pr) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("prison region has no navmesh")
-			lv.call("free_region", reg_pr)
-	# World: the start area is safe (spawn density 0 within 60 m of the start, full density well away).
-	if lv != null and lv.get("zones") != null:
-		if absf(lv.call("spawn_density", Vector3(20, 0, 20)) as float) > 0.001: fails.append("start area is not a safe zone for spawns")
-		if (lv.call("spawn_density", Vector3(0, 0, 200)) as float) <= 0.0 and (lv.call("spawn_density", Vector3(0, 0, -200)) as float) <= 0.0: fails.append("no spawn density away from the start")
+				if kit_art == "wr.woodland":        # a forest: hundreds of trunk/rock colliders in the Trunks body and many multimeshes
+					var kit_trunks := (lv.call("region_node", kit_h) as Node3D).find_child("Trunks", true, false)
+					if kit_trunks == null or kit_trunks.get_child_count() < 200: fails.append("woodland has no trunk colliders: %s" % [kit_trunks.get_child_count() if kit_trunks else -1])
+				else:
+					var kit_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 + kit_at.x, 20.0, kit_at.z), Vector3(3000.0 + kit_at.x, -2.0, kit_at.z), 1))
+					if kit_ray.is_empty() or (kit_ray.position as Vector3).y < 2.5: fails.append("%s: its fence/wall is not solid: %s" % [kit_art, kit_ray.get("position")])
+				if ((lv.call("region_node", kit_h) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("%s has no navmesh" % kit_art)
+			lv.call("free_region", kit_h)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted

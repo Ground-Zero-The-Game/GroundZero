@@ -266,13 +266,26 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
 		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
+		# The new body is sometimes not in the physics space yet (diagnosed: a ray across the walk, and the unit, went straight through it). Do not
+		# start until a ray across the walk really hits it; nudge the body's layer (re-registers it) if it takes more than a few frames.
+		var wall_up := false
+		for wtry in 60:
+			var wray: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vstart + Vector3(0, 0.45, 0), vdest + Vector3(0, 0.45, 0), 1, [vu.get_rid()]))
+			if not wray.is_empty(): wall_up = true; break
+			if wtry == 10 or wtry == 30: wallbody.collision_layer = 0; await tree.physics_frame; wallbody.collision_layer = 1
+			await tree.physics_frame
+		if not wall_up: fails.append("rts: the test wall never registered with the physics server (check setup)")
 		ctl.call("select", [vu])
 		vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
 		var saw_vault := false
 		t = 0.0
 		var reissue := 0.0
+		var t_arrive := -1.0; var ymax := 0.0; var passed_wall := false      # diagnostics for the intermittent failure
+		var wdir := (vdest - vstart); wdir.y = 0.0; wdir = wdir.normalized()
 		while t < 30.0:
 			await tree.create_timer(0.05).timeout; t += 0.05; reissue += 0.05      # 0.05 s: a quick hop can start and end inside a 0.25 s poll (the flaky 'did not vault')
+			ymax = maxf(ymax, vu.global_position.y)
+			if (vu.global_position - vmid).dot(wdir) > 0.5 and not passed_wall: passed_wall = true; t_arrive = t
 			if not (vu.get("_vault") as Dictionary).is_empty(): saw_vault = true
 			if saw_vault and (vu.get("_vault") as Dictionary).is_empty(): break
 			if (vu.get("cmd") as Dictionary).is_empty() and not saw_vault and reissue > 2.0:      # it gave up against the wall before the hop fired: order again
@@ -280,6 +293,8 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		await tree.create_timer(1.0).timeout
 		if not saw_vault:
 			var vprobe: Dictionary = (load("res://player/vault.gd") as GDScript).call("probe", vu, (vdest - vu.global_position).normalized())
+			var vray: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vstart + Vector3(0, 0.45, 0), vdest + Vector3(0, 0.45, 0), 1, [vu.get_rid()]))
+			print("SMOKE vault diag: wall at %s (basis z %s), vstart %s vmid %s, ray hit %s, crossed the wall line at t=%.2f, y max %.2f, mask %d layer %d, wall in tree %s, wall space ok %s shapes %d layer %d, rid valid %s" % [wallbody.global_position, wallbody.global_basis.z, vstart, vmid, str(vray.get("position")) + " " + (str((vray.collider as Node).get_path()) if not vray.is_empty() else ""), t_arrive, ymax, (vu as CollisionObject3D).collision_mask, (vu as CollisionObject3D).collision_layer, wallbody.is_inside_tree(), PhysicsServer3D.body_get_space(wallbody.get_rid()) == m.get_world_3d().space, PhysicsServer3D.body_get_shape_count(wallbody.get_rid()), wallbody.collision_layer, wallbody.get_rid().is_valid()])
 			fails.append("rts: a unit blocked by a 0.9 m barrier did not vault (at %s, dest %s, probe %s, blocked %.1f, moving %s, vel %s, floor %s)" % [vu.global_position, vdest, "empty" if vprobe.is_empty() else "ok", vu.get("_blocked"), vu.get("moving"), vu.get("velocity"), (vu as CharacterBody3D).is_on_floor()])
 		elif _flat(vu.global_position, vdest) > 5.0: fails.append("rts: the unit vaulted but ended %.1f m short of its goal" % _flat(vu.global_position, vdest))
 		wallbody.queue_free()
