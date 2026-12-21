@@ -223,6 +223,8 @@ func _clear_test_zombies() -> void:
 		if is_instance_valid(z):
 			(main.get("zombies") as Array).erase(z); z.queue_free()
 	_test_zs.clear()
+	var hd := get_tree().get_first_node_in_group("horde")          # the shared body grid is rebuilt a few times a second: drop its stale entries now (a freed body in it errors for whoever asks next)
+	if hd != null and hd.get("body_grid") != null: (hd.get("body_grid") as Object).call("clear")
 
 func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Debug
 	box.add_child(Widgets.button("Map editor  (F10)", func() -> void:
@@ -297,7 +299,7 @@ var _paths_dirty: bool = false
 func _rebuild_all() -> void:
 	for c in root.get_children(): c.queue_free()
 	geo.release_all(); regions.release_all()
-	nodes.clear(); _alias.clear(); _paths_dirty = true
+	nodes.clear(); _alias.clear(); _tb_meshes.clear(); _paths_dirty = true
 	_pending = map.objects.keys()
 	if _pending.size() <= 300: _drain(1e9)
 	else: set_process(true)
@@ -833,6 +835,11 @@ func _build_ui() -> void:
 	var tm := OptionButton.new()
 	for mname: String in TBrush.MODES: tm.add_item(mname)
 	tm.item_selected.connect(func(i: int) -> void: tb_mode = TBrush.MODES[i]); top.add_child(tm)
+	var tl := OptionButton.new()
+	for lname: String in TBrush.LAYERS:
+		var sw := Image.create(20, 20, false, Image.FORMAT_RGBA8); sw.fill(TBrush.LAYER_COLORS[lname] as Color); tl.add_icon_item(ImageTexture.create_from_image(sw), lname)
+	tl.tooltip_text = "Ground layer for the paint mode (Shift erases). Colours are the Synty pack's own ground colours."
+	tl.item_selected.connect(func(i: int) -> void: tb_layer = TBrush.LAYERS[i]); top.add_child(tl)
 	var tr := SpinBox.new(); tr.min_value = 2; tr.max_value = 60; tr.value = tb_radius; tr.prefix = "r "; tr.custom_minimum_size = Vector2(90, 0); tr.value_changed.connect(func(v: float) -> void: tb_radius = v); top.add_child(tr)
 	var ts := SpinBox.new(); ts.min_value = 0.05; ts.max_value = 3.0; ts.step = 0.05; ts.value = tb_strength; ts.prefix = "str "; ts.custom_minimum_size = Vector2(110, 0); ts.value_changed.connect(func(v: float) -> void: tb_strength = v); top.add_child(ts)
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
@@ -956,6 +963,8 @@ var tb_radius: float = 12.0
 var tb_strength: float = 0.5           # metres per dab (raise / lower) or 0..1 blend (flatten / smooth)
 var _tb_id: int = 0
 var _tb_heights: PackedFloat32Array
+var _tb_splat: PackedByteArray
+var tb_layer: String = "grass"          # the ground layer the "paint" mode lays down (grass, dirt, sand, rock)
 var _tb_extra: Dictionary
 var _tb_target: float = 0.0
 var _tb_last_prev: int = 0
@@ -981,6 +990,7 @@ func _stroke_begin(g: Vector3) -> void:
 	if id == 0: _toast("No terrain cell here: press N to make one"); return
 	_tb_id = id; _tb_extra = (map.objects[id]["extra"] as Dictionary).duplicate(true)
 	_tb_heights = TBrush.from_array(_tb_extra["heights"] as Array)
+	_tb_splat = TBrush.splat_from_b64(str(_tb_extra.get("splat_b64", "")), str(_tb_extra.get("surface", "grass")))
 	var p := map.pos_of(id); var sz := float(_tb_extra["size"])
 	_tb_target = TBrush.height_at(_tb_heights, sz, float(_tb_extra["res"]), g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5))
 	_stroke_dab(g, Input.is_key_pressed(KEY_SHIFT))
@@ -991,36 +1001,48 @@ func _stroke_dab(g: Vector3, invert: bool) -> void:
 	var mode := tb_mode
 	if invert and mode == "raise": mode = "lower"
 	elif invert and mode == "lower": mode = "raise"
-	var dirty := TBrush.dab(_tb_heights, sz, res, mode, g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5), tb_radius, tb_strength, _tb_target)
+	var lx := g.x - (p.x - sz * 0.5); var lz := g.z - (p.z - sz * 0.5)
+	var dirty := Rect2i()
+	if mode == "paint": dirty = TBrush.paint(_tb_splat, sz, tb_layer, lx, lz, tb_radius, clampf(tb_strength, 0.0, 1.0), invert)
+	else: dirty = TBrush.dab(_tb_heights, sz, res, mode, lx, lz, tb_radius, tb_strength, _tb_target)
 	if dirty.size == Vector2i.ZERO: return
 	var now := Time.get_ticks_msec()
 	if now - _tb_last_prev < 66: return                                  # at most 15 live updates a second
 	_tb_last_prev = now; _terrain_preview(_tb_id, dirty)
 
 func _terrain_preview(id: int, dirty: Rect2i) -> void:
+	if tb_mode == "paint":                                                # World's paint fast path (texel rect) when it has one, else the editor's own coloured preview
+		if world_map != null and world_map.has_method("terrain_paint_preview"): world_map.call("terrain_paint_preview", id, _tb_splat, dirty)
+		else: _fallback_mesh(id, _tb_heights, float((map.objects[id]["extra"] as Dictionary).get("size", 128.0)), float((map.objects[id]["extra"] as Dictionary).get("res", 1.0)), true)
+		return
 	if world_map != null and world_map.has_method("terrain_preview"): world_map.call("terrain_preview", id, _tb_heights, dirty)      # World's fast path
 	else: _fallback_mesh(id, _tb_heights, float((map.objects[id]["extra"] as Dictionary).get("size", 128.0)), float((map.objects[id]["extra"] as Dictionary).get("res", 1.0)))
 
 func _stroke_end() -> void:
 	if _tb_id == 0: return
 	var id := _tb_id; _tb_id = 0
-	var ex := (map.objects[id]["extra"] as Dictionary).duplicate(true); ex["heights"] = TBrush.to_array(_tb_heights)
+	var ex := (map.objects[id]["extra"] as Dictionary).duplicate(true)
+	if tb_mode == "paint": ex["splat_b64"] = TBrush.splat_to_b64(_tb_splat); ex["surface"] = TBrush.dominant(_tb_splat)
+	else: ex["heights"] = TBrush.to_array(_tb_heights)
 	cmds.set_field(id, "extra", ex)                                      # one undo step per stroke
 
 # Until World's terrain node exists the editor draws the cell itself (a plain mesh, no collider).
-func _fallback_mesh(id: int, heights: PackedFloat32Array, size: float, res: float) -> void:
-	if world_map != null and world_map.has_method("terrain_preview"): return
+func _fallback_mesh(id: int, heights: PackedFloat32Array, size: float, res: float, force: bool = false) -> void:
+	if not force and world_map != null and world_map.has_method("terrain_preview"): return
 	var n := TBrush.grid_n(size, res); var p := map.pos_of(id)
+	var ex0: Dictionary = map.objects[id]["extra"] if map.objects.has(id) else {}
+	var splat: PackedByteArray = _tb_splat if (_tb_id == id and not _tb_splat.is_empty()) else TBrush.splat_from_b64(str(ex0.get("splat_b64", "")), str(ex0.get("surface", "grass")))
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for z in n - 1:
 		for x in n - 1:
 			var v00 := Vector3(x * res, heights[z * n + x], z * res); var v10 := Vector3((x + 1) * res, heights[z * n + x + 1], z * res)
 			var v01 := Vector3(x * res, heights[(z + 1) * n + x], (z + 1) * res); var v11 := Vector3((x + 1) * res, heights[(z + 1) * n + x + 1], (z + 1) * res)
-			for v: Vector3 in [v00, v10, v01, v10, v11, v01]: st.add_vertex(v)
+			for v: Vector3 in [v00, v10, v01, v10, v11, v01]:
+				st.set_color(TBrush.vertex_color(splat, size, v.x, v.z)); st.add_vertex(v)
 	st.generate_normals()
-	var mi: MeshInstance3D = _tb_meshes.get(id)
+	var mi: MeshInstance3D = _tb_meshes.get(id) if is_instance_valid(_tb_meshes.get(id)) else null
 	if mi == null:
-		mi = MeshInstance3D.new(); mi.material_override = _flat(Color(0.35, 0.5, 0.3)); root.add_child(mi); _tb_meshes[id] = mi
+		mi = MeshInstance3D.new(); mi.material_override = _flat(Color.WHITE, false, true); root.add_child(mi); _tb_meshes[id] = mi
 	mi.mesh = st.commit(); mi.position = Vector3(p.x - size * 0.5, 0.05, p.z - size * 0.5)
 
 # ---------- difficulty heat overlay (M5): regions carry extra.difficulty 0..1 (default 0.3), zones carry extra.value ----------
@@ -1131,5 +1153,6 @@ func place_land(surface: String, at: Vector3) -> int:
 	var cx := floorf(at.x / 128.0) * 128.0 + 64.0; var cz := floorf(at.z / 128.0) * 128.0 + 64.0
 	var ex_id := terrain_cell_at(cx, cz)
 	if ex_id == 0: return new_terrain_cell(at, surface)
-	var ex := (map.objects[ex_id]["extra"] as Dictionary).duplicate(true); ex["surface"] = surface; cmds.set_field(ex_id, "extra", ex)
+	var ex := (map.objects[ex_id]["extra"] as Dictionary).duplicate(true); ex["surface"] = surface; ex.erase("splat_b64")        # a filled tile: the whole cell is that ground
+	cmds.set_field(ex_id, "extra", ex)
 	return ex_id

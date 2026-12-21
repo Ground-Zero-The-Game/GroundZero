@@ -297,6 +297,29 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	kz.pressed = false; Input.parse_input_event(kz); kc.pressed = false; Input.parse_input_event(kc)
 	if absf(cy2 - cy) > 0.001: f.append("editor: Ctrl+Z moved the camera height (%s to %s)" % [cy, cy2])
 	ec.set_active(false); ec.queue_free()
+	# painted ground layers: splat maths, a paint stroke is one undo step and is saved as base64
+	var TP: GDScript = load("res://editor/terrain_brush.gd")
+	var sp: PackedByteArray = TP.call("splat_flat", "grass")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, false)
+	var wc: Array = TP.call("weights_at", sp, 128.0, 64.0, 64.0); var wf: Array = TP.call("weights_at", sp, 128.0, 100.0, 64.0)
+	if float(wc[2]) < 0.9 or float(wf[0]) < 0.99: f.append("editor: paint maths wrong (centre %s, far %s)" % [wc, wf])
+	var all_255 := true
+	for tt in 64 * 64:
+		var sm := 0
+		for kk in 4: sm += sp[tt * 4 + kk]
+		if sm != 255: all_255 = false
+	if not all_255: f.append("editor: the layer weights of a texel stopped summing to 255")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, true)
+	if float((TP.call("weights_at", sp, 128.0, 64.0, 64.0) as Array)[2]) > 0.05: f.append("editor: erasing a paint layer left it behind")
+	var pcell := ed.new_terrain_cell(Vector3(3000, 0, 3000)); ed.tb_mode = "paint"; ed.tb_layer = "rock"; ed.tb_radius = 14.0; ed.tb_strength = 1.0
+	var pc := ed.map.pos_of(pcell)
+	ed._stroke_begin(Vector3(pc.x, 0, pc.z)); ed._stroke_end()
+	var ex_p: Dictionary = ed.map.get_obj(pcell)["extra"]
+	var sp2: PackedByteArray = TP.call("splat_from_b64", str(ex_p.get("splat_b64", "")))
+	if float((TP.call("weights_at", sp2, 128.0, 64.0, 64.0) as Array)[3]) < 0.9: f.append("editor: a paint stroke did not store rock in splat_b64")
+	ed.cmds.undo()
+	if (ed.map.get_obj(pcell)["extra"] as Dictionary).has("splat_b64"): f.append("editor: a paint stroke is not one undo step")
+	ed.tb_mode = "raise"; ed.cmds.undo()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
