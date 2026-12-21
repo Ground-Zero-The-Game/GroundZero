@@ -495,6 +495,40 @@ func _claim_slot() -> bool:
 			m.erase(k); m[me] = now; return true
 	return false
 
+# Barriers (fences, walls, low cover): a hunter stuck against one for stats.climb_after seconds measures it with rays. Up to stats.vault_max high it
+# hops over (Actions zombie_vault), up to stats.climb_max it climbs (zombie_climb); taller stops it. The jump itself is a scripted hop along a line.
+var _climb_t: float = 0.0
+var _climb_len: float = 1.0
+var _climb_from: Vector3
+var _climb_to: Vector3
+var _climb_arc: float = 0.0
+var _blocked_t: float = 0.0
+func _try_climb(dir: Vector3) -> void:
+	_blocked_t = 0.0
+	dir.y = 0.0
+	if dir.length() < 0.1: return
+	dir = dir.normalized()
+	var sp := get_world_3d().direct_space_state
+	var base := global_position
+	var top := -1.0                                                      # height of the barrier: the lowest ray height that passes clear
+	for h: float in [0.5, 0.9, 1.3, 1.7, 2.1, 2.5]:
+		var q := PhysicsRayQueryParameters3D.create(base + Vector3(0, h, 0), base + Vector3(0, h, 0) + dir * 1.1, 1, [get_rid()])
+		if sp.intersect_ray(q).is_empty(): top = h; break
+	if top < 0.0 or top > stats.climb_max: return
+	var tall := top > stats.vault_max
+	var depth := 0.0                                                     # thickness: find where the ground is free again, up to 2.5 m
+	var land := Vector3.ZERO
+	for dd: float in [1.2, 1.6, 2.0, 2.5]:
+		var from := base + dir * dd + Vector3(0, top + 1.5, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -(top + 3.0), 0), 1, [get_rid()])
+		var r := sp.intersect_ray(q)
+		if not r.is_empty() and absf((r.position as Vector3).y - base.y) < 0.6 and not test_move(Transform3D(global_basis, r.position + Vector3(0, 0.1, 0)), Vector3(0, 0.01, 0)):
+			land = r.position; depth = dd; break
+	if depth == 0.0: return
+	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
+	rotation.y = atan2(-dir.x, -dir.z)
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -510,6 +544,12 @@ func _physics_process(dt: float) -> void:
 		var every := 2 if lod == 2 else 6                               # mid: 30 Hz; far or off screen: 10 Hz
 		if _ptick % every != 0: return
 		dt *= every
+	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
+		_climb_t -= dt
+		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
+		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, sin(k * PI) * _climb_arc, 0)
+		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
+		return
 	apply_gravity(dt)
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
@@ -637,4 +677,6 @@ func _physics_process(dt: float) -> void:
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
+	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and hunting and is_on_wall()) else 0.0
+	if _blocked_t > stats.climb_after and _kd == 0 and not dead and lod < 3: _try_climb(goal - global_position)
 	move_and_slide()
