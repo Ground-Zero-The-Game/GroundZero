@@ -26,11 +26,11 @@ func push_at(p: Vector3, me: Node3D = null, r: float = 0.9, cap: float = 1.5) ->
 		for dz in range(-1, 2):
 			var cell: Variant = _cells.get(Vector2i(cx + dx, cz + dz))
 			if cell == null: continue
-			for nv: Variant in (cell as Array):                      # untyped: a body freed since the grid was rebuilt must not error on assignment
-				if not is_instance_valid(nv) or nv == me: continue
-				var n := nv as Node3D
-				var d := p - n.global_position; d.y = 0.0
-				var d2 := d.length_squared()
+			for n: Variant in (cell as Array):
+				if not is_instance_valid(n): continue
+				if n == me or not is_instance_valid(n): continue
+				var d: Vector3 = p - (n as Node3D).global_position; d.y = 0.0
+				var d2: float = d.length_squared()
 				if d2 < r2: push += d / maxf(d2, 0.04)
 	return push.limit_length(cap)
 
@@ -43,8 +43,7 @@ func near(p: Vector3, r: float) -> Array:
 		for dz in range(-span, span + 1):
 			var cell: Variant = _cells.get(Vector2i(cx + dx, cz + dz))
 			if cell == null: continue
-			for nv: Variant in (cell as Array):
-				if not is_instance_valid(nv): continue
-				var n := nv as Node3D
-				if Vector2(n.global_position.x - p.x, n.global_position.z - p.z).length() <= r: out.append(n)
+			for n: Variant in (cell as Array):
+				if not is_instance_valid(n): continue
+				if is_instance_valid(n) and Vector2(n.global_position.x - p.x, n.global_position.z - p.z).length() <= r: out.append(n)
 	return out

@@ -310,6 +310,27 @@ func _bodies(m: Node, p: Node3D) -> void:
 	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
 	for z in made: if is_instance_valid(z): (z as Node).queue_free()
 
+# Scope rule (docs/design-body-collision.md): through a scope a zombie 75 m away in the view is still separated; with the normal view it is not.
+func _scope_sep(m: Node, p: Node3D) -> void:
+	var cam := p.get("cam") as Camera3D
+	if cam == null: return
+	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * 75.0 + Vector3(0, 0.3, 0)
+	var a := m.call("spawn_zombie_at", pos) as Node3D
+	var b := m.call("spawn_zombie_at", pos + Vector3(0.1, 0, 0.1)) as Node3D
+	if a == null or b == null: return
+	for z in [a, b]: z.set("state", &"idle"); z.set("_timer", 1e6)
+	await _wait(1.5)
+	var plain_solid := a.get("_solid") as bool                          # normal view: a far background zombie does not collide
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	H.set("force_scoped", true)                  # aiming down sights narrows the view (about 50 degrees): that counts as looking through a scope; the test forces it
+	await _wait(1.5)
+	var scoped_solid := a.get("_solid") as bool
+	H.set("force_scoped", false)
+	print("SCOPESEP far zombie solid: plain %s, through a scope %s" % [plain_solid, scoped_solid])
+	if plain_solid: fails.append("a zombie 75 m away collides although nothing looks at it through a scope")
+	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
+	a.queue_free(); b.queue_free()
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -935,7 +956,7 @@ func _init() -> void:
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
 	var gam := load("res://animation/ambient.gd") as GDScript
-	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm", "pack_on", "pack_off", "pack_reach"]:
 		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
 	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
 	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
@@ -1900,6 +1921,7 @@ func _init() -> void:
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
 	await _bodies(m, p)
+	await _scope_sep(m, p)
 	await _population(m, p)
 	await _heights(m, p)
 	await _big_spawn(m, p)

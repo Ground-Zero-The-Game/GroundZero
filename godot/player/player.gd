@@ -69,7 +69,7 @@ func setup(m: Node, s: CharacterStats, w: WeaponStats) -> void:
 	weapon.fired.connect(_on_fired)
 	weapon.melee_hit.connect(_on_melee_hit)
 	weapon.back_skeleton = skeleton; weapon.inventory = main.get("player_inv")      # the melee weapon in the inventory hangs on the back
-	if weapon.inventory != null: (weapon.inventory as RefCounted).connect("changed", weapon.refresh_holster)
+	if weapon.inventory != null: (weapon.inventory as RefCounted).connect("changed", weapon.refresh_holster); (weapon.inventory as RefCounted).connect("worn", _on_worn)
 	weapon.refresh_holster()
 	weapon.box_taker = _take_ammo_box; weapon.box_counter = func(id: String) -> int: return (main.get("player_inv") as RefCounted).call("count", id) as int      # the player's ammo is limited (weapons/ammo.tres)
 	weapon.fired.connect(func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: _hot = 2.5)
@@ -173,7 +173,7 @@ func _physics_process(dt: float) -> void:
 		else: velocity.y = stats.jump_speed
 	step_up(dt)
 	var hd := get_tree().get_first_node_in_group("horde")      # soft push-out from the shared body grid (zombies near us); never creates the horde
-	if hd != null and hd.get("body_grid") != null and _vault.is_empty():
+	if hd != null and hd.get("body_grid") != null and _vault.is_empty() and controllable():
 		push_out((hd.get("body_grid").push_at(global_position, self, body_radius * 2.0 + 0.3, 1.5) as Vector3) * 2.0)
 	if body_push != Vector3.ZERO:      # soft push-out from the shared body grid; goes through move_and_slide so walls/doors/stairs still stop it
 		velocity.x += body_push.x; velocity.z += body_push.z; body_push = Vector3.ZERO
@@ -602,6 +602,9 @@ func fire() -> void:
 # still follow the weapon's own swing through the arm IK. Light blows cycle A/B/C, a heavy weapon chops, a knife stabs. Third person, standing still.
 var _melee_n: int = 0
 # A hand gesture to a survivor or the squad ("beckon", "wave", "nod", "point"...): plays on the body, any weapon, standing still, third person. Moving cuts it.
+func _on_worn(slot: String, on: bool) -> void:      # backpack on / off: the shoulder-equip stand-ins
+	if slot == "back": gesture("pack_on" if on else "pack_off")
+
 func gesture(key: String) -> void:
 	if fp or crouch or _air > 0.2 or Vector2(velocity.x, velocity.z).length() > 0.5 or weapon.is_firing() or weapon.is_reloading(): return
 	var names: Array = []
