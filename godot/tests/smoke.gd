@@ -226,6 +226,20 @@ func _bosses(m: Node) -> void:
 	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
 	zw.call("_try_climb", Vector3(1, 0, 0))
 	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
+	var pile: Array = []                                                 # pile-up: 5 zombies stuck at the 3.5 m wall -> 2 become steps; a 6th then climbs a 3.0 m one
+	for i in 5:
+		var zq := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zq); zq.global_position = wall.global_position + Vector3(-1.0, -1.7, -2.0 + i * 0.8)
+		zq.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); pile.append(zq)
+		zq.call("_try_climb", Vector3(1, 0, 0))
+	var stepping := 0
+	for zq in pile + [zw]: if (zq.get("_stagger") as float) > 3.0: stepping += 1      # (the zombie from the wall test above is part of the crowd too)
+	if stepping != 2: fails.append("pile-up: %d zombies became steps, expected 2" % stepping)
+	wbox.size = Vector3(0.4, 3.0, 8.0); wall.position.y = 1.5
+	zw.global_position = wall.global_position + Vector3(-1.0, -1.45, 0.0)
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) <= 0.0: fails.append("pile-up: a zombie did not climb a 3 m wall with two steps beside it")
+	for zq in pile: (zq as Node).free()
 	zw.free(); wall.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
