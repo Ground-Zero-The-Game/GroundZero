@@ -48,12 +48,27 @@ func _init() -> void:
 		ed.selected.clear(); ed.selected.append(mid); ed.move_selected(Vector3(0, 0, -150))
 		for i in 4: await process_frame
 		await shot("mountain_after", mp + Vector3(0, 60, 120), mp + Vector3(0, 0, -75))
-	# 3. a placed region (the plate while it loads)
-	var rid: int = ed.place("wr.forest_256", Vector3(1280, 0, 0))
-	for i in 4: await process_frame
-	print("SHOT region node: ", ed.nodes.get(rid), " vis=", (ed.nodes[rid] as Node3D).visible if ed.nodes.has(rid) else "-", " pos=", (ed.nodes[rid] as Node3D).global_position if ed.nodes.has(rid) else "-", " cam far=", ed.cam.far, " state=", ed.regions.state.get(rid, "?"))
-	await shot("region_plate", Vector3(1280, 300, 350), Vector3(1280, 0, 0))
-	# 4. the editor UI as the user sees it
+	# 3. placed regions: the real content must be there (outline instead of a solid plate once loaded)
+	var city_id: int = ed.place("wr.apocalypse", Vector3(1400, 0, 0))
+	var town_id: int = ed.place("wr.town", Vector3(0, 0, -1100))
+	var w := 0.0
+	while w < 150.0 and (ed.regions.state.get(city_id, "") == "loading" or ed.regions.state.get(town_id, "") == "loading"): await create_timer(1.0).timeout; w += 1.0
+	print("SHOT regions: city=", ed.regions.state.get(city_id, "?"), " town=", ed.regions.state.get(town_id, "?"), " after ", w, " s")
+	await shot("region_city", Vector3(1400, 520, 330), Vector3(1400, 0, 0))
+	await shot("region_town", Vector3(0, 380, -900), Vector3(0, 0, -1100))
+	# 4. land tiles + a hill painted on them
+	for dx in [0, 1]:
+		for dz in [0, 1]: ed.place_land(["grass", "dirt", "sand", "rock"][dx * 2 + dz], Vector3(-1500 + dx * 128 + 10, 0, 1500 + dz * 128 + 10))
+	await create_timer(1.5).timeout
+	var lc: int = ed.terrain_cell_at(-1500 + 64, 1500 + 64)
+	if lc > 0:
+		ed.tb_mode = "raise"; ed.tb_radius = 30.0; ed.tb_strength = 6.0
+		var lp: Vector3 = ed.map.pos_of(lc)
+		ed._stroke_begin(Vector3(lp.x + 20, 0, lp.z)); await create_timer(0.3).timeout; ed._stroke_dab(Vector3(lp.x + 24, 0, lp.z + 4), false); ed._stroke_end()
+	await create_timer(1.0).timeout
+	await shot("land_tiles", Vector3(-1372, 260, 1700), Vector3(-1372, 0, 1564))
+	# 5. the editor UI with the Land palette open
+	ed._cat.select(6); ed._fill_list()
 	await shot("editor_ui", Vector3(0, 40, 60), Vector3(0, 0, 0), false)
 	print("EDITOR SHOTS DONE ", out)
 	quit(0)

@@ -39,14 +39,17 @@ shader_type spatial;
 render_mode unshaded, cull_back;
 uniform sampler2D data : filter_linear, repeat_enable;
 uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
+uniform float smooth_amt = 0.25;                                                                         // 0 = flat facets, 1 = smooth sphere shading (raised when zoomed in)
 varying vec3 obj;
-void vertex() { obj = VERTEX; }
+varying vec3 sn;
+void vertex() { obj = VERTEX; sn = normalize(MODELVIEW_NORMAL_MATRIX * CUSTOM0.xyz); }
 """ + NOISE + """
 void fragment() {
 	vec3 n = normalize(obj);
+	vec3 N = normalize(mix(NORMAL, normalize(sn), smooth_amt));
 	vec2 uv = vec2(atan(n.x, n.z) / 6.2831853 + 0.5, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
 	vec3 sun = normalize(sun_dir);
-	float nd = dot(NORMAL, sun);
+	float nd = dot(N, sun);
 	float day = smoothstep(-0.10, 0.38, nd);
 	float cc = cloud_cover(n, TIME);
 	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME);               // second tap toward the sun: soft cloud shadow on the ground
@@ -56,7 +59,7 @@ void fragment() {
 	vec3 moon = base * vec3(0.035, 0.07, 0.15) * (1.0 - day);
 	float city = texture(data, uv).a;
 	vec3 lights = vec3(1.0, 0.68, 0.30) * city * (1.0 - day) * 1.4 * (1.0 - cc * 0.85);
-	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
 	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
 	ALBEDO = lit + moon + lights + rimc;
 }
@@ -164,6 +167,7 @@ func set_sun(d: Vector3) -> void:
 
 # z = globe zoom 0..1: the atmosphere thins out and the cloud shards go away when zoomed on a region.
 func set_zoom(z: float) -> void:
+	_planet_mat.set_shader_parameter("smooth_amt", 0.25 + 0.7 * z)
 	_atmo_mat.set_shader_parameter("fade", 1.0 - z * 0.85); _shards.visible = z < 0.25
 
 # ---- data ----
@@ -206,7 +210,8 @@ func surface_r(d: Vector3) -> float:
 func _build_planet(subdiv: int) -> ArrayMesh:
 	var tris := _icosphere(subdiv)
 	var rad := {}                                           # unique vertex -> radius (shared, so the surface stays closed)
-	var verts := PackedVector3Array(); var cols := PackedColorArray(); var norms := PackedVector3Array()
+	var verts := PackedVector3Array(); var cols := PackedColorArray(); var norms := PackedVector3Array(); var keys: Array[Vector3i] = []
+	var acc := {}                                           # vertex -> sum of the face normals around it (smooth shading)
 	var i := 0
 	while i < tris.size():
 		var p: Array[Vector3] = [tris[i], tris[i + 1], tris[i + 2]]; i += 3
@@ -225,11 +230,18 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 		var col := _face_color(lat, r, g, b, jit); col.a = ao
 		var nrm := (p[1] - p[0]).cross(p[2] - p[0]).normalized()      # outward (the mesh is emitted clockwise below: Godot front faces are clockwise)
 		verts.append(p[0]); verts.append(p[2]); verts.append(p[1])
-		for k in 3: norms.append(nrm); cols.append(col)
+		for k in 3:
+			norms.append(nrm); cols.append(col)
+			var vk := Vector3i((tris[i - 3 + k] * 4096.0).round())
+			acc[vk] = (acc[vk] as Vector3 if acc.has(vk) else Vector3.ZERO) + nrm
+		keys.append(Vector3i((tris[i - 3] * 4096.0).round())); keys.append(Vector3i((tris[i - 1] * 4096.0).round())); keys.append(Vector3i((tris[i - 2] * 4096.0).round()))
 	faces = verts.size() / 3
+	var smooth := PackedFloat32Array(); smooth.resize(keys.size() * 3)
+	for k in keys.size():
+		var sv := (acc[keys[k]] as Vector3).normalized(); smooth[k * 3] = sv.x; smooth[k * 3 + 1] = sv.y; smooth[k * 3 + 2] = sv.z
 	var arr := []; arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); return m
+	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_CUSTOM0] = smooth
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
 
 func _face_color(lat: float, r: float, g: float, b: float, jit: float) -> Color:
 	var al := absf(lat)
