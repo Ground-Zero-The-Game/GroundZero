@@ -74,3 +74,6 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 - Rule 1: placeholder + row in `asset-requests.md` / `missing-assets.md`.
 - Sonnet only, tests green before push, performance rules.
 - Only Ground Zero material; Drive: Ground Zero folder only.
+| GZ · QA · Playthroughs thread (user "Yeah.", Dec 21) | Robot playthroughs, logic bug finder/fixer, docs/qa-findings.md | QA | PAUSED by user Dec 21 (wants a cheaper system for it; do not resume until he says) |
+| Visual references (user idea, Dec 21) | user gathers clips per feature: hordes first, RTS next; docs/references/README.md | HQ/user | WAITING on user |
+| Horde snowball: roaming ball of zombies, joins zombies between it and you as it chases (user, Dec 21) | `design-horde-snowball.md` | Zombies · Spawning + Behaviour | DIRECTION, waiting on plan |
