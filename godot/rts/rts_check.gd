@@ -664,6 +664,26 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if not near_n or not near_s: fails.append("rts: a car has no crouch-cover point right behind each long side (north %s south %s)" % [near_n, near_s])
 		print("RTS cover: %d points in the level (cars included)" % before_pts)
 		for car in cars: car.queue_free()
+	# routes go AROUND obstacles (city only): for two spots with a solid thing between them, the navmesh path's segments are all free of colliders
+	if not OS.has_environment("GZ_NOCITY") and (m.get("level").get("nav").get("ready_to_use") as bool):
+		var rn: Node = m.get("level").get("nav")
+		var rsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+		var tested := false
+		var spots_r: Array = m.get("level").call("spawn_spots", (units[0] as Node3D).global_position, 40, 6.0, 45.0, 1.5, 4.0)
+		for ia in mini(spots_r.size(), 20):
+			for ib in range(ia + 1, mini(spots_r.size(), 20)):
+				var pa: Vector3 = spots_r[ia]; var pb: Vector3 = spots_r[ib]
+				if pa.distance_to(pb) < 15.0: continue
+				if rsp.intersect_ray(PhysicsRayQueryParameters3D.create(pa + Vector3(0, 1.2, 0), pb + Vector3(0, 1.2, 0), 1)).is_empty(): continue     # straight line is clear: not interesting
+				var rp: PackedVector3Array = rn.call("path", pa, pb)
+				if rp.size() < 3: continue
+				tested = true
+				var bad := 0
+				for q in range(1, rp.size()):
+					if not rsp.intersect_ray(PhysicsRayQueryParameters3D.create(rp[q - 1] + Vector3(0, 1.2, 0), rp[q] + Vector3(0, 1.2, 0), 1)).is_empty(): bad += 1
+				if bad > 0: fails.append("rts: a navmesh route between two spots crosses a solid obstacle in %d of %d segments" % [bad, rp.size() - 1])
+				break
+			if tested: break
 	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
 	# mid-job drops out and the job still ends (nobody left = done) without script errors.
 	if not OS.has_environment("GZ_NOCITY"):
