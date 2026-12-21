@@ -511,10 +511,13 @@ func _try_climb(dir: Vector3) -> void:
 	var sp := get_world_3d().direct_space_state
 	var base := global_position
 	var top := -1.0                                                      # height of the barrier: the lowest ray height that passes clear
-	for h: float in [0.5, 0.9, 1.3, 1.7, 2.1, 2.5]:
+	var steps := _steps_near(base)                                       # zombies standing as steps here lift the height a climber can manage
+	for h: float in [0.5, 0.9, 1.3, 1.7, 2.1, 2.5, 2.9, 3.3, 3.7]:
 		var q := PhysicsRayQueryParameters3D.create(base + Vector3(0, h, 0), base + Vector3(0, h, 0) + dir * 1.1, 1, [get_rid()])
 		if sp.intersect_ray(q).is_empty(): top = h; break
-	if top < 0.0 or top > stats.climb_max: return
+	if top < 0.0 or top > stats.climb_max + steps * stats.pile_step:
+		_join_pile(base)                                                 # too tall alone: it is one of the crowd stuck here
+		return
 	var tall := top > stats.vault_max
 	var depth := 0.0                                                     # thickness: find where the ground is free again, up to 2.5 m
 	var land := Vector3.ZERO
@@ -528,6 +531,32 @@ func _try_climb(dir: Vector3) -> void:
 	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
 	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
 	rotation.y = atan2(-dir.x, -dir.z)
+
+# Pile-up at a barrier (data: stats.pile_min / pile_steps / pile_step): zombies stuck at a barrier that is too tall register here. When pile_min of them
+# are within 2.5 m, the first pile_steps of them (lowest id) become steps (they stand bowed for pile_hold seconds, a flag, no physics); each step adds
+# pile_step metres to what the others can climb. The pile dissolves when the holds run out.
+static var _pile := {}                                                  # zombie instance id -> [position, time stuck, step until]
+func _steps_near(at: Vector3) -> int:
+	var now := Time.get_ticks_msec() * 0.001; var n := 0
+	for k: int in _pile.keys():
+		var r := _pile[k] as Array
+		if (r[2] as float) > now and (r[0] as Vector3).distance_to(at) < 3.0 and is_instance_valid(instance_from_id(k)): n += 1
+	return n
+func _join_pile(at: Vector3) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	_pile[get_instance_id()] = [at, now, (_pile.get(get_instance_id(), [0, 0, 0.0]) as Array)[2]]
+	var near: Array = []
+	for k: int in _pile.keys():
+		var r := _pile[k] as Array
+		if (now - (r[1] as float) > 4.0 and (r[2] as float) < now) or not is_instance_valid(instance_from_id(k)): _pile.erase(k); continue
+		if (r[0] as Vector3).distance_to(at) < 2.5: near.append(k)
+	if near.size() < stats.pile_min: return
+	near.sort()
+	for i in mini(stats.pile_steps, near.size()):
+		var z := instance_from_id(near[i] as int) as Node3D
+		if (_pile[near[i]] as Array)[2] as float < now:
+			(_pile[near[i]] as Array)[2] = now + stats.pile_hold
+			z.set("_stagger", stats.pile_hold)                           # a step stands still, bowed
 
 func _wander() -> void:
 	var a := randf() * TAU

@@ -226,6 +226,20 @@ func _bosses(m: Node) -> void:
 	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
 	zw.call("_try_climb", Vector3(1, 0, 0))
 	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
+	var pile: Array = []                                                 # pile-up: 5 zombies stuck at the 3.5 m wall -> 2 become steps; a 6th then climbs a 3.0 m one
+	for i in 5:
+		var zq := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zq); zq.global_position = wall.global_position + Vector3(-1.0, -1.7, -2.0 + i * 0.8)
+		zq.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); pile.append(zq)
+		zq.call("_try_climb", Vector3(1, 0, 0))
+	var stepping := 0
+	for zq in pile + [zw]: if (zq.get("_stagger") as float) > 3.0: stepping += 1      # (the zombie from the wall test above is part of the crowd too)
+	if stepping != 2: fails.append("pile-up: %d zombies became steps, expected 2" % stepping)
+	wbox.size = Vector3(0.4, 3.0, 8.0); wall.position.y = 1.5
+	zw.global_position = wall.global_position + Vector3(-1.0, -1.45, 0.0)
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) <= 0.0: fails.append("pile-up: a zombie did not climb a 3 m wall with two steps beside it")
+	for zq in pile: (zq as Node).free()
 	zw.free(); wall.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
@@ -597,6 +611,16 @@ func _budget(m: Node) -> void:
 			if (vi as Light3D).shadow_enabled: shadow_lights += 1
 	var nodes := int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var calls := int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)); var tris := int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+	var census := {}; var nbod := 0      # physics bodies by the node they hang under, to see what eats the Jolt cap
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false):
+		nbod += 1
+		var anc: Node = n.get_parent(); var key := String(n.get_class())
+		for _k in 2:
+			if anc != null and anc != root: key = String(anc.name).rstrip("0123456789@") + "/" + key; anc = anc.get_parent()
+		census[key] = int(census.get(key, 0)) + 1
+	var ck := census.keys(); ck.sort_custom(func(x, y): return census[x] > census[y])
+	if nbod > int(lim.get("physics_bodies_max", 1 << 30)): fails.append("perf budget: %d physics bodies, limit %d (Jolt cap is 40960; hordes and bases need the headroom)" % [nbod, int(lim["physics_bodies_max"])])
+	print("PHYSBODIES total %d top: %s" % [nbod, ", ".join(ck.slice(0, 8).map(func(k): return "%s %d" % [k, census[k]]))])
 	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
 	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
 	for k: String in got:
@@ -968,10 +992,16 @@ func _init() -> void:
 			w.set("stamina", 0.0); w.set("_cool", 0.0); w.set("_swing", -1.0)      # too tired: no swing at all
 			p.call("fire"); await _wait(0.1)
 			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
+			var mclips: Array = []      # every clip the body starts: a short swing clip (a knife stab, sped up) can already be over when a slow CI frame comes back to look, and then current_animation is empty
+			var on_clip := func(cn: StringName) -> void: mclips.append(String(cn))
+			(p.get("anim") as AnimationPlayer).animation_started.connect(on_clip)
+			p.set("velocity", Vector3.ZERO); await process_frame      # a swing while the body still drifts (a shove from the zombie, 0.3-0.6 m/s) plays no body clip by design ("moving": the legs do not stop for it): stand still first
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
-			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
-			if not mcl.begins_with("Melee_") and not mcl.begins_with("Hit_") and not mcl.begins_with("Death"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
+			(p.get("anim") as AnimationPlayer).animation_started.disconnect(on_clip)
+			var mcl_ok := false
+			for mcn: String in mclips: if mcn.begins_with("Melee_") or mcn.begins_with("Hit_") or mcn.begins_with("Death"): mcl_ok = true
+			if not mcl_ok: fails.append("a melee swing did not play a body swing clip (started %s, now '%s', crouch %s, air %.2f, speed %.2f)" % [str(mclips), String((p.get("anim") as AnimationPlayer).current_animation), p.get("crouch"), p.get("_air"), Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()])
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
@@ -1747,6 +1777,7 @@ func _init() -> void:
 		fpv_gun.call("switch_to", fpv_g)
 		await _wait(1.2)
 		for fpv_s: Array in [["hip", -1, -1], ["walk", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
+			while (fpv_gun.call("is_switching") as bool) or (fpv_gun.call("is_reloading") as bool) or (p.get("_os_t") as float) > 0.0: await _wait(0.1)      # a one-shot (a hit flinch, a gesture) moves the arms off the grips: measure the held pose
 			p.set("fp", true)
 			if fpv_s[1] != -1: _key(fpv_s[1], true)
 			if fpv_s[2] != -1: _key(fpv_s[2], true)
@@ -1768,7 +1799,7 @@ func _init() -> void:
 			if fpv_s[2] != -1: _key(fpv_s[2], false)
 			p.set("fp", false)
 			await _wait(0.5)
-			if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s (gun %d): hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_g, fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
+			if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s (gun %d): hands off the grips (right %.1f cm, left %.1f cm) [gun %s, clip '%s', one-shot '%s' %.2f, hp %.0f]" % [fpv_s[0], fpv_g, fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name"), (p.get("anim") as AnimationPlayer).current_animation, p.get("_os_clip"), p.get("_os_t"), p.get("hp")])
 			print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point

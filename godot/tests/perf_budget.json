@@ -6,6 +6,7 @@
 	"lights_max": 12,
 	"shadow_lights_max": 2,
 	"nodes_max": 45000,
+	"physics_bodies_max": 14000,
 	"draw_calls_max": 5500,
 	"triangles_k_max": 12000
 }
