@@ -69,8 +69,8 @@ void fragment() {
 	base *= 0.86 + 0.28 * fbm(n * 70.0) + 0.08 * (vnoise(n * 220.0) - 0.5);                              // fine ground detail so the facets do not read as flat triangles up close
 	base = mix(base, base * vec3(0.50, 0.44, 0.38), spread * 0.65);                                       // scorched, ashen ground
 	vec3 sunlight = mix(vec3(1.0, 0.62, 0.38), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 0.5, nd));         // warm light low on the horizon
-	vec3 lit = base * (vec3(0.045, 0.07, 0.15) + sunlight * max(nd, 0.0) * 1.25 * (1.0 - 0.38 * shadow * day));
-	vec3 moon = base * vec3(0.035, 0.07, 0.15) * (1.0 - day);
+	vec3 lit = base * (vec3(0.07, 0.10, 0.19) + sunlight * max(nd, 0.0) * 1.25 * (1.0 - 0.38 * shadow * day));
+	vec3 moon = base * vec3(0.06, 0.10, 0.20) * (1.0 - day);
 	// the world on fire: bombed cities burn (flicker, now and then a flash), seen by day and night
 	vec2 cell = floor(uv * vec2(420.0, 210.0));
 	float ch = hash(vec3(cell, 1.0));
@@ -310,7 +310,7 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 func _face_color(lat: float, r: float, g: float, b: float, jit: float) -> Color:
 	var al := absf(lat)
 	if r > 0.02:
-		if b > 0.9: return Color(0.80, 0.84, 0.87).lerp(Color(0.70, 0.76, 0.82), jit)
+		if b > 0.9: return Color(0.62, 0.67, 0.71).lerp(Color(0.55, 0.61, 0.67), jit)
 		if b > 0.3: return Color(0.62, 0.55, 0.40).lerp(Color(0.54, 0.47, 0.34), jit)
 		var low := Color(0.20, 0.34, 0.17).lerp(Color(0.27, 0.40, 0.20), jit)
 		low = low.lerp(Color(0.36, 0.46, 0.38), clampf((al - deg_to_rad(50.0)) / deg_to_rad(22.0), 0.0, 1.0))      # taiga / tundra toward the poles

@@ -286,6 +286,7 @@ func _apply() -> void:
 		var wp := _pivot.basis * ((p["dir"] as Vector3) * float(p["r"])) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
+		if state == S.HOME and _news_card.get_rect().grow(10.0).has_point(sp): node.visible = false; continue      # no pin labels under the news card
 		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(17, 30)
 	var e := zoom
 	_news_card.position = Vector2(lerpf(size.x * 0.44, size.x - _news_card.size.x - 40.0, e), 36.0)
