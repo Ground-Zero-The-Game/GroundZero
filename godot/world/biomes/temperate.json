@@ -1,0 +1,12 @@
+{
+  "name": "temperate",
+  "title": "Temperate coastal woodland",
+  "note": "The launch map's biome (docs/design-biome-brush.md: one biome per map). Data only: the brush and generators offer just the recipes listed here.",
+  "ground_layers": {"grass": "656f45", "dirt": "686050", "sand": "ad9a84", "rock": "5a5d5a"},
+  "ground_textures": {"grass": "Grass.png", "mud": "Mud.png", "sand": "Sand.png", "rock": "Rockwall.png"},
+  "recipes": ["woodland", "forest"],
+  "packs": ["apocalypse", "nature", "town", "prison", "police"],
+  "templates": ["bld.police_station", "bld.prison_block"],
+  "colour_grade": "golden_hour",
+  "weather_defaults": {"rain": 0.1, "fog_end_m": 70.0}
+}

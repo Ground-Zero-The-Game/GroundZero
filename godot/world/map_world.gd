@@ -144,7 +144,9 @@ func _recover() -> void:
 	var cells: Array[Rect2] = []
 	for id: int in map.objects:
 		var o: Dictionary = map.objects[id]
-		if o["kind"] == "terrain" and _nodes.has(id): cells.append(TerrainCell.footprint(o))
+		if o["kind"] == "terrain" and _nodes.has(id):
+			cells.append(TerrainCell.footprint(o))
+			if level != null and level.has_method("grow_bounds"): level.call("grow_bounds", TerrainCell.footprint(o))
 	var now := {}
 	for id: int in map.objects:
 		var o: Dictionary = map.objects[id]; var ex := o["extra"] as Dictionary

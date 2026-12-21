@@ -9,7 +9,7 @@ const AGENT_RADIUS := 0.25        # a person is 0.35: corners are cut by 10 cm, 
 const AGENT_HEIGHT := 1.75
 const MAX_CLIMB := 0.4            # exactly what actors step up (core/actor.gd STEP_HEIGHT): the mesh must not promise a ledge they cannot climb
 const MAX_SLOPE := 45.0
-const BOX := AABB(Vector3(-330, -1.5, -330), Vector3(660, 46.0, 660))   # the city including upper floors and roofs (was 3.5 m: street level only)
+const BOX0 := AABB(Vector3(-330, -1.5, -330), Vector3(660, 46.0, 660))   # the city including upper floors and roofs (was 3.5 m: street level only)
 
 signal baked
 
@@ -25,6 +25,7 @@ func _ready() -> void: set_process(false)
 var _root: Node
 var _extra: Array[Node] = []
 var _dirty := false
+var box := BOX0                       # the area the main navmesh covers: the city, grown by grow() as terrain cells are placed outside it (regions bake their own)
 
 func start(root: Node, extra: Array[Node] = []) -> void:
 	_root = root; _extra = extra
@@ -34,7 +35,7 @@ func start(root: Node, extra: Array[Node] = []) -> void:
 	_nm.cell_size = CELL; _nm.cell_height = CELL_H
 	_nm.agent_radius = AGENT_RADIUS; _nm.agent_height = AGENT_HEIGHT
 	_nm.agent_max_climb = MAX_CLIMB; _nm.agent_max_slope = MAX_SLOPE
-	_nm.filter_baking_aabb = BOX
+	_nm.filter_baking_aabb = box
 	var map := (root as Node3D).get_world_3d().navigation_map
 	NavigationServer3D.map_set_cell_size(map, CELL); NavigationServer3D.map_set_cell_height(map, CELL_H)
 	_t0 = Time.get_ticks_msec()
@@ -70,9 +71,15 @@ func mark_dirty() -> void:
 var rebaking := false                  # true from the debounce firing until the new mesh is in place (tests wait for it)
 func settled() -> bool: return not _dirty and not rebaking
 
+# World bounds are data, not the city size: placing editable land beyond the baked box widens it (applied at the next, debounced, rebake).
+func grow(r: Rect2) -> void:
+	var b := box.merge(AABB(Vector3(r.position.x, -1.5, r.position.y), Vector3(r.size.x, 46.0, r.size.y)))
+	if b != box: box = b; mark_dirty()
+
 func _rebake() -> void:
 	_dirty = false; rebaking = true
 	var nm := _nm.duplicate() as NavigationMesh
+	nm.filter_baking_aabb = box
 	var src := NavigationMeshSourceGeometryData3D.new()
 	NavigationServer3D.parse_source_geometry_data(nm, src, _root.get_parent() if not _extra.is_empty() else _root)
 	NavigationServer3D.bake_from_source_geometry_data_async(nm, src, func() -> void:

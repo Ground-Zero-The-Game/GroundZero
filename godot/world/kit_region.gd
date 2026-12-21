@@ -4,7 +4,7 @@ extends RefCounted
 # texture (placeholder look, rule 1). `build(kit)` returns a Node3D (call it on a worker thread; nothing is in the tree yet).
 # Pieces are placed by the centre of their footprint with their base on y = 0, so the exact pivot of a piece does not matter.
 const ForestGen := preload("res://world/forest_gen.gd")
-const PACK := {"prison": "res://Assets/PolygonPrison/", "police": "res://Assets/PolygonPolice/", "woodland": "res://Assets/PolygonAlpine/", "alpine": "res://Assets/PolygonAlpine/"}
+const PACK := {"prison": "res://Assets/PolygonPrison/", "police": "res://Assets/PolygonPolice/", "woodland": "res://Assets/PolygonNature/", "forest": "res://Assets/PolygonNature/", "alpine": "res://Assets/PolygonAlpine/"}
 # kit -> role -> [texture file, alpha-cut, uv tiling for ground-like roles]
 const MATS := {
 	"prison": {"fence": ["Prison_Wire_01.png", true], "wall": ["Brick_Large_01.png", false], "roof": ["Prison_Corrugated_01.png", false],
@@ -12,10 +12,11 @@ const MATS := {
 	"police": {"fence": ["", false], "wall": ["PolygonPoliceStation_Wall_Brick_01.png", false], "roof": ["PolygonPoliceStation_Roof_01.png", false],
 		"prop": ["PolygonPoliceStation_Texture_01_A.png", false], "ground": ["PolygonPoliceStation_Concrete_01.png", false, 30.0], "road": ["PolygonPoliceStation_Road_01.png", false, 1.0],
 		"side": ["PolygonPoliceStation_Concrete_01.png", false, 1.0]},
-	"woodland": {"atlas": ["PolygonNatureBiomesS2_Alpine_Texture_01.png", false], "ground": ["Synty_Alpine_Ground_GrassPine_01_basecolor.png", false, 18.0]},
+	"woodland": {"nature": ["PolygonNature_01.png", false], "ground": ["Grass.png", false, 24.0]},
 	"alpine": {"atlas": ["PolygonNatureBiomesS2_Alpine_Texture_01.png", false], "ground": ["Snow_01.png", false, 25.0]},
+	"forest": {"nature": ["PolygonNature_01.png", false], "ground": ["Grass.png", false, 24.0]},
 }
-const SEEDS := {"woodland": 1207, "alpine": 4412}
+const SEEDS := {"woodland": 1207, "alpine": 4412, "forest": 9031}
 const GRASS := Color(0.45, 0.47, 0.32)
 
 static func build(kit: String, size: float = 256.0, seed: int = 0) -> Node3D:
@@ -25,13 +26,15 @@ static func build(kit: String, size: float = 256.0, seed: int = 0) -> Node3D:
 	match kit:
 		"prison": _prison(ctx)
 		"police": _police(ctx)
-		"woodland", "alpine": scatter(ctx, Rect2(-size * 0.5, -size * 0.5, size, size), kit, seed if seed != 0 else int(SEEDS[kit]))
+		"woodland", "alpine", "forest": scatter(ctx, Rect2(-size * 0.5, -size * 0.5, size, size), kit, seed if seed != 0 else int(SEEDS[kit]))
 	return root
 
 # --- placing -------------------------------------------------------------------
+const NATURE := "res://Assets/PolygonNature/"
 static func _scene(ctx: Dictionary, fbx: String) -> PackedScene:
 	var sc: Dictionary = ctx["scenes"]
-	if not sc.has(fbx): sc[fbx] = load((PACK[ctx["kit"]] as String) + "FBX/" + fbx + ".fbx")
+	if not sc.has(fbx):
+		sc[fbx] = load(NATURE + "FBX/" + fbx.trim_prefix("nature:") + ".fbx") if fbx.begins_with("nature:") else load((PACK[ctx["kit"]] as String) + "FBX/" + fbx + ".fbx")
 	return sc[fbx]
 
 static func _mat(ctx: Dictionary, role: String) -> Material:
@@ -176,9 +179,10 @@ static func _police(ctx: Dictionary) -> void:
 # Scatter a profile (forest_gen.gd) over `rect`: items are grouped per mesh and 64 m chunk into MultiMeshes (one draw call each, hidden beyond 130 m),
 # trees and rocks get collision (trunk cylinders / rock boxes, one static body) so the navmesh bake carves around them. The same call serves the
 # editor's tree brush later: pass a painted density Callable instead of the flat one.
-static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: int, density: Callable = Callable()) -> void:
+static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: int, density: Callable = Callable(), height_fn: Callable = Callable()) -> void:
 	if not density.is_valid(): density = func(_x: float, _z: float) -> float: return 1.0
-	var items: Array = ForestGen.generate(rect, density, seed, ForestGen.PROFILES[profile_name])
+	var prof: Dictionary = ForestGen.recipe(profile_name) if FileAccess.file_exists("res://world/recipes/%s.json" % profile_name) else ForestGen.PROFILES[profile_name]
+	var items: Array = ForestGen.generate(rect, density, seed, prof, height_fn)
 	var groups := {}; var meshes := {}
 	for it: Dictionary in items:
 		var key := it["key"] as String
@@ -190,12 +194,11 @@ static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: in
 		if not groups.has(gk): groups[gk] = {"key": key, "xf": []}
 		((groups[gk] as Dictionary)["xf"] as Array).append((it["xf"] as Transform3D) * (mi["local"] as Transform3D))
 	var root := ctx["root"] as Node3D
-	var mat := _mat(ctx, "atlas")
 	for gk: String in groups:
 		var g: Dictionary = groups[gk]; var m: Dictionary = meshes[g["key"]]; var xfs: Array = g["xf"]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m["mesh"] as Mesh; mm.instance_count = xfs.size()
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i] as Transform3D)
-		var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = mat; inst.visibility_range_end = 130.0; inst.visibility_range_end_margin = 10.0
+		var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = _mat(ctx, "nature" if (g["key"] as String).begins_with("nature:") else "atlas"); inst.visibility_range_end = 130.0; inst.visibility_range_end_margin = 10.0
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (g["key"] as String).contains("Bush") or (g["key"] as String).contains("Branch") or (g["key"] as String).contains("Snow_Mound") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(inst)
 	var body := StaticBody3D.new(); body.name = "Trunks"; body.collision_layer = 1; body.collision_mask = 0

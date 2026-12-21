@@ -1,0 +1,8 @@
+{
+  "name": "forest",
+  "biome": "temperate",
+  "note": "Denser, darker forest: the woodland recipe with more conifers and less open ground. Species list is inherited from woodland.json (field 'extends').",
+  "extends": "woodland",
+  "base": 0.85, "noise_scale": 30.0, "noise_amount": 0.35, "slope_max_deg": 32.0,
+  "clearings": [{"c": [0.0, 0.0], "r": 10.0}]
+}
