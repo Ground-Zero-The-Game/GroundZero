@@ -15,3 +15,14 @@ Targets for threads (measurable where possible):
 - RTS/Atmosphere: napalm/fire blast effect with light, burning vehicles, crowd reaction (knock back/scatter/burn), cheap enough for hundreds of zombies (performance rules).
 - Art: readable dark silhouettes against light ground; strong colour.
 Owners: Zombies · Spawning (crowd and tiers), Zombies · Behaviour (reactions), Atmosphere (fire light), Weapons (napalm weapon later).
+
+## User's own words (typed, Dec 21)
+"Do you see how the zombies are like kind of running? They're running together. That's the hordes I mean. And they're climbing fences and their bodies are stacking."
+
+So the target behaviour is:
+1. **Run together as one mass** (a pack surging the same way), not a staggered trickle. Note: this differs from the earlier "not a lockstep wall" fix; the goal is a coherent surge with per-zombie variation (speed, delay, path offset) so it reads as a flood, not a formation.
+2. **Climb fences/barriers** (they reach a barrier and go over it, using the vault/climb clips and nav links).
+3. **Bodies stack/pile up** at a barrier or wall: zombies climb over each other, forming a pile that others use to get over (frame in `steam-trailer-1-sheet2.jpg`, row 4 left: dense pile of zombies against a metal wall/fence while defenders shoot from above).
+
+HQ note: the clip is mostly a gallery of stills, so motion is described by the user; I can see only the pile at the fence.
+Owners: Zombies · Spawning (surge/crowd), Zombies · Behaviour (climb, pile-up), Animation (climb/vault clips), World · Systems (nav links for fences).
