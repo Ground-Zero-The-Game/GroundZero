@@ -7,7 +7,7 @@ mkdir -p Assets/Synty
 [ -e Assets/Synty/PolygonApocalypse ] || ln -s ../../../synty/apocalypse-godot/Assets/Synty/PolygonApocalypse Assets/Synty/PolygonApocalypse
 [ -e Assets/Synty/PolygonMilitary ] || { [ -d ../synty/military-godot ] && ./tools/slice_military.sh; } || true      # a slice (copy), not a link: importing through a link rewrites the pack's own mesh files
 [ -e Assets/PolygonTown ] || { [ -d ../synty/town-godot ] && ./tools/slice_town.sh; } || true      # the Town map (a region), sliced like the Military pack
-[ -e Assets/PolygonPrison ] || { [ -d ../synty/prison-map-fbx ] && ./tools/slice_kit.sh ../synty/prison-map-fbx/SourceFiles Assets/PolygonPrison; } || true      # the Prison kit (a generated region, world/kit_region.gd)
+./tools/slice_kits.sh      # the generated-region kits (Prison, Police Station): world/kit_region.gd
 [ -e CityZombies ] || ln -s ../synty/city-zombies-fbx CityZombies
 [ -e BossZombies ] || ln -s ../synty/boss-zombies-fbx BossZombies
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}

@@ -228,12 +228,12 @@ func _run() -> void:
 		var z := keyed[rank][1] as Node3D
 		var dd := dm[rank]
 		if scoped and cam.is_position_in_frustum(z.global_position + Vector3(0, 1.0, 0)): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
-		elif dd < clear_r or (dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		elif (dd < clear_r and (rank + _sep_tick) % 2 == 0) or (dd >= clear_r and dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))      # near: every other tick (0.4 s) per zombie, staggered; mid: every 3rd
 		elif dd >= clear_r * 2.0: z.set("crowd_push", Vector3.ZERO)
 	var plr := main.get("player") as Node
 	if plr != null and plr.has_method("push_out") and not (plr.get("dead") as bool):      # the player is a body too: zombies press on him softly, he never gets trapped (player.gd caps the push)
 		var bp: Vector3 = plr.call("body_pos")
-		plr.call("push_out", body_grid.push_at(bp, plr as Node3D, 0.9) * 1.2)
+		plr.call("push_out", body_grid.push_at(bp, plr as Node3D, 0.7) * 1.2)      # contact only (two 0.35 m radii): a zombie at melee range 0.8-1.0 m must not keep shoving the player
 	sep_ms = (Time.get_ticks_usec() - t_sep) / 1000.0
 	var d := darkness()                                                   # lit and noisy places lure zombies at night
 	if d > 0.3 and not _lights.is_empty() and not live.is_empty():

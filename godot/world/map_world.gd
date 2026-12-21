@@ -40,7 +40,19 @@ func bind_all() -> int:
 		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region"]) and (o["art"] as String) != "":
 			spawn_object(o)
 	_recover()
+	_apply_bounds()
 	return n
+
+# The editor's one `world_bounds` record (extra {mode: city|auto|unlimited, rect: [x0, z0, x1, z1]}) decides the world's extent: the safety floor and the nav box
+# follow it (no city-sized numbers). "unlimited" = a floor far larger than any map; "city" keeps the original land.
+func _apply_bounds() -> void:
+	if level == null or not level.has_method("set_world_bounds"): return
+	for id: int in map.objects:
+		if map.objects[id]["kind"] != "world_bounds": continue
+		var ex := map.objects[id]["extra"] as Dictionary; var r: Array = ex.get("rect", [])
+		if str(ex.get("mode", "city")) == "unlimited": level.call("set_world_bounds", Rect2(-20000.0, -20000.0, 40000.0, 40000.0))
+		elif r.size() == 4 and float(r[2]) > float(r[0]): level.call("set_world_bounds", Rect2(float(r[0]), float(r[1]), float(r[2]) - float(r[0]), float(r[3]) - float(r[1])))
+		return
 
 func export_geography() -> int:
 	var n := 0
@@ -70,7 +82,10 @@ func _apply(id: int) -> void:
 	if o.is_empty() or node == null: return
 	var ex := o["extra"] as Dictionary
 	var p := o["pos"] as Array
-	if o["kind"] == "terrain": TerrainCell.apply(node, o); _recover(); return
+	if o["kind"] == "terrain":
+		TerrainCell.apply(node, o); _recover()
+		if level != null and level.get("nav") != null: level.nav.mark_dirty()      # carved or raised ground changes where units can walk (debounced rebake)
+		return
 	if ex.has("legacy"):
 		if not node.has_meta("orig_xf"):
 			node.set_meta("orig_xf", node.global_transform); var g0 := node.global_transform; node.set_meta("orig_pos", [g0.origin.x, g0.origin.y, g0.origin.z]); node.set_meta("orig_yaw", g0.basis.orthonormalized().get_euler().y); node.set_meta("orig_scale", float(ex.get("scale0", 1.0)))
@@ -131,12 +146,19 @@ func terrain_preview(id: int, heights: PackedFloat32Array, dirty: Rect2i) -> voi
 	var n: Node3D = _nodes.get(id)
 	if n != null: TerrainCell.preview(n, heights, dirty)
 
+# Land painting (editor, <= 15/s): swap the cell's splat texture region; the map record is not touched. dirty is in texel units.
+func terrain_paint_preview(id: int, splat: PackedByteArray, dirty: Rect2i) -> void:
+	var n: Node3D = _nodes.get(id)
+	if n != null: TerrainCell.paint_preview(n, splat, dirty)
+
 # Which baked land plates lie under an editable terrain cell: those are hidden (and un-solid), the others untouched. Rebakes the navmesh when it changed.
 func _recover() -> void:
 	var cells: Array[Rect2] = []
 	for id: int in map.objects:
 		var o: Dictionary = map.objects[id]
-		if o["kind"] == "terrain" and _nodes.has(id): cells.append(TerrainCell.footprint(o))
+		if o["kind"] == "terrain" and _nodes.has(id):
+			cells.append(TerrainCell.footprint(o))
+			if level != null and level.has_method("grow_bounds"): level.call("grow_bounds", TerrainCell.footprint(o))
 	var now := {}
 	for id: int in map.objects:
 		var o: Dictionary = map.objects[id]; var ex := o["extra"] as Dictionary
@@ -151,6 +173,7 @@ func _recover() -> void:
 	if level != null and level.get("nav") != null: level.nav.mark_dirty()
 
 func _on_changed(id: int, op: String) -> void:
+	if map.objects.has(id) and map.objects[id]["kind"] == "world_bounds": _apply_bounds(); return
 	match op:
 		"add": if map.objects.has(id): spawn_object(map.objects[id])
 		"remove": free_object(id)

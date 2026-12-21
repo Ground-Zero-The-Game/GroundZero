@@ -293,6 +293,8 @@ func _on_changed(id: int, op: String) -> void:
 	_dirty = true
 	_sync_node(id)
 	_refresh()
+	if not _bounds_busy and map.objects.has(id) and map.objects[id]["kind"] in ["terrain", "world_region", "landmark"]: refresh_bounds()
+	elif not _bounds_busy and op == "remove": refresh_bounds()
 
 # Rebuilding spreads over frames (2 ms each) for big maps; small maps build at once.
 var _pending: Array = []
@@ -914,6 +916,12 @@ func _build_ui() -> void:
 			if pl.is_region(id) or map.get_obj(id)["kind"] == "geo":
 				var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["visible"] = not bool(ex.get("visible", true)); cmds.set_field(id, "extra", ex)))
 	rv.add_child(Widgets.label("Map edge", UITheme.FS_SMALL, UITheme.C_MUTED))
+	var bm := OptionButton.new(); bm.add_item("Bounds: city edge"); bm.add_item("Bounds: grow with land"); bm.add_item("Bounds: unlimited")
+	bm.tooltip_text = "How big the playable map is: the original city land, everything you add (auto), or no edge at all"
+	bm.select(["city", "auto", "unlimited"].find(bounds_mode()))
+	bm.item_selected.connect(func(i: int) -> void: set_bounds_mode(["city", "auto", "unlimited"][i] as String))
+	rv.add_child(bm)
+	rv.add_child(Widgets.button("Remove all backdrops", func() -> void: _toast("%d edge pictures hidden" % hide_backdrops(true)), "Hides every edge picture (the green wallpaper at the end of the land). Undo brings them back"))
 	rv.add_child(Widgets.button("Show map edge", func() -> void: set_edge_shown(_edge_mi == null or not _edge_mi.visible), "Orange line around the city's land; the green-screen picture is just outside it"))
 	rv.add_child(Widgets.button("Hide edge pictures", func() -> void: _toast("%d edge pictures hidden" % hide_backdrops(true)), "The big flat pictures at the end of the land are backdrops. This hides them (undo brings them back)"))
 	var ex_row := HBoxContainer.new(); rv.add_child(ex_row)
@@ -1205,3 +1213,49 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and (e as InputEventKey).keycode == KEY_ESCAPE:
 		var fo := get_viewport().gui_get_focus_owner()
 		if fo is TextEdit or fo is LineEdit: release_text_focus(); get_viewport().set_input_as_handled()
+
+# ---------- world bounds (map-size settings, saved in the map) ----------
+# One object `kind "world_bounds"`, art "world.bounds", extra {mode: "city" | "auto" | "unlimited", rect: [x0, z0, x1, z1]}. "city" = the original land only; "auto" = the union of
+# every land plate, terrain cell and region (grows by itself when you place land or a region); "unlimited" = no edge at all. World reads it for the kill plane,
+# nav extents, camera far and the like (their side); the editor keeps `rect` current. Backdrop pictures are hidden by "Remove all backdrops".
+var _bounds_busy: bool = false
+func bounds_id() -> int:
+	for id: int in map.objects: if map.objects[id]["kind"] == "world_bounds": return id
+	return 0
+
+func bounds_mode() -> String:
+	var id := bounds_id()
+	return str((map.objects[id]["extra"] as Dictionary).get("mode", "city")) if id > 0 else "city"
+
+func set_bounds_mode(mode: String) -> void:
+	var id := bounds_id()
+	if id == 0: cmds.add({"kind": "world_bounds", "art": "world.bounds", "pos": [0.0, 0.0, 0.0], "pinned": true, "extra": {"mode": mode, "rect": [0.0, 0.0, 0.0, 0.0]}})
+	else:
+		var ex := (map.objects[id]["extra"] as Dictionary).duplicate(true); ex["mode"] = mode; cmds.set_field(id, "extra", ex)
+	if mode == "unlimited": hide_backdrops(true)           # no edge pictures once there is no edge
+	refresh_bounds()
+
+# The land the map really has: city land plates and coast, terrain cells and regions, as one rectangle [x0, z0, x1, z1].
+func land_rect() -> Rect2:
+	var r := map_edge_rect(); var first := r.size == Vector2.ZERO
+	for id: int in map.objects:
+		var o: Dictionary = map.objects[id]; var rr := Rect2()
+		if o["kind"] == "terrain":
+			var p := map.pos_of(id); var sz := float((o["extra"] as Dictionary).get("size", 128.0)); rr = Rect2(p.x - sz * 0.5, p.z - sz * 0.5, sz, sz)
+		elif o["kind"] == "world_region": rr = pl.region_rect(id)
+		else: continue
+		r = rr if first else r.merge(rr); first = false
+	return r
+
+func refresh_bounds() -> void:                # derived data, not a user edit: written straight to the map, no undo step
+	var id := bounds_id()
+	if id == 0: return
+	var ex: Dictionary = map.objects[id]["extra"]; var mode := str(ex.get("mode", "city")); var want: Array
+	if mode == "unlimited": want = [-1.0e7, -1.0e7, 1.0e7, 1.0e7]
+	else:
+		var r := land_rect(); want = [r.position.x, r.position.y, r.end.x, r.end.y]
+		if mode == "city": var c := map_edge_rect(); want = [c.position.x, c.position.y, c.end.x, c.end.y]
+	var old: Array = ex.get("rect", [])
+	if old.size() == 4 and absf(float(old[0]) - float(want[0])) + absf(float(old[1]) - float(want[1])) + absf(float(old[2]) - float(want[2])) + absf(float(old[3]) - float(want[3])) < 0.5: return
+	var nex := ex.duplicate(true); nex["rect"] = want
+	_bounds_busy = true; map.set_field(id, "extra", nex); _bounds_busy = false

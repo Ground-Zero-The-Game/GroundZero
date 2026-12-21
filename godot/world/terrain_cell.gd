@@ -8,6 +8,24 @@ const SIZE := 128.0
 const RES := 1.0
 const N := 129                       # samples per side (size / res + 1)
 const NO_WATER := -1000.0
+const SPLAT := 64                    # splat map texels per side (2 m per texel on a 128 m cell), 4 layers RGBA8: grass, dirt, sand, rock (same data as editor/terrain_brush.gd)
+const LAYERS := ["grass", "dirt", "sand", "rock"]
+# Layer colours sampled from the Synty atlas at the UVs of the city's own ground pieces (the same look as the city): see editor/terrain_brush.gd LAYER_COLORS.
+const COLORS := [Color("656f45"), Color("686050"), Color("ad9a84"), Color("5a5d5a")]
+const SHADER_CODE := """
+shader_type spatial;
+render_mode cull_back;
+uniform sampler2D splat : filter_linear, repeat_disable;
+uniform vec3 c0 : source_color; uniform vec3 c1 : source_color; uniform vec3 c2 : source_color; uniform vec3 c3 : source_color;
+varying vec2 suv;
+void vertex() { suv = (VERTEX.xz + vec2(64.0)) / 128.0; }
+void fragment() {
+	vec4 w = texture(splat, suv);
+	ALBEDO = c0 * w.r + c1 * w.g + c2 * w.b + c3 * w.a;
+	ROUGHNESS = 1.0;
+}
+"""
+static var _shader: Shader
 
 static func flat_heights(h: float = 0.0) -> PackedFloat32Array:
 	var a := PackedFloat32Array(); a.resize(N * N); a.fill(h); return a
@@ -25,12 +43,31 @@ static func footprint(o: Dictionary) -> Rect2:
 	var p := o["pos"] as Array; var s := float((o.get("extra", {}) as Dictionary).get("size", SIZE))
 	return Rect2(float(p[0]) - s * 0.5, float(p[2]) - s * 0.5, s, s)
 
+# The 4-layer splat of a record as RGBA8 bytes: extra.splat_b64 when present, else the whole cell in extra.surface (default grass; snow/mud have no layer yet: rock).
+static func splat_of(o: Dictionary) -> PackedByteArray:
+	var ex := o.get("extra", {}) as Dictionary
+	var b64 := str(ex.get("splat_b64", ""))
+	if b64 != "":
+		var a := Marshalls.base64_to_raw(b64)
+		if a.size() == SPLAT * SPLAT * 4: return a
+	var li := LAYERS.find(str(ex.get("surface", "grass")))
+	if li < 0: li = 3 if str(ex.get("surface", "")) in ["snow", "mud", "stone"] else 0
+	var f := PackedByteArray(); f.resize(SPLAT * SPLAT * 4)
+	for t in SPLAT * SPLAT: f[t * 4 + li] = 255
+	return f
+
+static func _material(splat: PackedByteArray) -> ShaderMaterial:
+	if _shader == null: _shader = Shader.new(); _shader.code = SHADER_CODE
+	var m := ShaderMaterial.new(); m.shader = _shader
+	m.set_shader_parameter("splat", ImageTexture.create_from_image(Image.create_from_data(SPLAT, SPLAT, false, Image.FORMAT_RGBA8, splat)))
+	for i in 4: m.set_shader_parameter("c%d" % i, COLORS[i])
+	return m
+
 # Builds the node for a record (not yet in the tree).
 static func build(o: Dictionary) -> Node3D:
 	var root := Node3D.new(); root.name = "Terrain_%d" % int(o["id"]); root.set_meta("terrain", true)
 	var mi := MeshInstance3D.new(); mi.name = "Mesh"; root.add_child(mi)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color(0.36, 0.45, 0.27); mat.roughness = 1.0       # placeholder grass colour (rule 1)
-	mi.material_override = mat; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var body := StaticBody3D.new(); body.name = "Body"; body.collision_layer = 1; body.collision_mask = 0; root.add_child(body)
 	var cs := CollisionShape3D.new(); cs.name = "Shape"; cs.shape = HeightMapShape3D.new(); body.add_child(cs)
 	apply(root, o)
@@ -44,6 +81,7 @@ static func apply(root: Node3D, o: Dictionary) -> void:
 	var st := {"verts": PackedVector3Array(), "norms": PackedVector3Array()}
 	_fill_arrays(h, st)
 	_set_mesh(root, st)
+	(root.get_node("Mesh") as MeshInstance3D).material_override = _material(splat_of(o))
 	var hs := (root.get_node("Body/Shape") as CollisionShape3D).shape as HeightMapShape3D
 	hs.map_width = N; hs.map_depth = N; hs.map_data = h
 	root.set_meta("arrays", st)
@@ -62,6 +100,15 @@ static func preview(root: Node3D, h: PackedFloat32Array, dirty: Rect2i) -> void:
 	var hs := (root.get_node("Body/Shape") as CollisionShape3D).shape as HeightMapShape3D
 	hs.map_data = h
 	root.set_meta("arrays", st)
+
+# Paint brush fast path: swap the splat texture's pixels (dirty rect in texels is accepted for symmetry; the texture is 16 KB, so it is just re-uploaded).
+static func paint_preview(root: Node3D, splat: PackedByteArray, _dirty: Rect2i) -> void:
+	if splat.size() != SPLAT * SPLAT * 4: return
+	var m := (root.get_node("Mesh") as MeshInstance3D).material_override as ShaderMaterial
+	if m == null: return
+	root.set_meta("splat", splat)                         # kept for callers and tests (the headless renderer cannot read textures back)
+	var tex := m.get_shader_parameter("splat") as ImageTexture
+	tex.update(Image.create_from_data(SPLAT, SPLAT, false, Image.FORMAT_RGBA8, splat))
 
 static func _fill_arrays(h: PackedFloat32Array, st: Dictionary, r0: int = 0, r1: int = N - 1, c0: int = 0, c1: int = N - 1) -> void:
 	var v: PackedVector3Array = st["verts"]; var nm: PackedVector3Array = st["norms"]

@@ -146,10 +146,14 @@ func _generate() -> void:
 		if nodes.is_empty(): continue
 		var rng := RandomNumberGenerator.new(); rng.seed = seed_world ^ (zid * 7919)
 		var n := roundi(float(per) * _zdensity[zid])
+		var last_v := -1
 		for i in n:
 			var nid := nodes[rng.randi() % nodes.size()]
 			var p := _node_pos[nid]
-			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
+			var vv := rng.randi() % _keys.size()
+			if i > 0 and vv == last_v: vv = (vv + 1 + rng.randi() % (_keys.size() - 1)) % _keys.size()       # no two neighbours in the list share a look
+			last_v = vv
+			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, vv, hp, rng.randi() | 1)
 			r.t_next[id] = rng.randf_range(0.0, 3.0)
 			if rng.randf() < (_st.get("mutant_chance") as float) and not _kinds.is_empty():
 				r.special[id] = 1 + rng.randi() % _kinds.size()

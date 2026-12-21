@@ -21,3 +21,12 @@ User's words (typed): when things are pretty much ready to ship and he hasn't se
 - RTS squad: order across a 0.9 m barrier, vault, reach waypoint.
 - Player locomotion: diagonal run, no foot slide.
 - Weapons: draw/stow keeps the sling transform.
+
+## Look review by QA (user "Yeah.", Dec 21): nobody marks their own homework
+After the back-sling miss (docs/investigation-back-sling-review.md) the QA thread also does the LOOK review of every visible change.
+- **Who:** the QA thread, session `session_01E8CLS13HQbkJpvb9y8yiYB` (GZ · QA · Playthroughs), on request only.
+- **Request (visible work):** the owning thread renders a contact sheet (several angles/states; e.g. back/side/3-4, walk/run/aim/crouch for gear and animation; day/night and near/far for lighting; before/after for UI), commits it under `docs/shots/review/<feature>-<date>.png` on its branch, and messages QA: what changed, branch/commit, the sheet path, what "good" means.
+- **QA looks at the sheet** (it can open images) and checks: floating parts, clipping through the body, parts sticking out or wrong scale, missing textures, z-fighting, unreadable UI, lighting that contradicts time of day, comic/out-of-style assets (user prefers a grounded, realistic mood), plus the measurable playthrough checks. It replies **OK** or **BOUNCE with notes** (what is wrong, where in the sheet).
+- **Gate:** visible changes go to `main` only after **QA OK** (data-only/invisible changes are exempt). The author fixes and re-requests until OK. QA never edits the feature.
+- **Limits, said plainly:** the cloud renderer is software GL (rough, ~1 fps), so QA judges placement, clipping, scale, obvious lighting/readability problems, not fine aesthetics or feel. The user still judges look and feel from builds and clips. HQ spot-checks QA sheets.
+- **Cost:** QA runs only per request, so cost scales with changes made; HQ may move it to a cheaper tier later.

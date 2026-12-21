@@ -27,6 +27,7 @@ func _init() -> void:
 	print("PACKED zombies ", zs.size(), "  files in City dir: ", DirAccess.get_files_at("res://CityZombies/FBX/Characters/").size())
 	var kinds := {}
 	for z: Node3D in zs:
+		if z.get("_asleep") as bool: continue            # a zombie beyond the fog sleeps on purpose (hidden, no brain; the atmosphere rewrites fog_end every frame): only awake ones must show a mesh
 		var sk := z.get("skeleton") as Skeleton3D
 		var ok := false
 		var size := 0.0
@@ -40,6 +41,18 @@ func _init() -> void:
 		for i in sk.get_bone_count():
 			var o := sk.get_bone_global_pose(i).origin
 			if not is_finite(o.x) or not is_finite(o.y) or not is_finite(o.z): fails.append("zombie %s has a NaN bone %s" % [z.name, sk.get_bone_name(i)]); break
+	# placed regions must really load from the exported pack (sliced pack folders in the .pck, imported FBX/scenes, remapped textures): a silent failure leaves only the editor's footprint plate
+	var lv := m.get("level") as Node
+	for rg: String in ["wr.town", "wr.prison", "wr.police"]:
+		var rh: int = lv.call("spawn_region", rg, Transform3D(Basis.IDENTITY, Vector3(4000, 0, 0)))
+		var rt := 0.0
+		while (lv.call("region_state", rh) as String) == "loading" and rt < 90.0: await create_timer(0.5).timeout; rt += 0.5
+		var rs := lv.call("region_state", rh) as String
+		var rn := (lv.call("region_node", rh) as Node3D)
+		var meshes_n := rn.find_children("*", "MeshInstance3D", true, false).size() + rn.find_children("*", "MultiMeshInstance3D", true, false).size() if rn != null else 0
+		print("PACKED region ", rg, " state ", rs, " meshes ", meshes_n, " in ", rt, " s")
+		if rs != "ready" or meshes_n < 20: fails.append("region %s from the pack: state %s, %d meshes (the pack lacks its folder or imports?)" % [rg, rs, meshes_n])
+		lv.call("free_region", rh)
 	print("PACKED meshes ", kinds.keys())
 	if fails.is_empty(): print("PACKED OK")
 	else: print("PACKED FAIL: ", "; ".join(fails))
