@@ -79,3 +79,7 @@ After each intake: cross off what arrived and is used (delete the line), and mov
 - [P3] baked zombie walk cycle for the far crowd (a vertex-animation texture), why: the crowd is one static pose with shader sway; this is a bake of a walk clip, not a new clip, Zombies, 2026-12-20
 
 - [DONE Dec 20] Recruit gestures: `Player.gesture(key)` and `Survivor.gesture(key)` play beckon / nod / wave / refuse / plead / point / salute / shrug / calm (Synty emote clips, picked by `Ambient.gesture_clip`). Talking to a survivor: player beckons, survivor nods (or refuses while cooling off); a gift gets a nod. Squad command gestures (point/salute) can call the same function.
+
+## RTS move-line ghost poses (HQ, Dec 21): what exists / what is missing
+EXISTS: standing aim (Rifle_Aiming_Idle, Rifle_Idle_Aiming, Pistol_Aim), crouch idle (rifle: Rifle_Idle_Crouching; pistol: Pistol_Kneeling_Idle; unarmed: Idle_Crouching, Farm_Kneeling_Idle), crouch aim (rifle only: Rifle_Idle_Crouching_Aiming, role aim_crouch), crouch walk 8-way (rifle).
+MISSING (needed by the ghosts): corner peek / lean left and right with the weapon up (rifle, pistol), prone idle, prone aim, belly crawl (human), pistol crouch aim, unarmed crouch aim. Until they arrive the ghost can use: crouch aim (rifle) for "behind low cover", Rifle_Aiming_Idle for "standing aim", and a standing aim with the ghost turned/offset sideways for a peek.

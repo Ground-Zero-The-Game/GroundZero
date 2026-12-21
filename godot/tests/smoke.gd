@@ -978,7 +978,10 @@ func _init() -> void:
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
-	w.call("switch_to", 0); await _wait(1.0)
+	w.call("switch_to", 0)
+	var mdr_t := 0.0      # wait for the state the draw starts from (rifle in hand, no switch or one-shot running), not a fixed second: under load the stow of the previous check was still playing
+	while mdr_t < 4.0 and ((w.get("stats") as Resource).get("weapon_class") == "melee" or (w.call("is_switching") as bool) or (p.get("_os_t") as float) > 0.0): await _wait(0.1); mdr_t += 0.1
+	await _wait(0.3)
 	w.call("press_key", 1)
 	var mdr_seen: Array = []
 	for mdr_i in 60:
