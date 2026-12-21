@@ -257,23 +257,28 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if vstart != Vector3.INF: break
 	if vstart == Vector3.INF: fails.append("rts: no open 8 m walk found for the vault check")
 	else:
-		var wallbody := StaticBody3D.new(); var wcs := CollisionShape3D.new(); var wbx := BoxShape3D.new(); wbx.size = Vector3(60.0, 0.9, 0.5)
-		wcs.shape = wbx; wallbody.add_child(wcs); m.add_child(wallbody); wallbody.collision_layer = 1
 		var vmid := (vstart + vdest) * 0.5
-		wallbody.global_position = Vector3(vmid.x, vstart.y + 0.45, vmid.z)
-		wallbody.look_at(Vector3(vdest.x, wallbody.global_position.y, vdest.z))              # long side across the walk
+		var make_wall := func() -> StaticBody3D:
+			var wb := StaticBody3D.new(); var wc := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(60.0, 0.9, 0.5)
+			wc.shape = bx; wb.add_child(wc); m.add_child(wb); wb.collision_layer = 1
+			wb.global_position = Vector3(vmid.x, vstart.y + 0.45, vmid.z)
+			wb.look_at(Vector3(vdest.x, wb.global_position.y, vdest.z))              # long side across the walk
+			return wb
+		var wallbody: StaticBody3D = make_wall.call()
 		for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)
 		vu.global_position = vstart + Vector3(0, 0.2, 0)
 		for _i in 4: await tree.physics_frame                  # let the new static body register with the physics server
 		await tree.create_timer(0.3).timeout
 		# The new body is sometimes not in the physics space yet (diagnosed: a ray across the walk, and the unit, went straight through it). Do not
 		# start until a ray across the walk really hits it; nudge the body's layer (re-registers it) if it takes more than a few frames.
-		var wall_up := false
-		for wtry in 60:
+		var wall_up := false; var wall_attempts := 1
+		for wtry in 90:
 			var wray: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(vstart + Vector3(0, 0.45, 0), vdest + Vector3(0, 0.45, 0), 1, [vu.get_rid()]))
 			if not wray.is_empty(): wall_up = true; break
-			if wtry == 10 or wtry == 30: wallbody.collision_layer = 0; await tree.physics_frame; wallbody.collision_layer = 1
+			if wtry % 15 == 14:                                    # still not there: build a fresh body (the first one sometimes never reaches the broadphase)
+				wallbody.queue_free(); wallbody = make_wall.call(); wall_attempts += 1
 			await tree.physics_frame
+		if wall_attempts > 1: print("SMOKE vault wall: needed %d bodies before a ray hit it (wall_up %s)" % [wall_attempts, wall_up])
 		if not wall_up: fails.append("rts: the test wall never registered with the physics server (check setup)")
 		ctl.call("select", [vu])
 		vu.call("order", Cmd.move(vdest, false))      # straight to the goal: the order preview would stop the spot short of the unseen wall
