@@ -70,3 +70,26 @@ out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "glob
 json.dump({"_doc": "1024x512 RGBA: R land height, G ocean depth, B biome (120 desert, 255 ice), A city lights. Natural Earth (public domain), made by tools/make_globe_data.py. PNG as base64 so it ships in patches.", "png": base64.b64encode(buf.getvalue()).decode()}, open(out, "w"))
 print("wrote", out, len(buf.getvalue()) // 1024, "KB png; land %.2f" % land.mean())
 img.convert("RGB").save(os.path.join(src, "preview_rgb.png"))
+
+# ---- territories: the regions of ui/regions.json painted onto a 2048x1024 RGBA map, shipped as ui/globe_territory.json
+#   R = region index + 1 (dilated a few pixels so it also covers the outline band), G = blurred "inside any territory" mask (the shader draws smooth fills and outlines from it)
+TW, TH = 2048, 1024
+def tpt(c): return ((c[0] + 180) / 360 * TW, (90 - c[1]) / 180 * TH)
+regions = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "regions.json")))["regions"]
+terr = Image.new("L", (TW, TH), 0); td = ImageDraw.Draw(terr)
+import math
+for i, r in enumerate(regions):                           # a small organic blob around the region pin (radius in degrees), edge wobbled per region
+    lat0, lon0 = r["pin"]; rad = float(r.get("territory", {}).get("radius", 5.0)); ph = [i * 1.7 + 0.3, i * 2.9 + 1.1, i * 0.7 + 2.0]
+    pts = []
+    for k in range(96):
+        th = k / 96 * math.tau
+        rr = rad * (1 + 0.20 * math.sin(2 * th + ph[0]) + 0.12 * math.sin(3 * th + ph[1]) + 0.07 * math.sin(5 * th + ph[2]))
+        pts.append(tpt((lon0 + rr * math.cos(th) / max(0.35, math.cos(math.radians(lat0))), lat0 + rr * math.sin(th))))
+    td.polygon(pts, fill=i + 1)
+mask = terr.point(lambda v: 255 if v > 0 else 0).filter(ImageFilter.GaussianBlur(3.0))
+ids = terr.filter(ImageFilter.MaxFilter(9))
+rgba = Image.merge("RGBA", (ids, mask, Image.new("L", (TW, TH), 0), Image.new("L", (TW, TH), 255)))
+buf2 = io.BytesIO(); rgba.save(buf2, "PNG", optimize=True)
+out2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "globe_territory.json")
+json.dump({"_doc": "2048x1024 RGBA: R = region index + 1 in ui/regions.json order (0 none), G = blurred inside mask. Made by tools/make_globe_data.py (blobs around the region pins).", "png": base64.b64encode(buf2.getvalue()).decode()}, open(out2, "w"))
+print("wrote", out2, len(buf2.getvalue()) // 1024, "KB")
