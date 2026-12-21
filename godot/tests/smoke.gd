@@ -296,6 +296,15 @@ func _big_spawn(m: Node, p: Node3D) -> void:
 	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
 	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
 
+# No identical neighbours: 40 looks picked one after another never repeat inside the last 6 picks.
+func _look_mix() -> void:
+	var A := load("res://core/art.gd") as GDScript
+	var picks: Array = []
+	for i in 40: picks.append(A.call("random_zombie_key"))
+	for i in range(1, picks.size()):
+		for j in range(maxi(0, i - 5), i):
+			if picks[i] == picks[j]: fails.append("look %s repeated within 6 picks" % picks[i]); return
+
 # Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
 func _heights(m: Node, p: Node3D) -> void:
 	var keys: Array[String] = []
@@ -337,10 +346,11 @@ func _bodies(m: Node, p: Node3D) -> void:
 	for i in 40:
 		await _wait(0.1); seps.append(H.get("sep_ms") as float)
 	seps.sort()
-	var sep := seps[seps.size() / 2] as float
-	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms" % [made.size(), deep, sep])
+	var bodies := maxi((H.get("body_grid") as RefCounted).get("count") as int, 1)
+	var sep := (seps[seps.size() / 2] as float) * 100.0 / float(bodies)     # ms per 100 bodies: the number of live zombies differs between the flat level and the city
+	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms per 100 bodies (%d bodies)" % [made.size(), deep, sep, bodies])
 	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
-	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
+	if sep > 1.0: fails.append("the body separation step took %.2f ms per 100 bodies (budget 1 ms)" % sep)
 	for z in made: if is_instance_valid(z): (z as Node).queue_free()
 
 # Scope rule (docs/design-body-collision.md): through a scope a zombie 75 m away in the view is still separated; with the normal view it is not.
@@ -1992,6 +2002,7 @@ func _init() -> void:
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _population(m, p)
+	_look_mix()
 	await _heights(m, p)
 	await _big_spawn(m, p)
 	await _world_sim(m, p)
