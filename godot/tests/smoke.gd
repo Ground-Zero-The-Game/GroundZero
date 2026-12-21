@@ -203,6 +203,14 @@ func _bosses(m: Node) -> void:
 	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
 	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
 	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var got := 0; var crowd: Array = []                                  # attacker limit: of 6 zombies after one target only max_attackers get a slot
+	for i in 6:
+		var zc := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zc); zc.global_position = p.global_position + Vector3(80.0, 0.3, 20.0 + i)
+		zc.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); zc.set("tgt", p); crowd.append(zc)
+		if zc.call("_claim_slot") as bool: got += 1
+	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
+	for zc in crowd: (zc as Node).free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)

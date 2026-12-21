@@ -481,6 +481,20 @@ func _look_around() -> void:
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
 
+# Attacker limit (stats.max_attackers per target): a zombie near its prey keeps a slot alive by asking every frame; slots idle for 1 s are free.
+static var _slots := {}                                                 # target instance id -> {zombie instance id -> last time it asked}
+func _claim_slot() -> bool:
+	if tgt == null or not is_instance_valid(tgt): return true
+	var now := Time.get_ticks_msec() * 0.001
+	var tid := tgt.get_instance_id(); var me := get_instance_id()
+	var m: Dictionary = _slots.get(tid, {})
+	if m.has(me) or m.size() < stats.max_attackers:
+		m[me] = now; _slots[tid] = m; return true
+	for k: int in m.keys():                                              # take over a slot nobody has used for a second
+		if now - (m[k] as float) > 1.0 or not is_instance_valid(instance_from_id(k)):
+			m.erase(k); m[me] = now; return true
+	return false
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -572,12 +586,14 @@ func _physics_process(dt: float) -> void:
 					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
-				if dist <= reach:
+				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
+					pace = 0.0; face(d, dt, 4.0)
+				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
 						var ac := _variant(["Attack_LightCombo01A", "Zombie_Attack"]); anim.play(ac, 0.1); anim.speed_scale = anim.get_animation(ac).length / maxf(stats.attack_interval, 0.3)
 			&"attack":
-				_wind -= dt
+				_claim_slot(); _wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
 					if dist <= reach * 1.3:

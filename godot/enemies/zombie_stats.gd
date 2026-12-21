@@ -37,6 +37,7 @@ extends "res://core/character_stats.gd"
 @export var wander_radius: float = 6.0
 @export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
 @export var wander_pace: float = 0.55    # share of its speed when just strolling
+@export var max_attackers: int = 3          # at most this many zombies attack one target at once (the rest queue just outside reach)
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
