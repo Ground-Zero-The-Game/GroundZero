@@ -116,3 +116,5 @@ extends Resource
 # burn_time (s), fires (burning patches, max 6), fire_scale}. blast_slots = how many can run at once (pooled, reused).
 @export var blast_slots: int = 2
 @export var blasts: Dictionary = {}
+@export var lamp_pool_size: float = 11.0            # metres across: the soft light pool on the ground under each lit lamp
+@export var lamp_pool_strength: float = 0.55

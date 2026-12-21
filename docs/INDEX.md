@@ -74,7 +74,7 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 - Rule 1: placeholder + row in `asset-requests.md` / `missing-assets.md`.
 - Sonnet only, tests green before push, performance rules.
 - Only Ground Zero material; Drive: Ground Zero folder only.
-| GZ · QA · Playthroughs thread (user "Yeah.", Dec 21) | Robot playthroughs, logic bug finder/fixer, docs/qa-findings.md | QA | PAUSED by user Dec 21 (cost); new mode: on-request release gate, see design-qa-gate.md; start it on the first request |
+| GZ · QA · Playthroughs thread (user "Yeah.", Dec 21) | Robot playthroughs, logic bug finder/fixer, docs/qa-findings.md | QA | RESUMED on request only (user "Yeah.", Dec 21): playthrough gate + look review of every visible change, see design-qa-gate.md |
 | Visual references (user idea, Dec 21) | user gathers clips per feature: hordes first, RTS next; docs/references/README.md | HQ/user | WAITING on user |
 | Horde snowball: roaming ball of zombies, joins zombies between it and you as it chases (user, Dec 21) | `design-horde-snowball.md` | Zombies · Spawning + Behaviour | DIRECTION, waiting on plan |
 | QA playthrough as release gate: thread requests a run when ready, QA only tests and reports, thread fixes until PASS (user, Dec 21) | `design-qa-gate.md` | all threads + QA | DESIGNED, QA starts on first request |
