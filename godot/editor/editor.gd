@@ -374,7 +374,7 @@ func _build_road(id: int, o: Dictionary) -> void:
 
 func _build_line(id: int, o: Dictionary) -> void:
 	var ex: Dictionary = o["extra"]; var p := map.pos_of(id)
-	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y), int(ex.get("courses", 0)), ex.get("gaps", []))
+	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), (preload("res://editor/trench.gd").ground_fn(self, p.y) if ex.get("profile", "") == "trench" else LineTool.ground_fn(self, p.y)), int(ex.get("courses", 0)), ex.get("gaps", []))
 	_road_tiles[id] = d["count"]
 	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 	var n := LineTool.LB.node(d, with_art); root.add_child(n); nodes[id] = n; n.set_meta("id", id)

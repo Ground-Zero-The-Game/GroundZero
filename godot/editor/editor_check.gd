@@ -439,6 +439,23 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo()
 	if (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: undo of gap failed")
 	ed.map.remove(gid)
+	# trench: needs a terrain cell; the line carves it (about 1.2 m down on the centre line), lining bags stand on the floor, undo restores the ground
+	var tid: int = ed.new_terrain_cell(Vector3(1500, 0, 1500)); var th0 := 0.0
+	if tid == 0: f.append("line: could not make a terrain cell for the trench check")
+	else:
+		var tex0: Dictionary = (ed.map.objects[tid]["extra"] as Dictionary).duplicate(true); var tcp: Vector3 = ed.map.pos_of(tid)
+		var trid: int = ed.lt.commit(ed, [[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], 0, 0.0, "trench")
+		var texn: Dictionary = ed.map.objects[tid]["extra"]; var LTB := preload("res://editor/terrain_brush.gd")
+		var hc := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0)
+		var hb := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0 + 5.0)
+		if hc > -1.1 or hb < hc + 1.0: f.append("line: trench floor %.2f, bank edge %.2f (wanted about -1.2 and level ground)" % [hc, hb])
+		var td := LB.build([[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], "trench", 1, preload("res://editor/trench.gd").ground_fn(ed, 0.0))
+		var lowb := 9.0; var topb := -9.0
+		for bg: Dictionary in td["bags"]: lowb = minf(lowb, (bg["pos"] as Vector3).y); topb = maxf(topb, (bg["pos"] as Vector3).y)
+		if lowb > -1.15 or topb < -0.3 or td["count"] < 150 or (td["boxes"] as Array).size() < 20: f.append("line: trench lining wrong (low %.2f top %.2f, %d bags, %d boxes)" % [lowb, topb, td["count"], (td["boxes"] as Array).size()])
+		ed.cmds.undo()
+		if ed.map.objects.has(trid) or (ed.map.objects[tid]["extra"] as Dictionary)["heights"] != tex0["heights"]: f.append("line: undo of trench did not restore the terrain and remove the line")
+		ed.cmds.undo()                                                  # the terrain cell itself
 	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
 	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
