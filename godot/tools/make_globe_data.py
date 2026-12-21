@@ -70,3 +70,26 @@ out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "glob
 json.dump({"_doc": "1024x512 RGBA: R land height, G ocean depth, B biome (120 desert, 255 ice), A city lights. Natural Earth (public domain), made by tools/make_globe_data.py. PNG as base64 so it ships in patches.", "png": base64.b64encode(buf.getvalue()).decode()}, open(out, "w"))
 print("wrote", out, len(buf.getvalue()) // 1024, "KB png; land %.2f" % land.mean())
 img.convert("RGB").save(os.path.join(src, "preview_rgb.png"))
+
+# ---- territories: the regions of ui/regions.json painted onto a 2048x1024 RGBA map, shipped as ui/globe_territory.json
+#   R = region index + 1 (dilated a few pixels so it also covers the outline band), G = blurred "inside any territory" mask (the shader draws smooth fills and outlines from it)
+TW, TH = 2048, 1024
+def tpt(c): return ((c[0] + 180) / 360 * TW, (90 - c[1]) / 180 * TH)
+regions = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "regions.json")))["regions"]
+terr = Image.new("L", (TW, TH), 0); td = ImageDraw.Draw(terr)
+countries = load("ne_110m_admin_0_countries"); states = load("ne_110m_admin_1_states_provinces")
+for i, r in enumerate(regions):
+    t = r.get("territory", {})
+    for fc, key, names in ((countries, "NAME", t.get("countries", [])), (states, "name", t.get("states", []))):
+        for f in fc["features"]:
+            if f["properties"].get(key) in names:
+                if fc is states and f["properties"].get("admin") not in (None, "United States of America"): continue
+                for p in polys(f):
+                    td.polygon([tpt(c) for c in p[0]], fill=i + 1)
+mask = terr.point(lambda v: 255 if v > 0 else 0).filter(ImageFilter.GaussianBlur(3.0))
+ids = terr.filter(ImageFilter.MaxFilter(9))
+rgba = Image.merge("RGBA", (ids, mask, Image.new("L", (TW, TH), 0), Image.new("L", (TW, TH), 255)))
+buf2 = io.BytesIO(); rgba.save(buf2, "PNG", optimize=True)
+out2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "globe_territory.json")
+json.dump({"_doc": "2048x1024 RGBA: R = region index + 1 in ui/regions.json order (0 none), G = blurred inside mask. Made by tools/make_globe_data.py from Natural Earth countries/states (public domain).", "png": base64.b64encode(buf2.getvalue()).decode()}, open(out2, "w"))
+print("wrote", out2, len(buf2.getvalue()) // 1024, "KB")

@@ -7,6 +7,7 @@ extends Node3D
 # Data: ui/globe_data.json (tools/make_globe_data.py, Natural Earth public domain): RGBA 1024x512 R height, G ocean depth, B biome, A cities.
 # Draw calls: planet, sea, cloud shell, cloud shards, atmosphere, arcs (6). No per-frame CPU work except the sun uniform.
 const DATA_PATH := "res://ui/globe_data.json"
+const TERRITORY_PATH := "res://ui/globe_territory.json"
 const RELIEF := 0.055                  # tallest peak above sea level (unit radius)
 const SEA_LEVEL := 1.0
 var sun_dir := Vector3(-0.45, 0.35, 0.82)
@@ -15,6 +16,10 @@ var _bytes := PackedByteArray()
 var _w: int = 0
 var _h: int = 0
 var _tex: ImageTexture
+var _ttex: ImageTexture
+var _tbytes := PackedByteArray()
+var _tw: int = 8
+var _th: int = 4
 var _planet_mat: ShaderMaterial
 var _sea_mat: ShaderMaterial
 var _cloud_mat: ShaderMaterial
@@ -37,7 +42,12 @@ float cloud_cover(vec3 n, float t) { return smoothstep(0.50, 0.74, fbm(n * 3.3 +
 const SHADER_PLANET := """
 shader_type spatial;
 render_mode unshaded, cull_back;
-uniform sampler2D data : filter_linear, repeat_enable;
+uniform sampler2D data : filter_linear_mipmap, repeat_enable;
+uniform sampler2D territory : filter_nearest, repeat_enable;
+uniform sampler2D territory_s : filter_linear, repeat_enable;                                              // the same map, smoothed (fill and outline)
+uniform vec4 reg_col[8];                                                                                 // territory colour (rgb) and fill strength (a) per region
+uniform int sel_id = 0;
+uniform int hov_id = 0;
 uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
 uniform float smooth_amt = 0.25;                                                                         // 0 = flat facets, 1 = smooth sphere shading (raised when zoomed in)
 varying vec3 obj;
@@ -53,15 +63,45 @@ void fragment() {
 	float day = smoothstep(-0.10, 0.38, nd);
 	float cc = cloud_cover(n, TIME);
 	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME);               // second tap toward the sun: soft cloud shadow on the ground
+	vec4 dt = texture(data, uv);
+	float land = step(0.02, dt.r);
+	float spread = smoothstep(0.004, 0.07, textureLod(data, uv, 4.0).a) * land;                        // blurred city density = how far the outbreak has spread
 	vec3 base = COLOR.rgb * COLOR.a;
+	base = mix(base, base * vec3(0.58, 0.50, 0.42), spread * 0.6);                                       // scorched, ashen ground
 	vec3 sunlight = mix(vec3(1.0, 0.62, 0.38), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 0.5, nd));         // warm light low on the horizon
 	vec3 lit = base * (vec3(0.045, 0.07, 0.15) + sunlight * max(nd, 0.0) * 1.25 * (1.0 - 0.38 * shadow * day));
 	vec3 moon = base * vec3(0.035, 0.07, 0.15) * (1.0 - day);
-	float city = texture(data, uv).a;
-	vec3 lights = vec3(1.0, 0.68, 0.30) * city * (1.0 - day) * 1.4 * (1.0 - cc * 0.85);
+	// the world on fire: bombed cities burn (flicker, now and then a flash), seen by day and night
+	vec2 cell = floor(uv * vec2(420.0, 210.0));
+	float ch = hash(vec3(cell, 1.0));
+	float flick = 0.62 + 0.38 * sin(TIME * 6.0 + fbm(n * 38.0) * 24.0);                                  // flicker that varies smoothly across the ground
+	float flash = smoothstep(0.975, 1.0, fract(TIME * 0.11 + ch)) * step(0.35, dt.a) * (1.0 - smoothstep(0.12, 0.34, length(fract(uv * vec2(420.0, 210.0)) - 0.5)));
+	float glow = textureLod(data, uv, 2.5).a;
+	vec3 fire = (vec3(1.0, 0.30, 0.05) * (dt.a * 1.5 + glow * 2.2) * flick * 1.5 + vec3(1.0, 0.85, 0.5) * flash * 2.6) * (0.55 + 0.45 * (1.0 - day)) * (1.0 - cc * 0.6);
+	// green infection veins creeping out from the burning cities
+	float r1 = 1.0 - abs(2.0 * fbm(n * 6.5 + vec3(1.7)) - 1.0);
+	float r2 = 1.0 - abs(2.0 * fbm(n * 14.0 + vec3(4.1)) - 1.0);
+	float veins = (smoothstep(0.90, 0.985, r1) + 0.7 * smoothstep(0.93, 0.99, r2)) * spread;
+	float vp = 0.65 + 0.35 * sin(TIME * 1.3 + fbm(n * 3.0) * 14.0);
+	vec3 toxic = vec3(0.28, 1.0, 0.36) * veins * vp * 1.5 * (1.0 - cc * 0.7);
+	// territories: shaded areas with an outline; the picked / hovered one glows
+	vec4 tt = texture(territory, uv);
+	int tid = int(tt.r * 255.0 + 0.5);
+	vec3 tcol = vec3(0.0);
+	vec3 tline = vec3(0.0);
+	float tamt = 0.0;
+	if (tid > 0) {
+		vec4 rc = reg_col[tid - 1];
+		float pulse = 0.5 + 0.5 * sin(TIME * 2.4);
+		float on = (tid == sel_id ? 1.0 : 0.0) * (0.9 + 0.6 * pulse) + (tid == hov_id ? 0.7 : 0.0);
+		float g = texture(territory_s, uv).g;
+		float inside = smoothstep(0.42, 0.58, g);
+		float line = 1.0 - smoothstep(0.0, 0.16, abs(g - 0.5));                                     // a soft outline where the blurred mask crosses one half
+		tcol = rc.rgb * (0.40 + 0.55 * day); tamt = clamp(rc.a * 1.9 * (1.0 + on * 0.5) * inside, 0.0, 0.7); tline = rc.rgb * line * (0.55 + 0.45 * on);      // fill is mixed in (keeps its colour on bright ground), the outline is added
+	}
 	float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
 	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
-	ALBEDO = lit + moon + lights + rimc;
+	ALBEDO = mix(lit + moon, tcol, tamt) + fire + toxic + tline + rimc;
 }
 """
 const SHADER_SEA := """
@@ -144,7 +184,7 @@ void fragment() {
 # subdiv 5 = 20480 faces (Medium/High), 4 = 5120 (Low).
 func build(subdiv: int) -> void:
 	_load_data()
-	_planet_mat = _mat(SHADER_PLANET); _planet_mat.set_shader_parameter("data", _tex)
+	_planet_mat = _mat(SHADER_PLANET); _planet_mat.set_shader_parameter("data", _tex); _planet_mat.set_shader_parameter("territory", _ttex); _planet_mat.set_shader_parameter("territory_s", _ttex)
 	var planet := MeshInstance3D.new(); planet.mesh = _build_planet(subdiv); planet.material_override = _planet_mat; _off(planet); add_child(planet)
 	var sea := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = SEA_LEVEL; sm.height = 2.0 * SEA_LEVEL; sm.radial_segments = 96; sm.rings = 48
 	_sea_mat = _mat(SHADER_SEA); sea.mesh = sm; sea.material_override = _sea_mat; _off(sea); add_child(sea)
@@ -165,6 +205,18 @@ func set_sun(d: Vector3) -> void:
 	sun_dir = d
 	for m in [_planet_mat, _sea_mat, _cloud_mat, _shard_mat, _atmo_mat]: if m != null: (m as ShaderMaterial).set_shader_parameter("sun_dir", d)
 
+# Territory API. ids are 1-based region indexes (0 = none). colors: one Color per region, rgb = tint, a = fill strength.
+func set_territory_colors(colors: Array) -> void:
+	var v := PackedVector4Array(); v.resize(8)
+	for i in mini(8, colors.size()): var c := colors[i] as Color; v[i] = Vector4(c.r, c.g, c.b, c.a)
+	_planet_mat.set_shader_parameter("reg_col", v)
+func set_selected(id: int) -> void: _planet_mat.set_shader_parameter("sel_id", id)
+func set_hover(id: int) -> void: _planet_mat.set_shader_parameter("hov_id", id)
+func territory_at(d: Vector3) -> int:
+	var n := d.normalized(); var lat := asin(n.y); var lon := atan2(n.x, n.z)
+	var x := clampi(int(fposmod(lon / TAU + 0.5, 1.0) * _tw), 0, _tw - 1); var y := clampi(int((0.5 - lat / PI) * _th), 0, _th - 1)
+	return _tbytes[(y * _tw + x) * 4]
+
 # z = globe zoom 0..1: the atmosphere thins out and the cloud shards go away when zoomed on a region.
 func set_zoom(z: float) -> void:
 	_planet_mat.set_shader_parameter("smooth_amt", 0.25 + 0.7 * z)
@@ -173,6 +225,14 @@ func set_zoom(z: float) -> void:
 # ---- data ----
 static func load_data() -> Image:
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(DATA_PATH))
+	if not (d is Dictionary): return null
+	var img := Image.new()
+	if img.load_png_from_buffer(Marshalls.base64_to_raw(String((d as Dictionary).get("png", "")))) != OK: return null
+	if img.get_format() != Image.FORMAT_RGBA8: img.convert(Image.FORMAT_RGBA8)
+	return img
+
+static func load_territory() -> Image:
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(TERRITORY_PATH))
 	if not (d is Dictionary): return null
 	var img := Image.new()
 	if img.load_png_from_buffer(Marshalls.base64_to_raw(String((d as Dictionary).get("png", "")))) != OK: return null
@@ -189,7 +249,11 @@ static func land_fraction(img: Image) -> float:
 func _load_data() -> void:
 	var img := load_data()
 	if img == null: push_warning("globe: %s missing, the planet will be bare" % DATA_PATH); img = Image.create(8, 4, false, Image.FORMAT_RGBA8)
-	_w = img.get_width(); _h = img.get_height(); _bytes = img.get_data(); _tex = ImageTexture.create_from_image(img)
+	_w = img.get_width(); _h = img.get_height(); _bytes = img.get_data()
+	var mip := img.duplicate() as Image; mip.generate_mipmaps(); _tex = ImageTexture.create_from_image(mip)      # mip levels give the blurred outbreak map
+	var ti := load_territory()
+	if ti == null: ti = Image.create(8, 4, false, Image.FORMAT_RGBA8)
+	_tw = ti.get_width(); _th = ti.get_height(); _tbytes = ti.get_data(); _ttex = ImageTexture.create_from_image(ti)
 
 # Nearest sample (the grid is pre-blurred). ch: 0 R height, 1 G depth, 2 B biome, 3 A city. Returns 0..1.
 func _s(lat: float, lon: float, ch: int) -> float:

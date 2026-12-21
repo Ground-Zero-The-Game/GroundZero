@@ -17,6 +17,7 @@ enum S { HOME, IN, REGION, OUT }
 const DUR := 1.1                       # seconds for the zoom in / out
 const CAM_DIST := 5.0
 const FOV := 40.0
+const HOME_R := 6.2                    # the home globe is huge: only a quarter to two thirds of it is on screen (user, Dec 21)
 const ZOOM_R := 3.4                    # planet radius (world units) when zoomed on a region
 # A plain white menu word: no frame, no icon; a little indent and full white on hover/focus. Used by the home menu and the region view.
 static func item(text: String, on_press: Callable, tip: String = "", size: int = 64) -> Button:
@@ -78,6 +79,9 @@ var _from_lat: float = 0.0
 var _to_lon: float = 0.0
 var _to_lat: float = 0.0
 var _idle: float = 10.0
+var _press_pos := Vector2.ZERO
+var _moved: float = 0.0
+var _hover: int = 0
 var _drag: bool = false
 var _dirty: bool = true
 var _vp: SubViewport
@@ -104,7 +108,7 @@ func _ready() -> void:
 	_cam = Camera3D.new(); _cam.fov = FOV; _cam.near = 0.1; _cam.far = 60.0; _cam.position = Vector3(0, 0, CAM_DIST); _vp.add_child(_cam)
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
 	_planet = Planet.new(); _pivot.add_child(_planet)
-	_planet.build(subdiv if subdiv > 0 else (4 if int(Settings.new().v["quality"]) == 0 else 5))      # quality tier: Low keeps the 5k-face mesh
+	_planet.build(subdiv if subdiv > 0 else [4, 5, 6][clampi(int(Settings.new().v["quality"]), 0, 2)])      # quality tier: Low keeps the 5k-face mesh
 	var drag := Control.new(); drag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); drag.mouse_filter = Control.MOUSE_FILTER_STOP; drag.gui_input.connect(_drag_input); add_child(drag)
 	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(560, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_news_card.add_theme_stylebox_override("panel", hairline_box())
@@ -131,6 +135,11 @@ func reload() -> void:
 	var rd := []; for p in pins: if p["kind"] == "region": rd.append(p["dir"])
 	var rp := []; for k in rd.size(): rp.append([k, (k + 1) % rd.size()]); rp.append([k, (k + 2) % rd.size()])
 	_planet.call("set_routes", rd, rp if rd.size() > 2 else [])
+	var tc := []
+	for r in regions:
+		var rd2 := r as Dictionary
+		tc.append(Color(0.35, 0.95, 0.9, 0.26) if bool(rd2.get("free", true)) else (Color(0.78, 0.45, 1.0, 0.30) if bool(rd2.get("locked", false)) else Color(0.5, 0.85, 1.0, 0.25)))
+	_planet.call("set_territory_colors", tc)
 	if keep != "": sel = region_index(keep)
 	if sel < 0 and state != S.HOME: state = S.HOME; _t = 0.0; zoom = 0.0
 	if sel >= 0: _build_region_panel()
@@ -167,7 +176,7 @@ func _area_locked(ri: int, nm: String) -> bool:
 func go_region(id: String) -> bool:
 	var i := region_index(id)
 	if i < 0 or state == S.IN or state == S.OUT: return false
-	sel = i
+	sel = i; _planet.set_selected(i + 1)
 	var pn := (regions[i] as Dictionary)["pin"] as Array
 	_from_lon = _lon; _from_lat = _lat; _to_lon = deg_to_rad(float(pn[1])); _to_lat = deg_to_rad(float(pn[0]))
 	_build_region_panel(); _set_news(i)
@@ -201,7 +210,7 @@ func tick(dt: float) -> void:
 			if _t >= 1.0: state = S.REGION; state_changed.emit(state)
 		S.OUT:
 			_t = maxf(0.0, _t - dt / DUR); _dirty = true
-			if _t <= 0.0: state = S.HOME; sel = -1; _lon = _from_lon; _lat = _from_lat; _idle = 0.0; _set_news(_nearest_region()); state_changed.emit(state)
+			if _t <= 0.0: state = S.HOME; sel = -1; _planet.set_selected(0); _lon = _from_lon; _lat = _from_lat; _idle = 0.0; _set_news(_nearest_region()); state_changed.emit(state)
 	var e := _t * _t * (3.0 - 2.0 * _t)
 	if state != S.HOME: zoom = e; _lon = lerp_angle(_from_lon, _to_lon, e) if state != S.REGION else _to_lon; _lat = lerpf(_from_lat, _to_lat, e)
 	else: zoom = 0.0
@@ -215,9 +224,31 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 
 func _drag_input(ev: InputEvent) -> void:
 	if state != S.HOME: return
-	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT: _drag = ev.pressed; _idle = 0.0
-	elif ev is InputEventMouseMotion and _drag:
-		_lon -= (ev as InputEventMouseMotion).relative.x * 0.006; _lat = clampf(_lat + (ev as InputEventMouseMotion).relative.y * 0.006, -1.1, 1.1); _idle = 0.0; _dirty = true
+	if ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		var mb := ev as InputEventMouseButton
+		if mb.pressed: _drag = true; _press_pos = mb.position; _moved = 0.0
+		else:
+			_drag = false
+			if _moved < 6.0: var ri := _region_at_screen(mb.position); if ri >= 0: go_region(String((regions[ri] as Dictionary)["id"]))
+		_idle = 0.0
+	elif ev is InputEventMouseMotion:
+		var mm := ev as InputEventMouseMotion
+		if _drag:
+			_moved += mm.relative.length(); _lon -= mm.relative.x * 0.003; _lat = clampf(_lat + mm.relative.y * 0.003, -1.1, 1.1); _idle = 0.0; _dirty = true
+		else:
+			var ri := _region_at_screen(mm.position)
+			if ri + 1 != _hover: _hover = ri + 1; _planet.set_hover(_hover); mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if ri >= 0 else Control.CURSOR_ARROW
+
+# Which region's territory is under the mouse (-1 = none): a ray against the planet sphere, then the territory map.
+func _region_at_screen(pos: Vector2) -> int:
+	if regions.is_empty(): return -1
+	var ro := _cam.project_ray_origin(pos); var rd := _cam.project_ray_normal(pos)
+	var oc := ro - _pivot.position; var r := _pivot.basis.x.length()
+	var b := oc.dot(rd); var c := oc.dot(oc) - r * r; var disc := b * b - c
+	if disc < 0.0: return -1
+	var hit := ro + rd * (-b - sqrt(disc))
+	var id := _planet.territory_at(_pivot.basis.inverse() * (hit - _pivot.position)) as int
+	return id - 1 if id >= 1 and id <= regions.size() else -1
 
 func _nearest_region() -> int:
 	var cd := Vector3(cos(_lat) * sin(_lon), sin(_lat), cos(_lat) * cos(_lon)); var best := 0; var bd := -2.0
@@ -236,11 +267,10 @@ func _layout() -> void:
 
 func _apply() -> void:
 	var z := zoom
-	var hs := _halfh * 0.60
-	var sc := lerpf(hs, ZOOM_R, z)
+	var sc := lerpf(HOME_R, ZOOM_R, z)
 	var rot := Basis(Vector3.RIGHT, _lat) * Basis(Vector3.UP, -_lon)
 	_pivot.basis = rot.scaled(Vector3(sc, sc, sc))
-	_pivot.position = Vector3(lerpf(_halfw * 0.52, _halfw * 0.36, z), lerpf(-_halfh * 0.26, 0.0, z), -ZOOM_R * z)
+	_pivot.position = Vector3(lerpf(_halfw * 1.28, _halfw * 0.36, z), lerpf(-_halfh * 1.0, 0.0, z), lerpf(-HOME_R, -ZOOM_R, z))      # near surface sits on the z=0 plane
 	_planet.set_zoom(z)
 	var cp := _cam.position; var pp := _pivot.position
 	var show_regions := state == S.HOME or (state != S.REGION and z < 0.6)

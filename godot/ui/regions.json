@@ -1,5 +1,5 @@
 {
- "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload.",
+ "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload. regions[].territory = Natural Earth countries/states painted as the region on the globe (baked into ui/globe_territory.json by tools/make_globe_data.py: re-run it after changing them).",
  "world_news": [
   "Quarantine lines hold along the eastern seaboard, for now.",
   "Shortwave chatter: someone is broadcasting from a sealed bunker."
@@ -101,7 +101,23 @@
      "size": "huge",
      "starter": true
     }
-   ]
+   ],
+   "territory": {
+    "states": [
+     "Illinois",
+     "Indiana",
+     "Iowa",
+     "Kansas",
+     "Michigan",
+     "Minnesota",
+     "Missouri",
+     "Nebraska",
+     "North Dakota",
+     "Ohio",
+     "South Dakota",
+     "Wisconsin"
+    ]
+   }
   },
   {
    "id": "cascadia",
@@ -159,7 +175,14 @@
      "size": "medium",
      "starter": true
     }
-   ]
+   ],
+   "territory": {
+    "states": [
+     "Washington",
+     "Oregon",
+     "Idaho"
+    ]
+   }
   },
   {
    "id": "eastern_europe",
@@ -218,7 +241,22 @@
      "size": "huge",
      "starter": true
     }
-   ]
+   ],
+   "territory": {
+    "countries": [
+     "Poland",
+     "Ukraine",
+     "Belarus",
+     "Romania",
+     "Moldova",
+     "Lithuania",
+     "Latvia",
+     "Estonia",
+     "Slovakia",
+     "Hungary",
+     "Czechia"
+    ]
+   }
   },
   {
    "id": "sahel",
@@ -267,7 +305,18 @@
      "size": "huge",
      "starter": true
     }
-   ]
+   ],
+   "territory": {
+    "countries": [
+     "Mauritania",
+     "Mali",
+     "Niger",
+     "Chad",
+     "Burkina Faso",
+     "Sudan",
+     "Senegal"
+    ]
+   }
   },
   {
    "id": "far_east",
@@ -316,7 +365,16 @@
      "size": "huge",
      "starter": true
     }
-   ]
+   ],
+   "territory": {
+    "countries": [
+     "China",
+     "Japan",
+     "South Korea",
+     "North Korea",
+     "Taiwan"
+    ]
+   }
   }
  ]
 }
