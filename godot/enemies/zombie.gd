@@ -580,7 +580,12 @@ func _physics_process(dt: float) -> void:
 				_wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
-					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float), tgt.global_position - global_position)        # stepping back in time dodges it
+					if dist <= reach * 1.3:
+						var hit_dmg := stats.attack_damage * (genes["strength"] as float)
+						var fin: Variant = tgt.get("hp")
+						tgt.call("damage", hit_dmg, tgt.global_position - global_position)        # stepping back in time dodges it
+						if fin != null and (fin as float) <= hit_dmg and not crawling and _kd == 0:       # the killing blow: it goes for the neck (triggered action)
+							_stagger = Actions.play(self, "zombie_neck_bite")
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
 		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:
