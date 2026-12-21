@@ -1,14 +1,16 @@
 extends CanvasLayer
 # Bug reporter. Keeps the last ~10 s of the screen as small frames. F8 starts a report (game
 # pauses, microphone records, you can type a note); F8 again or Enter saves it as one zip in
-# user://bug_reports/ and sends it to the bugbox Worker (BUGBOX_URL). Each zip: frames/*.jpg (the 10 s before F8), state.json, note.txt, voice.wav.
+# user://bug_reports/ and sends it to the bugbox Worker (BUGBOX_URL). Each zip: frames/*.jpg (the 30 s before F8, 2 per second), screenshot.jpg (full size, at F8), state.json, note.txt, voice.wav.
 const DIR := "user://bug_reports"
 # Where reports are sent: the "bugbox" Cloudflare Worker (see docs/debugger.md). No token lives in the game.
 # Until the Worker is deployed leave this empty: reports then just stay saved locally.
 const BUGBOX_URL := ""
 const MAX_SEND := 8 * 1024 * 1024   # the Worker refuses bigger zips
-const FRAME_EVERY := 0.2
-const KEEP := 50                 # 50 frames x 0.2 s = 10 s
+const FRAME_EVERY := 0.5
+const KEEP := 60                 # 60 frames x 0.5 s = 30 s (about 2-3 MB)
+const MAX_VOICE_S := 90          # longer voice notes are cut
+const DRIVE_HINT := "Drop the zip into Drive: Ground Zero / Playtests"
 const FRAME_W := 640
 
 var _frames: Array[PackedByteArray] = []
@@ -20,6 +22,7 @@ var _status: Label
 var _rec: AudioEffectRecord
 var _mic: AudioStreamPlayer
 var _snapshot: Array[PackedByteArray] = []
+var _shot: PackedByteArray = PackedByteArray()   # full-size screenshot taken at the moment of F8
 var _state: Dictionary = {}
 var _http: HTTPRequest
 var _queue: Array[String] = []     # zip paths waiting to be sent, one at a time
@@ -38,6 +41,7 @@ func _ready() -> void:
 	_note = LineEdit.new(); _note.placeholder_text = "Type what went wrong (optional), or just talk"; box.add_child(_note)
 	_note.text_submitted.connect(func(_s: String) -> void: _finish())
 	var hint := Label.new(); hint.text = "F8 or Enter = save report      Esc = cancel"; box.add_child(hint)
+	var ob := Button.new(); ob.text = "Open reports folder"; ob.pressed.connect(open_folder); box.add_child(ob)
 	_setup_mic()
 	_http = HTTPRequest.new(); _http.request_completed.connect(_on_sent); add_child(_http)
 	DirAccess.make_dir_recursive_absolute(DIR)            # a fresh profile has no folder yet
@@ -60,7 +64,7 @@ func _process(dt: float) -> void:
 	var img := get_viewport().get_texture().get_image()
 	if img == null or img.is_empty(): return
 	img.resize(FRAME_W, int(FRAME_W * img.get_height() / float(img.get_width())), Image.INTERPOLATE_BILINEAR)
-	_frames.append(img.save_jpg_to_buffer(0.7))
+	_frames.append(img.save_jpg_to_buffer(0.6))
 	if _frames.size() > KEEP: _frames.pop_front()
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -82,6 +86,10 @@ func open() -> void:             # hook: the pause menu's Debug tab button
 
 func _begin() -> void:
 	_snapshot = _frames.duplicate(); _state = _collect_state()
+	_shot = PackedByteArray()
+	if DisplayServer.get_name() != "headless":
+		var full := get_viewport().get_texture().get_image()
+		if full != null and not full.is_empty(): _shot = full.save_jpg_to_buffer(0.85)
 	_open = true; get_tree().paused = true
 	_panel.visible = true
 	_panel.position = (Vector2(get_viewport().get_visible_rect().size) - Vector2(620, 220)) * 0.5
@@ -119,6 +127,8 @@ func _finish() -> void:
 	_close()
 	var path := save_report(_snapshot, _state, note, voice)
 	_say("Bug report saved: " + path)
+	if BUGBOX_URL == "" and path.ends_with(".zip"):
+		_say("Report saved. " + DRIVE_HINT); open_folder()   # interim: no upload yet, the game never holds a token
 	if BUGBOX_URL != "" and path.ends_with(".zip"):
 		_queue.append(DIR + "/" + path.get_file()); _say("Sending report..."); _send_next()
 
@@ -169,15 +179,27 @@ func save_report(frames: Array[PackedByteArray], state: Dictionary, note: String
 	if zip.open(path) != OK: return "(could not write " + path + ")"
 	for i in frames.size():
 		zip.start_file("frames/%03d.jpg" % i); zip.write_file(frames[i]); zip.close_file()
+	if _shot.size() > 0:
+		zip.start_file("screenshot.jpg"); zip.write_file(_shot); zip.close_file()
 	zip.start_file("state.json"); zip.write_file(JSON.stringify(state, "  ").to_utf8_buffer()); zip.close_file()
 	zip.start_file("note.txt"); zip.write_file(note.to_utf8_buffer()); zip.close_file()
 	if voice != null and voice.data.size() > 0:
 		var tmp := DIR + "/_voice.wav"
-		if voice.save_to_wav(tmp) == OK:
+		if _shrink_voice(voice).save_to_wav(tmp) == OK:
 			zip.start_file("voice.wav"); zip.write_file(FileAccess.get_file_as_bytes(tmp)); zip.close_file()
 			DirAccess.remove_absolute(tmp)
 	zip.close()
 	return ProjectSettings.globalize_path(path)
+
+# The microphone records 16-bit stereo at 44.1 kHz (176 KB/s). Keep the left channel at every 4th sample (mono, 11 kHz), at most MAX_VOICE_S.
+func _shrink_voice(v: AudioStreamWAV) -> AudioStreamWAV:
+	if v.format != AudioStreamWAV.FORMAT_16_BITS: return v
+	var fb := 4 if v.stereo else 2
+	var n := mini(v.data.size() / fb / 4, int(v.mix_rate / 4.0) * MAX_VOICE_S)
+	var out := PackedByteArray(); out.resize(n * 2)
+	for i in n: out.encode_s16(i * 2, v.data.decode_s16(i * 4 * fb))
+	var w := AudioStreamWAV.new(); w.format = AudioStreamWAV.FORMAT_16_BITS; w.stereo = false; w.mix_rate = v.mix_rate / 4; w.data = out
+	return w
 
 func open_folder() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)

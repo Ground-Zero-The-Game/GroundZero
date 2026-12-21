@@ -1,32 +1,42 @@
 # Debugger: F8 bug reports to triage
 
-**Flow:** F8 in game, say or type what went wrong, Enter. The game saves a zip in `user://bug_reports/` (last 10 s of frames, `state.json`, `note.txt`, `voice.wav`) and POSTs it to the **bugbox** Worker. The Worker commits the zip to the `bugreports` branch (never main) and opens an issue labelled `bug`. An hourly triage session reads new `bug` issues, comments with owner and suspected cause, adds the owner label and `triaged`, and briefs the owning thread. Toast: "Report sent" or "Saved locally, will retry" (unsent zips retry at next launch; sent ones move to `bug_reports/sent/`). The repo must stay **private** (frames and voice).
+**Privacy first:** the GitHub repo is PUBLIC. Reports hold frames and the user's voice, so they never go to GitHub (no `bugreports` branch, no issue with attachments). They go to a **private Cloudflare R2 bucket** through the bugbox Worker.
 
-## One-time setup (user)
-1. GitHub: Settings > Developer settings > Fine-grained tokens > Generate. Resource owner: Ground-Zero-The-Game. Repository access: **only** GroundZero. Permissions: Contents = Read and write, Issues = Read and write. Copy the token (do not paste it in chat).
-2. Cloudflare dashboard > Workers & Pages > Create > Import a repository > GroundZero. Project name `gz-bugbox`, **Root directory `bugbox`**, deploy command `npx wrangler deploy`. Deploy.
-3. The new Worker > Settings > Variables and Secrets > Add > Type **Secret**, name `GITHUB_TOKEN`, paste the token > Deploy.
-4. Copy the Worker URL (`https://gz-bugbox.<you>.workers.dev`), open it in a browser: it must say `bugbox ok`.
-5. Tell Debugger the URL (it goes into `BUGBOX_URL` in `godot/ui/bug_report.gd`, then rebuild the exe).
+## Flow
+1. In game press **F8**: the game pauses and records the mic. Say or type what is wrong, press Enter. (Esc cancels. The panel has an "Open reports folder" button.)
+2. The game writes one zip to `user://bug_reports/`: `frames/*.jpg` (the last 30 s, 2 per second, 640 px), `screenshot.jpg` (full size, at F8), `state.json`, `note.txt`, `voice.wav` (mono, 11 kHz, max 90 s). It stays under 8 MB.
+3. **Interim (no Worker yet, `BUGBOX_URL` empty):** the game opens the reports folder and shows "Drop the zip into Drive: Ground Zero / Playtests". HQ / triage read it there. A Drive upload from the game is not possible without a token inside the game, and the game must never hold a token.
+4. **Later (Worker deployed):** the game POSTs the zip to `BUGBOX_URL`. Toast "Report sent" or "Saved locally, will retry" (retries at next launch; sent zips move to `bug_reports/sent/`).
+5. The Worker stores `zips/<id>.zip` and `manifests/<id>.json` (id, time, build, typed note, short state) in R2.
+6. The hourly triage session reads untriaged reports from the Worker, looks at the frames and note, picks the owner from the table below and sends that thread a `send_message` with the user's words and the key frames. Then it marks the report triaged.
 
-## Labels
-`bug` (set by Worker), `triaged` (set by triage), owner label: `weapons`, `zombies`, `world`, `animation`, `ui`, `other`; `needs-user` when no owner thread exists.
+## Worker API (`bugbox/`)
+Game: `POST /` zip + headers `X-GZ-Client: gz-bugbox-1`, `X-GZ-Build`, `X-GZ-Note`, `X-GZ-State`. Limits: 8 MB, 5 per minute per IP.
+Triage (header `Authorization: Bearer <TRIAGE_KEY>`): `GET /reports` (untriaged manifests), `GET /reports/<id>/zip`, `POST /reports/<id>/triaged` with `{"owner":"..."}`.
 
-## Routing table
-| Symptom / file clue | Owner label | Thread (title starts `GZ · Godot ·`) |
+## One-time setup (the user; needs Cloudflare API access first)
+Blocker: the Cloudflare API token (host `api.cloudflare.com`) must be saved by the user in the environment's **Network secrets** (never in chat). Then a new session creates R2 bucket `gz-bugbox` and the Worker `gz-bugbox`. By hand instead:
+1. Cloudflare dashboard > Storage > R2 > Create bucket `gz-bugbox` (private, the default).
+2. Workers & Pages > Create > Import a repository > GroundZero, name `gz-bugbox`, **Root directory `bugbox`**, deploy command `npx wrangler deploy`.
+3. Worker > Settings > Variables and Secrets > Add **Secret** `TRIAGE_KEY` = a long random string. Also save the same string as a Network secret (Bearer) for the Worker's host so the triage session can send it.
+4. Open the Worker URL: it says `bugbox ok`. Give the URL to Debugger (goes into `BUGBOX_URL`, then rebuild the exe).
+
+## Owner table (kept current by Debugger)
+| Symptom / clue | Owner label | Thread |
 |---|---|---|
-| gun, ammo, aim, recoil, muzzle, viewmodel | weapons | Weapons |
-| zombie behaviour, AI, damage, horde | zombies | Zombies |
-| terrain, city, collision with buildings, falling through map, lighting | world | World |
-| clip names, T-pose, sliding feet, blend, camera bob | animation | Animation |
-| HUD, menus, F8/pause/perf/gfx panels | ui | Foundation (`godot/main.gd`, `godot/ui/`) |
+| gun, ammo, aim, recoil, muzzle, viewmodel, melee | weapons | Weapons |
+| clip names, T-pose, sliding feet, blending, camera bob | animation | Animation |
+| zombie does not spawn / wrong number / wave timing / spawn points | zombies-spawning | Zombies · Spawning |
+| zombie AI, chase, attack, damage, hordes | zombies-behaviour | Zombies · Behaviour |
+| terrain, city, collision, falling through map, doors, buildings | world | World |
+| lighting, sky, time of day, lamps, fog, weather, post-processing | atmosphere | Atmosphere |
+| map editor tools, placing/saving map objects | map-editor | Map Editor |
+| RTS camera, selection, squad orders, command UI | rts | RTS |
+| HUD, menus, F8/pause/perf/gfx panels, settings | ui | UI / Foundation |
+| test failures, repeat repro, regressions | qa | QA |
 | anything else | other | ask the user |
-Look up the live thread with `list_sessions`; if none exists, comment and label `needs-user`.
-
-## Triage task
-Hourly scheduled task, a fresh Sonnet session each run (prompt in the task itself; cheap exit when no untriaged `bug` issue). Instant wake-up is **not** possible: `watch_url` webhooks only accept deliveries from the artifact service, not GitHub or a Worker.
+Thread ids: `list_sessions` (titles start `GZ · Godot ·`). If none exists for an owner, tell the user (do not guess another thread).
 
 ## How to test
-1. `curl -X POST -H 'X-GZ-Client: gz-bugbox-1' --data-binary @some.zip <worker url>` (use a real report zip): expect `{"ok":true,"issue":N}`, a new issue and a file under `reports/` on `bugreports`.
-2. In game: F8, type a note, Enter: toast "Report sent". Switch the network off: "Saved locally, will retry"; relaunch online: it sends.
-3. Limits: >8 MB gives 413, 6+ posts a minute from one IP gives 429, a missing `X-GZ-Client` header gives 403.
+1. Interim: F8, type a note, Enter: folder opens, toast shows the Drive hint; unzip: frames (up to 60), screenshot.jpg, state.json, note.txt, voice.wav.
+2. Worker: `curl -X POST -H 'X-GZ-Client: gz-bugbox-1' --data-binary @report.zip <url>` gives `{"ok":true,"id":...}`; `curl -H "Authorization: Bearer <key>" <url>/reports` lists it. Over 8 MB gives 413, 6+ a minute gives 429, a missing header gives 403, no/bad Bearer on `/reports` gives 403.
