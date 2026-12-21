@@ -9,4 +9,6 @@ A flaky check is a bug: fix the cause, never loosen it.
 | `search_container did not open` | rare | Search tween cancelled when hurt or pushed more than 2 m. Smoke polls up to 3 s and resets hp. | y |
 | Town-region check | pack missing | Skips locally; hard fail only with CI set. | y |
 | `rts: the recruit did not follow the player` | seen 1 in 15 (fast, under load) | Open: 14.7 m behind after 15 s with `moving true`, empty cmd. Not yet diagnosed. | n |
-| `aim did not recover after the burst`, `right hand ... off the gun grip` | seen 1 each in 15 (fast) | Weapons/Animation thread checks; open, reported to HQ. | n |
+| `player keeps moving after releasing W` | seen occasionally (fast) | Animation: zombies standing at melee range (0.8-1.0 m) shoved the player: the player pushed itself from the body grid AND Horde pushed him too (two pushes, each up to 1.5-1.8 m/s, radius 0.9-1.0). Now only Horde pushes, and only on real contact (0.7 m = two 0.35 m radii). The failure message now prints distance, speed and nearest zombie. | y |
+| `aim did not recover after the burst` | seen 1 in 15 (fast) | Animation: not reproduced in 4 further runs; recovery is time-based (lerp 5-9/s after 0.1-0.3 s) so a 1.5 s wait should clear it, and the only outside influence is slow frames. The message now prints view/climb/punch so the next occurrence names the term. | n (watching) |
+| `right hand ... off the gun grip` | seen 1 in 15 (fast) | Weapons/Animation; open. | n |
