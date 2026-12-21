@@ -3,12 +3,12 @@ extends CanvasLayer
 # in MEMORY ONLY (a rolling buffer; on by default, Settings > Debug turns it off; a small red "REC" shows while it is on).
 # Nothing is written or sent until you press F8: then it saves ONE zip to user://bug_reports/ with frames/*.jpg (the last 30 s),
 # screenshot.jpg (full size, at F8), voice.wav (the last 30 s, mono), state.json. No pause, no text box: talk while you play, press F8.
-# The zip is sent to the bugbox Worker (BUGBOX_URL); the game never holds a token. See docs/debugger.md.
+# The zip goes to the public GroundZero-Reports repo (token for that repo only, put in at CI build time). See docs/debugger.md.
 const Widgets := preload("res://ui/widgets.gd")
 const DIR := "user://bug_reports"
-const BUGBOX_URL := ""            # empty until the Worker is deployed: reports then just stay local
-const MAX_SEND := 8 * 1024 * 1024  # the Worker refuses bigger zips
-const DRIVE_HINT := "Saved. Pause menu > Open bug reports folder, drop the zip into Drive: Ground Zero / Playtests"
+const REPORTS_REPO := "Ground-Zero-The-Game/GroundZero-Reports"   # PUBLIC repo for playtest reports (the user accepted that)
+const MAX_SEND := 20 * 1024 * 1024
+const DRIVE_HINT := "Saved locally (no upload token in this build). Pause menu > Open bug reports folder"
 const SECONDS := 30
 const FRAME_EVERY := 0.5
 const KEEP := 60                  # 60 frames x 0.5 s = 30 s (about 2-3 MB of jpg)
@@ -33,6 +33,9 @@ var _bus: int = -1
 var _http: HTTPRequest
 var _queue: Array[String] = []     # zip paths waiting to be sent, one at a time
 var _sending: String = ""
+var _stage: String = ""          # "zip" then "issue"
+var _rid: String = ""
+var _tok: String = ""
 var _cost_us: int = 0              # time spent recording (frames + audio), for state.json and docs/optimization.md
 var _cost_n: int = 0
 var _cost_max: int = 0
@@ -142,10 +145,10 @@ func save_now() -> String:
 		if full != null and not full.is_empty(): shot = full.save_jpg_to_buffer(0.85)
 	var path := save_report(_frames.duplicate(), state, _audio_bytes(), shot)
 	if not path.ends_with(".zip"): _say("Bug report failed: " + path); return ""
-	if BUGBOX_URL != "":
+	if _token() != "":
 		_queue.append(DIR + "/" + path.get_file()); _say("Saved, sending..."); _send_next()
 	else:
-		_say(DRIVE_HINT)               # interim: no upload yet, the game never holds a token
+		_say(DRIVE_HINT)               # no token in this build (dev run): the zip stays local
 	return path
 
 func _collect_state() -> Dictionary:
@@ -167,41 +170,59 @@ func _collect_state() -> Dictionary:
 	d["zombies_alive"] = alive
 	return d
 
-# Upload: one zip at a time. A short state summary travels as headers, the zip as the body.
+# Upload (direct to GitHub, PUBLIC reports repo): per zip, 1) commit it to reports/<id>.zip, 2) open an issue labelled `bug` that links it.
+# The token belongs to the Reports repo ONLY (Contents + Issues write); CI writes it to res://bug_token.txt at build time from a secret.
+# It is never committed and the main repo is not reachable with it. No token (dev runs) or offline: the zip stays local and retries next launch.
+func _token() -> String:
+	if _tok == "" and FileAccess.file_exists("res://bug_token.txt"): _tok = FileAccess.get_file_as_string("res://bug_token.txt").strip_edges()
+	return _tok
+
+func _gh_headers() -> PackedStringArray:
+	return PackedStringArray(["Authorization: Bearer " + _token(), "Accept: application/vnd.github+json", "User-Agent: groundzero-bugrecorder",
+		"X-GitHub-Api-Version: 2022-11-28", "Content-Type: application/json"])
+
 func _send_next() -> void:
-	if BUGBOX_URL == "" or _sending != "" or _queue.is_empty(): return
+	if _token() == "" or _sending != "" or _queue.is_empty(): return
 	var path: String = _queue.pop_front()
 	var bytes := FileAccess.get_file_as_bytes(path)
 	if bytes.is_empty() or bytes.size() > MAX_SEND:
 		push_warning("bug report not sent (empty or too big): " + path); _send_next(); return
+	_sending = path; _stage = "zip"
+	_rid = path.get_file().trim_prefix("report_").trim_suffix(".zip") + "_" + str(bytes.size())
+	var body := JSON.stringify({"message": "report " + _rid, "content": Marshalls.raw_to_base64(bytes)})
+	if _http.request("https://api.github.com/repos/%s/contents/reports/%s.zip" % [REPORTS_REPO, _rid], _gh_headers(), HTTPClient.METHOD_PUT, body) != OK: _fail()
+
+func _send_issue() -> void:
 	var st := {}
 	var zr := ZIPReader.new()
-	if zr.open(path) == OK:
+	if zr.open(_sending) == OK:
 		var j: Variant = JSON.parse_string(zr.read_file("state.json").get_string_from_utf8())
 		if j is Dictionary: st = j
 		zr.close()
-	var hdr := PackedStringArray([
-		"Content-Type: application/zip", "X-GZ-Client: gz-bugbox-1",
-		"X-GZ-Build: " + str(st.get("build", "?")).uri_encode().substr(0, 80),
-		"X-GZ-State: " + JSON.stringify(_summary(st)).substr(0, 1500).uri_encode()])
-	_sending = path
-	if _http.request_raw(BUGBOX_URL, hdr, HTTPClient.METHOD_POST, bytes) != OK:
-		_sending = ""; _say("Saved locally, will retry")
+	_stage = "issue"
+	var link := "https://github.com/%s/blob/main/reports/%s.zip" % [REPORTS_REPO, _rid]
+	var body := "**Build:** `%s`\n**Report:** %s (frames, screenshot.jpg, voice.wav, state.json; 30 s before F8)\n\n**State**\n```json\n%s\n```\n_Sent by the in-game recorder (F8). A transcript of voice.wav is added as a comment by the transcribe workflow._" % [str(st.get("build", "?")).replace("`", "'"), link, JSON.stringify(_summary(st), "  ").replace("`", "'")]
+	var req := JSON.stringify({"title": "Playtest report " + _rid, "body": body, "labels": ["bug"]})
+	if _http.request("https://api.github.com/repos/%s/issues" % REPORTS_REPO, _gh_headers(), HTTPClient.METHOD_POST, req) != OK: _fail()
+
+func _fail() -> void:
+	_sending = ""; _stage = ""; _say("Saved locally, will retry")
 
 func _summary(st: Dictionary) -> Dictionary:
 	var pl: Dictionary = st.get("player", {})
 	return {"fps": st.get("fps"), "rts": st.get("rts"), "zombies_alive": st.get("zombies_alive"), "time": st.get("time"),
-		"pos": pl.get("pos"), "hp": pl.get("hp"), "clip": pl.get("clip"), "aiming": pl.get("aiming"), "first_person": pl.get("first_person")}
+		"pos": pl.get("pos"), "hp": pl.get("hp"), "clip": pl.get("clip"), "aiming": pl.get("aiming"), "first_person": pl.get("first_person"), "buffer": st.get("buffer")}
 
 func _on_sent(result: int, code: int, _h: PackedStringArray, _b: PackedByteArray) -> void:
-	var path := _sending; _sending = ""
-	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+	var ok := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
+	if _stage == "zip" and (ok or (result == HTTPRequest.RESULT_SUCCESS and code == 422)):   # 422: this file is already there (an earlier try): go on to the issue
+		_send_issue(); return
+	if _stage == "issue" and ok:
+		var path := _sending; _sending = ""; _stage = ""
 		DirAccess.make_dir_recursive_absolute(DIR + "/sent")
 		DirAccess.rename_absolute(path, DIR + "/sent/" + path.get_file())
-		_say("Report sent")
-	else:
-		_say("Saved locally, will retry")
-	if result == HTTPRequest.RESULT_SUCCESS and code < 300: _send_next()
+		_say("Report sent"); _send_next(); return
+	_fail()
 
 func save_report(frames: Array[PackedByteArray], state: Dictionary, voice: PackedByteArray, shot: PackedByteArray) -> String:
 	DirAccess.make_dir_recursive_absolute(DIR)
