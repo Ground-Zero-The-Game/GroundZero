@@ -74,3 +74,5 @@ Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTIO
 - Rule 1: placeholder + row in `asset-requests.md` / `missing-assets.md`.
 - Sonnet only, tests green before push, performance rules.
 - Only Ground Zero material; Drive: Ground Zero folder only.
+| GZ · QA · Playthroughs thread (user "Yeah.", Dec 21) | Robot playthroughs, logic bug finder/fixer, docs/qa-findings.md | QA | STARTED |
+| Visual references (user idea, Dec 21) | user gathers clips per feature: hordes first, RTS next; docs/references/README.md | HQ/user | WAITING on user |
