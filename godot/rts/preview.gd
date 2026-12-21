@@ -34,6 +34,7 @@ var _path_for: Dictionary = {}      # unit -> the spot its route was last planne
 var _ghosts: Array[MeshInstance3D] = []
 
 func setup(c: Node, m: Node) -> void:
+	Ghost.host = m                                                      # lets the ghost bake its poses from the real model and clips
 	ctl = c; main = m
 	pass
 

@@ -57,7 +57,7 @@ static func nearest(cands: Array[Dictionary], p: Vector3, max_d: float, taken: A
 	for c in cands:
 		if taken.has(c): continue
 		var dd := Vector2((c.pos as Vector3).x - p.x, (c.pos as Vector3).z - p.z).length()
-		if dd < bd and _reachable(c): bd = dd; best = c
+		if dd < bd and absf((c.pos as Vector3).y - p.y) <= 0.7 and _reachable(c): bd = dd; best = c         # not onto a ledge or a vehicle roof
 	return best
 
 # Baked spots are checked against the navmesh only when they are about to be chosen (one snap each, cached on the spot).

@@ -12,6 +12,7 @@ const Recruit := preload("res://rts/recruit.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Roofs := preload("res://rts/roofs.gd")
 const LineOrder := preload("res://rts/line_order.gd")
+const Ghost := preload("res://rts/ghost.gd")
 const CoverMap := preload("res://rts/cover_map.gd")
 const LineJob := preload("res://rts/line_job.gd")
 const Cmd := preload("res://rts/command.gd")
@@ -516,6 +517,7 @@ func enter() -> void:
 	if pilot != null: pilot.call("show_ring", true)
 	fog.attach(_cam())
 	if not CoverMap.baked: bake_cover()
+	for gp: StringName in [&"stand", &"crouch", &"peek_l", &"peek_r"]: Ghost.mesh_for(gp)        # bake the ghost poses now, not on the first drag
 	if fog_enabled: fog.enter()
 
 # Every solid collider of the level becomes cover points once (rts/cover_map.gd); call again after the level changes (a streamed region).

@@ -1,7 +1,9 @@
 extends RefCounted
 # The order-preview ghost: the outline of the unit's real body shape (backlog R2/R6, Men of War look): a pale, flat-shaded,
 # semi-transparent low-poly soldier, one shared mesh per pose and ONE shared unshaded material with a gentle pulse in the shader.
-# No skeleton, IK or animation: a baked static pose (stand, crouch, peek left or right at a corner). Pooled by preview.gd.
+# The poses are baked ONCE from the real unit model posed by the real animation clips (stand = rifle aim, crouch = crouched aim, peek = aim leaned out
+# past the corner: an interim until a real lean clip exists), then shared by every ghost. If baking is not possible (no renderer, missing clip) the
+# code-built boxes below are used. Pooled by preview.gd.
 # Facing is -Z, feet at the origin. Poses are data (PARTS): a part is [shape, size, position, rotation_deg].
 const BODY_H := {&"stand": 1.8, &"crouch": 1.05, &"peek_l": 1.8, &"peek_r": 1.8}
 const SHADER_CODE := """
@@ -14,6 +16,13 @@ void fragment() {
 	ALPHA = mix(0.30, 0.55, p);
 }
 """
+const Art := preload("res://core/art.gd")
+const POSE_CLIPS := {&"stand": "Rifle_Idle_Aiming", &"crouch": "Rifle_Idle_Crouching_Aiming", &"peek_l": "Rifle_Idle_Aiming", &"peek_r": "Rifle_Idle_Aiming"}
+const POSE_TIME := 0.4                                 # seconds into the clip to freeze on
+const PEEK_SHIFT := 0.32                               # metres the leaning-out pose is shifted sideways (the open side) and its lean in degrees
+const PEEK_LEAN := 14.0
+static var host: Node                                  # a node in the tree to pose the temporary model under (the game's main)
+static var baked_from_clips: int = 0                   # how many poses came from real clips (smoke check)
 static var _meshes: Dictionary = {}
 static var _mat: ShaderMaterial
 
@@ -61,6 +70,8 @@ static func _parts(pose: StringName) -> Array:
 # One merged low-poly mesh per pose, built once and shared by every ghost.
 static func mesh_for(pose: StringName) -> ArrayMesh:
 	if _meshes.has(pose): return _meshes[pose]
+	var baked := _bake(pose)
+	if baked != null: _meshes[pose] = baked; baked_from_clips += 1; return baked
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for p: Array in _parts(pose):
 		var m: Mesh
@@ -75,6 +86,60 @@ static func mesh_for(pose: StringName) -> ArrayMesh:
 	var am := st.commit()
 	_meshes[pose] = am
 	return am
+
+# Poses the real model with the real clip, frozen, and merges its skinned surfaces into one mesh (feet at the origin, facing -Z).
+static func _bake(pose: StringName) -> ArrayMesh:
+	if host == null or not is_instance_valid(host) or not host.is_inside_tree() or not POSE_CLIPS.has(pose): return null
+	var lib := load(Art.ANIMS) as AnimationLibrary
+	var clip: String = POSE_CLIPS[pose]
+	if lib == null or not lib.has_animation(clip): return null
+	var root := Node3D.new(); root.visible = false; host.add_child(root)
+	var vis := Art.visual("chr.squad.1"); vis.rotation.y = PI; root.add_child(vis)
+	var sk := vis.find_child("Skeleton3D", true, false) as Skeleton3D
+	var ap := AnimationPlayer.new(); vis.add_child(ap); ap.add_animation_library("", lib)
+	var out: ArrayMesh = null
+	if sk != null:
+		ap.play(clip); ap.seek(POSE_TIME, true); ap.advance(0.0); sk.force_update_all_bone_transforms()
+		var tilt := Basis.IDENTITY; var shift := Vector3.ZERO
+		if pose == &"peek_l" or pose == &"peek_r":
+			var sgn := -1.0 if pose == &"peek_l" else 1.0
+			tilt = Basis(Vector3(0, 0, 1), deg_to_rad(-PEEK_LEAN * sgn)); shift = Vector3(PEEK_SHIFT * sgn, 0, 0)
+		var turn := Basis.from_euler(Vector3(0, PI, 0))                                  # the model is turned to face -Z, like the real unit
+		var skel_to_vis := vis.global_transform.affine_inverse() * sk.global_transform
+		var bone_xf: Array[Transform3D] = []
+		for bi in sk.get_bone_count(): bone_xf.append(sk.get_bone_global_pose(bi))
+		out = ArrayMesh.new()
+		for mi: Node in vis.find_children("*", "MeshInstance3D", true, false):
+			var m3 := mi as MeshInstance3D
+			var msh := m3.mesh as ArrayMesh
+			if msh == null: continue
+			var skin: Skin = m3.skin if m3.skin != null else sk.create_skin_from_rest_transforms()
+			var m_to_skel := sk.global_transform.affine_inverse() * m3.global_transform
+			for si in msh.get_surface_count():
+				var arrs := msh.surface_get_arrays(si)
+				var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
+				var bones: PackedInt32Array = arrs[Mesh.ARRAY_BONES] if arrs[Mesh.ARRAY_BONES] != null else PackedInt32Array()
+				var wts: PackedFloat32Array = arrs[Mesh.ARRAY_WEIGHTS] if arrs[Mesh.ARRAY_WEIGHTS] != null else PackedFloat32Array()
+				var per := 4 if bones.size() == verts.size() * 4 else 8
+				var posed := PackedVector3Array(); posed.resize(verts.size())
+				for k in verts.size():
+					var acc := Vector3.ZERO; var tot := 0.0
+					if bones.size() >= (k + 1) * per:
+						for j in per:
+							var w := wts[k * per + j]
+							if w <= 0.0: continue
+							var bind := bones[k * per + j]
+							var bone := skin.get_bind_bone(bind) if skin.get_bind_bone(bind) >= 0 else sk.find_bone(skin.get_bind_name(bind))
+							if bone < 0 or bone >= bone_xf.size(): continue
+							acc += w * ((bone_xf[bone] * skin.get_bind_pose(bind)) * verts[k]); tot += w
+					posed[k] = (acc / tot) if tot > 0.0 else (m_to_skel * verts[k])
+					posed[k] = (tilt * (turn * (skel_to_vis * posed[k]))) + shift
+				var na: Array = []; na.resize(Mesh.ARRAY_MAX)
+				na[Mesh.ARRAY_VERTEX] = posed; na[Mesh.ARRAY_INDEX] = arrs[Mesh.ARRAY_INDEX]
+				out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, na)
+		if out.get_surface_count() == 0 or out.get_aabb().size.y < 0.5: out = null          # nothing usable: use the boxes instead
+	root.queue_free()
+	return out
 
 # Which pose a plan entry shows: crouched behind low cover, leaning out at a corner, standing otherwise.
 static func pose_of(cover: bool, kind: StringName, peek: float) -> StringName:
