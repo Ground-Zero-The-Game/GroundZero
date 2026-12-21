@@ -36,13 +36,17 @@ func _ready() -> void:
 		var b := Button.new(); b.text = c; b.toggle_mode = true; b.button_group = grp; b.focus_mode = Control.FOCUS_NONE; b.tooltip_text = "Show %s" % c
 		b.add_theme_font_size_override("font_size", UITheme.FS_SMALL); b.pressed.connect(func() -> void: cat = c; _sub.selected = 0; fill())
 		_tabs.add_child(b); _tab_btns[c] = b
+		for sn in ["normal", "hover", "pressed", "hover_pressed", "focus"]:      # compact tabs: the list below needs the room
+			var sb := b.get_theme_stylebox(sn)
+			if sb != null: sb = sb.duplicate(); sb.content_margin_top = 1; sb.content_margin_bottom = 1; sb.content_margin_left = 6; sb.content_margin_right = 6; b.add_theme_stylebox_override(sn, sb)
+		b.custom_minimum_size = Vector2(0, 22)
 	_tab_btns[cat].button_pressed = true
 	_search = LineEdit.new(); _search.placeholder_text = "search everything (name or tag)"; _search.clear_button_enabled = true; _search.tooltip_text = "Searches every category. Tags work too: 'police', 'wall'."
 	_search.text_changed.connect(func(_t: String) -> void: fill()); add_child(_search)
 	_sub = OptionButton.new(); _sub.tooltip_text = "Narrow to one sub-folder"; _sub.item_selected.connect(func(_i: int) -> void: fill()); add_child(_sub)
 	_count = Label.new(); _count.add_theme_font_size_override("font_size", UITheme.FS_SMALL); _count.add_theme_color_override("font_color", UITheme.C_MUTED); add_child(_count)
 	_list = ItemList.new(); _list.icon_mode = ItemList.ICON_MODE_TOP; _list.fixed_icon_size = Vector2i(72, 72); _list.max_columns = 0; _list.same_column_width = true; _list.fixed_column_width = 92
-	_list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.custom_minimum_size = Vector2(0, 180)
 	_list.allow_rmb_select = true; _list.item_selected.connect(func(i: int) -> void: _pick(_keys[i]))
 	_list.item_clicked.connect(_on_click); _list.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _lazy.start())
 	_list.resized.connect(func() -> void: _lazy.start()); add_child(_list)
