@@ -77,19 +77,19 @@ TW, TH = 2048, 1024
 def tpt(c): return ((c[0] + 180) / 360 * TW, (90 - c[1]) / 180 * TH)
 regions = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "regions.json")))["regions"]
 terr = Image.new("L", (TW, TH), 0); td = ImageDraw.Draw(terr)
-countries = load("ne_110m_admin_0_countries"); states = load("ne_110m_admin_1_states_provinces")
-for i, r in enumerate(regions):
-    t = r.get("territory", {})
-    for fc, key, names in ((countries, "NAME", t.get("countries", [])), (states, "name", t.get("states", []))):
-        for f in fc["features"]:
-            if f["properties"].get(key) in names:
-                if fc is states and f["properties"].get("admin") not in (None, "United States of America"): continue
-                for p in polys(f):
-                    td.polygon([tpt(c) for c in p[0]], fill=i + 1)
+import math
+for i, r in enumerate(regions):                           # a small organic blob around the region pin (radius in degrees), edge wobbled per region
+    lat0, lon0 = r["pin"]; rad = float(r.get("territory", {}).get("radius", 5.0)); ph = [i * 1.7 + 0.3, i * 2.9 + 1.1, i * 0.7 + 2.0]
+    pts = []
+    for k in range(96):
+        th = k / 96 * math.tau
+        rr = rad * (1 + 0.20 * math.sin(2 * th + ph[0]) + 0.12 * math.sin(3 * th + ph[1]) + 0.07 * math.sin(5 * th + ph[2]))
+        pts.append(tpt((lon0 + rr * math.cos(th) / max(0.35, math.cos(math.radians(lat0))), lat0 + rr * math.sin(th))))
+    td.polygon(pts, fill=i + 1)
 mask = terr.point(lambda v: 255 if v > 0 else 0).filter(ImageFilter.GaussianBlur(3.0))
 ids = terr.filter(ImageFilter.MaxFilter(9))
 rgba = Image.merge("RGBA", (ids, mask, Image.new("L", (TW, TH), 0), Image.new("L", (TW, TH), 255)))
 buf2 = io.BytesIO(); rgba.save(buf2, "PNG", optimize=True)
 out2 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ui", "globe_territory.json")
-json.dump({"_doc": "2048x1024 RGBA: R = region index + 1 in ui/regions.json order (0 none), G = blurred inside mask. Made by tools/make_globe_data.py from Natural Earth countries/states (public domain).", "png": base64.b64encode(buf2.getvalue()).decode()}, open(out2, "w"))
+json.dump({"_doc": "2048x1024 RGBA: R = region index + 1 in ui/regions.json order (0 none), G = blurred inside mask. Made by tools/make_globe_data.py (blobs around the region pins).", "png": base64.b64encode(buf2.getvalue()).decode()}, open(out2, "w"))
 print("wrote", out2, len(buf2.getvalue()) // 1024, "KB")
