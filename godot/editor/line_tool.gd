@@ -46,10 +46,17 @@ func commit(ed: Node, pts: Array, ext: int = 0, y: float = 0.0, prof: String = "
 	var sd := hash([roundi(float(pts[0][0]) * 10.0), roundi(float(pts[0][1]) * 10.0)])
 	if ext > 0 and ed.map.objects.has(ext): sd = int((ed.map.objects[ext]["extra"] as Dictionary).get("seed", sd))
 	var o := {"kind": "line_build", "art": "line." + pr, "pos": [pts[0][0], y, pts[0][1]], "extra": {"pts": pts, "profile": pr, "seed": sd, "courses": courses}, "pinned": true}
+	var carve: Array = []
+	if pr == "trench":                                                   # lower the terrain first (only the new part when extending), the lining then stands on the carved floor
+		var part := pts
+		if ext > 0 and ed.map.objects.has(ext): part = pts.slice(maxi(0, ((ed.map.objects[ext]["extra"] as Dictionary)["pts"] as Array).size() - 1))      # extending: carve only the new stretch
+		carve = preload("res://editor/trench.gd").carve(ed, LB.smooth(part), LB.profile(pr))
 	if ext > 0 and ed.map.objects.has(ext):
 		var old: Dictionary = ed.map.remove(ext)
 		var nid: int = ed.map.add(o)
-		ed.cmds.group([["remove", old], ["add", (ed.map.get_obj(nid) as Dictionary).duplicate(true)]]); return nid
+		ed.cmds.group([["remove", old], ["add", (ed.map.get_obj(nid) as Dictionary).duplicate(true)]] + carve); return nid
+	if not carve.is_empty():
+		var nid2: int = ed.map.add(o); ed.cmds.group([["add", (ed.map.get_obj(nid2) as Dictionary).duplicate(true)]] + carve); return nid2
 	return ed.cmds.add(o)
 
 func cancel() -> void:
@@ -65,7 +72,7 @@ func _show(ed: Node, y: float, force: bool) -> void:
 	_t = now; _clear()
 	var seed := hash([roundi(float(draw.raw[0][0]) * 10.0), roundi(float(draw.raw[0][1]) * 10.0)])
 	if _extend_id > 0 and ed.map.objects.has(_extend_id): seed = int((ed.map.objects[_extend_id]["extra"] as Dictionary).get("seed", seed))
-	last_data = LB.build(draw.raw, profile, seed, ground_fn(ed, y), courses)
+	last_data = LB.build(draw.raw, profile, seed, (preload("res://editor/trench.gd").ground_fn(ed, y) if profile == "trench" else ground_fn(ed, y)), courses)
 	preview = LB.node(last_data, ed.with_art); (preview.get_node("Collision") as StaticBody3D).collision_layer = 0     # the preview must not catch the cursor ray
 	ed.add_child(preview)
 	if ed._status: ed._status.text = "line: %d bags%s" % [last_data["count"], " (cap reached)" if last_data["truncated"] else ""]

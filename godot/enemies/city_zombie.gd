@@ -8,9 +8,19 @@ extends RefCounted
 const DIR := "res://CityZombies/FBX/Characters/"
 const TEX := "res://CityZombies/Textures/"
 const RIG_KEY := "chr.zombie.0"            # the Apocalypse zombie whose skeleton is the rig
-# The outfits that spawn in the mix (12 varied ones); any other file in DIR also works by its key.
-const MIX := ["businessman_male_01", "paramedic_female_01", "riotcop_male_01", "hotdogsuit_male_01", "schoolgirl_female_01",
-	"roadworker_male_01", "footballer_male_01", "tourist_male_01", "prisoner_male_01", "grandma_female_01", "police_male_01", "military_male_01"]
+# Look pools (data): MIX is the default pool, grounded civilians and workers only (user, Dec 21: "I like realism").
+# Comic or odd looks never spawn in the default pool: ZONE_POOLS lists them by name, for map zones that ask for them (sparingly).
+# Any other file in DIR also works by its key. An outfit in no pool still builds (tests, props, scripted spawns).
+const MIX := ["businessman_male_01", "business_female_01", "businessshirt_male_01", "paramedic_female_01", "riotcop_male_01", "police_male_01", "police_female_01",
+	"military_male_01", "firefighter_male_01", "roadworker_male_01", "prisoner_male_01", "patient_female_01", "hobo_male_01", "hoodie_male_01",
+	"jacket_male_01", "jacket_female_01", "coat_female_01", "father_male_01", "father_male_02", "mother_female_01", "mother_female_02",
+	"grandma_female_01", "grandpa_male_01", "shopkeeper_male_01", "shopkeeper_female_01", "tourist_male_01", "biker_male_01", "gangster_male_01",
+	"schoolgirl_female_01", "schoolboy_male_01"]
+const ZONE_POOLS := {"oddballs": ["footballer_male_01", "jock_male_01", "cheerleader_female_01", "clown_male_01", "hotdogsuit_male_01", "bride_female_01",
+	"bellboy_male_01", "gamergirl_female_01", "fastfoodworker_male_01", "summergirl_female_01", "diver_male_01", "biohazardsuit_male_01",
+	"underwear_male_01", "underwear_female_01", "punk_male_01", "punk_female_01", "hipster_male_01", "hipster_female_01"]}
+static func pool(name: String = "") -> Array:                           # the look pool of a map zone ("" or unknown = the default grounded pool)
+	return ZONE_POOLS[name] if ZONE_POOLS.has(name) else MIX
 const TEXTURES := ["PolygonZombie_Texture_01_A.png"]   # the colour variants live in Textures/Alts (02-04); add them here to vary skin and clothes
 
 static var _rig: PackedScene

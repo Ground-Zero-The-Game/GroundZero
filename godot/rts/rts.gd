@@ -11,6 +11,8 @@ const Job := preload("res://rts/job.gd")
 const Recruit := preload("res://rts/recruit.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Roofs := preload("res://rts/roofs.gd")
+const LineOrder := preload("res://rts/line_order.gd")
+const LineJob := preload("res://rts/line_job.gd")
 const Cmd := preload("res://rts/command.gd")
 const MAP_LIMIT := 320.0            # the camera focus stays inside the city box (world/nav.gd BOX)
 const H_MIN := 12.0
@@ -51,6 +53,10 @@ var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
 var recruiting: Recruit
 var roofs: Roofs
+var line_order: LineOrder                 # the drag-to-build drawing (ghost, cost)
+var lines: Array[LineJob] = []            # built or being built drag-lines (sandbag walls)
+var _line_id: int = 0
+var _line_down: bool = false              # the build drag is held
 var _ui_t: float = 0.0
 var _live_cache: Array[Node3D] = []
 var _live_frame: int = -1
@@ -81,6 +87,7 @@ func setup(m: Node) -> void:
 	fog = Fog.new(); add_child(fog); fog.setup(self, m)
 	recruiting = Recruit.new(); add_child(recruiting); recruiting.setup(self, m)
 	roofs = Roofs.new(); add_child(roofs); roofs.setup(self, m)
+	line_order = LineOrder.new(); add_child(line_order); line_order.setup(self, m)
 	var dr: Node = m.get("data_reload")                                       # live tuning: .tres edits land while the game runs (docs/live-dev-plan.md)
 	if dr != null: dr.connect("reloaded", func(paths: Array) -> void: _on_data_reloaded(paths))
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
@@ -178,6 +185,49 @@ func order_move(pos: Vector3, queued: bool = false) -> void:
 # Attack-move: same spread, each walks with eyes open (stops to shoot what it sees).
 func order_attack_move(pos: Vector3, queued: bool = false) -> void:
 	for e in preview.compute(pos, Vector3.ZERO, false): (e.unit as Node).call("order", Cmd.attack_move(e.pos, queued))
+
+# --- drag-to-build lines (sandbags first; docs/design-procedural-barricades.md) -----------------------------------------
+# B toggles build mode: hold the left button and drag a line, release builds it (the selected squad lays the bags), right-click or Esc cancels.
+func toggle_build() -> void:
+	if _mode == &"build": _end_build(); return
+	if selected_units().is_empty() or (selected_units().size() == 1 and selected_units()[0] == pilot): _say("Select squad members first: they lay the bags."); return
+	grant_sandbags()
+	_mode = &"build"; _say("BUILD: hold left mouse and drag a line of sandbags (1-4 sets the height), release to build, right-click cancels.")
+
+func _end_build() -> void:
+	_mode = &""; _line_down = false; line_order.cancel()
+
+func order_line(data: Dictionary) -> Object:
+	if data.is_empty(): return null
+	var sel: Array[Node3D] = []
+	for u in selected_units(): if u != pilot: sel.append(u)
+	if sel.is_empty(): for u in live_units(): if u != pilot: sel.append(u)
+	if sel.is_empty(): _say("No one to build it."); return null
+	_line_id += 1
+	var j := LineJob.new(); j.start(self, main, _line_id, sel, data.result as Dictionary)
+	lines.append(j)
+	_say("Building a sandbag wall: %d bags, %d builders." % [(data.result as Dictionary).count, sel.size()])
+	return j
+
+# Prototype stock so there is something to build with until looting/crafting makes sandbags: the first time build mode opens with none, 60 appear
+# (placeholder, and only then, so a normal game's inventory is not touched).
+var _sandbags_granted: bool = false
+func grant_sandbags() -> void:
+	var inv: Object = main.get("player_inv")
+	if _sandbags_granted or inv == null: return
+	_sandbags_granted = true
+	if (inv.call("count", "sandbag") as int) == 0: inv.call("add", "sandbag", 60)
+
+func take_item(id: String, n: int) -> bool:
+	var inv: Object = main.get("player_inv")
+	if inv == null or (inv.call("count", id) as int) < n: return false
+	var left := n
+	var slots := inv.get("slots") as Array
+	var i := slots.size() - 1
+	while i >= 0 and left > 0:
+		if slots[i]["id"] == id: left -= inv.call("remove_at", i, left) as int
+		i -= 1
+	return true
 
 # --- building orders (O1-O4) ---------------------------------------------------------
 const RADIAL := [["Clear", &"clear"], ["Loot", &"loot"], ["Barricade", &"barricade"], ["Outpost", &"outpost"]]
@@ -416,6 +466,7 @@ func command_button(c: StringName) -> void:
 		&"ambush": order_ambush()
 		&"amove": _mode = &"amove" if not selected_units().is_empty() else &""
 		&"patrol": _mode = &"patrol" if not selected_units().is_empty() else &""; _patrol_pts.clear()
+		&"build": toggle_build()
 
 func order_stop() -> void:
 	for u in selected_units(): u.call("order", Cmd.stop())
@@ -476,6 +527,7 @@ func _process(dt: float) -> void:
 	if _job != null and _job.tick(dt):
 		_say("%s done: %d rooms %s." % ["Building", _job.room_order.size(), {&"clear": "cleared", &"loot": "cleared and searched", &"barricade": "cleared, searched and boarded up", &"outpost": "claimed as an outpost"}.get(_job.kind, "worked")])
 		_job = null
+	for lj in lines: if not lj.done: lj.tick(dt)
 	if not active: return
 	var v := Vector2.ZERO
 	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): v.y -= 1.0
@@ -508,6 +560,7 @@ func _process(dt: float) -> void:
 func _panel_text() -> String:
 	if is_alone() and _mode == &"": return "ALONE: you have no one to command yet. Find survivors and hold E near them to win them over."
 	if _job != null and not _job.done: return "JOB (%s): room %d of %d, %s" % [_job.kind, mini(_job._i + 1, _job.rooms.size()), _job.rooms.size(), _job._phase]
+	if _mode == &"build": return "BUILD: drag a sandbag line (1-4 height, right-click or Esc cancels)"
 	if _mode == &"amove": return "ATTACK-MOVE: left-click the destination (Esc cancels)"
 	if _mode == &"patrol": return "PATROL: left-click waypoints (%d set), Enter or right-click to start, Esc cancels" % _patrol_pts.size()
 	return "LMB select  RMB move/attack  drag box  Shift add/queue  WASD pan  Q/E rotate  wheel zoom  Tab back"
@@ -565,6 +618,7 @@ func draw_overlay(c: Control) -> void:
 			c.draw_circle(at, 34.0, Color(0.2, 0.7, 0.35, 0.85) if o[1] == pick else Color(0.08, 0.09, 0.08, 0.85))
 			c.draw_string(ThemeDB.fallback_font, at + Vector2(-28, 5), o[0] as String, HORIZONTAL_ALIGNMENT_CENTER, 56.0, 13)
 	preview.draw(c, _cam())
+	line_order.draw(c, _mouse)
 	if _down and _drag:
 		var r := Rect2(_press, _mouse - _press).abs()
 		c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.12), true); c.draw_rect(r, Color(0.3, 0.9, 0.4, 0.9), false, 1.5)
@@ -592,6 +646,9 @@ func handle_input(e: InputEvent) -> void:
 		if _pan:
 			var k := height * 0.0016
 			focus += Vector3(-mm.relative.x * k, 0, -mm.relative.y * k * 1.6).rotated(Vector3.UP, yaw)
+		elif _line_down:
+			var gl: Variant = ground_under(mm.position)
+			if gl != null: line_order.update(gl as Vector3)
 		elif _down and _press.distance_to(_mouse) > DRAG_MIN: _drag = true
 	elif e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
@@ -602,7 +659,16 @@ func handle_input(e: InputEvent) -> void:
 			MOUSE_BUTTON_MIDDLE: _pan = mb.pressed
 			MOUSE_BUTTON_LEFT:
 				if mb.pressed and (_rmb or _rmb_building != ""): _rmb = false; _rmb_building = ""; _radial = false; preview.cancel(); return         # left-click while right is held: cancel the order
-				if mb.pressed and _mode != &"":
+				if _mode == &"build":
+					if mb.pressed:
+						var gb: Variant = ground_under(mb.position)
+						if gb != null: _line_down = true; line_order.begin(gb as Vector3)
+					elif _line_down:
+						_line_down = false
+						var gbe: Variant = ground_under(mb.position)
+						if gbe != null: line_order.update(gbe as Vector3)
+						order_line(line_order.confirm())
+				elif mb.pressed and _mode != &"":
 					var ga: Variant = ground_under(mb.position)
 					if ga != null and _mode == &"amove": order_attack_move(ga as Vector3, mb.shift_pressed); _mode = &""
 					elif ga != null and _mode == &"patrol": _patrol_pts.append(ga as Vector3)
@@ -613,6 +679,10 @@ func handle_input(e: InputEvent) -> void:
 					_drag = false
 			MOUSE_BUTTON_RIGHT:
 				if mb.pressed:
+					if _mode == &"build":
+						if _line_down: _line_down = false; line_order.cancel()
+						else: _end_build()
+						return
 					if _mode != &"":
 						if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
 						_mode = &""; return
@@ -642,6 +712,7 @@ func handle_input(e: InputEvent) -> void:
 		elif e.is_action_pressed("rts_amove"): command_button(&"amove")
 		elif e.is_action_pressed("rts_patrol"): command_button(&"patrol")
 		elif e.is_action_pressed("rts_ambush"): order_ambush()
+		elif e.is_action_pressed("rts_build"): command_button(&"build")
 		elif e.is_action_pressed("crouch"): toggle_crouch()
 		elif e.is_action_pressed("rts_formation"): cycle_formation()
 		elif e.is_action_pressed("rts_select_all"): select(live_units())
@@ -650,7 +721,8 @@ func handle_input(e: InputEvent) -> void:
 				KEY_ENTER:
 					if _mode == &"patrol" and not _patrol_pts.is_empty(): order_patrol(_patrol_pts)
 					_mode = &""
-				KEY_ESCAPE: _mode = &""; _rmb = false; _rmb_building = ""; _radial = false; preview.cancel()
+				KEY_1, KEY_2, KEY_3, KEY_4: if _mode == &"build": line_order.set_courses((e as InputEventKey).keycode - KEY_0)
+				KEY_ESCAPE: _end_build(); _rmb = false; _rmb_building = ""; _radial = false; preview.cancel()
 
 func _finish_select(add: bool) -> void:
 	if _drag:

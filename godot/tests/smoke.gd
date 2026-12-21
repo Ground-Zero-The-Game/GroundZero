@@ -135,6 +135,8 @@ func _night(m: Node, p: Node3D) -> void:
 func _city_zombies() -> void:
 	var Art = load("res://core/art.gd")
 	var CZ = load("res://enemies/city_zombie.gd")
+	if (CZ.MIX as Array).size() < 14: fails.append("default look pool has only %d looks" % (CZ.MIX as Array).size())
+	for c: String in CZ.ZONE_POOLS["oddballs"]: if (CZ.MIX as Array).has(c): fails.append("comic look %s is in the default pool" % c)
 	for stem: String in CZ.MIX:
 		var v := Art.visual("chr.zombie.city." + stem) as Node3D
 		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
@@ -203,6 +205,28 @@ func _bosses(m: Node) -> void:
 	var hbb := ((zb.get("model") as Node3D).scale.y) * (zb.call("native_height") as float)
 	if hbb < 1.7 or hbb > 1.9: fails.append("blobber height %.2f m is outside 1.73-1.88" % hbb)
 	if (zb.get("speed") as float) > 1.4: fails.append("a blobber is not slow (%.2f)" % zb.get("speed"))
+	var got := 0; var crowd: Array = []                                  # attacker limit: of 6 zombies after one target only max_attackers get a slot
+	for i in 6:
+		var zc := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(zc); zc.global_position = p.global_position + Vector3(80.0, 0.3, 20.0 + i)
+		zc.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); zc.set("tgt", p); crowd.append(zc)
+		if zc.call("_claim_slot") as bool: got += 1
+	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
+	for zc in crowd: (zc as Node).free()
+	var wall := StaticBody3D.new(); wall.collision_layer = 1                # climbing: a 1.0 m wall 0.4 m thick; a zombie against it hops over, a 3.5 m one stops it
+	var wcs := CollisionShape3D.new(); var wbox := BoxShape3D.new(); wbox.size = Vector3(0.4, 1.0, 8.0); wcs.shape = wbox; wall.add_child(wcs); m.add_child(wall)
+	wall.global_position = p.global_position + Vector3(100.0, 0.5, 40.0)
+	var zw := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zw); zw.global_position = wall.global_position + Vector3(-1.0, -0.4, 0.0)
+	zw.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) <= 0.0: fails.append("a zombie against a 1 m wall did not start to hop over it")
+	await _wait(2.0)
+	if zw.global_position.x < wall.global_position.x + 0.3: fails.append("a zombie hopped a 1 m wall but did not land on the far side (x %.2f, wall %.2f)" % [zw.global_position.x, wall.global_position.x])
+	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
+	zw.free(); wall.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -272,6 +296,15 @@ func _big_spawn(m: Node, p: Node3D) -> void:
 	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
 	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
 
+# No identical neighbours: 40 looks picked one after another never repeat inside the last 6 picks.
+func _look_mix() -> void:
+	var A := load("res://core/art.gd") as GDScript
+	var picks: Array = []
+	for i in 40: picks.append(A.call("random_zombie_key"))
+	for i in range(1, picks.size()):
+		for j in range(maxi(0, i - 5), i):
+			if picks[i] == picks[j]: fails.append("look %s repeated within 6 picks" % picks[i]); return
+
 # Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
 func _heights(m: Node, p: Node3D) -> void:
 	var keys: Array[String] = []
@@ -296,19 +329,51 @@ func _bodies(m: Node, p: Node3D) -> void:
 	var made: Array = []
 	for i in 60:
 		var z := m.call("spawn_zombie_at", spot + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))) as Node3D
-		if z != null: made.append(z)
+		if z != null:
+			made.append(z)
+			(z.get("genes") as Dictionary)["sight"] = 0.05; (z.get("genes") as Dictionary)["hearing"] = 0.05; z.set("_timer", 1e6)      # they stand where they were dropped: only the separation moves them
 	await _wait(10.0)
 	var deep := 0
 	for i in made.size():
 		if not is_instance_valid(made[i]) or (made[i].get("dead") as bool): continue
 		for j in range(i + 1, made.size()):
 			if not is_instance_valid(made[j]) or (made[j].get("dead") as bool): continue
-			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5: deep += 1; break
-	var sep := H.get("sep_ms") as float
-	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms" % [made.size(), deep, sep])
+			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5:
+				deep += 1
+				if deep <= 3: print('DEEP solid ', made[i].get('_solid'), ' lod ', made[i].get('lod'), ' asleep ', made[i].get('_asleep'), ' state ', made[i].get('state'), ' push ', made[i].get('crowd_push'), ' other solid ', made[j].get('_solid'))
+				break
+	var seps: Array = []                                          # the step time is load-sensitive on a busy machine: take the median of many ticks, not one
+	for i in 40:
+		await _wait(0.1); seps.append(H.get("sep_ms") as float)
+	seps.sort()
+	var bodies := maxi((H.get("body_grid") as RefCounted).get("count") as int, 1)
+	var sep := (seps[seps.size() / 2] as float) * 100.0 / float(bodies)     # ms per 100 bodies: the number of live zombies differs between the flat level and the city
+	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms per 100 bodies (%d bodies)" % [made.size(), deep, sep, bodies])
 	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
-	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
+	if sep > 1.0: fails.append("the body separation step took %.2f ms per 100 bodies (budget 1 ms)" % sep)
 	for z in made: if is_instance_valid(z): (z as Node).queue_free()
+
+# Scope rule (docs/design-body-collision.md): through a scope a zombie 75 m away in the view is still separated; with the normal view it is not.
+func _scope_sep(m: Node, p: Node3D) -> void:
+	var cam := p.get("cam") as Camera3D
+	if cam == null: return
+	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * clampf((m.get_meta("fog_end", 150.0) as float) - 6.0, 62.0, 75.0) + Vector3(0, 0.3, 0)
+	var a := m.call("spawn_zombie_at", pos) as Node3D
+	var b := m.call("spawn_zombie_at", pos + Vector3(0.1, 0, 0.1)) as Node3D
+	if a == null or b == null: return
+	for z in [a, b]: z.set("state", &"idle"); z.set("_timer", 1e6)
+	await _wait(1.5)
+	var plain_solid := a.get("_solid") as bool                          # normal view: a far background zombie does not collide
+	var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	H.set("force_scoped", true)                  # aiming down sights narrows the view (about 50 degrees): that counts as looking through a scope; the test forces it
+	await _wait(1.5)
+	var scoped_solid := a.get("_solid") as bool
+	H.set("force_scoped", false)
+	print("SCOPESEP far zombie solid: plain %s, through a scope %s" % [plain_solid, scoped_solid])
+	if a.get("_asleep") as bool or (a.global_position.y < -5.0): a.queue_free(); b.queue_free(); return          # no open ground there (city) or hidden by the fog: nothing to measure
+	if plain_solid: fails.append("a zombie 75 m away collides although nothing looks at it through a scope")
+	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
+	a.queue_free(); b.queue_free()
 
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
@@ -336,6 +401,21 @@ func _breathing(m: Node, p: Node3D) -> void:
 			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
 		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
 	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	# a loud noise (a shot in a creative-mode fight): the crowd answers in a thinned, staggered way and never piles up inside 45 m
+	p.global_position = home
+	await _wait(0.3)
+	sim.call("_recycle", false)
+	sim.call("noise", home, 150.0)
+	var worst_near := 0; var worst_jump := 0; var last_near := 0
+	for k in 24:
+		await _wait(0.5)
+		var n45 := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - home.x, (r.get("z") as PackedFloat32Array)[id] - home.z).length() < 45.0: n45 += 1
+		worst_near = maxi(worst_near, n45); worst_jump = maxi(worst_jump, n45 - last_near); last_near = n45
+	print("BREATH after a loud noise: most within 45 m %d, biggest jump in 0.5 s %d" % [worst_near, worst_jump])
+	if worst_near > (st.get("sim_cap_near") as int) + 12: fails.append("%d crowd zombies within 45 m after one loud noise (cap %d)" % [worst_near, st.get("sim_cap_near")])
+	if worst_jump > 12: fails.append("the crowd within 45 m jumped by %d in half a second after a noise" % worst_jump)
 	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
 	p.global_position = home
 	sim.set("force", false)
@@ -920,6 +1000,8 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
+	for zv_k: String in ["zombie_vault", "zombie_climb"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
@@ -936,7 +1018,7 @@ func _init() -> void:
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
 	var gam := load("res://animation/ambient.gd") as GDScript
-	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm", "pack_on", "pack_off", "pack_reach"]:
 		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
 	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
 	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
@@ -1019,6 +1101,10 @@ func _init() -> void:
 		await process_frame
 		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
 		wt.queue_free()
+		if not (atmo.call("blast", Vector3(0, 0, -10), "napalm") as bool): fails.append("napalm blast did not start")
+		await process_frame; await process_frame
+		var bl2 := atmo.get("blaster") as Node
+		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
@@ -1545,6 +1631,19 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
+	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
+		_key(KEY_W, true); _key(dg[0] as int, true)
+		await _wait(1.0)
+		var dg_mdl := p.get("model") as Node3D
+		var dg_sp := Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()
+		var dg_ref := gc_anim.get_animation(gc_anim.current_animation).get_meta("speed", 0.0) as float
+		var dg_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+		if dg_pm.get("dir", "") not in ["f", "fl", "fr"] or dg_pm.get("gait", "") == "": fails.append("diagonal %s: a forward-ish locomotion clip was not played (%s)" % [dg[2], gc_anim.current_animation])
+		if dg_mdl.rotation.y * (dg[1] as float) < 0.3: fails.append("diagonal %s: the body did not turn toward the move direction (yaw %.2f)" % [dg[2], dg_mdl.rotation.y])
+		if dg_ref > 0.5 and dg_sp > 1.0 and absf(gc_anim.speed_scale * dg_ref - dg_sp) > dg_sp * 0.35: fails.append("diagonal %s: foot speed %.2f does not match velocity %.2f" % [dg[2], gc_anim.speed_scale * dg_ref, dg_sp])
+		_key(KEY_W, false); _key(dg[0] as int, false)
+		await _wait(0.5)
 	_key(KEY_A, false)
 	await _wait(0.6)
 	# the rifle has none of these: no pistol clip may leak across
@@ -1901,7 +2000,9 @@ func _init() -> void:
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
 	await _bodies(m, p)
+	await _scope_sep(m, p)
 	await _population(m, p)
+	_look_mix()
 	await _heights(m, p)
 	await _big_spawn(m, p)
 	await _world_sim(m, p)

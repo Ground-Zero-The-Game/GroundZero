@@ -3,7 +3,7 @@ extends PanelContainer
 # formation and stance toggles on the right. Placeholder look (Rule 1): flat boxes, text icons.
 # It only reads the controller (rts.gd) and calls its order_* / set_* methods; no game logic here.
 const CLASS_ICON := {"melee": "MEL", "pistol": "PST", "rifle": "RIF", "shotgun": "SHG", "sniper": "SNP"}
-const COMMANDS := [["Atk-move", "F", &"amove", "cmd_attack_move"], ["Hold", "H", &"hold", "cmd_hold"], ["Stop", "X", &"stop", "cmd_stop"], ["Patrol", "P", &"patrol", "cmd_patrol"], ["Ambush", "U", &"ambush", "cmd_ambush"]]
+const COMMANDS := [["Atk-move", "F", &"amove", "cmd_attack_move"], ["Hold", "H", &"hold", "cmd_hold"], ["Stop", "X", &"stop", "cmd_stop"], ["Patrol", "P", &"patrol", "cmd_patrol"], ["Ambush", "U", &"ambush", "cmd_ambush"], ["Build", "B", &"build", "cmd_build"]]
 const STANCES := [["Aggressive", &"aggressive"], ["Defensive", &"defensive"], ["Hold fire", &"hold_fire"], ["Stealth", &"stealth"]]
 const Widgets := preload("res://ui/widgets.gd")          # shared icon set (ui/art/icons)
 const FORM_NAMES := {&"line": "Line", &"column": "Column", &"wedge": "Wedge", &"circle": "Circle"}

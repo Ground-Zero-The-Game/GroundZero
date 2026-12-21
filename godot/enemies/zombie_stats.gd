@@ -37,6 +37,10 @@ extends "res://core/character_stats.gd"
 @export var wander_radius: float = 6.0
 @export var wander_pause: Vector2 = Vector2(2.0, 7.0)    # stands this long (min, max) between strolls
 @export var wander_pace: float = 0.55    # share of its speed when just strolling
+@export var max_attackers: int = 3          # at most this many zombies attack one target at once (the rest queue just outside reach)
+@export var climb_after: float = 0.5        # seconds stuck against a barrier before a hunter tries to hop or climb it
+@export var vault_max: float = 1.2          # barriers up to this high (m) it hops over; up to climb_max it climbs; taller stops it
+@export var climb_max: float = 2.3
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
@@ -128,5 +132,6 @@ extends "res://core/character_stats.gd"
 @export var sim_calm_kills: int = 3              # this many kills within sim_calm_window seconds start a calm spell
 @export var sim_calm_window: float = 20.0
 @export var sim_calm_s: float = 40.0
+@export var sim_noise_max: int = 40             # most crowd records one noise can rouse (the nearest thousand do not all come)
 @export var sim_recycle_min: float = 110.0       # crowd zombies pushed out of the bubble reappear at least this far away (and beyond the fog)
 @export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end

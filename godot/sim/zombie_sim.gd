@@ -146,10 +146,14 @@ func _generate() -> void:
 		if nodes.is_empty(): continue
 		var rng := RandomNumberGenerator.new(); rng.seed = seed_world ^ (zid * 7919)
 		var n := roundi(float(per) * _zdensity[zid])
+		var last_v := -1
 		for i in n:
 			var nid := nodes[rng.randi() % nodes.size()]
 			var p := _node_pos[nid]
-			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
+			var vv := rng.randi() % _keys.size()
+			if i > 0 and vv == last_v: vv = (vv + 1 + rng.randi() % (_keys.size() - 1)) % _keys.size()       # no two neighbours in the list share a look
+			last_v = vv
+			var id := r.add(p.x + rng.randf_range(-3.0, 3.0), p.y, p.z + rng.randf_range(-3.0, 3.0), zid, nid, vv, hp, rng.randi() | 1)
 			r.t_next[id] = rng.randf_range(0.0, 3.0)
 			if rng.randf() < (_st.get("mutant_chance") as float) and not _kinds.is_empty():
 				r.special[id] = 1 + rng.randi() % _kinds.size()
@@ -407,6 +411,13 @@ func _remove_from_zone(id: int) -> void:
 func noise(pos: Vector3, radius: float) -> int:
 	if not active(): return 0
 	var hit := 0
+	var inside := 0                                                             # how many records are in earshot (to thin the response)
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - pos.x, c.z - pos.z).length() > radius + ZONE * 0.75: continue
+		for id in _zlist[zid]:
+			if r.actor[id] == 0 and Vector2(r.x[id] - pos.x, r.z[id] - pos.z).length() <= radius: inside += 1
+	var keep := minf(1.0, float(_st.get("sim_noise_max") as int) / maxf(float(inside), 1.0))
 	for zid in N * N:
 		var c := _zcenter[zid]
 		if Vector2(c.x - pos.x, c.z - pos.z).length() > radius + ZONE * 0.75: continue
@@ -414,6 +425,7 @@ func noise(pos: Vector3, radius: float) -> int:
 			if r.actor[id] != 0: continue
 			var d := Vector2(r.x[id] - pos.x, r.z[id] - pos.z).length()
 			if d > radius or d < 3.0: continue
+			if r.rnd(id) > keep: continue                                       # a noise rouses only so many (sim_noise_max): the whole street never converges on one shot
 			r.mode[id] = Records.CHASE; r.tx[id] = pos.x + (r.rnd(id) - 0.5) * 24.0; r.tz[id] = pos.z + (r.rnd(id) - 0.5) * 24.0     # a scatter around the spot, not one point
 			r.go_at[id] = now + r.rnd(id) * (1.0 + 6.0 * d / maxf(radius, 1.0))                                                      # farther ones react later: they arrive over time
 			r.t_next[id] = now + 60.0
@@ -474,5 +486,6 @@ func record_points(center: Vector3, radius: float) -> Array[Vector3]:
 	return out
 
 func records_alive() -> int: return r.count
+func crowd_drawn() -> int: return render.drawn if render != null else 0       # crowd zombies drawn right now (no actor): the HUD adds them to its count
 func actor_count() -> int: return _actors.size()
 func chunk_count() -> int: return render.chunk_count()

@@ -233,6 +233,8 @@ func update_from(main: Node, dt: float) -> void:
 		_slow_update(main, p, hp, maxhp)
 		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
+		var sim_n := get_tree().get_first_node_in_group("zombie_sim")
+		if sim_n != null: _alive += sim_n.call("crowd_drawn") as int          # the far crowd is drawn too: the counter says what is on screen
 	var alive := _alive
 	var fp := p.get("fp") as bool
 	var mode := "RTS VIEW" if rts else ("FIRST PERSON" if fp else "THIRD PERSON")

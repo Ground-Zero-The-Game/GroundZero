@@ -14,6 +14,7 @@ const AmbientFx := preload("res://atmosphere/fx.gd")
 const Ufo := preload("res://atmosphere/ufo.gd")
 const RtsMist := preload("res://atmosphere/rtsmist.gd")
 const WaterMist := preload("res://atmosphere/watermist.gd")
+const Blast := preload("res://atmosphere/blast.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
@@ -55,6 +56,7 @@ var fx: Node
 var ufo: Node
 var rtsmist: Node
 var watermist: Node
+var blaster: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
 var fog_dist: float = 1.0            # Fog distance slider (multiplier on the preset's fog end)
@@ -110,6 +112,7 @@ func _ready() -> void:
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
 	rtsmist = RtsMist.new(); add_child(rtsmist); rtsmist.call("setup", data, self)
 	watermist = WaterMist.new(); add_child(watermist); watermist.call("setup", data, self)
+	blaster = Blast.new(); add_child(blaster); blaster.call("setup", data, self)
 	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
 	skyfx = Skyfx.new(); add_child(skyfx); skyfx.call("setup", data, self)
 	godrays = Godrays.new(); add_child(godrays); godrays.call("setup", data, self)
@@ -172,7 +175,7 @@ func _on_data_reload(paths: Array) -> void:
 	if not hit: return
 	data = ResourceLoader.load(DATA_PATH, "", ResourceLoader.CACHE_MODE_REPLACE)
 	if biome != null: set_biome(biome)
-	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist, watermist]:
+	for n: Node in [ambient, weather, godrays, skyfx, fx, ufo, rtsmist, watermist, blaster]:
 		if n != null: n.set("data", data)
 	_build_keys()
 	_env_sig = 0; _fog_sig = 0; _last_em = -1.0
@@ -182,6 +185,20 @@ func _on_data_reload(paths: Array) -> void:
 
 # Biome hook (World): one profile per map. Overrides the global look with the biome's data; a null look restores atmosphere.tres.
 var biome: Resource
+# Fire blast hook (Weapons / RTS / Zombies): Atmosphere.blast(world_pos, "napalm" | "explosion"). Connect to `Atmosphere.blaster.blasted(pos, radius, kind)` to react.
+func _player_pos() -> Vector3:
+	var pl := get_parent().get("player") as Node3D
+	return pl.global_position if pl != null else Vector3.ZERO
+
+func _player_fwd() -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null: return Vector3.FORWARD
+	var f := -cam.global_transform.basis.z; f.y = 0.0
+	return f.normalized() if f.length() > 0.01 else Vector3.FORWARD
+
+func blast(pos: Vector3, kind: String = "napalm") -> bool:
+	return blaster.call("blast", pos, kind) if blaster != null else false
+
 func set_biome(look: Resource) -> void:
 	biome = look
 	if look != null:
@@ -464,6 +481,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		KEY_BRACKETRIGHT: set_hour(hour + step)
 		KEY_BACKSLASH: set_hour(data.get("default_time") as float)
 		KEY_APOSTROPHE: _cycle_weather()
+		KEY_SEMICOLON: blast(_player_pos() + _player_fwd() * 18.0, "napalm")      # debug: napalm 18 m ahead
 		KEY_F5: set_fog_level((fog_level + 2) % 3)         # debug: full -> light -> off -> full
 
 func apply_mood(mood: String) -> bool:      # one click: time + weather together (menu buttons, tests)
