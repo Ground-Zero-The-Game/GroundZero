@@ -389,10 +389,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var cwp := vdest + Vector3(0, 0.6, 0)
 		cw.global_position = cwp
 		cw.look_at(Vector3(vstart.x, cwp.y, vstart.z))                             # the wall's long side faces the squad's side
+		(load("res://rts/cover_map.gd") as GDScript).call("add_body", cw)         # runtime bodies join the baked cover map
 		for _i in 4: await tree.physics_frame                                       # the wall must be in the physics server before any ray or shape query
 		await tree.process_frame
 		(units[0] as Node3D).global_position = vstart + Vector3(0, 0.2, 0)         # the squad comes from the near side, so the wall lies ahead of it
 		for _i in 2: await tree.physics_frame
+		for zz in m.get("zombies"):                                                 # the threat lies beyond the wall: one zombie stands on its far side
+			if is_instance_valid(zz): (zz as Node3D).global_position = vdest + (vdest - vstart).normalized() * 14.0 + Vector3(0, 0.3, 0); break
 		ctl.call("select", [units[0]])
 		var pv2: Node = ctl.get("preview")
 		var click := vdest + (vstart - vdest).normalized() * 1.5                 # 1.5 m on the near side of the wall; the squad comes from vstart's side
@@ -619,6 +622,29 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				lo.call("cancel")
 				lj.call("free_all")
 	if not (ctl.get("lines") as Array).is_empty(): (ctl.get("lines") as Array).clear()
+	# baked cover: a row of cars in a street gives cover points on BOTH sides (whichever way the threat lies), at the right height class
+	var cm: GDScript = load("res://rts/cover_map.gd")
+	if not (cm.get("baked") as bool): ctl.call("bake_cover")
+	var cw2 := _open_walk(m, (units[0] as Node3D).global_position, 14.0)
+	if cw2.is_empty(): fails.append("rts: no open spot for the cover cars check")
+	else:
+		var cars: Array[StaticBody3D] = []
+		for ci in 3:
+			var car := StaticBody3D.new(); car.collision_layer = 1; var ccs2 := CollisionShape3D.new(); var cbx2 := BoxShape3D.new(); cbx2.size = Vector3(4.2, 1.5, 1.9)
+			ccs2.shape = cbx2; car.add_child(ccs2); m.add_child(car)
+			car.global_position = cw2[0] + Vector3(ci * 5.5, 0.75, 0.0) + (cw2[1] - cw2[0]).normalized().rotated(Vector3.UP, PI * 0.5) * 3.0
+			cars.append(car); cm.call("add_body", car)
+		var before_pts: int = cm.get("count")
+		var mid_car: Vector3 = cars[1].global_position
+		var north: Array = cm.call("query", mid_car, Vector3(0, 0, 1), 7.0)      # threat from +z: spots on the -z faces
+		var south: Array = cm.call("query", mid_car, Vector3(0, 0, -1), 7.0)
+		if north.size() < 3 or south.size() < 3: fails.append("rts: cars produced too few cover points (threat +z: %d, -z: %d)" % [north.size(), south.size()])
+		var near_n := false; var near_s := false
+		for r: Dictionary in north: if absf((r.pos as Vector3).z - (mid_car.z - 0.95 - 0.55)) < 0.35 and r.kind == &"low": near_n = true
+		for r: Dictionary in south: if absf((r.pos as Vector3).z - (mid_car.z + 0.95 + 0.55)) < 0.35 and r.kind == &"low": near_s = true
+		if not near_n or not near_s: fails.append("rts: a car has no crouch-cover point right behind each long side (north %s south %s)" % [near_n, near_s])
+		print("RTS cover: %d points in the level (cars included)" % before_pts)
+		for car in cars: car.queue_free()
 	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
 	# mid-job drops out and the job still ends (nobody left = done) without script errors.
 	if not OS.has_environment("GZ_NOCITY"):

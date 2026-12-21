@@ -2,14 +2,21 @@ extends RefCounted
 # Finds cover spots around a point: places where a wall, car or barrier stands right in front of you
 # on the side the threat comes from. Dynamic (ray probes against the level), so it works on any map
 # without a baked table; a baked cover table (R2) can replace find() later with the same output.
-# A spot: {pos: Vector3, kind: &"low" | &"high", dir: Vector3 (toward the threat)}.
+# A spot: {pos: Vector3, kind: &"low" | &"high", dir: Vector3 (toward the threat), peek}.
+# With the baked map (rts/cover_map.gd, built once from the level's colliders) find() is a table lookup over every solid obstacle; without it
+# (no level colliders baked yet) it falls back to probing.
 const STEP := 1.0
 const HUG := 0.55                   # stand this far from the obstacle (back almost against it)
 const REACH := 1.3                  # the obstacle must be this close in front
 const LOW_Y := 0.55                 # probe heights: a low wall or car stops the low probe only
 const HIGH_Y := 1.6
 
+const CoverMap := preload("res://rts/cover_map.gd")
+static var _nav: Node
+
 static func find(world: World3D, nav: Node, centre: Vector3, threat_dir: Vector3, radius: float = 6.0) -> Array[Dictionary]:
+	_nav = nav
+	if CoverMap.baked: return CoverMap.query(centre, threat_dir, radius)
 	var out: Array[Dictionary] = []
 	var d := Vector3(threat_dir.x, 0.0, threat_dir.z)
 	if d.length() < 0.01: return out
@@ -50,5 +57,16 @@ static func nearest(cands: Array[Dictionary], p: Vector3, max_d: float, taken: A
 	for c in cands:
 		if taken.has(c): continue
 		var dd := Vector2((c.pos as Vector3).x - p.x, (c.pos as Vector3).z - p.z).length()
-		if dd < bd: bd = dd; best = c
+		if dd < bd and _reachable(c): bd = dd; best = c
 	return best
+
+# Baked spots are checked against the navmesh only when they are about to be chosen (one snap each, cached on the spot).
+static func _reachable(c: Dictionary) -> bool:
+	var v: int = c.get("valid", 1)
+	if v >= 0: return v == 1
+	if _nav == null or not _nav.get("ready_to_use"): c["valid"] = 1; return true
+	var spot: Vector3 = c.pos
+	var on2: Vector3 = _nav.call("snap", spot)
+	if Vector2(on2.x - spot.x, on2.z - spot.z).length() > 3.0 or absf(on2.y - spot.y) > 2.5: c["valid"] = 0; return false
+	c.pos = Vector3(spot.x, on2.y, spot.z); c["valid"] = 1
+	return true
