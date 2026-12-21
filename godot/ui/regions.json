@@ -63,8 +63,8 @@
     },
     {
      "id": "alpine",
-     "name": "Alpine",
-     "locked": false,
+     "name": "Alpine (DLC)",
+     "locked": true,
      "d": [
       4.0,
       2.0

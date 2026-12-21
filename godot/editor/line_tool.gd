@@ -79,3 +79,17 @@ func key(ed: Node, code: int) -> bool:
 	else: return false
 	if ed._status: ed._status.text = "line: %s, %d courses" % [profile, courses if courses > 0 else LB.heights(profile)]
 	return true
+
+# Ctrl+click on a line cuts a door gap (default 1.4 m) at that spot; Ctrl+click on an existing gap closes it again. One undo step.
+func cut_gap(ed: Node, g: Vector3, width: float = 1.4) -> bool:
+	for id: int in ed.map.objects:
+		var o: Dictionary = ed.map.objects[id]
+		if o["kind"] != "line_build": continue
+		var ex: Dictionary = (o["extra"] as Dictionary).duplicate(true); var pts: Array = ex["pts"]
+		var gp := Vector2(g.x, g.z)
+		if LB.dist_to_line(pts, gp) > 1.5: continue
+		var s := LB.arc_of(pts, gp); var gaps: Array = ex.get("gaps", [])
+		for i in gaps.size():
+			if s >= float(gaps[i][0]) and s <= float(gaps[i][1]): gaps.remove_at(i); ex["gaps"] = gaps; ed.cmds.set_field(id, "extra", ex); return true
+		gaps.append([maxf(0.0, s - width * 0.5), s + width * 0.5]); ex["gaps"] = gaps; ed.cmds.set_field(id, "extra", ex); return true
+	return false
