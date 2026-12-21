@@ -968,10 +968,16 @@ func _init() -> void:
 			w.set("stamina", 0.0); w.set("_cool", 0.0); w.set("_swing", -1.0)      # too tired: no swing at all
 			p.call("fire"); await _wait(0.1)
 			if (w.get("_swing") as float) >= 0.0: fails.append("a melee swing started with no stamina")
+			var mclips: Array = []      # every clip the body starts: a short swing clip (a knife stab, sped up) can already be over when a slow CI frame comes back to look, and then current_animation is empty
+			var on_clip := func(cn: StringName) -> void: mclips.append(String(cn))
+			(p.get("anim") as AnimationPlayer).animation_started.connect(on_clip)
+			p.set("velocity", Vector3.ZERO); await process_frame      # a swing while the body still drifts (a shove from the zombie, 0.3-0.6 m/s) plays no body clip by design ("moving": the legs do not stop for it): stand still first
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
-			var mcl := String((p.get("anim") as AnimationPlayer).current_animation)
-			if not mcl.begins_with("Melee_") and not mcl.begins_with("Hit_") and not mcl.begins_with("Death"): fails.append("a melee swing did not play a body swing clip (playing '%s')" % mcl)
+			(p.get("anim") as AnimationPlayer).animation_started.disconnect(on_clip)
+			var mcl_ok := false
+			for mcn: String in mclips: if mcn.begins_with("Melee_") or mcn.begins_with("Hit_") or mcn.begins_with("Death"): mcl_ok = true
+			if not mcl_ok: fails.append("a melee swing did not play a body swing clip (started %s, now '%s', crouch %s, air %.2f, speed %.2f)" % [str(mclips), String((p.get("anim") as AnimationPlayer).current_animation), p.get("crouch"), p.get("_air"), Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()])
 			await _wait(0.8)
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
@@ -1747,6 +1753,7 @@ func _init() -> void:
 		fpv_gun.call("switch_to", fpv_g)
 		await _wait(1.2)
 		for fpv_s: Array in [["hip", -1, -1], ["walk", KEY_W, -1], ["sprint", KEY_W, KEY_SHIFT]]:
+			while (fpv_gun.call("is_switching") as bool) or (fpv_gun.call("is_reloading") as bool) or (p.get("_os_t") as float) > 0.0: await _wait(0.1)      # a one-shot (a hit flinch, a gesture) moves the arms off the grips: measure the held pose
 			p.set("fp", true)
 			if fpv_s[1] != -1: _key(fpv_s[1], true)
 			if fpv_s[2] != -1: _key(fpv_s[2], true)
@@ -1768,7 +1775,7 @@ func _init() -> void:
 			if fpv_s[2] != -1: _key(fpv_s[2], false)
 			p.set("fp", false)
 			await _wait(0.5)
-			if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s (gun %d): hands off the grips (right %.1f cm, left %.1f cm) [gun %s]" % [fpv_s[0], fpv_g, fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name")])
+			if fpv_err[0] > 0.03 or fpv_err[1] > 0.03: fails.append("first person %s (gun %d): hands off the grips (right %.1f cm, left %.1f cm) [gun %s, clip '%s', one-shot '%s' %.2f, hp %.0f]" % [fpv_s[0], fpv_g, fpv_err[0] * 100.0, fpv_err[1] * 100.0, (fpv_gun.get("stats") as Resource).get("display_name"), (p.get("anim") as AnimationPlayer).current_animation, p.get("_os_clip"), p.get("_os_t"), p.get("hp")])
 			print("FPVIEW ", fpv_s[0], " hands in view frames R=", fpv_in[0], " L=", fpv_in[1])
 	# first person, aiming down the sights while walking: the gun must stay where it sits when standing still on screen
 	# (bob and sway are damped to almost nothing) and the barrel on the crosshair point
