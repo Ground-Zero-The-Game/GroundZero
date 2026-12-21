@@ -28,6 +28,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo(); ed.cmds.undo()
 	if absf(float(ed.map.get_obj(sid)["scale"]) - 1.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"])) > 0.01: f.append("editor: undo of rotate/scale failed")
 	ed.cmds.redo(); ed.cmds.redo()
+	if ed.pl_all().size() != ed.map.count() - ed.map.objects.values().filter(func(o: Dictionary) -> bool: return not ed._managed(o)).size(): f.append("editor: select-all does not list every managed object")
+	ed._dirty = true; ed._discard_ok_until = 0
+	if ed.confirm_discard(): f.append("editor: unsaved edits were discarded without a confirm")
+	if not ed.confirm_discard(): f.append("editor: second press did not confirm discarding")
+	ed._dirty = false
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
