@@ -11,6 +11,7 @@ if [ "$1" = "fast" ]; then export GZ_NOCITY=1; fi
 "$G" --headless --import --path . >/dev/null 2>&1     # picks up FBX/WAV files that arrived in a merge
 OUT=$(timeout 600 "$G" --headless --fixed-fps 60 --path . -s res://tests/smoke.gd 2>&1)
 echo "$OUT" | grep -E "SMOKE|SCRIPT ERROR|Parse Error"
+if echo "$OUT" | grep -q "Failed to create underlying Jolt Physics body"; then echo "SMOKE FAIL: Jolt body cap hit (bodies silently missing); raise jolt_physics_3d/limits/max_bodies or merge colliders"; echo "SMOKE: NOT OK (do not push)"; exit 1; fi
 if echo "$OUT" | grep -q "SMOKE OK" && ! echo "$OUT" | grep -qE "SCRIPT ERROR|Parse Error"; then exit 0; fi
 echo "SMOKE: NOT OK (do not push)"
 exit 1
