@@ -1039,6 +1039,10 @@ func _init() -> void:
 		await process_frame
 		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
 		wt.queue_free()
+		if not (atmo.call("blast", Vector3(0, 0, -10), "napalm") as bool): fails.append("napalm blast did not start")
+		await process_frame; await process_frame
+		var bl2 := atmo.get("blaster") as Node
+		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
