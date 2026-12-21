@@ -86,7 +86,7 @@ static func _at(p: Array, cum: PackedFloat32Array, s: float) -> Array:
 # ground: Callable(x: float, z: float) -> float. Default flat at 0. Returns pure data:
 # {name, pts (smoothed Vector2s), bags [{pos Vector3, yaw, pitch, scale Vector3, tint, course}], boxes [{centre Vector3, yaw, size Vector3}],
 #  nav [PackedVector2Array quad], count, length, truncated, cost}
-static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: Callable = Callable(), courses: int = 0) -> Dictionary:
+static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: Callable = Callable(), courses: int = 0, gaps: Array = []) -> Dictionary:       # gaps: [[from_m, to_m],...] arc lengths left open (doors, walkways)
 	var pf := profile(name); var rows: Array = rows_for(pf, courses); var bag: Vector3 = pf["bag"]
 	var out := {"name": name, "pts": [], "bags": [], "boxes": [], "nav": [], "count": 0, "length": 0.0, "truncated": false, "cost": {}}
 	var p := smooth(raw)
@@ -108,7 +108,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 			for r in nr:
 				if bags.size() >= MAX_BAGS: out["truncated"] = true; break
 				var s := s0 + i * pitch_len
-				if s > total: continue
+				if s > total or _in_gap(gaps, s, bag.x * 0.5): continue
 				var at := _at(p, cum, s); var pos: Vector2 = at[0]; var t: Vector2 = at[1]; var side := Vector2(-t.y, t.x)
 				rng.seed = hash([seed, c, i, r])
 				var lat := ((r - (nr - 1) * 0.5) * bag.z * 0.92) + rng.randf_range(-1, 1) * float(pf["pos_jit"])
@@ -127,9 +127,13 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 	out["cost"] = cost
 	# merged collision: one box per COLLIDE_STEP of path, height = the courses, width = the widest course. Nav gets the same footprints.
 	var h := (rows.size() - 1) * float(pf["step"]) + bag.y; var w := maxrows * bag.z * 0.92 + 0.08
-	var nseg := maxi(1, ceili(total / COLLIDE_STEP))
-	for k in nseg:
-		var sa := total * k / nseg; var sb := total * (k + 1) / nseg
+	var spans: Array = _free_spans(total, gaps)
+	var segs: Array = []
+	for sp: Array in spans:
+		var nn := maxi(1, ceili((sp[1] - sp[0]) / COLLIDE_STEP))
+		for k in nn: segs.append([lerpf(sp[0], sp[1], float(k) / nn), lerpf(sp[0], sp[1], float(k + 1) / nn)])
+	for sg: Array in segs:
+		var sa: float = sg[0]; var sb: float = sg[1]
 		var a: Vector2 = _at(p, cum, sa)[0]; var b: Vector2 = _at(p, cum, sb)[0]; var m := (a + b) * 0.5; var d := (b - a); var l := d.length()
 		if l < 0.01: continue
 		d /= l; var sd := Vector2(-d.y, d.x) * w * 0.5
@@ -138,6 +142,32 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 		(out["boxes"] as Array).append({"centre": Vector3(m.x, (y + top) * 0.5, m.y), "yaw": atan2(-d.y, d.x), "size": Vector3(l + 0.04, top - y, w)})
 		(out["nav"] as Array).append(PackedVector2Array([a - sd, b - sd, b + sd, a + sd]))
 	return out
+
+static func _in_gap(gaps: Array, s: float, half: float) -> bool:
+	for g: Array in gaps:
+		if s + half > float(g[0]) and s - half < float(g[1]): return true
+	return false
+static func _free_spans(total: float, gaps: Array) -> Array:
+	var gs := gaps.duplicate(); gs.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var out: Array = []; var at := 0.0
+	for g: Array in gs:
+		if float(g[0]) > at + 0.05: out.append([at, minf(float(g[0]), total)])
+		at = maxf(at, float(g[1]))
+	if total > at + 0.05: out.append([at, total])
+	return out
+# arc length (m along the smoothed path) of the point on the line nearest to p
+static func arc_of(raw: Array, p: Vector2) -> float:
+	var sm := smooth(raw); var best := 1e18; var arc := 0.0; var run := 0.0
+	for i in sm.size() - 1:
+		var a: Vector2 = sm[i]; var b: Vector2 = sm[i + 1]; var c := Geometry2D.get_closest_point_to_segment(p, a, b); var d := p.distance_to(c)
+		if d < best: best = d; arc = run + a.distance_to(c)
+		run += a.distance_to(b)
+	return arc
+
+static func dist_to_line(raw: Array, p: Vector2) -> float:
+	var sm := smooth(raw); var best := 1e18
+	for i in sm.size() - 1: best = minf(best, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sm[i], sm[i + 1])))
+	return best
 
 # ---------- nodes ----------
 static func bag_mesh(name: String) -> Dictionary:

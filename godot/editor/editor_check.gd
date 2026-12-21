@@ -407,6 +407,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if jb["count"] < 4 or jb["count"] > 6 or (jb["boxes"][0]["size"] as Vector3).y < 0.85: f.append("line: jersey barrier wrong (%d pieces)" % jb["count"])
 	var jx := LB.bag_xform(jb["bags"][-1]); var ax := jx.basis.z                 # the piece's long axis (z) must run along the path (+x) and rise with the slope
 	if absf(ax.x) < 0.9 or ax.y < 0.03: f.append("line: jersey piece not along the path or not tilted up the slope (%s)" % ax)
+	var gb := LB.build([[0.0, 0.0], [10.0, 0.0]], "sandbag", 1, Callable(), 0, [[4.0, 5.4]]); var gfull := LB.build([[0.0, 0.0], [10.0, 0.0]])
+	var gin := false
+	for bg: Dictionary in gb["bags"]: if (bg["pos"] as Vector3).x > 4.2 and (bg["pos"] as Vector3).x < 5.2: gin = true
+	if gin or gb["count"] >= gfull["count"] or (gb["boxes"] as Array).size() < 2: f.append("line: door gap not open (%d vs %d bags)" % [gb["count"], gfull["count"]])
+	var gid := ed.map.add({"kind": "line_build", "art": "line.sandbag", "pos": [800.0, 0.0, 800.0], "extra": {"pts": [[800.0, 800.0], [810.0, 800.0]], "profile": "sandbag", "seed": 1}, "pinned": true})
+	if not ed.lt.cut_gap(ed, Vector3(805, 0, 800)) or not (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: cut_gap did not add a gap")
+	ed.cmds.undo()
+	if (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: undo of gap failed")
+	ed.map.remove(gid)
 	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
 	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
