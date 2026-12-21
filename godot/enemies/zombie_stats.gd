@@ -41,6 +41,10 @@ extends "res://core/character_stats.gd"
 @export var climb_after: float = 0.5        # seconds stuck against a barrier before a hunter tries to hop or climb it
 @export var vault_max: float = 1.2          # barriers up to this high (m) it hops over; up to climb_max it climbs; taller stops it
 @export var climb_max: float = 2.3
+@export var pile_min: int = 4             # this many zombies stuck at a barrier too tall for one start a pile
+@export var pile_steps: int = 2           # the first this-many (lowest id) of them stand as steps
+@export var pile_step: float = 0.9        # each step adds this much (m) to what the others can climb
+@export var pile_hold: float = 6.0        # seconds a step holds
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)

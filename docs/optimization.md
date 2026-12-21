@@ -68,3 +68,6 @@ Tool: a stress/bench script pattern is in the RTS thread's scratchpad; ask for i
 ## World: region load hitches (BH10, Dec 20)
 Before: a city region stalled frames of 240 ms (instantiate + clean-up), 1,480 ms (batching) and 170 ms (navmesh parse), 1.9 s in all.
 After: the scene is instantiated and stripped on a worker thread, `Batch` runs in 4 ms slices (`Batch.begin/step`, `run()` is the same work in one go), adding the nodes and the collider clean-up are separate frames. Worst frames: 56 / 33 / 75 / 174 ms (the navmesh parse, one main-thread call). `GZ_REGIONTIME=1` prints any region step over 20 ms.
+
+## Physics bodies (World · Systems, Dec 21)
+The city holds about 9900 CollisionObject3D at the end of the smoke (no single dominant source: props 180+, barricades 41, interior TVs 36, sidewalk corners 30, zombies and units ~70 each). The Jolt cap was 10240, so bodies silently failed to exist (the vault flake). Cap now 40960; the smoke prints `PHYSBODIES` and fails above `physics_bodies_max` (14000) in tests/perf_budget.json; tests/run.sh fails on any "Failed to create underlying Jolt Physics body". Next saving if needed: merge interior-prop and sidewalk colliders per building/tile into one body with several shapes.
