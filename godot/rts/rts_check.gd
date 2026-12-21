@@ -243,6 +243,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var vu: Node3D = units[1]
 	var vnav: Node = m.get("level").get("nav")
 	var vsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+	if not ((load("res://rts/cover_map.gd") as GDScript).get("baked") as bool): ctl.call("bake_cover")      # the walk search below keeps the cover test's wall away from real obstacles
 	var vstart := Vector3.INF; var vdest := Vector3.INF
 	for cand in m.get("level").call("spawn_spots", (units[0] as Node3D).global_position, 30, 4.0, 40.0, 1.5, 4.0):
 		for k in 8:
@@ -257,6 +258,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			var clr := PhysicsShapeQueryParameters3D.new(); var csph := CylinderShape3D.new(); csph.radius = 4.5; csph.height = 1.6; clr.shape = csph; clr.collision_mask = 1
 			clr.transform = Transform3D(Basis(), vfar + Vector3(0, 1.9, 0))                 # the cover check later puts a wall at vfar: nothing else of the city may stand near it
 			if not vsp.intersect_shape(clr, 1).is_empty(): continue
+			var crowded := false                                                         # no other cover spot near the test wall, so the check is about the wall
+			for cdir: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+				if not (load("res://rts/cover_map.gd") as GDScript).call("query", vfar, cdir, 7.0).is_empty(): crowded = true
+			if crowded: continue
 			vstart = cand; vdest = vfar; break
 		if vstart != Vector3.INF: break
 	if vstart == Vector3.INF: fails.append("rts: no open 8 m walk found for the vault check")
@@ -416,7 +421,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var pl2: Array = pv2.get("plan")
 		if pl2.is_empty() or not (pl2[0].cover as bool): fails.append("rts: a click 1.5 m from a wall did not take cover by default (%d candidates, plan %d, click %s wall %s start %s)" % [(pv2.get("cands") as Array).size(), pl2.size(), click, vdest, vstart])
 		else:
-			var cd := _flat(pl2[0].pos as Vector3, vdest)                       # sideways distance: the ground under the spot may differ in height
+			var cd := absf(((pl2[0].pos as Vector3) - vdest).dot((vstart - vdest).normalized()))          # distance from the wall's centre plane (spots sit every ~1.4 m along the face)
 			if cd > 1.1: fails.append("rts: the cover spot is %.2f m from the wall, not hugging it (spot %s wall %s click %s, %d candidates)" % [cd, pl2[0].pos, vdest, click, (pv2.get("cands") as Array).size()])
 			var gh0: Node3D = (pv2.get("_ghosts") as Array)[0]
 			var ghost_script: GDScript = load("res://rts/ghost.gd")

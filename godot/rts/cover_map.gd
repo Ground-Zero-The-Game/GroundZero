@@ -7,6 +7,7 @@ extends RefCounted
 # Dynamic bodies (a sandbag wall just built) are added with add_body(); freed ones drop out on query.
 const CELL := 8.0                     # spatial hash cell (metres)
 const HUG := 0.55                     # stand this far off the face
+const HUG_LOW := 0.7                  # behind a low obstacle the unit kneels with one leg forward: stand a little further back (still within the 0.5-0.8 m hugging range)
 const EDGE_STEP := 1.6                # a point every so many metres along a face
 const MIN_LOW := 0.9                  # crouch cover
 const MIN_HIGH := 1.6                 # full cover
@@ -97,7 +98,7 @@ static func add_shape(cs: CollisionShape3D) -> void:
 			var t := k / float(n)
 			var pw := gt * a.lerp(b, t)
 			var end := -1 if k == 0 else (1 if k == n else 0)               # which end of the face (a corner), for the lean-out
-			_put(Vector3(pw.x, lo_y, pw.z) + wn * HUG, wn, kind, id, edge_w, end)
+			_put(Vector3(pw.x, lo_y, pw.z) + wn * (HUG_LOW if kind == &"low" else HUG), wn, kind, id, edge_w, end)
 
 static func _put(pos: Vector3, n: Vector3, kind: StringName, id: int, edge: Vector3, end: int) -> void:
 	var dk := Vector3i(int(floorf(pos.x / DEDUP)), int(roundf(pos.y)), int(floorf(pos.z / DEDUP)))

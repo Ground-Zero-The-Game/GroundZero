@@ -11,16 +11,18 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, depth_test_disabled, blend_mix;
 uniform vec4 tint : source_color = vec4(0.96, 0.96, 0.9, 1.0);
 void fragment() {
+	// One flat colour, fully opaque: the layers of the baked body (vest over body, straps) all draw the same colour, so the ghost reads as ONE clean
+	// silhouette instead of showing its inner layers through each other. The gentle pulse is in brightness, not in alpha.
 	float p = 0.5 + 0.5 * sin(TIME * 3.2);
-	ALBEDO = tint.rgb;
-	ALPHA = mix(0.30, 0.55, p);
+	ALBEDO = tint.rgb * mix(0.72, 0.98, p);
+	ALPHA = 0.9;
 }
 """
 const Art := preload("res://core/art.gd")
 const POSE_CLIPS := {&"stand": "Rifle_Idle_Aiming", &"crouch": "Rifle_Idle_Crouching_Aiming", &"peek_l": "Rifle_Idle_Aiming", &"peek_r": "Rifle_Idle_Aiming"}
 const POSE_TIME := 0.4                                 # seconds into the clip to freeze on
-const PEEK_SHIFT := 0.32                               # metres the leaning-out pose is shifted sideways (the open side) and its lean in degrees
-const PEEK_LEAN := 14.0
+const PEEK_SHIFT := 0.0                               # sideways shift of the whole leaning-out pose (feet stay behind the cover: only the lean moves the head) and its lean in degrees
+const PEEK_LEAN := 20.0
 static var host: Node                                  # a node in the tree to pose the temporary model under (the game's main)
 static var baked_from_clips: int = 0                   # how many poses came from real clips (smoke check)
 static var _meshes: Dictionary = {}
@@ -112,9 +114,14 @@ static func _bake(pose: StringName) -> ArrayMesh:
 		for mi: Node in vis.find_children("*", "MeshInstance3D", true, false):
 			var m3 := mi as MeshInstance3D
 			var msh := m3.mesh as ArrayMesh
-			if msh == null: continue
+			if msh == null or not m3.visible: continue                                   # the model carries every outfit mesh; only the shown one is the body
 			var skin: Skin = m3.skin if m3.skin != null else sk.create_skin_from_rest_transforms()
 			var m_to_skel := sk.global_transform.affine_inverse() * m3.global_transform
+			var anc := m3.get_parent()                                                   # a helmet or pack rides a bone attachment: follow that bone's posed transform
+			while anc != null and anc != vis and not (anc is BoneAttachment3D): anc = anc.get_parent()
+			if anc is BoneAttachment3D and (anc as BoneAttachment3D).get_bone_idx() >= 0:
+				var bi_a := (anc as BoneAttachment3D).get_bone_idx()
+				m_to_skel = bone_xf[bi_a] * ((anc as BoneAttachment3D).global_transform.affine_inverse() * m3.global_transform)
 			for si in msh.get_surface_count():
 				var arrs := msh.surface_get_arrays(si)
 				var verts: PackedVector3Array = arrs[Mesh.ARRAY_VERTEX]
