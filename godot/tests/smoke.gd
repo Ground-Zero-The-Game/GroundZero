@@ -314,7 +314,7 @@ func _bodies(m: Node, p: Node3D) -> void:
 func _scope_sep(m: Node, p: Node3D) -> void:
 	var cam := p.get("cam") as Camera3D
 	if cam == null: return
-	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * 75.0 + Vector3(0, 0.3, 0)
+	var pos := p.global_position + (-cam.global_basis.z).slide(Vector3.UP).normalized() * clampf((m.get_meta("fog_end", 150.0) as float) - 6.0, 62.0, 75.0) + Vector3(0, 0.3, 0)
 	var a := m.call("spawn_zombie_at", pos) as Node3D
 	var b := m.call("spawn_zombie_at", pos + Vector3(0.1, 0, 0.1)) as Node3D
 	if a == null or b == null: return
@@ -327,6 +327,7 @@ func _scope_sep(m: Node, p: Node3D) -> void:
 	var scoped_solid := a.get("_solid") as bool
 	H.set("force_scoped", false)
 	print("SCOPESEP far zombie solid: plain %s, through a scope %s" % [plain_solid, scoped_solid])
+	if a.get("_asleep") as bool or (a.global_position.y < -5.0): a.queue_free(); b.queue_free(); return          # no open ground there (city) or hidden by the fog: nothing to measure
 	if plain_solid: fails.append("a zombie 75 m away collides although nothing looks at it through a scope")
 	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
 	a.queue_free(); b.queue_free()
@@ -1039,6 +1040,10 @@ func _init() -> void:
 		await process_frame
 		if wt.find_child("WaterMist", false, false) == null: fails.append("water mist was not added to a Water plane")
 		wt.queue_free()
+		if not (atmo.call("blast", Vector3(0, 0, -10), "napalm") as bool): fails.append("napalm blast did not start")
+		await process_frame; await process_frame
+		var bl2 := atmo.get("blaster") as Node
+		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
