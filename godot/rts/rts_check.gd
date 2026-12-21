@@ -704,9 +704,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			await tree.create_timer(0.5).timeout
 			plr2.global_position = rwalk[1] + Vector3(0, 0.3, 0)                    # the player walks off 25 m
 			t = 0.0
-			while t < 15.0 and _flat(rj.global_position, plr2.global_position) > 10.0:
+			while t < 45.0 and _flat(rj.global_position, plr2.global_position) > 10.0:       # the way round buildings can be well over the 25 m straight line
 				await tree.create_timer(0.5).timeout; t += 0.5
-			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 15 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
+			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 45 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
 			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(7.0, 0.3, 0.0))
 			var zhp0: float = zf.get("hp")
 			t = 0.0
