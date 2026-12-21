@@ -153,7 +153,7 @@ func _build_gameplay(b: VBoxContainer) -> void:
 	b.add_child(xh); _syncers.append(func() -> void: xh.selected = settings.v["crosshair"] as int)
 	_slider(b, "UI scale", "ui_scale", 0.8, 1.6, "%d%%", 100.0)
 	_check(b, "Colour-blind safe markers", "colorblind"); _check(b, "Sound captions (subtitles)", "subtitles"); _check(b, "Minimap in RTS view", "minimap")
-	_check(b, "Compass strip", "compass"); _check(b, "Show controls hint  (F1)", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
+	_check(b, "Compass strip", "compass"); _check(b, "Show F1 controls cue", "hint"); _check(b, "Invert Y axis", "invert_y"); _check(b, "Toggle aim (off = hold right mouse)", "aim_toggle")
 	b.add_child(Widgets.button("Reset all settings", func() -> void: settings.reset(); _apply_all(); _sync()))
 
 func _build_debug(b: VBoxContainer) -> void:

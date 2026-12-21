@@ -372,7 +372,7 @@ func _build_road(id: int, o: Dictionary) -> void:
 
 func _build_line(id: int, o: Dictionary) -> void:
 	var ex: Dictionary = o["extra"]; var p := map.pos_of(id)
-	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y), int(ex.get("courses", 0)))
+	var d := LineTool.LB.build(ex["pts"] as Array, String(ex.get("profile", "sandbag")), int(ex.get("seed", 1)), LineTool.ground_fn(self, p.y), int(ex.get("courses", 0)), ex.get("gaps", []))
 	_road_tiles[id] = d["count"]
 	if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 	var n := LineTool.LB.node(d, with_art); root.add_child(n); nodes[id] = n; n.set_meta("id", id)
@@ -641,7 +641,9 @@ func _click(sp: Vector2, add: bool) -> void:
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
 		"terrain": _stroke_begin(g)
-		"line": lt.press(self, g, add)
+		"line":
+			if Input.is_key_pressed(KEY_CTRL): lt.cut_gap(self, g)
+			else: lt.press(self, g, add)
 		"road", "region", "zone", "route":
 			if tool == "road": at = _road_snap(g)
 			pts.append([at.x, at.z]); _draw_lines()

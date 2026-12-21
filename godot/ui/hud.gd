@@ -21,7 +21,8 @@ const GameMode := preload("res://ui/game_mode.gd")
 const Visuals := preload("res://ui/gear_visuals.gd")
 const MAX_TOASTS := 4
 const ARCS := 4
-const HINT := "WASD move   Shift sprint   Ctrl crouch   LMB fire   RMB aim   R reload   V view   Tab RTS   Esc menu   F1 hide"
+const HINT := "F1  controls"
+const HELP := "WASD  move\nShift  sprint\nCtrl  crouch\nLMB  fire\nRMB  aim\nR  reload\nE  interact\nI  gear\nV  change view\nTab  RTS view\nO  objectives\nL  messages\nEsc  menu\nF1  close this"
 var root: Control
 var _hp_box: Control
 var _wp_box: Control
@@ -38,6 +39,7 @@ var _ammo_label: Label
 var _status: Label
 var _corner: Label
 var _hint: Label
+var _help: PanelContainer
 var _prompt: Label
 var _banner: Label
 var _compass: Control
@@ -99,6 +101,8 @@ func _ready() -> void:
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
+	_help = Widgets.panel(Vector2(260, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.position = Vector2(-130, -190); _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help.add_child(Widgets.label(HELP, UITheme.FS)); root.add_child(_help)
 	# compass strip (top centre): the pack's bar with N/E/S/W marks sliding past a centre notch; redrawn only when the heading changes
 	_compass = Control.new(); _compass.set_anchors_preset(Control.PRESET_CENTER_TOP); _compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_compass.offset_left = -210; _compass.offset_right = 210; _compass.offset_top = 10; _compass.offset_bottom = 44; root.add_child(_compass)
@@ -118,7 +122,7 @@ func _ready() -> void:
 	_item_tip.custom_minimum_size = Vector2(500, 0); _item_tip.position = Vector2(-250, 88); root.add_child(_item_tip)
 	# objectives tracker (right, under the corner) and the message log (centre-left, toggled with L)
 	_obj_panel = Widgets.panel(Vector2(250, 0)); _obj_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT); _obj_panel.position = Vector2(-266, 40); _obj_panel.visible = false
-	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _obj_label = Widgets.label("", 14); _obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _obj_panel.add_child(_obj_label); root.add_child(_obj_panel)
+	_obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _obj_label = Widgets.label("", UITheme.FS_SMALL); _obj_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _obj_panel.add_child(_obj_label); root.add_child(_obj_panel)
 	objectives.changed.connect(_refresh_objectives); _refresh_objectives()
 	_log_panel = Widgets.panel(Vector2(420, 0)); _log_panel.set_anchors_preset(Control.PRESET_CENTER_LEFT); _log_panel.position = Vector2(16, -160); _log_panel.visible = false
 	_log_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE; _log_label = Widgets.label("", 14); _log_panel.add_child(_log_label); root.add_child(_log_panel)
@@ -184,8 +188,8 @@ func _refresh_objectives() -> void:
 	var lines: PackedStringArray = []
 	for o in objectives.active():
 		var c := (" (%d/%d)" % [o["have"], o["goal"]]) if (o["goal"] as int) > 0 else ""
-		lines.append("> %s%s%s" % [o["title"], c, ("\n    " + (o["desc"] as String)) if o["desc"] != "" else ""])
-	_obj_label.text = "OBJECTIVES  (O)\n" + "\n".join(lines) if not lines.is_empty() else ""
+		lines.append("%s%s%s" % [o["title"], c, ("\n" + (o["desc"] as String)) if o["desc"] != "" else ""])
+	_obj_label.text = "OBJECTIVES  (O)\n\n" + "\n\n".join(lines) if not lines.is_empty() else ""
 	_obj_panel.visible = _obj_shown and not lines.is_empty()
 
 func search_begin(title: String) -> void:
@@ -395,5 +399,4 @@ func _unhandled_input(e: InputEvent) -> void:
 			if _log_panel.visible: _log_label.text = "MESSAGES  (L)\n" + ("\n".join(_log.slice(maxi(0, _log.size() - 14))) if not _log.is_empty() else "(none yet)")
 		elif e.is_action_pressed("objectives"): _obj_shown = not _obj_shown; _refresh_objectives()
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo and (e as InputEventKey).keycode == KEY_F1:
-		var s: RefCounted = (get_parent().get("pause_menu") as Node).get("settings")
-		s.v["hint"] = not (s.v["hint"] as bool); s.call("save")
+		_help.visible = not _help.visible

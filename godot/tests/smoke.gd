@@ -956,7 +956,7 @@ func _init() -> void:
 	var gnames: Array = []
 	for gn in (p.get("anim") as AnimationPlayer).get_animation_list(): gnames.append(String(gn))
 	var gam := load("res://animation/ambient.gd") as GDScript
-	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm"]:
+	for gk in ["beckon", "nod", "wave", "refuse", "plead", "point", "salute", "shrug", "calm", "pack_on", "pack_off", "pack_reach"]:
 		if String(gam.call("gesture_clip", gnames, gk)) == "": fails.append("no clip for the '%s' gesture" % gk)
 	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
 	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
