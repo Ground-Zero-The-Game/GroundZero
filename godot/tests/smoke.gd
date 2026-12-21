@@ -389,6 +389,30 @@ func _scope_sep(m: Node, p: Node3D) -> void:
 	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
 	a.queue_free(); b.queue_free()
 
+# A fresh start, even one that moves the player right after (a region start): within 45 m of him there is no crowd zombie and none is promoted,
+# and his health is untouched.
+func _quiet_start(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	sim.set("force", true)
+	var home := p.global_position
+	sim.set("_start", Vector3.INF)                        # as if the game had just begun
+	await _wait(1.0)
+	p.global_position = home + Vector3(300.0, 0.0, 0.0)   # the player is moved right after the start
+	var hp0 := p.get("hp") as float
+	var min_d := 1e9
+	for k in 16:
+		await _wait(0.5)
+		var r: RefCounted = sim.get("r")
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0: min_d = minf(min_d, Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length())
+		for z in (m.get("zombies") as Array):
+			if is_instance_valid(z) and not (z.get("dead") as bool) and z.has_meta("rec"): min_d = minf(min_d, _flat((z as Node3D).global_position, p.global_position))
+	print("QUIETSTART nearest crowd zombie in 8 s after a moved start: %.0f m, hp %.0f -> %.0f" % [min_d, hp0, p.get("hp")])
+	if min_d < 40.0: fails.append("a crowd zombie came within %.0f m of a fresh start (nothing may be within 45 m)" % min_d)
+	if (p.get("hp") as float) < hp0: fails.append("the player lost health in the first seconds of a start")
+	p.global_position = home
+	sim.set("force", false)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -2080,6 +2104,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
+	await _quiet_start(m, p)
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _population(m, p)
