@@ -10,11 +10,11 @@ extends Resource
 @export var keys: Array[Dictionary] = []
 # Street lamps: mesh file name -> where the lamp head hangs, in the mesh's own space (metres).
 @export var lamp_heads: Dictionary = {}
-@export var lamp_range: float = 14.0          # reach of a real light
-@export var lamp_energy: float = 2.2
+@export var lamp_range: float = 16.0          # reach of a real light
+@export var lamp_energy: float = 6.0
 @export var lights_by_quality: PackedInt32Array = PackedInt32Array([2, 3, 6])   # real OmniLights per graphics preset (Low, Medium, High)
 @export var light_pick_radius: float = 70.0   # only lamps this close to the camera can get a real light
-@export var halo_size: float = 3.2            # metres across the glow billboard
+@export var halo_size: float = 1.5            # metres across the glow billboard
 @export var halo_max_dist: float = 260.0      # glow billboards fade out beyond this
 @export var sodium: Color = Color(1.0, 0.62, 0.25)
 @export var cold: Color = Color(0.78, 0.9, 1.0)
@@ -118,3 +118,4 @@ extends Resource
 @export var blasts: Dictionary = {}
 @export var lamp_pool_size: float = 11.0            # metres across: the soft light pool on the ground under each lit lamp
 @export var lamp_pool_strength: float = 0.55
+@export var lamp_cone: float = 62.0               # degrees: half-angle of the downward cone of a real lamp light

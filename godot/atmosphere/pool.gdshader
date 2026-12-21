@@ -18,7 +18,7 @@ void vertex() {
 }
 void fragment() {
 	float d = length(UV * 2.0 - 1.0);
-	float g = exp(-d * d * 4.2) * (1.0 - smoothstep(0.75, 1.0, d));
+	float g = exp(-d * d * 6.5) * (1.0 - smoothstep(0.75, 1.0, d));
 	float f = 1.0;
 	if (inst.y > 0.0) {
 		float burst = step(0.62, fract(TIME * 0.45 + inst.z));

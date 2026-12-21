@@ -23,7 +23,9 @@ void vertex() {
 }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;
+	p.y -= 0.10;                                                              // the glow sits under the hood, at the lens, not around the whole head
 	float d = length(p);
+	float below = mix(0.1, 1.0, smoothstep(-0.05, 0.25, p.y));                 // almost nothing above the lens: the lid is dark
 	float edge = 1.0 - smoothstep(0.7, 1.0, d);                           // the quad never shows its rim
 	float halo = exp(-d * d * 7.0) * 0.55 * edge;                         // soft gaussian bloom, no ring
 	float core = exp(-d * 22.0) * 1.6 * edge;                             // small hot centre, soft edged (no flat white disc)
@@ -32,6 +34,6 @@ void fragment() {
 		float burst = step(0.62, fract(TIME * 0.45 + inst.z));
 		f = 1.0 - inst.y * burst * (0.5 + 0.5 * sin(TIME * (25.0 + inst.z * 30.0) + inst.z * 50.0));
 	}
-	ALBEDO = tint * (halo + core) * lamps_on * inst.x * f * fade * glow_mult;
+	ALBEDO = tint * (halo + core) * below * lamps_on * inst.x * f * fade * glow_mult;
 	ALPHA = 1.0;
 }

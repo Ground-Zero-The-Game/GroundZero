@@ -31,7 +31,7 @@ var _base: Dictionary = {}           # the level's own values, captured at start
 var _keys: Array = []                # data.keys merged over the baseline, sorted by time
 var _lamps: Array[Dictionary] = []   # {pos, color, works, flicker, phase}
 var _halo_mat: ShaderMaterial
-var _lights: Array[OmniLight3D] = []
+var _lights: Array[SpotLight3D] = []
 var _pick_timer: float = 0.0
 var _label: Label
 var _label_t: float = 0.0
@@ -76,6 +76,7 @@ var _env_sig: int = 0
 var _prewarm_frames: int = 0
 var _prewarm_saved: Array = []
 var _far_in: float = 0.0
+var _dbg_seen: Dictionary = {}
 var _halo_mm: MultiMesh
 var _pool_mat: ShaderMaterial
 var _pool_mm: MultiMesh
@@ -357,6 +358,7 @@ func _scan_lamps(city: Node) -> void:
 		var key := mi.mesh.resource_path.get_file().get_basename()
 		if _dome == null and key.begins_with("SM_Generic_SkyDome"): _dome = _find_dome(mi); _dome_node = mi
 		if not heads.has(key): continue
+		if OS.has_environment("GZ_LAMPDBG") and not _dbg_seen.has(key): _dbg_seen[key] = true; print("LAMPDBG ", key, " aabb ", mi.mesh.get_aabb(), " head ", heads[key])
 		var p := mi.global_transform * (heads[key] as Vector3)
 		var r := _rand(p)
 		_lamps.append({"pos": p, "cold": r < cold_share, "color": Color.WHITE,
@@ -422,8 +424,9 @@ func _build_lights() -> void:
 	var q := clampi(_quality, 0, 2)
 	var n := (data.get("lights_by_quality") as PackedInt32Array)[q] if _lamps.size() > 0 else 0
 	for i in n:
-		var o := OmniLight3D.new(); o.omni_range = data.get("lamp_range") as float
-		o.shadow_enabled = false; o.omni_attenuation = 1.4; o.light_energy = 0.0; o.visible = false
+		var o := SpotLight3D.new(); o.spot_range = data.get("lamp_range") as float        # a downward cone from under the hood: nothing above the lamp is lit
+		o.spot_angle = data.get("lamp_cone") as float; o.spot_angle_attenuation = 1.6; o.rotation_degrees = Vector3(-90, 0, 0)
+		o.shadow_enabled = false; o.spot_attenuation = 1.2; o.light_energy = 0.0; o.visible = false
 		add_child(o); _lights.append(o)
 
 func _flicker(l: Dictionary) -> float:
@@ -448,7 +451,7 @@ func _pick_lights() -> void:
 		var o := _lights[i]
 		if i < cand.size():
 			var l := cand[i]["l"] as Dictionary
-			o.set_meta("lamp", l); o.global_position = (l["pos"] as Vector3) + Vector3(0, -0.4, 0); o.light_color = l["color"] as Color; o.visible = true
+			o.set_meta("lamp", l); o.global_position = (l["pos"] as Vector3) + Vector3(0, -0.5, 0); o.light_color = l["color"] as Color; o.visible = true
 		else:
 			o.set_meta("lamp", null); o.visible = false
 
