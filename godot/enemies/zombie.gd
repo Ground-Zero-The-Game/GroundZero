@@ -1,6 +1,7 @@
 extends "res://core/actor.gd"
 # Zombie: stands or strolls until it sees someone or hears a shot, goes to look, chases, winds up and hits,
 # gives up after a while. Shots hit zones on its bones: it flinches, limps, crawls, loses limbs, dies.
+const Actions := preload("res://animation/actions.gd")
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Horde := preload("res://enemies/horde.gd")
@@ -48,6 +49,7 @@ var last_known_age: float = 1e9        # seconds since
 var _heard_loud: float = 0.0           # loudness (m) of the noise it is going to; a quieter one heard soon after is ignored
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
+var _screamed: bool = false
 var _stagger: float = 0.0
 var _sway: float = 0.0
 
@@ -143,7 +145,9 @@ func native_height() -> float:
 # Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
 func _apply_genes() -> void:
 	var sz := genes["size"] as float
-	if not art.begins_with("chr.zombie.boss."):                           # every model is normalised to its picked height first (packs differ in native size), then the gene scales it (specials only)
+	var sh := _special("height", 0.0)
+	if sh > 0.0: sz *= sh / maxf(native_height(), 0.5)                    # a special with its own height: boss models are scaled to it too
+	elif not art.begins_with("chr.zombie.boss."):                         # every model is normalised to its picked height first (packs differ in native size), then the gene scales it (specials only)
 		var h := (get_meta("height") as float) if has_meta("height") else (genes.get("height", 1.8) as float)
 		sz *= h / maxf(native_height(), 0.5)
 	model.scale = Vector3.ONE * sz; _hitbody.scale = Vector3.ONE * sz
@@ -197,7 +201,9 @@ func apply_tier(rank: int, d: float, in_view: bool, d_interest: float = 0.0) -> 
 	_sleep(d_interest > fog and not in_view)
 	var modifiers_on := lod < 3 and not _asleep                          # off screen or far: no posture/IK modifiers either
 	if pose != null and pose.active != modifiers_on: pose.active = modifiers_on; if arms != null: arms.active = modifiers_on and _stagger <= 0.0
-	var solid := rank < stats.solid_max                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
+	var reach := float(main.get_meta("fog_clear_m", 30.0)) * 2.0       # collision is on within twice the clear fog radius, and for anything in view through a scope; far background bodies do not collide
+	var scoped := main.get_meta("scoped_view", false) as bool and in_view
+	var solid := rank < stats.solid_max and (d_interest < reach or scoped)                                   # only the nearest bump into each other; the rest are pushed apart by crowd_push
 	if solid != _solid:
 		_solid = solid
 		collision_layer = BODY_LAYER if solid else 0; collision_mask = 1 | (BODY_LAYER if solid else 0)
@@ -407,6 +413,10 @@ func _drop() -> void:
 
 func die() -> void:
 	say("death")
+	var burst := _special("burst", 0.0)
+	if burst > 0.0:                                                       # a blobber bursts: a big gore pool and a noise the others hear
+		Gore.of(main).call("pool", global_position, burst)
+		Horde.of(main).noise(String(stats.mutants[String(genes["mutant"])].get("burst_noise", "glass")), global_position, self)
 	dead = true; collision_layer = 0; collision_mask = 1; arms.active = false; _hitbody.collision_layer = 0
 	model.rotation.x = 0.0; model.rotation.z = 0.0; pose.influence = 0.0
 	var fall := -global_basis.z * 1.0                                     # where the chest ends up: a crawler lies ahead of its feet
@@ -464,9 +474,60 @@ func _look_around() -> void:
 		if state != &"chase" and state != &"attack":
 			state = &"chase"
 			say("runner" if runner else "moan")
+			var sc := _special("scream", 0.0)
+			if sc > 0.0 and not _screamed and not crawling and _kd == 0:       # specials scream once when they first sight prey (triggered action)
+				_screamed = true; _stagger = maxf(Actions.play(self, "zombie_scream"), sc); say("runner")
 			Horde.of(main).alert(global_position, stats.alert_radius * _special("alert", 1.0))       # its moan stirs up the ones nearby (the horde manager spreads it)
 	elif state == &"chase":
 		goal = last_known; state = &"search"; _lost = 0.0; _travel = 0.0     # lost sight: go to where it last saw them
+
+# Attacker limit (stats.max_attackers per target): a zombie near its prey keeps a slot alive by asking every frame; slots idle for 1 s are free.
+static var _slots := {}                                                 # target instance id -> {zombie instance id -> last time it asked}
+func _claim_slot() -> bool:
+	if tgt == null or not is_instance_valid(tgt): return true
+	var now := Time.get_ticks_msec() * 0.001
+	var tid := tgt.get_instance_id(); var me := get_instance_id()
+	var m: Dictionary = _slots.get(tid, {})
+	if m.has(me) or m.size() < stats.max_attackers:
+		m[me] = now; _slots[tid] = m; return true
+	for k: int in m.keys():                                              # take over a slot nobody has used for a second
+		if now - (m[k] as float) > 1.0 or not is_instance_valid(instance_from_id(k)):
+			m.erase(k); m[me] = now; return true
+	return false
+
+# Barriers (fences, walls, low cover): a hunter stuck against one for stats.climb_after seconds measures it with rays. Up to stats.vault_max high it
+# hops over (Actions zombie_vault), up to stats.climb_max it climbs (zombie_climb); taller stops it. The jump itself is a scripted hop along a line.
+var _climb_t: float = 0.0
+var _climb_len: float = 1.0
+var _climb_from: Vector3
+var _climb_to: Vector3
+var _climb_arc: float = 0.0
+var _blocked_t: float = 0.0
+func _try_climb(dir: Vector3) -> void:
+	_blocked_t = 0.0
+	dir.y = 0.0
+	if dir.length() < 0.1: return
+	dir = dir.normalized()
+	var sp := get_world_3d().direct_space_state
+	var base := global_position
+	var top := -1.0                                                      # height of the barrier: the lowest ray height that passes clear
+	for h: float in [0.5, 0.9, 1.3, 1.7, 2.1, 2.5]:
+		var q := PhysicsRayQueryParameters3D.create(base + Vector3(0, h, 0), base + Vector3(0, h, 0) + dir * 1.1, 1, [get_rid()])
+		if sp.intersect_ray(q).is_empty(): top = h; break
+	if top < 0.0 or top > stats.climb_max: return
+	var tall := top > stats.vault_max
+	var depth := 0.0                                                     # thickness: find where the ground is free again, up to 2.5 m
+	var land := Vector3.ZERO
+	for dd: float in [1.2, 1.6, 2.0, 2.5]:
+		var from := base + dir * dd + Vector3(0, top + 1.5, 0)
+		var q := PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -(top + 3.0), 0), 1, [get_rid()])
+		var r := sp.intersect_ray(q)
+		if not r.is_empty() and absf((r.position as Vector3).y - base.y) < 0.6 and not test_move(Transform3D(global_basis, r.position + Vector3(0, 0.1, 0)), Vector3(0, 0.01, 0)):
+			land = r.position; depth = dd; break
+	if depth == 0.0: return
+	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
+	rotation.y = atan2(-dir.x, -dir.z)
 
 func _wander() -> void:
 	var a := randf() * TAU
@@ -483,6 +544,12 @@ func _physics_process(dt: float) -> void:
 		var every := 2 if lod == 2 else 6                               # mid: 30 Hz; far or off screen: 10 Hz
 		if _ptick % every != 0: return
 		dt *= every
+	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
+		_climb_t -= dt
+		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
+		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, sin(k * PI) * _climb_arc, 0)
+		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
+		return
 	apply_gravity(dt)
 	if dead:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
@@ -530,6 +597,8 @@ func _physics_process(dt: float) -> void:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
 			_look_around()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
+			if is_instance_valid(tgt) and not crawling and _kd == 0 and global_position.distance_to(tgt.global_position) < stats.attack_range * 1.6:
+				_stagger = Actions.play(self, "zombie_bite")                  # its prey is down: it feeds (triggered action)
 			_rest()
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
 		if not hunting and (state == &"chase" or state == &"attack"): _rest()
@@ -557,15 +626,22 @@ func _physics_process(dt: float) -> void:
 					if _lost > stats.search_look: _rest()
 			&"chase":
 				pace = top
-				if dist <= reach:
+				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
+					pace = top * 0.35; d = d.rotated(Vector3.UP, 1.3 if get_instance_id() % 2 == 0 else -1.3)      # it circles the others (half each way) instead of piling up on one spot
+				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
 						var ac := _variant(["Attack_LightCombo01A", "Zombie_Attack"]); anim.play(ac, 0.1); anim.speed_scale = anim.get_animation(ac).length / maxf(stats.attack_interval, 0.3)
 			&"attack":
-				_wind -= dt
+				_claim_slot(); _wind -= dt
 				if _wind <= 0.0 and not _struck:
 					_struck = true
-					if dist <= reach * 1.3: tgt.call("damage", stats.attack_damage * (genes["strength"] as float), tgt.global_position - global_position)        # stepping back in time dodges it
+					if dist <= reach * 1.3:
+						var hit_dmg := stats.attack_damage * (genes["strength"] as float)
+						var fin: Variant = tgt.get("hp")
+						tgt.call("damage", hit_dmg, tgt.global_position - global_position)        # stepping back in time dodges it
+						if fin != null and (fin as float) <= hit_dmg and not crawling and _kd == 0:       # the killing blow: it goes for the neck (triggered action)
+							_stagger = Actions.play(self, "zombie_neck_bite")
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
 		var step := 1.0                                                     # uneven gait: one quick step, one slow drag
 		if pace > 0.0 and not crawling and anim.current_animation_length > 0.0:
@@ -601,4 +677,6 @@ func _physics_process(dt: float) -> void:
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
+	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and hunting and is_on_wall()) else 0.0
+	if _blocked_t > stats.climb_after and _kd == 0 and not dead and lod < 3: _try_climb(goal - global_position)
 	move_and_slide()

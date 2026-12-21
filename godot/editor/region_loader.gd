@@ -13,6 +13,11 @@ var _jobs: Dictionary = {}                             # id -> {path}
 var holders: Dictionary = {}                           # id -> Node3D (loaded regions)
 var state: Dictionary = {}                             # id -> "loading" | "loaded" | "unavailable"
 
+# World's own state word for an object's region ("loading", "ready", "missing", "failed", "freed"), "" without a level handle.
+func raw_state(id: int) -> String:
+	var lv := _level()
+	return lv.call("region_state", _handles[id] as int) as String if lv != null and _handles.has(id) else ""
+
 func supports(art: String) -> bool: return LOADABLE.has(art)
 
 var _handles: Dictionary = {}                          # object id -> World's region handle
@@ -34,6 +39,8 @@ func _sync_level(lv: Node, id: int, o: Dictionary) -> void:
 		if n: n.visible = bool((o["extra"] as Dictionary).get("visible", true))
 		return
 	var h2: int = lv.call("spawn_region", o["art"] as String, _xform(o))
+	var rn: Variant = lv.get("regions")                   # World's loader steps in _process; edit mode pauses the game, so without this a region stays at "loading..." (a flat plate) for as long as you edit
+	if rn is Node: (rn as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 	_handles[id] = h2; state[id] = "loading"; state_changed.emit(id, "loading"); set_process(true)
 
 func _poll_level(lv: Node) -> void:

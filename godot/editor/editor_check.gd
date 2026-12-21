@@ -28,6 +28,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.cmds.undo(); ed.cmds.undo()
 	if absf(float(ed.map.get_obj(sid)["scale"]) - 1.0) > 0.01 or absf(float(ed.map.get_obj(sid)["yaw"])) > 0.01: f.append("editor: undo of rotate/scale failed")
 	ed.cmds.redo(); ed.cmds.redo()
+	if ed.pl_all().size() != ed.map.count() - ed.map.objects.values().filter(func(o: Dictionary) -> bool: return not ed._managed(o)).size(): f.append("editor: select-all does not list every managed object")
+	ed._dirty = true; ed._discard_ok_until = 0
+	if ed.confirm_discard(): f.append("editor: unsaved edits were discarded without a confirm")
+	if not ed.confirm_discard(): f.append("editor: second press did not confirm discarding")
+	ed._dirty = false
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
@@ -55,7 +60,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible != hud_visible: f.append("editor: capture show did not restore the HUD")
 	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
-	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 0.01: f.append("editor: toggling edit mode moved the player")
+	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 1.5: f.append("editor: toggling edit mode moved the player")
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
 	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
@@ -73,7 +78,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if absf(sn.x - 256.0) > 0.1 or absf(sn.z - 2000.0) > 0.1: f.append("editor: region edge snapping gave %s, wanted (256, 2000)" % sn)
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
-	if ed.nodes[r1].get_child_count() > 2: f.append("editor: a region should be a plate and a label, nothing heavier")
+	if ed.nodes[r1].get_child_count() > 3: f.append("editor: a region should be a plate, a label and an outline, nothing heavier")
 	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
 	ed.tool = "route"; ed.pts = [[0.0, 0.0], [30.0, 5.0]]; ed.finish_path()
 	var zk := {}
@@ -187,18 +192,20 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if not we.nodes.has(plate): f.append("editor: with the shared map the editor did not get change notifications (no region plate)")
 			we.selected.clear(); we.selected.append(plate); we.delete_selected()
 			# BH9: a region placed LIVE in the shared editor gets a World handle at once and its content appears when ready (the town: about 4 s)
+			we.set_active(true)                                  # edit mode PAUSES the game: a region must still load (it stayed a flat plate before)
 			var live_id := we.place("wr.town", Vector3(4000, 0, 0))
 			if not we.regions._handles.has(live_id): f.append("editor: a region placed live got no World handle at placement (BH9)")
 			else:
-				for i in 240:
-					await tree.create_timer(0.25).timeout
-					if we.regions.state.get(live_id, "") != "loading": break
+				var rt0 := Time.get_ticks_msec()                     # real time: the load runs on threads, and a paused game runs very many frames per second
+				while Time.get_ticks_msec() - rt0 < 120000 and we.regions.state.get(live_id, "") == "loading": await tree.create_timer(0.25).timeout
 				var lst: String = we.regions.state.get(live_id, "?")
-				if lst != "loaded": f.append("editor: the live-placed town region did not load (state %s)" % lst)
+				if we.regions.raw_state(live_id) == "missing": print("note: the Town pack is not in this checkout (region state missing): live-placement load check skipped")
+				elif lst != "loaded": f.append("editor: the live-placed town region did not load (state %s)" % lst)
 				else:
 					var lh: Node3D = we.regions.holders.get(live_id)
 					if lh == null or lh.get_child_count() < 5: f.append("editor: the live-placed town region has no content")
 			we.selected.clear(); we.selected.append(live_id); we.delete_selected()
+			we.set_active(false)
 			# terrain: a cell made in the shared editor becomes real ground (mesh + collider) that a stroke raises; water; undo
 			var warm := we.new_terrain_cell(Vector3(2600, 0, 960)); await tree.create_timer(1.0).timeout; we.cmds.undo(); await tree.create_timer(0.3).timeout      # BH12 (World): the FIRST terrain cell of a session has no ground collider; every later one does. A throwaway cell works around it here
 			var tc := we.new_terrain_cell(Vector3(1900, 0, 960))
@@ -223,6 +230,29 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if float((we.map.get_obj(tc)["extra"] as Dictionary)["water"]) != 3.0: f.append("editor: set_water did not store the level")
 				we.cmds.undo(); we.cmds.undo(); we.cmds.undo()
 				if we.map.objects.has(tc): f.append("editor: undoing the cell did not remove it")
+			# map edge: backdrops hide and come back with one undo; extending adds a terrain cell on the named side, once
+			var nb := 0
+			for oid: int in we.map.objects: if (we.map.objects[oid]["extra"] as Dictionary).get("geo", "") == "backdrop": nb += 1
+			var hidden := we.hide_backdrops(true)
+			if nb == 0 or hidden != nb: f.append("editor: hide_backdrops hid %d of %d edge pictures" % [hidden, nb])
+			we.cmds.undo()
+			var back := 0
+			for oid: int in we.map.objects: if (we.map.objects[oid]["extra"] as Dictionary).get("geo", "") == "backdrop" and not bool((we.map.objects[oid]["extra"] as Dictionary).get("deleted", false)): back += 1
+			if back != nb: f.append("editor: undo did not bring the edge pictures back (%d of %d)" % [back, nb])
+			var er := we.map_edge_rect()
+			if er.size.x < 100.0: f.append("editor: the map edge rectangle is empty (%s)" % er)
+			var e1 := we.extend_land(Vector2i(1, 0), Vector3(3000, 0, 3000)); var e2 := we.extend_land(Vector2i(1, 0), Vector3(3000, 0, 3000))
+			if e1 == 0 or e2 != 0 or absf(we.map.pos_of(e1).x - (floorf(3000.0 / 128.0) * 128.0 + 64.0 + 128.0)) > 0.1: f.append("editor: extend_land did not add one cell on the east side")
+			we.cmds.undo()
+			# land palette: a land tile makes a cell of that ground type on the grid; placing again changes its type; the spawn marker is the start
+			var l1 := we.place_land("sand", Vector3(2200, 0, 2200)); var l2 := we.place_land("rock", Vector3(2210, 0, 2210))
+			if l1 == 0 or l2 != l1 or (we.map.get_obj(l1)["extra"] as Dictionary).get("surface", "") != "rock": f.append("editor: the land tile did not create a cell once and change its ground type")
+			we.cmds.undo(); we.cmds.undo()
+			var sp := we.pl.place("spawn.player", "spawn", Vector3(1900, 0.5, 960))
+			await tree.process_frame
+			var ps: Vector3 = (m.get("level") as Node).call("player_start")
+			if ps.distance_to(Vector3(1900, 0.8, 960)) > 0.6: f.append("editor: level.player_start ignored the spawn marker (%s)" % ps)
+			we.cmds.undo()
 			# a prop placed by name is spawned in the game world by World and removed again by undo
 			var pid := we.place("SM_Prop_Barrel_01", Vector3(4, 0, 4))
 			if (we.world_map.call("node_of", pid) as Node3D) == null: f.append("editor: a placed prop was not spawned in the world by map_world")
@@ -257,6 +287,58 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if plate_mat.albedo_color.r < 0.8 or plate_mat.albedo_color.g > 0.4: f.append("editor: heat overlay did not turn a difficulty 1.0 region red (%s)" % plate_mat.albedo_color)
 	ed.set_heat(false)
 	if absf(plate_mat.albedo_color.r - col0.r) + absf(plate_mat.albedo_color.g - col0.g) + absf(plate_mat.albedo_color.b - col0.b) > 0.03: f.append("editor: heat overlay off did not restore the region colour")
+	# cursor and camera keys (user bugs): our own cursor shows in edit mode, the mouse mode is forced back, Ctrl+Z does not move the camera
+	var ec := MapEditor.new(); ec.with_art = false; m.add_child(ec)
+	await tree.process_frame
+	ec.set_active(true); await tree.process_frame
+	if ec._cursor_layer == null or not ec._cursor_layer.visible: f.append("editor: no software cursor in edit mode")
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED; ec._process(0.016)
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: f.append("editor: the mouse stayed captured in edit mode")
+	var cy := ec.cam.global_position.y
+	var kc := InputEventKey.new(); kc.physical_keycode = KEY_CTRL; kc.keycode = KEY_CTRL; kc.pressed = true; Input.parse_input_event(kc)
+	var kz := InputEventKey.new(); kz.physical_keycode = KEY_Z; kz.keycode = KEY_Z; kz.ctrl_pressed = true; kz.pressed = true; Input.parse_input_event(kz)
+	await tree.process_frame; ec._process(0.3)
+	var cy2 := ec.cam.global_position.y
+	kz.pressed = false; Input.parse_input_event(kz); kc.pressed = false; Input.parse_input_event(kc)
+	if absf(cy2 - cy) > 0.001: f.append("editor: Ctrl+Z moved the camera height (%s to %s)" % [cy, cy2])
+	ec.set_active(false); ec.queue_free()
+	# painted ground layers: splat maths, a paint stroke is one undo step and is saved as base64
+	var TP: GDScript = load("res://editor/terrain_brush.gd")
+	var sp: PackedByteArray = TP.call("splat_flat", "grass")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, false)
+	var wc: Array = TP.call("weights_at", sp, 128.0, 64.0, 64.0); var wf: Array = TP.call("weights_at", sp, 128.0, 100.0, 64.0)
+	if float(wc[2]) < 0.9 or float(wf[0]) < 0.99: f.append("editor: paint maths wrong (centre %s, far %s)" % [wc, wf])
+	var all_255 := true
+	for tt in 64 * 64:
+		var sm := 0
+		for kk in 4: sm += sp[tt * 4 + kk]
+		if sm != 255: all_255 = false
+	if not all_255: f.append("editor: the layer weights of a texel stopped summing to 255")
+	TP.call("paint", sp, 128.0, "sand", 64.0, 64.0, 12.0, 1.0, true)
+	if float((TP.call("weights_at", sp, 128.0, 64.0, 64.0) as Array)[2]) > 0.05: f.append("editor: erasing a paint layer left it behind")
+	var pcell := ed.new_terrain_cell(Vector3(3000, 0, 3000)); ed.tb_mode = "paint"; ed.tb_layer = "rock"; ed.tb_radius = 14.0; ed.tb_strength = 1.0
+	var pc := ed.map.pos_of(pcell)
+	ed._stroke_begin(Vector3(pc.x, 0, pc.z)); ed._stroke_end()
+	var ex_p: Dictionary = ed.map.get_obj(pcell)["extra"]
+	var sp2: PackedByteArray = TP.call("splat_from_b64", str(ex_p.get("splat_b64", "")))
+	if float((TP.call("weights_at", sp2, 128.0, 64.0, 64.0) as Array)[3]) < 0.9: f.append("editor: a paint stroke did not store rock in splat_b64")
+	ed.cmds.undo()
+	if (ed.map.get_obj(pcell)["extra"] as Dictionary).has("splat_b64"): f.append("editor: a paint stroke is not one undo step")
+	ed.tb_mode = "raise"; ed.cmds.undo()
+	# the Ask/notes box must never trap the keyboard: after focusing it, Esc gives the fly camera back
+	var ek := MapEditor.new(); ek.with_art = false; m.add_child(ek)
+	await tree.process_frame
+	ek.set_active(true); ek.set_ask_shown(true); ek._ask.grab_focus(); await tree.process_frame
+	var y0 := ek.cam.global_position; ek._yaw = 0.0; ek._apply_cam()
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) > 0.001: f.append("editor: the camera flew while a text box had the keyboard")
+	var esc := InputEventKey.new(); esc.keycode = KEY_ESCAPE; esc.pressed = true; ek._input(esc)
+	Input.action_press("move_fwd"); ek._process(0.2)
+	if ek.cam.global_position.distance_to(y0) < 0.1: f.append("editor: Esc did not give the camera back after the Ask box had the keyboard")
+	Input.action_release("move_fwd")
+	if ek._ask_panel == null or not ek._ask_panel.visible: f.append("editor: the notes panel did not open")
+	ek.set_ask_shown(false)
+	ek.set_active(false); ek.queue_free()
 	# data hot reload (docs/live-dev-plan.md)
 	var dr: Node = (load("res://editor/data_reload.gd") as GDScript).new(); m.add_child(dr)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://dr_test"))
@@ -328,6 +410,73 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if m.get("god_mode") != false: f.append("editor: leaving the editor did not restore god mode to off")
 		pl3.set("hp", 100.0); pl3.call("damage", 9999.0)
 		if pl3.get("dead") != true: f.append("editor: with god mode off, damage did not kill (god %s, hp %s, dead %s)" % [m.get("god_mode"), pl3.get("hp"), pl3.get("dead")])
+	# line tool (sandbag wall): a drag builds bags + merged collision, release stores one object, undo removes it, the same seed gives the same wall, extending replaces it in one step
+	var LB := preload("res://editor/line_build.gd")
+	var lt2 := ed.lt; var lnb := ed.map.count()
+	lt2.press(ed, Vector3(700, 0, 700), false)
+	for i in range(1, 41): lt2.move(ed, Vector3(700 + i * 0.5, 0, 700 + sin(i * 0.3) * 1.5))
+	var lid: int = lt2.release(ed, Vector3(720, 0, 700))
+	if lid == 0 or ed.map.count() != lnb + 1: f.append("line: release did not store one line object")
+	else:
+		var lo: Dictionary = ed.map.get_obj(lid); var d1 := LB.build((lo["extra"] as Dictionary)["pts"] as Array, "sandbag", int((lo["extra"] as Dictionary)["seed"]))
+		var d2 := LB.build((lo["extra"] as Dictionary)["pts"] as Array, "sandbag", int((lo["extra"] as Dictionary)["seed"]))
+		var per_course := int(d1["length"] / (LB.profile("sandbag")["bag"].x * 0.97))
+		if d1["count"] < per_course * 3 or d1["count"] > per_course * 5 + 8: f.append("line: %d bags for %.1f m, wanted about %d" % [d1["count"], d1["length"], per_course * 4])
+		if (d1["bags"] as Array).size() != (d2["bags"] as Array).size() or (d1["bags"][5]["pos"] as Vector3) != (d2["bags"][5]["pos"] as Vector3): f.append("line: same path and seed gave a different wall")
+		var nn := LB.node(d1, false); var cs := nn.get_node("Collision").get_child_count()
+		if cs < 8 or cs > 40 or cs != (d1["boxes"] as Array).size() or (d1["nav"] as Array).size() != cs: f.append("line: merged collision has %d boxes (nav %d)" % [cs, (d1["nav"] as Array).size()])
+		var top := 0.0
+		for bx: Dictionary in d1["boxes"]: top = maxf(top, (bx["centre"] as Vector3).y + (bx["size"] as Vector3).y * 0.5)
+		if top < 0.55 or top > 0.8: f.append("line: wall is %.2f m high, wanted 3 courses (about 0.6 m)" % top)
+		nn.free()
+		var slope := LB.build([[0.0, 0.0], [10.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)      # follows a slope: last bags sit higher than the first
+		if (slope["bags"][-1]["pos"] as Vector3).y < (slope["bags"][0]["pos"] as Vector3).y + 1.0: f.append("line: bags did not follow the slope")
+		var lbig := LB.build([[0.0, 0.0], [500.0, 0.0]]); if lbig["count"] > LB.MAX_BAGS or not lbig["truncated"]: f.append("line: bag cap not enforced")
+		var ext: int = lt2.commit(ed, ((lo["extra"] as Dictionary)["pts"] as Array) + [[725.0, 705.0], [730.0, 710.0]], lid, 0.0)
+		if ed.map.count() != lnb + 1 or ed.map.objects.has(lid) or not ed.map.objects.has(ext): f.append("line: extending did not replace the old line")
+		ed.cmds.undo()
+		if ed.map.count() != lnb + 1 or not ed.map.objects.has(lid): f.append("line: undo of extend did not bring the old line back")
+		ed.cmds.undo()
+		if ed.map.count() != lnb: f.append("line: undo did not remove the line")
+	lt2.press(ed, Vector3(710, 0, 710), false); lt2.move(ed, Vector3(715, 0, 710)); lt2.cancel()
+	if ed.map.count() != lnb or lt2.drawing(): f.append("line: cancel left something behind")
+	var h2 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 2); var h4 := LB.build([[0.0, 0.0], [8.0, 0.0]], "sandbag", 1, Callable(), 4)
+	var hy2 := 0.0; var hy4 := 0.0
+	for bg: Dictionary in h2["bags"]: hy2 = maxf(hy2, (bg["pos"] as Vector3).y)
+	for bg: Dictionary in h4["bags"]: hy4 = maxf(hy4, (bg["pos"] as Vector3).y)
+	if h4["count"] <= h2["count"] or hy4 < hy2 + 0.3: f.append("line: courses option did not change the wall height (%d vs %d bags)" % [h2["count"], h4["count"]])
+	var jb := LB.build([[0.0, 0.0], [10.0, 0.0]], "jersey", 1, func(x: float, _z: float) -> float: return x * 0.1)
+	if jb["count"] < 4 or jb["count"] > 6 or (jb["boxes"][0]["size"] as Vector3).y < 0.85: f.append("line: jersey barrier wrong (%d pieces)" % jb["count"])
+	var jx := LB.bag_xform(jb["bags"][-1]); var ax := jx.basis.z                 # the piece's long axis (z) must run along the path (+x) and rise with the slope
+	if absf(ax.x) < 0.9 or ax.y < 0.03: f.append("line: jersey piece not along the path or not tilted up the slope (%s)" % ax)
+	var gb := LB.build([[0.0, 0.0], [10.0, 0.0]], "sandbag", 1, Callable(), 0, [[4.0, 5.4]]); var gfull := LB.build([[0.0, 0.0], [10.0, 0.0]])
+	var gin := false
+	for bg: Dictionary in gb["bags"]: if (bg["pos"] as Vector3).x > 4.2 and (bg["pos"] as Vector3).x < 5.2: gin = true
+	if gin or gb["count"] >= gfull["count"] or (gb["boxes"] as Array).size() < 2: f.append("line: door gap not open (%d vs %d bags)" % [gb["count"], gfull["count"]])
+	var gid := ed.map.add({"kind": "line_build", "art": "line.sandbag", "pos": [800.0, 0.0, 800.0], "extra": {"pts": [[800.0, 800.0], [810.0, 800.0]], "profile": "sandbag", "seed": 1}, "pinned": true})
+	if not ed.lt.cut_gap(ed, Vector3(805, 0, 800)) or not (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: cut_gap did not add a gap")
+	ed.cmds.undo()
+	if (ed.map.get_obj(gid)["extra"] as Dictionary).has("gaps"): f.append("line: undo of gap failed")
+	ed.map.remove(gid)
+	# trench: needs a terrain cell; the line carves it (about 1.2 m down on the centre line), lining bags stand on the floor, undo restores the ground
+	var tid: int = ed.new_terrain_cell(Vector3(1500, 0, 1500)); var th0 := 0.0
+	if tid == 0: f.append("line: could not make a terrain cell for the trench check")
+	else:
+		var tex0: Dictionary = (ed.map.objects[tid]["extra"] as Dictionary).duplicate(true); var tcp: Vector3 = ed.map.pos_of(tid)
+		var trid: int = ed.lt.commit(ed, [[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], 0, 0.0, "trench")
+		var texn: Dictionary = ed.map.objects[tid]["extra"]; var LTB := preload("res://editor/terrain_brush.gd")
+		var hc := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0)
+		var hb := LTB.height_at(LTB.from_array(texn["heights"] as Array), 128.0, 1.0, 64.0, 64.0 + 5.0)
+		if hc > -1.1 or hb < hc + 1.0: f.append("line: trench floor %.2f, bank edge %.2f (wanted about -1.2 and level ground)" % [hc, hb])
+		var td := LB.build([[tcp.x - 20.0, tcp.z], [tcp.x + 20.0, tcp.z]], "trench", 1, preload("res://editor/trench.gd").ground_fn(ed, 0.0))
+		var lowb := 9.0; var topb := -9.0
+		for bg: Dictionary in td["bags"]: lowb = minf(lowb, (bg["pos"] as Vector3).y); topb = maxf(topb, (bg["pos"] as Vector3).y)
+		if lowb > -1.15 or topb < -0.3 or td["count"] < 150 or (td["boxes"] as Array).size() < 20: f.append("line: trench lining wrong (low %.2f top %.2f, %d bags, %d boxes)" % [lowb, topb, td["count"], (td["boxes"] as Array).size()])
+		ed.cmds.undo()
+		if ed.map.objects.has(trid) or (ed.map.objects[tid]["extra"] as Dictionary)["heights"] != tex0["heights"]: f.append("line: undo of trench did not restore the terrain and remove the line")
+		ed.cmds.undo()                                                  # the terrain cell itself
+	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
+	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f

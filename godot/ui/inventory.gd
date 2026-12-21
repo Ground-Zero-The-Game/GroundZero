@@ -3,6 +3,7 @@ extends RefCounted
 # slots: Array of {"id": String, "n": int}. equipment: slot name -> item id. `changed` fires after any change.
 const Items := preload("res://ui/items.gd")
 signal changed
+signal worn(slot: String, on: bool)      # a piece of gear was put on / taken off (the player plays the matching gesture)
 var slots: Array[Dictionary] = []
 var max_slots: int = 12
 var max_weight: float = 30.0           # kg; 0 = unlimited (crates)
@@ -70,7 +71,7 @@ func equip(i: int) -> bool:
 	var old := equipment.get(slot, "") as String
 	remove_at(i, 1); equipment[slot] = id; refresh_caps()
 	if old != "": add(old, 1)
-	changed.emit(); return true
+	changed.emit(); worn.emit(slot, true); return true
 
 func unequip(slot: String) -> bool:
 	if not equipment.has(slot): return false
@@ -78,4 +79,4 @@ func unequip(slot: String) -> bool:
 	var keep := equipment.duplicate(); equipment.erase(slot); refresh_caps()           # would the pack still hold everything without this item's capacity?
 	if slots.size() + 1 > max_slots or add(id, 1) > 0:
 		equipment = keep; refresh_caps(); return false                                 # no room: empty the pack first
-	changed.emit(); return true
+	changed.emit(); worn.emit(slot, false); return true

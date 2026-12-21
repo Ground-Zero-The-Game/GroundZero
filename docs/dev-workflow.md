@@ -14,7 +14,8 @@ CI on `main` still runs the full city smoke for every push (it is the real gate)
 |---|---|
 | `animation/` | Animation |
 | `atmosphere/`, fog, sky, post, globe shaders (`SHADER_*` in `ui/globe.gd`) | Atmosphere |
-| `editor/` (except `editor/line_build.gd`) | Map Editor |
+| `editor/` features (regions, land, paint, tools) | Map Editor |
+| `editor/` polish and glitch fixes (small commits) | Editor · Polish |
 | `editor/line_build.gd` + line tool | Sandbags |
 | `world/` regions, import, terrain, map_world | World · Regions |
 | `world/` containers, interiors, nav, loot spots, physics | World · Systems |

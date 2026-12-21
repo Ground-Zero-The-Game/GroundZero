@@ -33,6 +33,10 @@ const AMBIENT := {
 	"water":    {"words": ["farm_watering"],                     "state": "relaxed", "trigger": "watering_job",          "dur": [0.0, 0.0],   "loop": false},
 	"milk":     {"words": ["farm_cow"],                          "state": "relaxed", "trigger": "animal_job",            "dur": [0.0, 0.0],   "loop": false},
 	"dump":     {"words": ["wheelbarrow_dump"],                  "state": "relaxed", "trigger": "haul_job",              "dur": [0.0, 0.0],   "loop": false},
+	# backpack stand-ins until real clips exist (docs/missing-assets.md): shrug it on / swing it off (shoulder equip), reach into it (grab from back)
+	"pack_on":    {"words": ["equip_over_shoulder"], "state": "bored", "trigger": "gear", "dur": [0.0, 0.0], "loop": false},
+	"pack_off":   {"words": ["equip_underarm"],      "state": "bored", "trigger": "gear", "dur": [0.0, 0.0], "loop": false},
+	"pack_reach": {"words": ["grab_rifle_from_back"], "state": "bored", "trigger": "gear", "dur": [0.0, 0.0], "loop": false},
 	"taunt":    {"words": ["taunt"],                             "state": "bored",   "trigger": "challenge_or_win",      "dur": [0.0, 0.0],   "loop": false},
 	"dance":    {"words": ["dance", "dancing"],                  "state": "relaxed", "trigger": "celebration",           "dur": [10.0, 40.0], "loop": true},
 	"cheer":    {"words": ["cheer", "celebrat", "victory"],      "state": "relaxed", "trigger": "win_or_kill",           "dur": [0.0, 0.0],   "loop": false},
