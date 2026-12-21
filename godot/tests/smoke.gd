@@ -737,7 +737,7 @@ func _init() -> void:
 	await _wait(1.0)
 	var p2 := p.global_position
 	await _wait(1.0)
-	if _flat(p2, p.global_position) > 0.2: fails.append("player keeps moving after releasing W")
+	if _flat(p2, p.global_position) > 0.2: fails.append("player keeps moving after releasing W (moved %.2f m, speed %.2f, nearest zombie %.1f m)" % [_flat(p2, p.global_position), p.velocity.length(), (p.get("main").get("zombies") as Array).map(func(z: Variant) -> float: return (z as Node3D).global_position.distance_to(p.global_position)).min() if not (p.get("main").get("zombies") as Array).is_empty() else -1.0])
 	p.set("hp", 1.0e9)      # the weapon checks below take a while; zombies must not kill the player meanwhile
 	var sk := p.get("skeleton") as Skeleton3D
 	var w := p.get("weapon") as Node3D
@@ -800,7 +800,7 @@ func _init() -> void:
 	var left: Vector2 = rc.call("absorb", Vector2(-0.005, 0.0))
 	if absf(left.x) > 0.0001 or rad_to_deg((rc.get("climb") as Vector2).x) > climb - 0.2: fails.append("pulling down does not cancel recoil climb")
 	await _wait(1.5)
-	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst")
+	if (rc.call("view") as Vector2).length() > 0.002: fails.append("aim did not recover after the burst (view %s climb %s punch %s)" % [rc.call("view"), rc.get("climb"), rc.get("punch")])
 	if w.position.distance_to(w.get("hold") as Vector3) > 0.01: fails.append("gun did not settle after the burst")
 	var before := (m.get("zombies") as Array).size()
 	var made := m.call("spawn_zombies", 10, p.global_position, 8.0, 18.0) as int

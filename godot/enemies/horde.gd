@@ -233,7 +233,7 @@ func _run() -> void:
 	var plr := main.get("player") as Node
 	if plr != null and plr.has_method("push_out") and not (plr.get("dead") as bool):      # the player is a body too: zombies press on him softly, he never gets trapped (player.gd caps the push)
 		var bp: Vector3 = plr.call("body_pos")
-		plr.call("push_out", body_grid.push_at(bp, plr as Node3D, 0.9) * 1.2)
+		plr.call("push_out", body_grid.push_at(bp, plr as Node3D, 0.7) * 1.2)      # contact only (two 0.35 m radii): a zombie at melee range 0.8-1.0 m must not keep shoving the player
 	sep_ms = (Time.get_ticks_usec() - t_sep) / 1000.0
 	var d := darkness()                                                   # lit and noisy places lure zombies at night
 	if d > 0.3 and not _lights.is_empty() and not live.is_empty():
