@@ -1336,6 +1336,14 @@ func _init() -> void:
 		var far_h: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(9000, 0, 0)))
 		if not (lv.call("world_rect") as Rect2).has_point(Vector2(9100, 0)): fails.append("world bounds did not grow to a region at x=9000")
 		lv.call("free_region", far_h)
+	# World: the editor's world_bounds record drives the extent (unlimited = a huge floor; a region 1 km past the old edge has ground and no fall).
+	if lv != null and lv.get("map_world") != null:
+		var wb_mp := (lv.get("map_world") as Node).get("map") as RefCounted
+		var wb_id := wb_mp.call("add", {"kind": "world_bounds", "art": "world.bounds", "pos": [0.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "extra": {"mode": "unlimited", "rect": [-1.0e7, -1.0e7, 1.0e7, 1.0e7]}}) as int
+		if not (lv.call("world_rect") as Rect2).has_point(Vector2(15000, -15000)): fails.append("world_bounds unlimited did not widen the world")
+		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
+		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
+		wb_mp.call("remove", wb_id)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
