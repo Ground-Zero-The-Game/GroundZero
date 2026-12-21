@@ -110,8 +110,17 @@ static func _strip_physics(n: Node) -> void:
 		else:
 			_strip_physics(c)
 
-# A random zombie look for spawning: the 4 Apocalypse zombies and the 12 City Zombies outfits, equal chance each.
-static func random_zombie_key() -> String:
-	var mix: Array = (load("res://enemies/city_zombie.gd") as GDScript).get("MIX")
-	var i := randi() % (4 + mix.size())
-	return "chr.zombie.%d" % i if i < 4 else "chr.zombie.city." + (mix[i - 4] as String)
+# A random zombie look for spawning: the 4 Apocalypse zombies and the City Zombies outfits of the zone's pool (city_zombie.gd pool(name)), equal
+# chance each, but never one of the last few picks, so neighbours spawned together do not share an outfit.
+static var _recent_looks: Array[String] = []
+const RECENT_LOOKS := 6
+static func random_zombie_key(pool_name: String = "") -> String:
+	var mix: Array = (load("res://enemies/city_zombie.gd") as GDScript).call("pool", pool_name)
+	var key := ""
+	for t in 10:
+		var i := randi() % (4 + mix.size()) if pool_name == "" else 4 + randi() % mix.size()
+		key = "chr.zombie.%d" % i if i < 4 else "chr.zombie.city." + (mix[i - 4] as String)
+		if not _recent_looks.has(key): break
+	_recent_looks.append(key)
+	if _recent_looks.size() > RECENT_LOOKS: _recent_looks.pop_front()
+	return key

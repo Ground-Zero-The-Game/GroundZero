@@ -228,7 +228,7 @@ func _run() -> void:
 		var z := keyed[rank][1] as Node3D
 		var dd := dm[rank]
 		if scoped and cam.is_position_in_frustum(z.global_position + Vector3(0, 1.0, 0)): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
-		elif dd < clear_r or (dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))
+		elif (dd < clear_r and (rank + _sep_tick) % 2 == 0) or (dd >= clear_r and dd < clear_r * 2.0 and (rank + _sep_tick) % 3 == 0): z.set("crowd_push", body_grid.push_at(z.global_position, z, PUSH_R))      # near: every other tick (0.4 s) per zombie, staggered; mid: every 3rd
 		elif dd >= clear_r * 2.0: z.set("crowd_push", Vector3.ZERO)
 	var plr := main.get("player") as Node
 	if plr != null and plr.has_method("push_out") and not (plr.get("dead") as bool):      # the player is a body too: zombies press on him softly, he never gets trapped (player.gd caps the push)
