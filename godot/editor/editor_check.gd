@@ -47,9 +47,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.main = m
 	var sh0 := 0
 	for l in m.find_children("*", "Light3D", true, false): if not l.has_meta("lamp") and ((l as Light3D).shadow_enabled or ((l as Node3D).visible and not (l is DirectionalLight3D))): sh0 += 1
+	var pl_node := m.get("player") as Node3D
+	var ppa: Vector3 = pl_node.global_position if pl_node else Vector3.ZERO
 	ed.set_active(true); await tree.process_frame
+	var ppb: Vector3 = pl_node.global_position if pl_node else Vector3.ZERO          # the game is paused now: if the player moved, the editor did it
 	for l in m.find_children("*", "Light3D", true, false): if (l as Light3D).shadow_enabled: f.append("editor: shadows still on in edit mode"); break
-	ed.set_active(false); await tree.process_frame
+	ed.set_active(false)
+	var ppc: Vector3 = pl_node.global_position if pl_node else Vector3.ZERO          # same frame as leaving: nothing has run yet
+	await tree.process_frame
 	var sh1 := 0
 	for l in m.find_children("*", "Light3D", true, false): if not l.has_meta("lamp") and ((l as Light3D).shadow_enabled or ((l as Node3D).visible and not (l is DirectionalLight3D))): sh1 += 1
 	if sh0 != sh1: f.append("editor: leaving edit mode did not restore lights (%d -> %d)" % [sh0, sh1])
@@ -60,7 +65,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if m.get("hud_ui") is CanvasLayer and (m.get("hud_ui") as CanvasLayer).visible != hud_visible: f.append("editor: capture show did not restore the HUD")
 	ed.main = null
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
-	if m.get("player") and (m.get("player") as Node3D).global_position.distance_to(p0) > 1.5: f.append("editor: toggling edit mode moved the player")
+	if pl_node and (ppa.distance_to(ppb) > 0.001 or ppb.distance_to(ppc) > 0.001): f.append("editor: toggling edit mode moved the player (%s -> %s -> %s)" % [ppa, ppb, ppc])
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
 	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
