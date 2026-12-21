@@ -821,7 +821,7 @@ func _build_ui() -> void:
 	cl.visible = false
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
-	var top := HBoxContainer.new(); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
+	var top := HFlowContainer.new(); top.add_theme_constant_override("h_separation", 4); top.add_theme_constant_override("v_separation", 2); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
 	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"]]:
 		top.add_child(Widgets.button(t[0], func() -> void: set_tool(t[1])))
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
@@ -845,7 +845,7 @@ func _build_ui() -> void:
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
-	var left := Widgets.panel(Vector2(300, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var left := Widgets.panel(Vector2(330, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
 	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)
@@ -862,8 +862,9 @@ func _build_ui() -> void:
 	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
 	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "" and confirm_discard(): load_map(map.path)))
-	var right := Widgets.panel(Vector2(220, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
-	var rv := VBoxContainer.new(); right.add_child(rv)
+	var right := Widgets.panel(Vector2(260, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.offset_left = -290; right.offset_right = 0; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
+	var rsc := ScrollContainer.new(); rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
+	var rv := VBoxContainer.new(); rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rsc.add_child(rv)
 	_info = Widgets.label("Nothing selected"); rv.add_child(_info)
 	rv.add_child(Widgets.button("Pin / unpin (P)", toggle_pin)); rv.add_child(Widgets.button("Duplicate (Ctrl+D)", duplicate_selected)); rv.add_child(Widgets.button("Delete (Del)", delete_selected))
 	var zv := Widgets.slider("Zone value (density / danger)", 0.0, 1.0, 0.5, func(v: float) -> void:
@@ -897,7 +898,13 @@ func _build_ui() -> void:
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
-	rv.add_child(Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED))
+	var hint := Widgets.label("Q/E turn  Z/X lean  C/V roll (Shift = 1°, Ctrl+wheel turns)\nPgUp/PgDn height  +/- scale  Home reset\nShift+drag brush  Ctrl+C / Ctrl+V\nArrows nudge  Enter finishes road/region\nRMB look, WASD fly, Space or R up, F down", UITheme.FS_SMALL, UITheme.C_MUTED); hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; rv.add_child(hint)
+	var relayout := func() -> void:       # top bar wraps onto more rows on narrow windows; the side panels start below it and the Ask panel sits between them
+		var th := maxf(top.size.y, 40.0) + 2.0
+		left.offset_top = th; right.offset_top = th
+		bot.offset_right = -(right.size.x + 10.0); bot.offset_left = left.size.x + 10.0
+		_status.offset_left = left.size.x + 10.0
+	top.resized.connect(relayout); right.resized.connect(relayout); left.resized.connect(relayout); rootc.resized.connect(relayout)
 	_status = Widgets.label("", UITheme.FS_SMALL, UITheme.C_ACCENT); _status.set_anchors_preset(Control.PRESET_BOTTOM_WIDE); _status.offset_top = -30; _status.offset_left = 310; rootc.add_child(_status)
 	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom, T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
