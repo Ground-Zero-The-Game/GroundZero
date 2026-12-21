@@ -7,6 +7,7 @@ const TABLE := {
 	"beans": {"name": "Canned beans", "desc": "Dented, still sealed.", "cat": "food", "weight": 0.4, "stack": 8, "equip": "", "tier": 0},
 	"bandage": {"name": "Bandage", "desc": "Stops bleeding.", "cat": "meds", "weight": 0.1, "stack": 10, "equip": "", "tier": 0},
 	"painkillers": {"name": "Painkillers", "desc": "Dulls the pain for a while.", "cat": "meds", "weight": 0.1, "stack": 10, "equip": "", "tier": 1},
+	"sandbag": {"name": "Sandbag", "desc": "Filled and ready to stack.", "cat": "material", "weight": 0.3, "stack": 40, "equip": "", "tier": 0},
 	"scrap": {"name": "Scrap metal", "desc": "Currency for crafting and trade.", "cat": "material", "weight": 0.8, "stack": 20, "equip": "", "tier": 0},
 	"ammo_762": {"name": "7.62 ammo", "desc": "Rifle rounds, box of 30.", "cat": "ammo", "weight": 0.6, "stack": 10, "equip": "", "tier": 1},
 	"rifle": {"name": "Assault rifle", "desc": "Old-world service rifle.", "cat": "weapon", "weight": 3.6, "stack": 1, "equip": "gun", "tier": 2, "gun": "res://weapons/rifle.tres", "ammo": "ammo_762"},

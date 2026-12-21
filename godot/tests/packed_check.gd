@@ -10,7 +10,12 @@ func _init() -> void:
 	await create_timer(1.0).timeout
 	var fails: Array[String] = []
 	var p := m.get("player") as Node3D
+	m.set_meta("fog_end", 1000.0)                    # the street fog puts zombies beyond fog_end out of view to sleep (hidden): this check wants them all awake
 	m.call("spawn_zombies", 30, p.global_position, 4.0, 30.0)
+	var horde := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var spawn_wait := 0.0
+	while (horde.call("spawning") as int) > 0 and spawn_wait < 20.0:          # a big batch is built a few per frame
+		await create_timer(0.25).timeout; spawn_wait += 0.25
 	await create_timer(2.5).timeout                  # let animation and posture run
 	var zs := m.get("zombies") as Array
 	var Art = load("res://core/art.gd")

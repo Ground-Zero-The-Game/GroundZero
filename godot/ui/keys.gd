@@ -12,7 +12,7 @@ const ACTIONS := [
 	["weapon_4", "Weapon 4", ["k:4"]], ["weapon_5", "Weapon 5", ["k:5"]],
 	["weapon_6", "Weapon 6", ["k:6"]], ["weapon_7", "Weapon 7", ["k:7"]], ["weapon_8", "Weapon 8", ["k:8"]], ["weapon_9", "Weapon 9", ["k:9"]], ["weapon_10", "Weapon 10", ["k:0"]],
 	["rts_hold", "RTS: hold position", ["k:H"]], ["rts_stop", "RTS: stop", ["k:X"]], ["rts_amove", "RTS: attack-move", ["k:F"]],
-	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
+	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_build", "RTS: build a sandbag line", ["k:B"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
 	["rts_select_all", "RTS: select whole squad", ["k:BACKSPACE"]],
 	["kick", "Kick", ["k:Q"]], ["taunt", "Taunt", ["k:Z"]], ["emote", "Emote (wave, nod, point, cheer, dance...)", ["k:B"]],
 	["edit_mode", "Map editor on / off", ["k:F10"]], ["edit_play", "Map editor: play from cursor", ["k:F9"]],
