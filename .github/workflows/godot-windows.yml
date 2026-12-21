@@ -28,6 +28,8 @@ jobs:
             synty/town-godot
             synty/prison-map-fbx
             synty/police-station-fbx
+            synty/alpine-mountain-fbx
+            synty/nature-fbx
           sparse-checkout-cone-mode: true
       - name: Install Godot + export templates
         run: |
@@ -54,10 +56,14 @@ jobs:
           cd /tmp/pk && GZ_NOCITY=1 timeout 300 godot --headless --main-pack game.pck -s res://tests/packed_check.gd 2>&1 | tee packed.log | grep -E "PACKED|SCRIPT ERROR" || true
           grep -q "PACKED OK" packed.log
       - name: Export
+        env:
+          REPORTS_TOKEN: ${{ secrets.REPORTS_TOKEN }}     # fine-grained token for the GroundZero-Reports repo ONLY; lets F8 reports upload (docs/debugger.md)
         run: |
           cd godot && mkdir -p build
           echo "$(cat VERSION).${GITHUB_RUN_NUMBER}" > version.txt
+          printf %s "$REPORTS_TOKEN" > bug_token.txt        # packed into the exe only; removed right after so the public patch never holds it
           godot --headless --export-release "Windows Desktop" build/GroundZero.exe
+          rm -f bug_token.txt
           ls -la build
       - name: Zip
         run: cd godot/build && zip -r ../../GroundZero-windows.zip .

@@ -58,9 +58,33 @@ static func _dist_to_path(p: Vector2, pts: PackedVector2Array) -> float:
 		best = minf(best, p.distance_to(a + ab * t))
 	return best
 
-static func generate(rect: Rect2, density: Callable, seed: int, profile: Dictionary) -> Array:
+# Recipes are data: world/recipes/<name>.json (optionally "extends" another recipe). Returns the profile dictionary generate() uses.
+static func recipe(name: String) -> Dictionary:
+	var path := "res://world/recipes/%s.json" % name
+	var txt := FileAccess.get_file_as_string(path)
+	var d: Variant = JSON.parse_string(txt)
+	if not (d is Dictionary): return PROFILES.get(name, {})
+	var r: Dictionary = d
+	if r.has("extends"):
+		var base := recipe(str(r["extends"])).duplicate(true)
+		for k in r: if k != "extends": base[k] = r[k]
+		r = base
+	var species: Array = []
+	for sp: Variant in r.get("species", []):
+		if sp is Dictionary: species.append([sp["mesh"], float(sp.get("weight", 1.0)), float((sp["scale"] as Array)[0]), float((sp["scale"] as Array)[1]), sp.get("kind", "bush"), float(sp.get("r", 0.0)), float(sp.get("h", 0.0))])
+		else: species.append(sp)
+	r["species"] = species
+	var cl: Array = []
+	for c: Variant in r.get("clearings", []):
+		if c is Dictionary and (c["c"] is Array): cl.append({"c": Vector2(float((c["c"] as Array)[0]), float((c["c"] as Array)[1])), "r": float(c["r"])})
+		else: cl.append(c)
+	r["clearings"] = cl
+	return r
+
+static func generate(rect: Rect2, density: Callable, seed: int, profile: Dictionary, height_fn: Callable = Callable()) -> Array:
 	var out: Array = []
 	var species: Array = profile["species"]
+	if species.is_empty(): return out
 	var total := 0.0
 	for sp: Array in species: total += float(sp[1])
 	var noise := FastNoiseLite.new(); noise.seed = seed; noise.noise_type = FastNoiseLite.TYPE_SIMPLEX; noise.frequency = 1.0 / float(profile.get("noise_scale", 40.0))
@@ -75,6 +99,9 @@ static func generate(rect: Rect2, density: Callable, seed: int, profile: Diction
 			var d: float = base * clampf(1.0 + noise.get_noise_2d(x, z) * namt * 2.0, 0.0, 2.0) * float(density.call(x, z))
 			if _hash(seed, ix, iz, 3) > d: continue
 			var p2 := Vector2(x, z); var blocked := false
+			if height_fn.is_valid() and profile.has("slope_max_deg"):          # too steep for this recipe: no trees on cliffs
+				var dh := absf(float(height_fn.call(x + 1.0, z)) - float(height_fn.call(x - 1.0, z))) + absf(float(height_fn.call(x, z + 1.0)) - float(height_fn.call(x, z - 1.0)))
+				if rad_to_deg(atan(dh * 0.5)) > float(profile["slope_max_deg"]): continue
 			for cl: Dictionary in clearings: if p2.distance_to(cl["c"] as Vector2) < float(cl["r"]): blocked = true; break
 			if blocked: continue
 			for pl in paths: if _dist_to_path(p2, pl as PackedVector2Array) < pw: blocked = true; break

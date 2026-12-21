@@ -389,6 +389,30 @@ func _scope_sep(m: Node, p: Node3D) -> void:
 	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
 	a.queue_free(); b.queue_free()
 
+# A fresh start, even one that moves the player right after (a region start): within 45 m of him there is no crowd zombie and none is promoted,
+# and his health is untouched.
+func _quiet_start(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	sim.set("force", true)
+	var home := p.global_position
+	sim.set("_start", Vector3.INF)                        # as if the game had just begun
+	await _wait(1.0)
+	p.global_position = home + Vector3(300.0, 0.0, 0.0)   # the player is moved right after the start
+	var hp0 := p.get("hp") as float
+	var min_d := 1e9
+	for k in 16:
+		await _wait(0.5)
+		var r: RefCounted = sim.get("r")
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0: min_d = minf(min_d, Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length())
+		for z in (m.get("zombies") as Array):
+			if is_instance_valid(z) and not (z.get("dead") as bool) and z.has_meta("rec"): min_d = minf(min_d, _flat((z as Node3D).global_position, p.global_position))
+	print("QUIETSTART nearest crowd zombie in 8 s after a moved start: %.0f m, hp %.0f -> %.0f" % [min_d, hp0, p.get("hp")])
+	if min_d < 40.0: fails.append("a crowd zombie came within %.0f m of a fresh start (nothing may be within 45 m)" % min_d)
+	if (p.get("hp") as float) < hp0: fails.append("the player lost health in the first seconds of a start")
+	p.global_position = home
+	sim.set("force", false)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -592,6 +616,36 @@ func _perf(m: Node) -> void:
 	if ms > 25.0: print("PERF WARNING: 50 zombies cost %.1f ms per frame of scripts, animation and physics (budget 25). Not a failure." % ms)
 	for z: Node3D in (m.get("zombies") as Array):
 		if (z.get("hp") as float) > 1e5: z.set("hp", 3.0); z.set("state", &"idle"); z.set("tgt", null)
+
+# Bug recorder (ui/bug_report.gd): rolling 30 s buffers in memory, F8 saves frames + wav in one zip without pausing.
+func _bugrec(m: Node) -> void:
+	var br: Node = m.get("bug_report")
+	if br == null: fails.append("no bug recorder"); return
+	br.call("_apply")
+	for i in 100: br.call("push_frame", PackedByteArray([0xFF, 0xD8, 0xFF, 0xD9]))               # 50 s of frames at 2 per second
+	var rate := int(AudioServer.get_mix_rate())
+	for s in 40:                                                                                  # 40 s of fake stereo microphone
+		var buf := PackedVector2Array(); buf.resize(rate)
+		for k in rate: buf[k] = Vector2(0.3, 0.3)
+		br.call("push_audio", buf)
+	var b: Dictionary = br.call("buffered_seconds")
+	if absf((b["frames_s"] as float) - 30.0) > 1.0: fails.append("bug recorder keeps %.1f s of frames, want about 30" % b["frames_s"])
+	if absf((b["audio_s"] as float) - 30.0) > 1.0: fails.append("bug recorder keeps %.1f s of audio, want about 30" % b["audio_s"])
+	var was := paused
+	var path := br.call("save_now") as String
+	if paused != was or paused: fails.append("saving a bug report paused the game")
+	var zr := ZIPReader.new()
+	if path == "" or zr.open(path) != OK: fails.append("bug recorder saved no zip"); return
+	var files := zr.get_files(); var nf := 0
+	for f in files:
+		if f.begins_with("frames/"): nf += 1
+	var wav := zr.read_file("voice.wav") if zr.file_exists("voice.wav") else PackedByteArray()
+	zr.close()
+	DirAccess.remove_absolute(path)
+	if nf < 55: fails.append("bug zip has %d frames, want about 60" % nf)
+	if wav.size() < 30 * (rate / 4) * 2 * 0.9: fails.append("bug zip voice.wav is %d bytes, want about 30 s" % wav.size())
+	if not ("state.json" in files): fails.append("bug zip has no state.json")
+	print("BUGREC buffers %.1f s frames, %.1f s audio, zip %d frames, wav %d bytes, recorder cost avg %.3f ms max %.2f ms" % [b["frames_s"], b["audio_s"], nf, wav.size(), (br.call("_collect_state") as Dictionary)["buffer"]["rec_ms_avg"], (br.call("_collect_state") as Dictionary)["buffer"]["rec_ms_max"]])
 
 # Performance budget (rule 10): the city start view must stay inside the limits in tests/perf_budget.json, so a regression fails CI.
 # Headless has no renderer (draw calls read 0), so the budget counts what feeds the renderer: visible meshes, MultiMesh instances,
@@ -1284,7 +1338,7 @@ func _init() -> void:
 				lv.call("free_region", reg_town)
 	# World (M5): the kit regions (Prison, Police Station) are generated from their pack pieces (world/kit_region.gd): solid walls/fences, a navmesh.
 	if lv != null and not OS.has_environment("GZ_NOCITY") and not OS.has_environment("GZ_SKIPREG"):
-		for kit_def: Array in [["wr.prison", "PolygonPrison", Vector3(-75.0, 0, 5.0)], ["wr.police", "PolygonPolice", Vector3(-42.0, 0, -17.0)], ["wr.woodland", "PolygonAlpine", Vector3(0, 0, 0)]]:
+		for kit_def: Array in [["wr.prison", "PolygonPrison", Vector3(-75.0, 0, 5.0)], ["wr.police", "PolygonPolice", Vector3(-42.0, 0, -17.0)], ["wr.woodland", "PolygonNature", Vector3(0, 0, 0)]]:
 			var kit_art := kit_def[0] as String; var kit_at := kit_def[2] as Vector3      # a point on a fence/wall line
 			if DirAccess.open("res://Assets/%s/FBX" % kit_def[1]) == null and not OS.has_environment("CI"): print("SMOKE: SKIP %s (kit not sliced here: run godot/setup.sh)" % kit_art); continue
 			var kit_h: int = lv.call("spawn_region", kit_art, Transform3D(Basis.IDENTITY, Vector3(3000, 0, 0)))
@@ -1301,6 +1355,19 @@ func _init() -> void:
 					if kit_ray.is_empty() or (kit_ray.position as Vector3).y < 2.5: fails.append("%s: its fence/wall is not solid: %s" % [kit_art, kit_ray.get("position")])
 				if ((lv.call("region_node", kit_h) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("%s has no navmesh" % kit_art)
 			lv.call("free_region", kit_h)
+	# World: bounds are data. A region far outside the old 1500 m floor grows the world rectangle (and the safety floor with it).
+	if lv != null:
+		var far_h: int = lv.call("spawn_region", "wr.blank_256", Transform3D(Basis.IDENTITY, Vector3(9000, 0, 0)))
+		if not (lv.call("world_rect") as Rect2).has_point(Vector2(9100, 0)): fails.append("world bounds did not grow to a region at x=9000")
+		lv.call("free_region", far_h)
+	# World: the editor's world_bounds record drives the extent (unlimited = a huge floor; a region 1 km past the old edge has ground and no fall).
+	if lv != null and lv.get("map_world") != null:
+		var wb_mp := (lv.get("map_world") as Node).get("map") as RefCounted
+		var wb_id := wb_mp.call("add", {"kind": "world_bounds", "art": "world.bounds", "pos": [0.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "extra": {"mode": "unlimited", "rect": [-1.0e7, -1.0e7, 1.0e7, 1.0e7]}}) as int
+		if not (lv.call("world_rect") as Rect2).has_point(Vector2(15000, -15000)): fails.append("world_bounds unlimited did not widen the world")
+		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
+		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
+		wb_mp.call("remove", wb_id)
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -2037,6 +2104,7 @@ func _init() -> void:
 	_city_zombies()
 	await _spawn_queue(m, p)
 	await _breathing(m, p)
+	await _quiet_start(m, p)
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _population(m, p)
@@ -2051,6 +2119,7 @@ func _init() -> void:
 	await _stealth(m, p)
 	if not OS.has_environment("GZ_NOCITY"): _budget(m)
 	await _perf(m)
+	_bugrec(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	fails.append_array(await (load("res://editor/editor_check.gd") as GDScript).new().run(self, m))      # map editor
 	if fails.is_empty(): print("SMOKE OK")

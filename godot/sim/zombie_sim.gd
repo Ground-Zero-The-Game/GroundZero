@@ -183,6 +183,8 @@ func _recycle(initial: bool) -> void:
 	var radius := _st.get("sim_cap_radius") as float
 	var cap := (_st.get("sim_cap_calm") as int) if is_calm() else (_st.get("sim_cap_near") as int)
 	var safe := _st.get("sim_safe_start") as float
+	var calm := is_calm()
+	var minnear := _st.get("sim_min_near") as float
 	var near_ids: Array = []
 	for zid in N * N:
 		var c := _zcenter[zid]
@@ -192,6 +194,7 @@ func _recycle(initial: bool) -> void:
 			var d := Vector2(r.x[id] - pp.x, r.z[id] - pp.z).length()
 			var ds := Vector2(r.x[id] - _start.x, r.z[id] - _start.z).length() if _start != Vector3.INF else 1e9
 			if ds < safe and (now - _t_start) < 600.0: near_ids.append([-1.0, id])        # in the safe start area: always moved out (for the first ten minutes)
+			elif calm and d < minnear: near_ids.append([-1.0, id])                       # calm: nobody within sim_min_near
 			elif d < radius: near_ids.append([d, id])
 	var inside := 0
 	for e: Array in near_ids: if (e[0] as float) >= 0.0: inside += 1
@@ -233,6 +236,8 @@ func _process(dt: float) -> void:
 	var pl := _main.get("player") as Node3D
 	if pl != null:
 		if _start == Vector3.INF: _start = pl.global_position; _t_start = now; _recycle(true)
+		elif now - _t_start < 30.0 and Vector2(pl.global_position.x - _start.x, pl.global_position.z - _start.z).length() > 25.0:
+			_start = pl.global_position; _t_start = now; _recycle(true)            # the player was moved right after the start (a region start, a teleport): the quiet start follows him
 		_recycle_t -= dt
 		if _recycle_t <= 0.0: _recycle_t = 1.0; _recycle(false)
 	var t0 := Time.get_ticks_usec()
@@ -365,13 +370,15 @@ func _demote_promote() -> void:
 	var cap := (_st.get("sim_near_max") as int) - _actors.size()
 	if cap <= 0: return
 	var cands: Array = []
+	var calm_now := is_calm()
+	var minn := _st.get("sim_min_near") as float
 	for zid in N * N:
 		var c := _zcenter[zid]
 		if Vector2(c.x - f2.x, c.z - f2.y).length() > near + ZONE * 0.75: continue
 		for id in _zlist[zid]:
 			if r.actor[id] != 0 or r.alive[id] == 0: continue
 			var d := Vector2(r.x[id] - f2.x, r.z[id] - f2.y).length()
-			if d < near: cands.append([d, id])
+			if d < near and not (calm_now and d < minn): cands.append([d, id])
 	cands.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
 	var made := 0
 	for c: Array in cands:

@@ -1,7 +1,7 @@
 extends RefCounted
 # A builder job for a drag-built line (backlog: procedural barricades). The squad walks the path and lays the bags one by one, in the
-# generator's build order, several builders working different bags at once. Each bag: walk to it, pick up (clip hook "loot_low"), place it
-# (clip hook "hammer"); the cost is taken from the colony inventory one sandbag at a time, so a short supply makes builders wait.
+# generator's build order, several builders working different bags at once. Each bag: walk to it, pick up (Actions key "pickup"), place it
+# (Actions key "place"); the cost is taken from the colony inventory one sandbag at a time, so a short supply makes builders wait.
 # The finished structure is one MultiMesh (a draw call), merged box colliders on layer 1 (so the cover search and bullets see a wall), and
 # a health pool per segment (damage_segment): a destroyed segment loses its bags and its collider.
 const Cmd := preload("res://rts/command.gd")
@@ -102,11 +102,11 @@ func tick(dt: float) -> bool:
 				var near := Vector2(u.global_position.x - target.x, u.global_position.z - target.z).length() <= PLACE_RADIUS
 				if (idle and near) or near and a.t > 2.0 or a.t > 14.0:                       # arrived (or close enough / gave up waiting): pick up a bag
 					a.phase = "pick"; a.t = 0.0
-					u.call("order", _tag(Cmd.work("loot_low")))                                # animation hook: pick up (Animation: builder clips)
+					u.call("order", _tag(Cmd.work("pickup")))                                  # Actions key (animation/actions.gd): bend down and pick up a bag
 			"pick":
 				if idle:
 					a.phase = "place"; a.t = 0.0
-					u.call("order", _tag(Cmd.work("hammer")))                                  # animation hook: lay the bag
+					u.call("order", _tag(Cmd.work("place")))                                   # Actions key: crouch and set the bag down
 			"place":
 				if idle or a.t > 4.0:
 					if ctl.call("take_item", "sandbag", 1):

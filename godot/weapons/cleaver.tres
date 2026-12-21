@@ -61,4 +61,6 @@ hit_layers = Array[ExtResource("sl")]([SubResource("ht0")])
 holster_pos = Vector3(-0.263, 0.106, 0.171)
 holster_rot = Vector3(-0.443, 2.922, 1.909)
 holster_scale = Vector3(0.81, 0.81, 0.81)
+length = 0.39
+carry_zone = "belt"
 swing_cam_scale = 0.9

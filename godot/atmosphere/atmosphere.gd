@@ -16,6 +16,7 @@ const RtsMist := preload("res://atmosphere/rtsmist.gd")
 const WaterMist := preload("res://atmosphere/watermist.gd")
 const Blast := preload("res://atmosphere/blast.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
+const POOL_SHADER := preload("res://atmosphere/pool.gdshader")
 const DATA_PATH := "res://atmosphere/atmosphere.tres"
 
 var data: Resource
@@ -30,7 +31,7 @@ var _base: Dictionary = {}           # the level's own values, captured at start
 var _keys: Array = []                # data.keys merged over the baseline, sorted by time
 var _lamps: Array[Dictionary] = []   # {pos, color, works, flicker, phase}
 var _halo_mat: ShaderMaterial
-var _lights: Array[OmniLight3D] = []
+var _lights: Array[SpotLight3D] = []
 var _pick_timer: float = 0.0
 var _label: Label
 var _label_t: float = 0.0
@@ -75,7 +76,10 @@ var _env_sig: int = 0
 var _prewarm_frames: int = 0
 var _prewarm_saved: Array = []
 var _far_in: float = 0.0
+var _dbg_seen: Dictionary = {}
 var _halo_mm: MultiMesh
+var _pool_mat: ShaderMaterial
+var _pool_mm: MultiMesh
 var _vignette: ColorRect
 var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
@@ -258,6 +262,7 @@ func _apply() -> void:
 		_halo_mat.set_shader_parameter("lamps_on", lamp_level)
 		var sfk := data.get("street_fog") as float
 		_halo_mat.set_shader_parameter("size_mult", (1.0 + 0.9 * ((weather.get("cur") as Dictionary)["grey"] as float if weather != null else 0.0)) * (1.0 + sfk * (data.get("lamp_fog_size") as float) * 0.5))
+		if _pool_mat != null: _pool_mat.set_shader_parameter("lamps_on", lamp_level)
 		_halo_mat.set_shader_parameter("glow_mult", 1.0 + sfk * (data.get("lamp_fog_glow") as float))
 		_halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0) if sfk > 0.0 else (data.get("halo_max_dist") as float))
 	var wx: Dictionary = weather.get("cur") as Dictionary if weather != null else {}
@@ -353,6 +358,7 @@ func _scan_lamps(city: Node) -> void:
 		var key := mi.mesh.resource_path.get_file().get_basename()
 		if _dome == null and key.begins_with("SM_Generic_SkyDome"): _dome = _find_dome(mi); _dome_node = mi
 		if not heads.has(key): continue
+		if OS.has_environment("GZ_LAMPDBG") and not _dbg_seen.has(key): _dbg_seen[key] = true; print("LAMPDBG ", key, " aabb ", mi.mesh.get_aabb(), " head ", heads[key])
 		var p := mi.global_transform * (heads[key] as Vector3)
 		var r := _rand(p)
 		_lamps.append({"pos": p, "cold": r < cold_share, "color": Color.WHITE,
@@ -376,6 +382,7 @@ func recolor_lamps() -> void:     # after the lamp colour choice changes
 	for l in _lamps: l["color"] = lamp_color(l)
 	if _halo_mm != null:
 		for i in _lamps.size(): _halo_mm.set_instance_color(i, _lamps[i]["color"] as Color)
+		if _pool_mm != null: for i in _lamps.size(): _pool_mm.set_instance_color(i, _lamps[i]["color"] as Color)
 
 func _build_halos() -> void:
 	for l in _lamps: l["color"] = lamp_color(l)
@@ -397,6 +404,19 @@ func _build_halos() -> void:
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.custom_aabb = AABB(Vector3(-1000, -50, -1000), Vector3(2000, 200, 2000))   # the lamps span the whole map
 	add_child(mmi)
+	# light pools on the ground under each lamp (one more draw call): so the street looks lit by its lamps
+	var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.use_colors = true; pm.use_custom_data = true
+	var pq := PlaneMesh.new(); pq.size = Vector2.ONE; pm.mesh = pq; pm.instance_count = _lamps.size()
+	for i in _lamps.size():
+		var l2 := _lamps[i]; var lp := l2["pos"] as Vector3
+		pm.set_instance_transform(i, Transform3D(Basis(), Vector3(lp.x, 0.07, lp.z)))
+		pm.set_instance_color(i, l2["color"] as Color)
+		pm.set_instance_custom_data(i, Color(1.0 if l2["works"] else 0.0, l2["flicker"] as float, l2["phase"] as float, 1.0))
+	_pool_mat = ShaderMaterial.new(); _pool_mat.shader = POOL_SHADER
+	_pool_mat.set_shader_parameter("pool_size", data.get("lamp_pool_size") as float); _pool_mat.set_shader_parameter("strength", data.get("lamp_pool_strength") as float)
+	_pool_mm = pm
+	var pmi := MultiMeshInstance3D.new(); pmi.multimesh = pm; pmi.material_override = _pool_mat; pmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pmi.custom_aabb = mmi.custom_aabb; add_child(pmi)
 
 func _build_lights() -> void:
 	for l in _lights: l.queue_free()
@@ -404,8 +424,9 @@ func _build_lights() -> void:
 	var q := clampi(_quality, 0, 2)
 	var n := (data.get("lights_by_quality") as PackedInt32Array)[q] if _lamps.size() > 0 else 0
 	for i in n:
-		var o := OmniLight3D.new(); o.omni_range = data.get("lamp_range") as float
-		o.shadow_enabled = false; o.omni_attenuation = 1.4; o.light_energy = 0.0; o.visible = false
+		var o := SpotLight3D.new(); o.spot_range = data.get("lamp_range") as float        # a downward cone from under the hood: nothing above the lamp is lit
+		o.spot_angle = data.get("lamp_cone") as float; o.spot_angle_attenuation = 1.6; o.rotation_degrees = Vector3(-90, 0, 0)
+		o.shadow_enabled = false; o.spot_attenuation = 1.2; o.light_energy = 0.0; o.visible = false
 		add_child(o); _lights.append(o)
 
 func _flicker(l: Dictionary) -> float:
@@ -430,7 +451,7 @@ func _pick_lights() -> void:
 		var o := _lights[i]
 		if i < cand.size():
 			var l := cand[i]["l"] as Dictionary
-			o.set_meta("lamp", l); o.global_position = (l["pos"] as Vector3) + Vector3(0, -0.4, 0); o.light_color = l["color"] as Color; o.visible = true
+			o.set_meta("lamp", l); o.global_position = (l["pos"] as Vector3) + Vector3(0, -0.5, 0); o.light_color = l["color"] as Color; o.visible = true
 		else:
 			o.set_meta("lamp", null); o.visible = false
 
@@ -594,7 +615,8 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	var fsig := hash([snappedf(drift, 0.04), snappedf(fog_end_eff, 1.0), snappedf(fog_vis_eff, 1.0), snappedf(rts_k, 0.05), snappedf(m, 0.02), fog_mode, fog_level, _quality, touched])
 	if fsig == _fog_sig and _far_in > 0.0: return          # nothing changed: no environment writes this frame
 	_fog_sig = fsig
-	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0))
+	if _halo_mat != null and sf > 0.0: _halo_mat.set_shader_parameter("max_dist", maxf(fog_end_eff * 1.5, 60.0)); _halo_mat.set_shader_parameter("fog_end", fog_end_eff)
+	if _pool_mat != null: _pool_mat.set_shader_parameter("fog_end", fog_end_eff)
 	_env.fog_mode = Environment.FOG_MODE_DEPTH
 	if not touched: _env.fog_sky_affect = 1.0
 	_env.fog_density = 1.0

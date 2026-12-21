@@ -568,11 +568,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if sb_before < 20: fails.append("rts: no sandbag stock for building (%d)" % sb_before)
 		for bz in m.get("zombies"): if is_instance_valid(bz): bz.global_position = Vector3(0, -50, 0)
 		var builders: Array[Node3D] = []
-		for bu: Node3D in units: if bu != ctl.get("pilot") and builders.size() < 2: builders.append(bu)
+		for bu: Node3D in units: if bu != ctl.get("pilot") and builders.size() < 3: builders.append(bu)
 		for bi in builders.size(): builders[bi].global_position = bw[0] + Vector3(0.0, 0.3, 1.0 + bi * 0.9)
 		await tree.process_frame
 		ctl.call("select", builders)
-		var a3: Vector3 = bw[0]; var b3: Vector3 = bw[0].lerp(bw[1], 0.75)
+		var a3: Vector3 = bw[0]; var b3: Vector3 = bw[0].lerp(bw[1], 0.3)                      # about 2.4 m: short, so the builders finish quickly (a bag takes a few seconds)
 		var gsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
 		var grounded := func(p: Vector3) -> Vector3:                       # what ground_under gives the real drag: the physics surface, not the navmesh height
 			var h := gsp.intersect_ray(PhysicsRayQueryParameters3D.create(p + Vector3(0, 2.0, 0), p + Vector3(0, -2.0, 0), 1))
@@ -581,6 +581,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var steps := 10
 		for si in steps + 1: lo.call("update", grounded.call((a3 + Vector3(0, 0.0, -1.5)).lerp(b3 + Vector3(0, 0.0, -1.5), si / float(steps))))
 		var ghost_res: Dictionary = lo.get("result")
+		if ResourceLoader.exists("res://editor/line_build.gd") and (load("res://rts/line_gen.gd") as GDScript).call("real") == null: fails.append("rts: the real line generator exists but the adapter does not use it")
 		if ghost_res.is_empty() or (ghost_res.count as int) < 8: fails.append("rts: dragging a line produced no ghost bags (%s)" % str(ghost_res.get("count", 0)))
 		else:
 			if (ghost_res.cost.sandbag as int) != (ghost_res.count as int): fails.append("rts: the line cost does not match its bag count")
@@ -701,7 +702,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			t = 0.0
 			while t < 45.0 and _flat(rj.global_position, plr2.global_position) > 10.0:       # the way round buildings can be well over the 25 m straight line
 				await tree.create_timer(0.5).timeout; t += 0.5
-			if _flat(rj.global_position, plr2.global_position) > 10.0: fails.append("rts: the recruit did not follow the player (%.1f m behind after 45 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")])
+			if _flat(rj.global_position, plr2.global_position) > 10.0:
+				var fmsg := "rts: the recruit did not follow the player (%.1f m behind after 45 s; recruit %s player %s walk %s -> %s, cmd %s, moving %s)" % [_flat(rj.global_position, plr2.global_position), rj.global_position, plr2.global_position, rwalk[0], rwalk[1], rj.get("cmd"), rj.get("moving")]
+				fmsg += " | dest %s post %s vel %s avoid %s blocked %.1f returning %s vault %s stance %s tgt %s" % [rj.get("dest"), rj.get("post"), rj.get("velocity"), rj.get("avoid"), rj.get("_blocked"), rj.get("_returning"), rj.get("_vault"), rj.get("stance"), rj.get("tgt")]
+				fails.append(fmsg)
 			var zf: Node3D = m.call("spawn_zombie_at", rj.global_position + Vector3(7.0, 0.3, 0.0))
 			var zhp0: float = zf.get("hp")
 			t = 0.0
