@@ -9,3 +9,6 @@ Put files in the Drive folder Ground Zero / References (or docs/references/<feat
 |---|---|---|---|
 | Zombie hordes (first) | (user to add) | how hordes move, stagger, pile up, react | |
 | RTS squads (next) | (user to add) | | |
+
+## Menu globe (user, Dec 21)
+`menu/globe-bigger-user-sketch.jpg`: the user drew the wanted globe edge in blue. The globe is far bigger: its horizon arcs from the bottom edge (x about 37% of width) up and across the top right, so the globe fills the right and centre of the screen and runs off the edges (only 1/4 to 2/3 visible). Small blue circles on the Sahara/Sahel = a drawn territory shape to visit instead of a flag. Look: world on fire / corrupted Earth, bomb fires instead of city lights, green veins for the zombie spread.
