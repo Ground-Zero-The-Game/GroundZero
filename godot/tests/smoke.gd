@@ -213,6 +213,20 @@ func _bosses(m: Node) -> void:
 		if zc.call("_claim_slot") as bool: got += 1
 	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
 	for zc in crowd: (zc as Node).free()
+	var wall := StaticBody3D.new(); wall.collision_layer = 1                # climbing: a 1.0 m wall 0.4 m thick; a zombie against it hops over, a 3.5 m one stops it
+	var wcs := CollisionShape3D.new(); var wbox := BoxShape3D.new(); wbox.size = Vector3(0.4, 1.0, 8.0); wcs.shape = wbox; wall.add_child(wcs); m.add_child(wall)
+	wall.global_position = p.global_position + Vector3(100.0, 0.5, 40.0)
+	var zw := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(zw); zw.global_position = wall.global_position + Vector3(-1.0, -0.4, 0.0)
+	zw.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) <= 0.0: fails.append("a zombie against a 1 m wall did not start to hop over it")
+	await _wait(2.0)
+	if zw.global_position.x < wall.global_position.x + 0.3: fails.append("a zombie hopped a 1 m wall but did not land on the far side (x %.2f, wall %.2f)" % [zw.global_position.x, wall.global_position.x])
+	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
+	zw.call("_try_climb", Vector3(1, 0, 0))
+	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
+	zw.free(); wall.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
