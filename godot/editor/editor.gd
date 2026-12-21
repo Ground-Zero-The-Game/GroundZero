@@ -215,7 +215,7 @@ func play_from_cursor() -> void:
 	set_active(false)
 	if main and test_zombies > 0 and main.has_method("spawn_zombies"):
 		var before: Array = (main.get("zombies") as Array).duplicate()
-		main.call("spawn_zombies", test_zombies, cursor, 10.0, 25.0)
+		main.call("spawn_zombies", test_zombies, cursor, 50.0, 90.0)          # the safe-start rule holds here too: nothing within 45 m of a fresh spawn (they walk in from out of sight)
 		for z: Node3D in (main.get("zombies") as Array):
 			if not before.has(z): _test_zs.append(z)
 
