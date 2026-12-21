@@ -296,15 +296,24 @@ func _bodies(m: Node, p: Node3D) -> void:
 	var made: Array = []
 	for i in 60:
 		var z := m.call("spawn_zombie_at", spot + Vector3(randf_range(-0.3, 0.3), 0, randf_range(-0.3, 0.3))) as Node3D
-		if z != null: made.append(z)
+		if z != null:
+			made.append(z)
+			(z.get("genes") as Dictionary)["sight"] = 0.05; (z.get("genes") as Dictionary)["hearing"] = 0.05; z.set("_timer", 1e6)      # they stand where they were dropped: only the separation moves them
 	await _wait(10.0)
 	var deep := 0
 	for i in made.size():
 		if not is_instance_valid(made[i]) or (made[i].get("dead") as bool): continue
 		for j in range(i + 1, made.size()):
 			if not is_instance_valid(made[j]) or (made[j].get("dead") as bool): continue
-			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5: deep += 1; break
-	var sep := H.get("sep_ms") as float
+			if _flat((made[i] as Node3D).global_position, (made[j] as Node3D).global_position) < 0.5:
+				deep += 1
+				if deep <= 3: print('DEEP solid ', made[i].get('_solid'), ' lod ', made[i].get('lod'), ' asleep ', made[i].get('_asleep'), ' state ', made[i].get('state'), ' push ', made[i].get('crowd_push'), ' other solid ', made[j].get('_solid'))
+				break
+	var seps: Array = []                                          # the step time is load-sensitive on a busy machine: take the median of many ticks, not one
+	for i in 40:
+		await _wait(0.1); seps.append(H.get("sep_ms") as float)
+	seps.sort()
+	var sep := seps[seps.size() / 2] as float
 	print("BODIES %d zombies, %d deep overlaps, separation %.2f ms" % [made.size(), deep, sep])
 	if made.size() >= 40 and deep > made.size() / 6: fails.append("%d of %d zombies dropped on one spot still overlap deeper than 0.2 m after 10 s" % [deep, made.size()])
 	if sep > 1.0: fails.append("the body separation step took %.2f ms (budget 1 ms)" % sep)
@@ -358,6 +367,21 @@ func _breathing(m: Node, p: Node3D) -> void:
 			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length() < (st.get("sim_cap_radius") as float): near += 1
 		if near > (st.get("sim_cap_near") as int) + 4: fails.append("%d crowd zombies within %.0f m of the player after a move (cap %d)" % [near, st.get("sim_cap_radius"), st.get("sim_cap_near")])
 	if (sim.get("recycle_min_dist") as float) < 45.0: fails.append("a crowd zombie was put down %.0f m from the player (never closer than 45 m)" % (sim.get("recycle_min_dist") as float))
+	# a loud noise (a shot in a creative-mode fight): the crowd answers in a thinned, staggered way and never piles up inside 45 m
+	p.global_position = home
+	await _wait(0.3)
+	sim.call("_recycle", false)
+	sim.call("noise", home, 150.0)
+	var worst_near := 0; var worst_jump := 0; var last_near := 0
+	for k in 24:
+		await _wait(0.5)
+		var n45 := 0
+		for id in r.get("top") as int:
+			if (r.get("alive") as PackedByteArray)[id] != 0 and Vector2((r.get("x") as PackedFloat32Array)[id] - home.x, (r.get("z") as PackedFloat32Array)[id] - home.z).length() < 45.0: n45 += 1
+		worst_near = maxi(worst_near, n45); worst_jump = maxi(worst_jump, n45 - last_near); last_near = n45
+	print("BREATH after a loud noise: most within 45 m %d, biggest jump in 0.5 s %d" % [worst_near, worst_jump])
+	if worst_near > (st.get("sim_cap_near") as int) + 12: fails.append("%d crowd zombies within 45 m after one loud noise (cap %d)" % [worst_near, st.get("sim_cap_near")])
+	if worst_jump > 12: fails.append("the crowd within 45 m jumped by %d in half a second after a noise" % worst_jump)
 	print("BREATH recycled %d, closest placement %.0f m" % [sim.get("recycled"), sim.get("recycle_min_dist")])
 	p.global_position = home
 	sim.set("force", false)

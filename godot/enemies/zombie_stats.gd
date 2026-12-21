@@ -128,5 +128,6 @@ extends "res://core/character_stats.gd"
 @export var sim_calm_kills: int = 3              # this many kills within sim_calm_window seconds start a calm spell
 @export var sim_calm_window: float = 20.0
 @export var sim_calm_s: float = 40.0
+@export var sim_noise_max: int = 40             # most crowd records one noise can rouse (the nearest thousand do not all come)
 @export var sim_recycle_min: float = 110.0       # crowd zombies pushed out of the bubble reappear at least this far away (and beyond the fog)
 @export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end
