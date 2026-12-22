@@ -44,9 +44,9 @@ func setup(d: Resource, a: Node, city: Node) -> void:
 	pm.direction = Vector3(0.12, -1, 0.05); pm.spread = 2.0; pm.initial_velocity_min = 22.0; pm.initial_velocity_max = 28.0
 	pm.gravity = Vector3(0, -6, 0)
 	_rain.process_material = pm
-	var mesh := BoxMesh.new(); mesh.size = Vector3(0.012, 0.7, 0.012)
+	var mesh := BoxMesh.new(); mesh.size = Vector3(0.008, 0.5, 0.008)
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.albedo_color = Color(0.75, 0.82, 0.95, 0.35); mat.disable_fog = false
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.albedo_color = Color(0.75, 0.82, 0.95, 0.42); mat.disable_fog = false
 	mesh.material = mat; _rain.draw_pass_1 = mesh
 	add_child(_rain)
 	_bolt = MeshInstance3D.new(); var bq := QuadMesh.new(); bq.size = Vector2(1, 1); _bolt.mesh = bq   # forked lightning bolt sprite (Synty Particle FX texture)

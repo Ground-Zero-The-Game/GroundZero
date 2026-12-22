@@ -84,10 +84,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
 	if ed.nodes[r1].get_child_count() > 3: f.append("editor: a region should be a plate, a label and an outline, nothing heavier")
-	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
+	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed._zone_pool = "oddballs"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
 	ed.tool = "route"; ed.pts = [[0.0, 0.0], [30.0, 5.0]]; ed.finish_path()
 	var zk := {}
 	for oid: int in ed.map.objects: zk[ed.map.objects[oid]["kind"]] = ed.map.objects[oid]
+	if zk.has("zone") and (zk["zone"]["extra"] as Dictionary).get("look_pool", "") != "oddballs": f.append("editor: zone look pool was not stored")
+	ed._zone_pool = ""
 	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")

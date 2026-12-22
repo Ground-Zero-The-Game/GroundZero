@@ -25,6 +25,11 @@ static func wanted() -> bool:
 
 func is_open() -> bool: return _open
 
+# F10 = capture mode: hide the menu words, news and pins, leave only the planet (for the store page shots and the trailer).
+func _unhandled_key_input(ev: InputEvent) -> void:
+	if _open and ev is InputEventKey and (ev as InputEventKey).pressed and (ev as InputEventKey).keycode == KEY_F10:
+		var on := not globe.clean; globe.set_clean(on); _left.modulate.a = 0.0 if on else 1.0; _left.visible = not on; get_viewport().set_input_as_handled()
+
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 20
@@ -69,6 +74,7 @@ func _ready() -> void:
 # The menu words fade with the globe's zoom; a hidden panel must not eat clicks.
 func _process(_dt: float) -> void:
 	if not _open or not _root.visible: return
+	if globe.clean: return
 	var a := clampf(1.0 - globe.zoom * 2.2, 0.0, 1.0)
 	_left.modulate.a = a; _left.visible = a > 0.02
 
