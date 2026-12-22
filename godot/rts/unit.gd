@@ -50,7 +50,12 @@ func setup_unit(m: Node, art_key: String, uname: String, w: Resource, max_hp: fl
 
 func _set_selected(v: bool) -> void:
 	selected = v
-	if _ring != null: _ring.visible = v
+	if _ring != null:
+		_ring.visible = v
+		if v and is_inside_tree():                                   # selection feedback: the ring pops in (bigger, then settles)
+			var pop := (stats.get("select_pop") as float) if stats != null else 1.45
+			_ring.scale = Vector3(pop, 1.0, pop)
+			create_tween().tween_property(_ring, "scale", Vector3.ONE, 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # Give an order. `queued` adds it behind the current one instead of replacing it.
 func order(c: Dictionary) -> void:
