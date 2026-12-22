@@ -18,4 +18,8 @@ func _initialize() -> void:
 	mu._process(0.0)
 	await process_frame; await process_frame
 	root.get_texture().get_image().save_png("res://../docs/shots/menu-sheet-region-sahel.png")
+	g.back(); for i in 40: g.tick(0.05)
+	g._lon = -1.3; g._lat = 0.15; g._sun_a = 0.0; g._idle = -100.0; g._dirty = true; g.set_clean(true); mu._left.visible = false; g.tick(0.001)
+	await process_frame; await process_frame
+	root.get_texture().get_image().save_png("res://../docs/shots/menu-sheet-capture-clean.png")
 	print("SHEET done"); quit(0)

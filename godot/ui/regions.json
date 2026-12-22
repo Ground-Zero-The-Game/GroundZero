@@ -1,8 +1,14 @@
 {
- "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload. regions[].territory.radius = degrees: a small organic blob around the pin is the visit-able zone, painted on the globe (baked into ui/globe_territory.json by tools/make_globe_data.py: re-run it after changing them).",
+ "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload. regions[].territory.radius = degrees: a small organic blob around the pin is the visit-able zone, painted on the globe (baked into ui/globe_territory.json by tools/make_globe_data.py: re-run it after changing them). news: week-one outbreak feed, 3 lines shown at a time and cycled every ~8 s (world_news adds one more).",
  "world_news": [
-  "Quarantine lines hold along the eastern seaboard, for now.",
-  "Shortwave chatter: someone is broadcasting from a sealed bunker."
+  "Day 1: Hospitals in three countries report the same fever. Officials say it is contained.",
+  "Day 2: Air traffic halted over the Atlantic. No reason given.",
+  "Day 3: Shortwave chatter: someone is broadcasting from a sealed bunker.",
+  "Day 3: Grocery shelves empty in every capital. The queues turn violent.",
+  "Day 4: Quarantine lines hold along the eastern seaboard, for now.",
+  "Day 5: Satellites show fires in every major city. Nobody is putting them out.",
+  "Day 6: Governments stop issuing statements.",
+  "Day 7: The last broadcast says: stay where you are, lock the doors, do not go outside."
  ],
  "regions": [
   {
@@ -16,9 +22,12 @@
    ],
    "recipe": "temperate_town",
    "news": [
-    "Ashford County: first fires seen on the ridge road.",
-    "Grain silos reported full, nobody left to guard them.",
-    "Radio: the old highway is clear until the river bridge."
+    "Day 1: Ashford County: first fires seen on the ridge road.",
+    "Day 2: Grain silos reported full, nobody left to guard them.",
+    "Day 3: Radio: the old highway is clear until the river bridge.",
+    "Day 4: The prison on Route 9 stops answering its phones.",
+    "Day 5: Police Station evacuated. Cars burn in the lot.",
+    "Day 7: Farmhouse lights still on at night. Someone is alive out there."
    ],
    "areas": [
     {
@@ -117,8 +126,11 @@
    ],
    "recipe": "wet_forest_town",
    "news": [
-    "Rain for the ninth day. The fog hides everything.",
-    "Loggers' camp went silent after the last supply run."
+    "Day 1: Rain for the ninth day. The fog hides everything.",
+    "Day 2: Loggers' camp went silent after the last supply run.",
+    "Day 4: The harbor ferry sits dead in the water, lights on.",
+    "Day 5: Mountain pass closed by the army, then the army is gone.",
+    "Day 7: Smoke over the forest. It is not the weather."
    ],
    "areas": [
     {
@@ -178,9 +190,11 @@
    ],
    "recipe": "boreal_town",
    "news": [
-    "Border towns burn behind the frozen river.",
-    "Convoy of trucks missing near the old rail yards.",
-    "Winter is early. The dead do not feel it."
+    "Day 1: Border towns burn behind the frozen river.",
+    "Day 2: Convoy of trucks missing near the old rail yards.",
+    "Day 3: Winter is early. The dead do not feel it.",
+    "Day 5: Rail lines cut at three bridges. The trains keep running, empty.",
+    "Day 7: Church bells ringing in a town no one has entered."
    ],
    "areas": [
     {
@@ -240,8 +254,10 @@
    ],
    "recipe": "arid_town",
    "news": [
-    "Dust storms ground every aircraft.",
-    "A caravan trades water for ammunition at the wells."
+    "Day 1: Dust storms ground every aircraft.",
+    "Day 2: A caravan trades water for ammunition at the wells.",
+    "Day 4: Salt Market gates barred from the inside.",
+    "Day 6: Drones circle the wells and nobody knows whose they are."
    ],
    "areas": [
     {
@@ -292,8 +308,10 @@
    ],
    "recipe": "dense_city",
    "news": [
-    "Tower blocks sealed floor by floor.",
-    "Harbor cranes still turn at night, powered by someone."
+    "Day 1: Tower blocks sealed floor by floor.",
+    "Day 2: Harbor cranes still turn at night, powered by someone.",
+    "Day 4: Metro tunnels flooded on purpose.",
+    "Day 6: Rooftops full of survivors waving at helicopters that do not land."
    ],
    "areas": [
     {
