@@ -5,6 +5,7 @@ const Actions := preload("res://animation/actions.gd")
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Horde := preload("res://enemies/horde.gd")
+const Infection := preload("res://enemies/infection.gd")
 const Voice := preload("res://enemies/zombie_voice.gd")
 const Ambient := preload("res://animation/ambient.gd")
 const ClipTable := preload("res://animation/clip_table.gd")
@@ -65,6 +66,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	make_body(art_key, BODY_LAYER, 1 | BODY_LAYER, 0.35 * clampf(genes["size"] as float, 1.0, 1.6))
 	_slim_library()
 	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
+	if stats.zombify_default > 0.0 and randf() < stats.zombify_default: zombify(randi() % 2, randf())
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
@@ -141,6 +143,19 @@ func native_height() -> float:
 	if h < 0.5: h = 1.8
 	_native[art] = h
 	return h
+
+# Zombify layer: a shared tint material per level over every mesh (pallor/rot/burnt), plus blood. level -1 = none.
+static var _zmats := {}
+func zombify(level: int, blood: float) -> void:
+	var key := "%d_%d" % [level, int(blood * 4.0)]
+	if not _zmats.has(key):
+		var c := stats.zombify_tints[clampi(level, 0, stats.zombify_tints.size() - 1)]
+		var b := stats.zombify_blood; var k := clampf(blood, 0.0, 1.0)
+		var mat := StandardMaterial3D.new(); mat.albedo_color = c.lerp(b, k * 0.6); mat.albedo_color.a = lerpf(c.a, b.a, k)
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_zmats[key] = mat
+	for mi in _meshes: mi.material_overlay = _zmats[key] as Material
+	set_meta("zombified", level)
 
 # Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
 func _apply_genes() -> void:
@@ -674,6 +689,7 @@ func _physics_process(dt: float) -> void:
 						var hit_dmg := stats.attack_damage * (genes["strength"] as float)
 						var fin: Variant = tgt.get("hp")
 						tgt.call("damage", hit_dmg, tgt.global_position - global_position)        # stepping back in time dodges it
+						if tgt != main.get("player") and randf() < stats.infect_chance: Infection.of(main).infect(tgt)
 						if fin != null and (fin as float) <= hit_dmg and not crawling and _kd == 0:       # the killing blow: it goes for the neck (triggered action)
 							_stagger = Actions.play(self, "zombie_neck_bite")
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
