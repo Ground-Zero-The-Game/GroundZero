@@ -44,5 +44,16 @@ func _init() -> void:
 	await shot("line_three_quarter", Vector3(x - 12, 4.5, z - 6), Vector3(x - 4, 0.3, z + 1))
 	await shot("line_close_sandbag", Vector3(x - 3, 1.6, z - 3.5), Vector3(x - 3, 0.2, z))
 	await shot("line_low_side", Vector3(x, 1.0, z - 5), Vector3(x, 0.5, z + 14))
+	var tx := sp.x + 200.0; var tz := sp.z + 200.0                   # a terrain cell away from the street, then a zig-zag trench across it
+	var tid: int = ed.new_terrain_cell(Vector3(tx, 0, tz)); var cp: Vector3 = ed.map.pos_of(tid)
+	lt.commit(ed, [[cp.x - 18.0, cp.z - 4.0], [cp.x - 6.0, cp.z + 2.0], [cp.x + 6.0, cp.z - 2.0], [cp.x + 18.0, cp.z + 4.0]], 0, 0.0, "trench")
+	for i in 8: await process_frame
+	var tn: Node = ed.world_map._nodes.get(tid) if ed.world_map != null else null
+	var mn := 9.0
+	for ch in (tn.get_children() if tn else []): if ch is MeshInstance3D and (ch as MeshInstance3D).mesh: mn = minf(mn, (ch as MeshInstance3D).get_aabb().position.y)
+	print("SHOT terrain node ", tn, " mesh min y ", mn, " heights min ", (ed.map.objects[tid]["extra"]["heights"] as Array).min())
+	await shot("trench_top", Vector3(cp.x, 45, cp.z), Vector3(cp.x, 0, cp.z))
+	await shot("trench_angle", Vector3(cp.x - 14, 4.5, cp.z - 9), Vector3(cp.x - 4, -0.6, cp.z + 1))
+	await shot("trench_inside", Vector3(cp.x - 15, 1.0, cp.z - 3.0), Vector3(cp.x - 4, 0.0, cp.z + 1))
 	print("LINE SHOTS DONE ", out)
 	quit(0)

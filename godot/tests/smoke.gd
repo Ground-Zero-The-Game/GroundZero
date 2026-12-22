@@ -241,6 +241,22 @@ func _bosses(m: Node) -> void:
 	if (zw.get("_climb_t") as float) <= 0.0: fails.append("pile-up: a zombie did not climb a 3 m wall with two steps beside it")
 	for zq in pile: (zq as Node).free()
 	zw.free(); wall.free()
+	var Inf := (load("res://enemies/infection.gd") as GDScript).call("of", m) as Node       # infection: an infected person turns after the timer and rises as a zombie in their outfit
+	var key: String = (load("res://rts/rts.gd") as GDScript).get("KEYS")[0]
+	var vic := (load("res://squad/squad.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(vic); vic.global_position = p.global_position + Vector3(100.0, 0.3, 60.0)
+	vic.call("setup", m, key, load("res://weapons/rifle.tres"), 80.0)
+	var zn := (m.get("zombies") as Array).size()
+	Inf.call("infect", vic, 0.2); Inf.call("infect", p, 0.1)
+	if Inf.call("infected", p) as bool: fails.append("the player was infected (immune for now)")
+	await _wait(5.5)
+	if not (vic.get("dead") as bool): fails.append("an infected person did not collapse when the timer ran out")
+	var risen: Node3D = null
+	for zz in (m.get("zombies") as Array): if is_instance_valid(zz) and (zz as Node).has_meta("zombified"): risen = zz as Node3D
+	if risen == null: fails.append("an infected person did not rise as a zombie (zombies %d -> %d)" % [zn, (m.get("zombies") as Array).size()])
+	else: risen.global_position += Vector3(0, 0, 200.0)
+	vic.free()
+	(Inf.get("entries") as Dictionary).clear()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -774,6 +790,7 @@ func _init() -> void:
 	if p == null:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
+	(load("res://enemies/zombie.tres") as Resource).set("infect_chance", 0.0)      # the squad is made immortal by a huge hp, which a turning infection would still beat: no zombie infects anybody (the infection check calls infect() itself)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
 	# the game starts with nobody within 70 m of the player (a quiet start): the tests that need a zombie close by bring the first ones in
@@ -1126,8 +1143,13 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
-	for zv_k: String in ["zombie_vault", "zombie_climb"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
+	var zk_z: Variant = null
+	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
+	if zk_z != null:
+		for zk_n: String in ["Rifle_Death_From_The_Front", "Rifle_Death_From_Back_Headshot", "Melee_Standing_React_Large_Gut", "Zombie_Death"]:
+			if not ((zk_z.get("anim") as AnimationPlayer).has_animation(zk_n)): fails.append("a zombie's animation library lacks %s" % zk_n)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
