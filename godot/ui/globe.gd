@@ -17,7 +17,8 @@ enum S { HOME, IN, REGION, OUT }
 const DUR := 1.1                       # seconds for the zoom in / out
 const CAM_DIST := 5.0
 const FOV := 40.0
-const HOME_R := 5.0                    # the home globe is huge: only a quarter to two thirds of it is on screen (user, Dec 21)
+const HOME_A := 1.25                   # apparent radius of the home globe in screen half-heights: big, but the top and right edges stay on screen
+const HOME_R := 3.55                    # the home globe is huge: only a quarter to two thirds of it is on screen (user, Dec 21)
 const ZOOM_R := 4.6                    # planet radius (world units) when zoomed on a region
 # A plain white menu word: no frame, no icon; a little indent and full white on hover/focus. Used by the home menu and the region view.
 static func item(text: String, on_press: Callable, tip: String = "", size: int = 64) -> Button:
@@ -50,7 +51,7 @@ class Pin extends Control:
 	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons) on a soft dark halo, tinted by state
 		var c := col.lightened(0.45) if hot else col.lightened(0.25)
 		for i in 4: draw_circle(Vector2(17, 17), 18.0 - i * 3.5, Color(0.02, 0.03, 0.06, 0.16 + i * 0.07))
-		draw_arc(Vector2(17, 17), 14.0, 0, TAU, 28, Color(1, 1, 1, 0.55 if hot else 0.28), 1.5)
+		draw_arc(Vector2(17, 17), 14.5, 0, TAU, 28, Color(1, 1, 1, 0.95 if hot else 0.6), 2.0)
 		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(5, 5, 24, 24), false, c)
 		if text != "": draw_string_outline(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.02, 0.03, 0.06, 0.9))
 		if text != "": draw_string(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE if hot else Color(1, 1, 1, 0.92))
@@ -82,9 +83,13 @@ var _idle: float = 10.0
 var _press_pos := Vector2.ZERO
 var _moved: float = 0.0
 var _hover: int = 0
+var clean: bool = false                # capture mode (F10 in the menu): only the planet, no words, pins or news
+var _news_page: int = 0
+var _news_clock: float = 0.0
 var _drag: bool = false
 var _dirty: bool = true
 var _vp: SubViewport
+var _shade: TextureRect
 var _cam: Camera3D
 var _pivot: Node3D
 var _planet: Node3D
@@ -111,9 +116,9 @@ func _ready() -> void:
 	_planet.build(subdiv if subdiv > 0 else [5, 6, 6][clampi(int(Settings.new().v["quality"]), 0, 2)])      # quality tier: Low keeps the 5k-face mesh
 	var shade := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.01, 0.015, 0.03, 0.80)); gr.set_color(1, Color(0.01, 0.015, 0.03, 0.0))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0.5); gt.fill_to = Vector2(1, 0.5); gt.width = 256; gt.height = 8; shade.texture = gt; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	shade.anchor_right = 0.52; shade.anchor_bottom = 1.0; shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shade)      # dark falloff behind the left-hand text
+	_shade = shade; shade.anchor_right = 0.52; shade.anchor_bottom = 1.0; shade.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shade)      # dark falloff behind the left-hand text
 	var drag := Control.new(); drag.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); drag.mouse_filter = Control.MOUSE_FILTER_STOP; drag.gui_input.connect(_drag_input); add_child(drag)
-	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(560, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_news_card = PanelContainer.new(); _news_card.custom_minimum_size = Vector2(440, 0); _news_card.mouse_filter = Control.MOUSE_FILTER_STOP      # a click on the card must not reach the globe behind it
 	_news_card.add_theme_stylebox_override("panel", hairline_box())
 	_news_box = VBoxContainer.new(); _news_box.add_theme_constant_override("separation", 8); _news_card.add_child(_news_box); add_child(_news_card)
 	_region_panel = PanelContainer.new(); _region_panel.custom_minimum_size = Vector2(400, 0); _region_panel.add_theme_stylebox_override("panel", hairline_box()); _region_panel.visible = false
@@ -137,7 +142,6 @@ func reload() -> void:
 			_add_pin(i, "area", String((a as Dictionary)["name"]), float(pn[0]) + float(ad[0]), float(pn[1]) + float(ad[1]), bool((a as Dictionary).get("locked", false)))
 	var rd := []; for p in pins: if p["kind"] == "region": rd.append(p["dir"])
 	var rp := []; for k in rd.size(): rp.append([k, (k + 1) % rd.size()]); rp.append([k, (k + 2) % rd.size()])
-	_planet.call("set_routes", rd, rp if rd.size() > 2 else [])
 	var tc := []
 	for r in regions:
 		var rd2 := r as Dictionary
@@ -193,10 +197,16 @@ func back() -> bool:
 	if state != S.REGION: return false
 	state = S.OUT; state_changed.emit(state); return true
 
+# Capture helper for Steam shots and the trailer: hides every flat element, leaves the planet and stars.
+func set_clean(on: bool) -> void:
+	clean = on; _news_card.visible = not on; _shade.visible = not on; _dirty = true
+
 func state_name() -> String: return ["home", "zooming in", "region", "zooming out"][state]
 
 # Advances the machine; _process calls it, smoke calls it directly.
 func tick(dt: float) -> void:
+	_news_clock += dt
+	if _news_clock > 8.0 and news_idx >= 0: _news_clock = 0.0; _news_page += 1; _set_news(news_idx)      # cycle the week-one feed
 	_sun_a = fmod(_sun_a + dt * TAU / 90.0, TAU)                  # day/night sweep: one lap in 90 s so the night-side city lights come round
 	var sd := Vector3(-sin(_sun_a + 0.8) * 0.9, 0.3, cos(_sun_a + 0.8) * 0.9 + 0.1).normalized()
 	_planet.set_sun(sd)
@@ -273,39 +283,46 @@ func _apply() -> void:
 	var sc := lerpf(HOME_R, ZOOM_R, z)
 	var rot := Basis(Vector3.RIGHT, _lat) * Basis(Vector3.UP, -_lon)
 	_pivot.basis = rot.scaled(Vector3(sc, sc, sc))
-	_pivot.position = Vector3(lerpf(_halfw * 1.16, _halfw * 0.30, z), lerpf(-_halfh * 0.88, 0.0, z), lerpf(-HOME_R, -ZOOM_R, z))      # near surface sits on the z=0 plane
+	var k := (CAM_DIST + sc) / CAM_DIST                                       # the planet centre sits sc behind the z=0 plane, so its xy shrinks by this on screen
+	_pivot.position = Vector3(lerpf(_halfw * 0.97 - HOME_A * _halfh, _halfw * 0.30, z) * k, lerpf(_halfh * (0.95 - HOME_A), 0.0, z) * k, -sc)
 	_planet.set_zoom(z)
 	var cp := _cam.position; var pp := _pivot.position
 	var show_regions := state == S.HOME or (state != S.REGION and z < 0.6)
 	for p in pins:
 		var node := p["node"] as Pin; var kind := p["kind"] as String
 		var a := 0.0
+		if clean: node.visible = false; continue
 		if kind == "region": a = clampf(1.0 - z * 2.5, 0.0, 1.0) if show_regions or state == S.IN else 0.0
 		else: a = clampf((z - 0.7) / 0.3, 0.0, 1.0) if int(p["region"]) == sel else 0.0
 		if a <= 0.01: node.visible = false; continue
 		var wp := _pivot.basis * ((p["dir"] as Vector3) * float(p["r"])) + pp
 		if (wp - pp).dot(cp - wp) <= 0.0: node.visible = false; continue
 		var sp := _cam.unproject_position(wp)
-		if state == S.HOME and _news_card.get_rect().grow(10.0).has_point(sp): node.visible = false; continue      # no pin labels under the news card
+		if state == S.HOME and _news_card.get_rect().grow(10.0).has_point(sp): node.visible = false; continue
+		if sp.y < 56.0 or sp.y > size.y - 30.0 or sp.x > size.x - 170.0 or sp.x < 20.0: node.visible = false; continue      # keep pin labels inside the safe area      # no pin labels under the news card
 		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(17, 30)
 	var e := zoom
-	_news_card.position = Vector2(lerpf(size.x * 0.44, size.x - _news_card.size.x - 40.0, e), 36.0)
+	_news_card.position = Vector2(lerpf(size.x * 0.205, size.x - _news_card.size.x - 40.0, e), 14.0)
 	_news_card.modulate.a = 1.0
 	_region_panel.visible = e > 0.5 and sel >= 0; _region_panel.modulate.a = clampf((e - 0.75) / 0.25, 0.0, 1.0)
-	_region_panel.mouse_filter = Control.MOUSE_FILTER_STOP if state == S.REGION else Control.MOUSE_FILTER_IGNORE
+	_region_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_region_panel.position = Vector2(46, maxf(24.0, (size.y - _region_panel.size.y) * 0.5))
 
 # ---- news ----
 func _set_news(ri: int) -> void:
+	if ri != news_idx: _news_page = 0; _news_clock = 0.0
 	news_idx = ri
 	for c in _news_box.get_children(): _news_box.remove_child(c); c.queue_free()      # out of the layout at once, so the card resizes
 	if ri < 0 or ri >= regions.size(): return
 	var r := regions[ri] as Dictionary
 	var h := Widgets.label("NEWS  /  %s" % String(r["name"]).to_upper(), 13, Color(1, 1, 1, 0.5)); _news_box.add_child(soft(h))
-	for l in (r.get("news", []) as Array):
-		var t := Widgets.label(String(l), UITheme.FS, Color(1, 1, 1, 0.92)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(t))
-	if not world_news.is_empty():
-		var w := Widgets.label(String(world_news[ri % world_news.size()]), 14, Color(1, 1, 1, 0.38)); w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; w.custom_minimum_size = Vector2(520, 0); _news_box.add_child(soft(w))
+	var nl := r.get("news", []) as Array
+	var pick: Array = []
+	for q in mini(3, nl.size()): pick.append(String(nl[(_news_page * 3 + q) % nl.size()]))
+	if not world_news.is_empty(): pick.append(String(world_news[(ri + _news_page) % world_news.size()]))
+	pick.sort_custom(func(x: String, y: String) -> bool: return x.substr(4).to_int() < y.substr(4).to_int())      # "Day N: ..." lines in day order
+	for l in pick:
+		var t := Widgets.label(String(l), 15, Color(1, 1, 1, 0.92)); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(400, 0); _news_box.add_child(soft(t))
 	_news_card.size = Vector2(_news_card.custom_minimum_size.x, 0)
 
 func news_lines() -> Array:                # for tests: the labels now on the card

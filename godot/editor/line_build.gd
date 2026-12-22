@@ -27,10 +27,20 @@ const PROFILES := {
 	# Trench: a sandbag lining on both sides of the line, standing on the trench floor (the path centre's ground, which editor/trench.gd lowers).
 	# Where the ground was not carved it is a raised parapet either side of a flat floor.
 	"trench": {
-		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965], "center_ground": true,
+		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965, 0.6], "side_courses": [6, 6, 2], "box_sides": 2, "end_caps": 2, "duckboard": 0.9, "center_ground": true,
 		"depth": 1.2, "floor_half": 0.75, "bank": 1.0,
 		"yaw_jit": 0.07, "pos_jit": 0.025, "scale_jit": 0.05, "squash": 0.1, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
 		"cover": "high", "cost_per_bag": {"sandbags": 1},
+	},
+	# Wooden fence: 2.5 m panels, 2.1 m high. The piece starts at its origin and runs +x (not centred), so "origin": "start".
+	"fence": {
+		"piece": "SM_Prop_Fence_Wood_Straight_01", "along": "x", "origin": "start", "bag": Vector3(2.5, 2.11, 0.35), "step": 2.11, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.01, "pos_jit": 0.01, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "low", "cost_per_bag": {"wood": 2},
+	},
+	# Razor / barbed wire coil: 3 m coils, 1 m high, 1 m deep (slows and cuts; no cover).
+	"barbed": {
+		"piece": "SM_Prop_Wire_01", "along": "x", "bag": Vector3(3.0, 1.02, 0.96), "step": 1.0, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.03, "pos_jit": 0.02, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "none", "cost_per_bag": {"wire": 1},
 	},
 	# Wired barricade (fence): 3.1 m sections, 1.3 m high.
 	"wire": {
@@ -105,7 +115,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 	var gy := func(x: float, z: float) -> float: return (ground.call(x, z) as float) if ground.is_valid() else 0.0
 	var pitch_len := bag.x * 0.97                       # bags just overlap
 	var bags: Array = []; var rng := RandomNumberGenerator.new()
-	var maxrows := 1; var sides: Array = pf.get("sides", [0.0]); var cg: bool = pf.get("center_ground", false)
+	var maxrows := 1; var sides: Array = pf.get("sides", [0.0]); var scs: Array = pf.get("side_courses", []); var cg: bool = pf.get("center_ground", false)
 	for c in rows.size():
 		var nr := int(rows[c]); maxrows = maxi(maxrows, nr)
 		var shift := pitch_len * float(pf["bond"]) * (c % 2)
@@ -114,6 +124,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 		var s0 := (total - span) * 0.5 + pitch_len * 0.5 + (shift if shift + span <= total else 0.0)
 		for i in count:
 			for si in sides.size():
+				if si < scs.size() and c >= int(scs[si]): continue                          # the firing step is only as high as its courses
 				for r in nr:
 					if bags.size() >= MAX_BAGS: out["truncated"] = true; break
 					var s := s0 + i * pitch_len
@@ -122,6 +133,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 					rng.seed = hash([seed, c, i, r] if si == 0 else [seed, c, i, r, si])
 					var lat := float(sides[si]) + ((r - (nr - 1) * 0.5) * bag.z * 0.92) + rng.randf_range(-1, 1) * float(pf["pos_jit"])
 					var q := pos + side * lat + t * rng.randf_range(-1, 1) * float(pf["pos_jit"])
+					if pf.get("origin", "center") == "start": q -= t * bag.x * 0.5                          # the piece runs from its origin: shift so it covers the slot
 					var gq := pos if cg else q; var e0 := gq - t * bag.x * 0.4; var e1 := gq + t * bag.x * 0.4          # follow the slope: tilt along the path, sit on the lower end
 					var y0: float = gy.call(e0.x, e0.y); var y1: float = gy.call(e1.x, e1.y)
 					var yb := minf(y0, y1) + c * float(pf["step"]) - 0.02
@@ -130,6 +142,24 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 					var sq := 1.0 - rng.randf() * float(pf["squash"]); var sj := float(pf["scale_jit"])
 					bags.append({"pos": Vector3(q.x, yb, q.y), "yaw": yaw, "pitch": pitch if absf(pitch) < 0.6 else 0.0, "course": c, "zlong": pf.get("along", "x") == "z",
 						"scale": Vector3(1.0 + rng.randf_range(-sj, sj), sq, 1.0 + rng.randf_range(-sj, sj)), "tint": rng.randi() % (pf["tints"] as Array).size()})
+	var caps := int(pf.get("end_caps", 0))                       # low cross wall at both ends: bags turned across the path, evenly over the trench width
+	if caps > 0 and sides.size() >= 2:
+		var half := absf(float(sides[1])) + bag.z * 0.5
+		for e in 2:
+			var at2 := _at(p, cum, 0.0 if e == 0 else total); var cp: Vector2 = at2[0]; var ct: Vector2 = at2[1]; var cs := Vector2(-ct.y, ct.x)
+			var nb := ceili(half * 2.0 / (bag.x * 0.95))
+			for c in mini(caps, rows.size()):
+				for k in nb:
+					if bags.size() >= MAX_BAGS: out["truncated"] = true; break
+					var lat := -half + (k + 0.5 + (0.5 if c % 2 == 1 else 0.0) * 0.0) * (half * 2.0 / nb)
+					var q2 := cp + cs * lat - ct * (bag.z * 0.5 if e == 0 else -bag.z * 0.5)
+					rng.seed = hash([seed, "cap", e, c, k])
+					bags.append({"pos": Vector3(q2.x, float(gy.call(cp.x, cp.y)) + c * float(pf["step"]) - 0.02, q2.y), "yaw": atan2(-ct.y, ct.x) + PI * 0.5 + rng.randf_range(-1, 1) * 0.05, "pitch": 0.0, "course": c, "zlong": false,
+						"scale": Vector3(1.0, 1.0 - rng.randf() * 0.1, 1.0), "tint": rng.randi() % (pf["tints"] as Array).size()})
+	if float(pf.get("duckboard", 0.0)) > 0.0:                    # floor boards: a ribbon along the path centre, just above the floor
+		var fl := PackedVector3Array()
+		for pt: Vector2 in p: fl.append(Vector3(pt.x, float(gy.call(pt.x, pt.y)) + 0.03, pt.y))
+		out["floor"] = fl; out["floor_w"] = float(pf["duckboard"])
 	out["bags"] = bags; out["count"] = bags.size()
 	var cost := {}
 	for k: String in (pf["cost_per_bag"] as Dictionary): cost[k] = int(ceil(bags.size() * float((pf["cost_per_bag"] as Dictionary)[k])))
@@ -148,7 +178,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 		d /= l; var nrm := Vector2(-d.y, d.x); var ww := w if sides.size() == 1 else bag.z + 0.04; var sd := nrm * ww * 0.5
 		var y := minf(gy.call(a.x, a.y), gy.call(b.x, b.y))
 		var top := maxf(gy.call(a.x, a.y), gy.call(b.x, b.y)) + h
-		for so: float in sides:
+		for so: float in sides.slice(0, int(pf.get("box_sides", sides.size()))):
 			var mm := m + nrm * so; var aa := a + nrm * so; var bb := b + nrm * so
 			(out["boxes"] as Array).append({"centre": Vector3(mm.x, (y + top) * 0.5, mm.y), "yaw": atan2(-d.y, d.x), "size": Vector3(l + 0.04, top - y, ww)})
 			(out["nav"] as Array).append(PackedVector2Array([aa - sd, bb - sd, bb + sd, aa + sd]))
@@ -207,6 +237,14 @@ static func node(data: Dictionary, with_art: bool = true) -> Node3D:
 				var b: Dictionary = bags[i]
 				mm.set_instance_transform(i, bag_xform(b)); mm.set_instance_color(i, tints[b["tint"]])
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.name = "Bags"; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON; root.add_child(mi)
+	if with_art and data.has("floor"):                              # duckboards: a flat plank-brown ribbon (placeholder, no plank prop in the packs: docs/missing-assets.md)
+		var fl: PackedVector3Array = data["floor"]; var hw := float(data["floor_w"]) * 0.5; var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for i in fl.size() - 1:
+			var a := fl[i]; var b := fl[i + 1]; var d := (b - a); d.y = 0.0; if d.length() < 0.001: continue
+			var sd := Vector3(-d.z, 0, d.x).normalized() * hw
+			for v: Vector3 in [a - sd, b - sd, b + sd, a - sd, b + sd, a + sd]: st.add_vertex(v)
+		st.generate_normals(); var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.45, 0.33, 0.2); fm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var fmi := MeshInstance3D.new(); fmi.mesh = st.commit(); fmi.material_override = fm; fmi.name = "Duckboards"; root.add_child(fmi)
 	var body := StaticBody3D.new(); body.name = "Collision"; body.collision_layer = 1; body.collision_mask = 0; root.add_child(body)
 	for bx: Dictionary in data["boxes"]:
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = bx["size"]; cs.shape = sh

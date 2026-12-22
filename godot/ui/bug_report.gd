@@ -83,8 +83,8 @@ func set_recording(on: bool) -> void:
 	cf.set_value("debug", "bug_record", on); cf.save(SETTINGS)
 
 func build_menu(box: VBoxContainer) -> void:         # the pause menu's Debug tab picks this up
-	box.add_child(Widgets.toggle("Bug recorder: keep last 30 s of screen + microphone (F8 saves)", recording, set_recording,
-		"Kept in memory only. Nothing is saved or sent until you press F8."))
+	box.add_child(Widgets.toggle("Bug recorder on  (keeps the last 30 s of screen and mic)", recording, set_recording,
+		"Kept in memory only. Nothing is saved or sent until you press F8 or the Send button."))
 
 func _process(dt: float) -> void:
 	if not recording: return

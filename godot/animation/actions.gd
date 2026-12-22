@@ -26,6 +26,18 @@ const T := {
 	# zombies going over obstacles: the packs have no zombie vault/climb clip, so they reuse the human one (role vault/climb; Jump_Idle stand-in until real clips arrive). dur matches player/vault.gd CLASSES.
 	"zombie_vault": {"role": "vault", "clip": "Jump_Idle", "speed": 1.0, "dur": 0.75, "hand": "mid", "note": "hop a low barrier (same clip as the human vault)"},
 	"zombie_climb": {"role": "climb", "clip": "Jump_Idle", "speed": 0.7, "dur": 1.5, "hand": "high", "note": "pull up and over a tall one (same clip as the human climb)"},
+	# zombie hit / death variety from the human packs (zombie.gd keeps them in its slim library). "from" = the side the blow comes from. Zombies decide when to use them.
+	"zombie_hit_gut":   {"clip": "Melee_Standing_React_Large_Gut", "speed": 1.0, "dur": 1.2, "hand": "mid", "note": "doubles over from a heavy body blow"},
+	"zombie_hit_left":  {"clip": "Melee_Standing_React_Large_From_Left", "speed": 1.0, "dur": 1.2, "hand": "mid", "note": "staggers from a big blow from the left"},
+	"zombie_hit_right": {"clip": "Melee_Standing_React_Large_From_Right", "speed": 1.0, "dur": 1.2, "hand": "mid", "note": "staggers from a big blow from the right"},
+	"zombie_death_front": {"clip": "Rifle_Death_From_The_Front", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "shot from the front: falls backward"},
+	"zombie_death_back":  {"clip": "Rifle_Death_From_The_Back", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "shot from behind: falls forward"},
+	"zombie_death_right": {"clip": "Rifle_Death_From_Right", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "shot from the right"},
+	"zombie_death_head_front": {"clip": "Rifle_Death_From_Front_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from the front"},
+	"zombie_death_head_back":  {"clip": "Rifle_Death_From_Back_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from behind"},
+	# barricade board-up (hammer a plank over a window or door): no hammering clip in the packs, so the axe pack's light swings at a faster pace repeat for `dur` seconds (the caller loops the clip while it works)
+	"board_up":    {"role": "hammer", "cls": "melee", "clip": "Attack_LightCombo01A", "speed": 1.5, "dur": 4.0, "hand": "mid", "note": "nail a plank over an opening: quick light blows (stand-in until a hammering clip arrives, wishlist)"},
+	"board_up_low": {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.2, "dur": 4.0, "hand": "low", "note": "kneel and nail a low plank / sandbag line"},
 	"repair":      {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "dig / stack / pack earth (Farm_Dig_And_Plant_Seeds)"},
 	"stealth_kill": {"role": "melee", "clip": "Attack_LightCombo01A", "speed": 1.4, "dur": 1.0, "hand": "mid",  "note": "quick strike from behind"},
 }

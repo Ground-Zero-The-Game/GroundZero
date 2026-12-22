@@ -14,7 +14,7 @@ const ACTIONS := [
 	["rts_hold", "RTS: hold position", ["k:H"]], ["rts_stop", "RTS: stop", ["k:X"]], ["rts_amove", "RTS: attack-move", ["k:F"]],
 	["rts_patrol", "RTS: patrol", ["k:P"]], ["rts_ambush", "RTS: ambush", ["k:U"]], ["rts_build", "RTS: build a sandbag line", ["k:B"]], ["rts_formation", "RTS: cycle formation", ["k:G"]],
 	["rts_select_all", "RTS: select whole squad", ["k:BACKSPACE"]],
-	["kick", "Kick", ["k:Q"]], ["taunt", "Taunt", ["k:Z"]], ["emote", "Emote (wave, nod, point, cheer, dance...)", ["k:B"]],
+	["prone", "Prone (lie down / get up)", ["k:Y"]], ["lean_l", "Lean / peek left (hold)", ["k:BracketLeft"]], ["lean_r", "Lean / peek right (hold)", ["k:BracketRight"]], ["kick", "Kick", ["k:Q"]], ["taunt", "Taunt", ["k:Z"]], ["emote", "Emote (wave, nod, point, cheer, dance...)", ["k:B"]],
 	["edit_mode", "Map editor on / off", ["k:F10"]], ["edit_play", "Map editor: play from cursor", ["k:F9"]],
 	["reload_data", "Dev: reload data files", ["k:F4"]], ["god_mode", "Dev: god mode on / off", ["k:F11"]], ["capture_hide_ui", "Capture: hide / show all UI", ["k:F7"]], ["capture_shot", "Capture: save a screenshot", ["k:F6"]],
 ]

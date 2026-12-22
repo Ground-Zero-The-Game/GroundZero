@@ -7,6 +7,11 @@ var left_target: Node3D
 var follow_hand: float = 0.0           # 0..1: carry the gun with the clip's own right hand (walk/run clips are authored holding a rifle)
 var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animation alone, before this modifier leans the spine; skeleton space
 var spine_pitch: float = 0.0
+var prone: float = 0.0                # 0..1: lying on the belly (the hips tip forward to horizontal and drop to the ground, the neck lifts the head; RTS ghosts set it too)
+const PROBE_ANGLE := 1.5708
+const PRONE_DROP := 0.8
+const LEAN_SIDE := 1.0                # sign of the sideways shift in skeleton space (+x = the character's left here)
+var lean: float = 0.0                 # radians, + = lean / peek to the LEFT: the spine rolls round the forward axis (corner peek; RTS ghosts set it too)
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hands_weight: float = 1.0           # 1 = the IK pulls both hands onto the gun; 0 = the playing clip's own arm pose wins (clips flagged in clip_table.gd KEEP_HANDS)
 var left_free: float = 0.0              # 0..1: the left arm keeps the clip's own pose instead of reaching for the support point (one-handed melee swings)
@@ -65,12 +70,30 @@ func _process_modification_with_delta(_delta: float) -> void:
 		# the IK then has almost nothing to do, so the elbows keep the clip's own motion instead of swinging
 		var anim_hand: Vector3 = sk.global_transform * sk.get_bone_global_pose((_side["R"] as Dictionary).h as int).origin
 		(right_target.get_parent() as Node3D).global_position += (anim_hand - right_target.global_position) * clampf(follow_hand, 0.0, 1.0)
+	if prone > 0.001:      # procedural prone (no human prone clips in the packs): everything hangs off the hips, so tipping them forward lays the body flat
+		var hi := _id(sk, "Hips")
+		var hg := sk.get_bone_global_pose(hi)
+		hg.basis = Basis(Vector3.LEFT, -prone * PROBE_ANGLE) * hg.basis
+		hg.origin.y -= prone * PRONE_DROP
+		sk.set_bone_global_pose(hi, hg)
+		var nk := _id(sk, "Neck")
+		var nkg := sk.get_bone_global_pose(nk)
+		nkg.basis = Basis(Vector3.LEFT, prone * PROBE_ANGLE * 0.8) * nkg.basis      # the head comes back up to look forward
+		sk.set_bone_global_pose(nk, nkg)
 	if absf(spine_pitch) > 0.001:
 		for b: String in ["Spine_02", "Spine_03"]:
 			var i := _id(sk, b)
 			var g := sk.get_bone_global_pose(i)
 			g.basis = Basis(Vector3.LEFT, spine_pitch * 0.35) * g.basis
 			sk.set_bone_global_pose(i, g)
+	if absf(lean) > 0.001:      # peek: the upper body shifts out sideways (the head and shoulders clear the corner) and rolls toward that side
+		var first := true
+		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
+			var li := _id(sk, b)
+			var lg := sk.get_bone_global_pose(li)
+			lg.basis = Basis(Vector3.BACK, -lean / 3.0) * lg.basis
+			if first: lg.origin += Vector3(LEAN_SIDE * lean * 0.5, 0.0, 0.0); first = false      # 0.5 rad of lean = 0.25 m out
+			sk.set_bone_global_pose(li, lg)
 	if absf(spine_yaw) > 0.001:
 		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
 			var i := _id(sk, b)

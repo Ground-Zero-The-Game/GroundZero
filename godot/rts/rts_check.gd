@@ -141,6 +141,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not fog_was_on: fog.call("enter")                                   # the rule only runs while the fog is on (other systems hide sleeping zombies on their own)
 	fog.call("update_mask"); fog.call("_hide_enemies")
 	await tree.process_frame; await tree.process_frame
+	fog.call("_hide_enemies")                                              # the mask may have been rebuilt in the last frame: apply the rule once more against it
 	for z in m.get("zombies"):
 		if is_instance_valid(z) and not (z.get("dead") as bool) and (fog.call("seen_at", z.global_position) as float) > 0.5 and (fog.get("_hidden") as Dictionary).has(z): fails.append("rts fog: a zombie in sight is still hidden by the fog")
 		elif is_instance_valid(z) and (fog.call("seen_at", z.global_position) as float) <= 0.5 and z.visible: drawn_out.append(z)
@@ -260,7 +261,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			if not vsp.intersect_shape(clr, 1).is_empty(): continue
 			var crowded := false                                                         # no other cover spot near the test wall, so the check is about the wall
 			for cdir: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-				if not (load("res://rts/cover_map.gd") as GDScript).call("query", vfar, cdir, 7.0).is_empty(): crowded = true
+				if not (load("res://rts/cover_map.gd") as GDScript).call("query", vfar, cdir, 3.5).is_empty(): crowded = true
 			if crowded: continue
 			vstart = cand; vdest = vfar; break
 		if vstart != Vector3.INF: break
@@ -684,6 +685,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				if bad > 0: fails.append("rts: a navmesh route between two spots crosses a solid obstacle in %d of %d segments" % [bad, rp.size() - 1])
 				break
 			if tested: break
+	# selection and order feedback: a newly selected unit's ring pops (starts bigger than normal) and the interface sounds play
+	var snd: Node = ctl.get("sounds")
+	ctl.call("select", [])
+	await tree.create_timer(0.15).timeout
+	var pl0: int = snd.get("plays")
+	ctl.call("select", [units[0]])
+	var ring_u: Node3D = units[0].get("_ring")
+	if ring_u.scale.x < 1.2: fails.append("rts: a newly selected unit's ring did not pop (scale %.2f)" % ring_u.scale.x)
+	snd.call("play", &"order"); snd.call("play", &"cancel")
+	if (snd.get("plays") as int) < pl0 + 2: fails.append("rts: interface sounds did not play (%d -> %d)" % [pl0, snd.get("plays")])
 	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
 	# mid-job drops out and the job still ends (nobody left = done) without script errors.
 	if not OS.has_environment("GZ_NOCITY"):

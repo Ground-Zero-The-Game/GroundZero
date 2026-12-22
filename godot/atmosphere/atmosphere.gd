@@ -480,6 +480,7 @@ func _process(dt: float) -> void:
 	if godrays != null: godrays.call("set_quality", _quality)
 	if fx != null: fx.call("set_quality", _quality)
 	_apply()
+	_update_player_fill()
 	_pick_timer -= dt
 	if _pick_timer <= 0.0: _pick_timer = 0.25; _pick_lights()
 	var e := data.get("lamp_energy") as float
@@ -488,6 +489,20 @@ func _process(dt: float) -> void:
 		o.light_energy = 0.0 if l == null else e * lamp_level * _flicker(l as Dictionary)
 	if _label_t > 0.0:
 		_label_t -= dt; _label.visible = _label_t > 0.0
+
+# A faint cool fill on the player so they never go to a flat black silhouette at night or in a storm (one light, no shadows).
+var _pfill: OmniLight3D
+func _update_player_fill() -> void:
+	var e := (data.get("player_fill_energy") as float) * clampf(lamp_level + 0.35 * (1.0 - lamp_level) * (1.0 if lamp_level > 0.0 else 0.0), 0.0, 1.0)
+	if _pfill == null:
+		if e <= 0.0: return
+		_pfill = OmniLight3D.new(); _pfill.omni_range = data.get("player_fill_range") as float; _pfill.shadow_enabled = false
+		_pfill.light_color = Color(0.55, 0.7, 1.0); _pfill.omni_attenuation = 1.0; add_child(_pfill)
+	if absf(_pfill.light_energy - e) > 0.01: _pfill.light_energy = e
+	var pl := get_parent().get("player") as Node3D
+	if pl != null:
+		var tp := pl.global_position + Vector3(0, 2.2, 0.8)
+		if _pfill.global_position.distance_squared_to(tp) > 0.0025: _pfill.global_position = tp
 
 func set_hour(h: float) -> void:
 	hour = fposmod(h, 24.0); touched = true; _apply(); _sync_menu()
