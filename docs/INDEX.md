@@ -1,6 +1,6 @@
 # Ground Zero: notes index and open-asks tracker
 
-**Start here.** Every note, design doc and open user ask is listed once, with owner and status. HQ keeps this current. Rule: any new idea from the user gets a row here in the same turn it is heard (so nothing falls through the cracks), and a thread that finishes something flips its row to DONE.
+**Start here.** Short "do next" list per thread: `work-queue.md`. Every note, design doc and open user ask is listed once, with owner and status. HQ keeps this current. Rule: any new idea from the user gets a row here in the same turn it is heard (so nothing falls through the cracks), and a thread that finishes something flips its row to DONE.
 
 Status words: **NOW** (being built), **NEXT** (queued, has an owner), **DIRECTION** (vision only, do not build), **BLOCKED** (waiting on something), **DONE**.
 
