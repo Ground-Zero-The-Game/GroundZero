@@ -40,26 +40,28 @@ vec3 warp3(vec3 p, float t) { return p + 0.55 * vec3(vnoise(p * 0.9 + vec3(t * 0
 // a spiral storm cell (hurricane): two arms winding in toward a clear eye, fading out with distance; spin follows the hemisphere
 float storm(vec3 n, vec3 c, float t) {
 	float d = acos(clamp(dot(n, c), -1.0, 1.0));
-	if (d > 0.42) return 0.0;
+	if (d > 0.30) return 0.0;
 	vec3 A = normalize(cross(c, vec3(0.0, 1.0, 0.0))); vec3 B = cross(c, A);
 	vec3 tt = n - c * dot(n, c);
 	float th = atan(dot(tt, B), dot(tt, A));
 	float arms = 0.5 + 0.5 * sin(sign(c.y) * (th * 2.0 - log(d + 0.015) * 5.0) + t * 0.05);
-	float fall = smoothstep(0.42, 0.05, d);
-	float eye = smoothstep(0.012, 0.05, d);
-	return (arms * 0.95 + 0.30) * fall * eye;
+	arms = smoothstep(0.45, 0.85, arms) * (0.35 + 1.1 * fbm(n * 16.0 + vec3(t * 0.01)));                  // broken, ragged arms
+	float fall = smoothstep(0.30, 0.04, d);
+	float eye = smoothstep(0.010, 0.04, d);
+	return clamp(arms * 0.8 + 0.12, 0.0, 1.0) * fall * eye * 0.8;
 }
 // 0..1 cloud cover: banded, domain-warped fbm (swirls) with a few drifting storm cells on top
 float cloud_cover(vec3 n, float t) {
 	vec3 p = warp3(n * 2.6, t);
 	float bands = 0.5 + 0.5 * sin(asin(clamp(n.y, -1.0, 1.0)) * 7.0 + vnoise(n * 3.0) * 3.0);
 	float base = fbm(p * 1.3 + vec3(t * 0.011, t * 0.004, 0.0)) * (0.62 + 0.55 * bands);
-	float c = smoothstep(0.44, 0.70, base);
+	base += 0.30 * (fbm(p * 5.5 + vec3(t * 0.014, 0.0, 3.0)) - 0.5) + 0.12 * (vnoise(p * 17.0) - 0.5);       // fine breakup so the edges are crisp and structured
+	float c = clamp((base - 0.51) * 3.6, 0.0, 1.0);                                                        // graded density: dense cores, wispy edges
 	float a = t * 0.004; float ca = cos(a); float sa = sin(a);
 	vec3 s1 = normalize(vec3(-0.62, 0.33, 0.71)); vec3 s2 = normalize(vec3(0.75, 0.28, 0.60)); vec3 s3 = normalize(vec3(0.20, -0.38, 0.90)); vec3 s4 = normalize(vec3(-0.90, -0.30, 0.31));
 	s1 = vec3(s1.x * ca + s1.z * sa, s1.y, -s1.x * sa + s1.z * ca); s2 = vec3(s2.x * ca + s2.z * sa, s2.y, -s2.x * sa + s2.z * ca);
 	s3 = vec3(s3.x * ca + s3.z * sa, s3.y, -s3.x * sa + s3.z * ca); s4 = vec3(s4.x * ca + s4.z * sa, s4.y, -s4.x * sa + s4.z * ca);
-	float st = max(max(storm(n, s1, t), storm(n, s2, t)), max(storm(n, s3, t), storm(n, s4, t)));
+	float st = max(storm(n, s2, t), storm(n, s3, t));
 	return clamp(max(c, st), 0.0, 1.0);
 }
 """
@@ -86,12 +88,19 @@ void fragment() {
 	float nd = dot(N, sun);
 	float day = smoothstep(-0.10, 0.38, nd);
 	float thin = 1.0 - 0.88 * smoothstep(0.02, 0.30, textureLod(territory_s, uv, 3.0).g);
-	float cc = cloud_cover(n, TIME) * thin;
-	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME) * thin;               // second tap toward the sun: soft cloud shadow on the ground
+	float lm = mix(1.0, 0.45, step(0.02, texture(data, uv).r));
+	float cc = cloud_cover(n, TIME) * thin * lm;
+	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME) * thin * lm;               // second tap toward the sun: soft cloud shadow on the ground
 	vec4 dt = texture(data, uv);
 	float land = step(0.02, dt.r);
 	float spread = smoothstep(0.004, 0.07, textureLod(data, uv, 4.0).a) * land;                        // blurred city density = how far the outbreak has spread
 	vec3 base = COLOR.rgb * COLOR.a;
+	if (land < 0.5) {                                                                                       // sea floor colour per pixel from the depth grid: smooth shallows, no stepped rings
+		float dg = dt.g;
+		vec3 sea = mix(vec3(0.10, 0.45, 0.50), vec3(0.04, 0.24, 0.45), smoothstep(0.0, 0.22, dg));
+		sea = mix(sea, vec3(0.012, 0.055, 0.19), smoothstep(0.22, 0.75, dg));
+		base = mix(base, sea, 0.9);
+	}
 	base *= 0.86 + 0.28 * fbm(n * 70.0) + 0.08 * (vnoise(n * 220.0) - 0.5);                              // fine ground detail so the facets do not read as flat triangles up close
 	base = mix(base, base * vec3(0.50, 0.44, 0.38), spread * 0.65);                                       // scorched, ashen ground
 	vec3 sunlight = mix(vec3(1.0, 0.62, 0.38), vec3(1.0, 0.95, 0.84), smoothstep(0.0, 0.5, nd));         // warm light low on the horizon
@@ -128,7 +137,8 @@ void fragment() {
 	}
 	float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
 	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
-	ALBEDO = mix(lit + moon, tcol, tamt) + (fire + toxic) * (1.0 - tamt * 1.4) + tline + rimc;
+	vec3 gnd = lit + moon; gnd = gnd / (1.0 + 0.5 * gnd) * 1.35;                                            // soft shoulder: sunlit peaks do not clip to white
+	ALBEDO = mix(gnd, tcol, tamt) + (fire + toxic) * (1.0 - tamt * 1.4) + tline + rimc;
 }
 """
 const SHADER_SEA := """
@@ -151,6 +161,7 @@ const SHADER_CLOUDS := """
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never;
 uniform sampler2D territory_s : filter_linear_mipmap, repeat_enable;
+uniform sampler2D data : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
 uniform float amount = 1.0;
 varying vec3 obj;
@@ -160,11 +171,14 @@ void fragment() {
 	vec3 n = normalize(obj);
 	vec2 uv = vec2(atan(n.x, n.z) / 6.2831853 + 0.5, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
 	float thin = 1.0 - 0.88 * smoothstep(0.02, 0.30, textureLod(territory_s, uv, 3.0).g);                 // the playable zones stay clear
-	float c = cloud_cover(n, TIME) * amount * thin;
+	float over_land = step(0.02, textureLod(data, uv, 1.0).r);
+	float c = cloud_cover(n, TIME) * amount * thin * mix(1.0, 0.45, over_land);                          // lighter over land so the terrain keeps its colour
+	c *= smoothstep(0.08, 0.45, clamp(dot(normalize(NORMAL), VIEW), 0.0, 1.0));                          // no cloud silhouette beyond the limb
 	float nd = dot(normalize(NORMAL), normalize(sun_dir));
 	vec3 col = mix(vec3(0.07, 0.10, 0.11), vec3(0.70, 0.76, 0.74), smoothstep(-0.25, 0.45, nd));        // the in-game overcast: grey-green, not white
 	col = mix(col, vec3(0.80, 0.62, 0.50), exp(-pow(nd / 0.15, 2.0)) * 0.25);
-	ALBEDO = col; ALPHA = c * 0.74;
+	col *= 0.82 + 0.30 * fbm(n * 22.0 + vec3(TIME * 0.01));                                              // cloud-top variation
+	ALBEDO = col; ALPHA = pow(c, 1.15) * 0.78;
 }
 """
 const SHADER_ATMO := """
@@ -205,7 +219,7 @@ func build(subdiv: int) -> void:
 	var sea := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = SEA_LEVEL; sm.height = 2.0 * SEA_LEVEL; sm.radial_segments = 96; sm.rings = 48
 	_sea_mat = _mat(SHADER_SEA); sea.mesh = sm; sea.material_override = _sea_mat; _off(sea); add_child(sea)
 	var shell := MeshInstance3D.new(); var cm := SphereMesh.new(); cm.radius = 1.055; cm.height = 2.11; cm.radial_segments = 96; cm.rings = 48
-	_cloud_mat = _mat(SHADER_CLOUDS); _cloud_mat.set_shader_parameter("territory_s", _ttex); shell.mesh = cm; shell.material_override = _cloud_mat; _off(shell); add_child(shell)
+	_cloud_mat = _mat(SHADER_CLOUDS); _cloud_mat.set_shader_parameter("territory_s", _ttex); _cloud_mat.set_shader_parameter("data", _tex); shell.mesh = cm; shell.material_override = _cloud_mat; _off(shell); add_child(shell)
 	var atmo := MeshInstance3D.new(); var am := SphereMesh.new(); am.radius = 1.17; am.height = 2.34; am.radial_segments = 64; am.rings = 32
 	_atmo_mat = _mat(SHADER_ATMO); atmo.mesh = am; atmo.material_override = _atmo_mat; _off(atmo); add_child(atmo)
 	_arcs = MeshInstance3D.new(); _arc_mat = _mat(SHADER_ARC); _arcs.material_override = _arc_mat; _off(_arcs); add_child(_arcs)
@@ -326,7 +340,7 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 func _face_color(lat: float, r: float, g: float, b: float, jit: float) -> Color:
 	var al := absf(lat)
 	if r > 0.02:
-		if b > 0.9: return Color(0.62, 0.67, 0.71).lerp(Color(0.55, 0.61, 0.67), jit)
+		if b > 0.9: return Color(0.50, 0.54, 0.57).lerp(Color(0.45, 0.50, 0.54), jit)
 		if b > 0.3: return Color(0.62, 0.55, 0.40).lerp(Color(0.54, 0.47, 0.34), jit)
 		var low := Color(0.20, 0.34, 0.17).lerp(Color(0.27, 0.40, 0.20), jit)
 		low = low.lerp(Color(0.36, 0.46, 0.38), clampf((al - deg_to_rad(50.0)) / deg_to_rad(22.0), 0.0, 1.0))      # taiga / tundra toward the poles
