@@ -36,7 +36,7 @@ static func build(id: String) -> Node3D:
 		"kitbld.police_station_large": _station(ctx, 40.0, 20.0, loot, doors, true)
 		"kitbld.police_cell_block": _cell_block(ctx, 30.0, 10.0, loot, doors)
 		"kitbld.police_garage": _garage(ctx, 40.0, 30.0, loot, doors)
-		"kitbld.prison_block": KitRegion.hall(ctx, Vector3.ZERO, 40.0, 12.0, true); doors.append({"pos": Vector3(0, 0, 6.0), "face": Vector3(0, 0, 1)}); loot.append({"pos": Vector3(-16, 0, -4), "tag": "bunk"}); loot.append({"pos": Vector3(0, 0, -4), "tag": "bunk"}); loot.append({"pos": Vector3(16, 0, -4), "tag": "bunk"})
+		"kitbld.prison_block": KitRegion.slab(ctx, Vector3(0, 0.03, 0), Vector3(39.4, 0.06, 11.4), "floor", false); KitRegion.hall(ctx, Vector3.ZERO, 40.0, 12.0, true); doors.append({"pos": Vector3(0, 0, 6.0), "face": Vector3(0, 0, 1)}); loot.append({"pos": Vector3(-16, 0, -4), "tag": "bunk"}); loot.append({"pos": Vector3(0, 0, -4), "tag": "bunk"}); loot.append({"pos": Vector3(16, 0, -4), "tag": "bunk"})
 	root.set_meta("doors", doors); root.set_meta("loot_spots", loot); root.set_meta("footprint", d["footprint"]); root.set_meta("art_key", id)
 	return root
 
