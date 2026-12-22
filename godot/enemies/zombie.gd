@@ -100,7 +100,7 @@ func _setup_lod() -> void:
 
 # Zombies use a slice of the clip library: a new AnimationPlayer resolves every track of every clip on its first frame
 # (137 clips = 3500 tracks, tens of ms each), so a horde of 150 stalled the game. Built once, shared by every zombie.
-const KEEP_CLIPS := ["Walk_F", "Run_F", "Sprint_F", "Death", "Hit_", "KnockDown", "Attack", "Sway_Drunk", "Tired_Sway", "Roar", "Wounded", "Shuffle", "Idle_Standing", "Crawl", "Zombie_"]
+const KEEP_CLIPS := ["Walk_F", "Run_F", "Sprint_F", "Death", "Hit_", "KnockDown", "Attack", "Sway_Drunk", "Tired_Sway", "Roar", "Wounded", "Shuffle", "Idle_Standing", "Crawl", "Zombie_", "Rifle_Death_From", "Melee_Standing_React_Large"]
 static var _lib: AnimationLibrary
 func _slim_library() -> void:
 	if _lib == null:
