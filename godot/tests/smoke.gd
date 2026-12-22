@@ -445,6 +445,45 @@ func _quiet_start(m: Node, p: Node3D) -> void:
 	p.global_position = home
 	sim.set("force", false)
 
+# The horde snowball: a roaming ball that locks on grows by picking up loose crowd zombies on its way, its members take the player as their
+# target, and it disbands after it loses him.
+func _snowball(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var st := load("res://enemies/zombie.tres") as Resource
+	sim.set("force", true)
+	await _wait(0.5)
+	var home := p.global_position
+	if (sim.call("horde_count") as int) < 1: fails.append("no roaming horde exists at the start")
+	var spot := home + Vector3(150.0, 0.0, 0.0)
+	var rr: RefCounted = sim.get("r")
+	for id in rr.get("top") as int:                                       # a loose crowd zombie 110-220 m away (the city is not a lattice: pick a real one)
+		if (rr.get("alive") as PackedByteArray)[id] != 0 and (rr.get("horde") as PackedInt32Array)[id] == 0 and (rr.get("actor") as PackedInt64Array)[id] == 0:
+			var dd := Vector2((rr.get("x") as PackedFloat32Array)[id] - home.x, (rr.get("z") as PackedFloat32Array)[id] - home.z).length()
+			if dd > 90.0 and dd < 400.0: spot = Vector3((rr.get("x") as PackedFloat32Array)[id], 0.0, (rr.get("z") as PackedFloat32Array)[id]); break
+	var hid := sim.call("make_horde", spot, 10) as int
+	if hid == 0: fails.append("could not make a horde 90-400 m away (no loose records there; %d records, %d hordes, player %s)" % [sim.call("records_alive"), sim.call("horde_count"), str(home)]); sim.set("force", false); return
+	var n0 := sim.call("horde_size", hid) as int
+	var joined0 := sim.get("horde_joined") as int
+	sim.call("lock_horde", hid, p)
+	await _wait(10.0)
+	var n1 := sim.call("horde_size", hid) as int
+	var j := (sim.get("horde_joined") as int) - joined0
+	print("SNOWBALL start %d, after 10 s %d (joined %d)" % [n0, n1, j])
+	if n1 <= n0 or j < 1: fails.append("a locked horde picked up nobody on its way (%d -> %d)" % [n0, n1])
+	var r: RefCounted = sim.get("r")
+	var on_target := 0
+	var hm := ((sim.get("hordes") as Dictionary)[hid]["members"]) as PackedInt32Array if (sim.get("hordes") as Dictionary).has(hid) else PackedInt32Array()
+	for rid in hm: if Vector2((r.get("tx") as PackedFloat32Array)[rid] - home.x, (r.get("tz") as PackedFloat32Array)[rid] - home.z).length() < 15.0: on_target += 1
+	if hm.size() > 0 and on_target < hm.size() * 8 / 10: fails.append("only %d of %d horde members took the player as their target" % [on_target, hm.size()])
+	var lose0 := st.get("horde_lose_s") as float
+	st.set("horde_lose_s", 1.0)
+	p.global_position = home + Vector3(-600.0, 0.0, 0.0)             # lost him
+	await _wait(4.0)
+	if (sim.get("hordes") as Dictionary).has(hid): fails.append("a horde that lost its target for 4 s did not disband")
+	st.set("horde_lose_s", lose0)
+	p.global_position = home
+	sim.set("force", false)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -2150,6 +2189,7 @@ func _init() -> void:
 	await _quiet_start(m, p)
 	await _bodies(m, p)
 	await _scope_sep(m, p)
+	await _snowball(m, p)
 	await _population(m, p)
 	_look_mix()
 	await _heights(m, p)
