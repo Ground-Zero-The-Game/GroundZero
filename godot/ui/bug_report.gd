@@ -47,7 +47,8 @@ func _ready() -> void:
 	if cf.load(SETTINGS) == OK: recording = cf.get_value("debug", "bug_record", true) as bool
 	_dot = Label.new(); _dot.text = "● REC"; _dot.add_theme_font_size_override("font_size", 11)
 	_dot.add_theme_color_override("font_color", Color(1, 0.25, 0.25, 0.8)); _dot.tooltip_text = "Bug recorder: last 30 s kept in memory. F8 saves it."
-	_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT); _dot.position = Vector2(-62, 4); _dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT); _dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_dot.offset_left = -62.0; _dot.offset_right = -6.0; _dot.offset_top = 4.0; _dot.offset_bottom = 20.0   # offsets (not position): anchored to the right edge
 	add_child(_dot)
 	_setup_mic()
 	_http = HTTPRequest.new(); _http.request_completed.connect(_on_sent); add_child(_http)
