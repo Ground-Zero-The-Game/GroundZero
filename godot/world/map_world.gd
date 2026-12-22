@@ -9,6 +9,7 @@ extends Node
 const ArtCatalog := preload("res://world/art_catalog.gd")
 const MapData := preload("res://world/map_data.gd")
 const TerrainCell := preload("res://world/terrain_cell.gd")
+const KitBuildings := preload("res://world/kit_buildings.gd")
 const LIVE := "res://editor/maps/live.json"
 const GEO := [["Mountains", "mountain"], ["Beach", "coast"], ["SemiCircle", "backdrop"], ["BackgroundCard", "backdrop"], ["Generic_Ground_0", "land"], ["Tunnel_Entrance", "tunnel"]]
 
@@ -117,6 +118,10 @@ func spawn_object(o: Dictionary) -> Node3D:
 	if _nodes.has(id): return _nodes[id]
 	if o["kind"] == "terrain":
 		var tn := TerrainCell.build(o); holder.add_child(tn); tn.set_meta("map_id", id); _nodes[id] = tn; _recover(); return tn
+	if (o["art"] as String).begins_with("kitbld."):       # generated kit buildings (world/kit_buildings.gd)
+		var kb := KitBuildings.build(o["art"] as String)
+		if kb == null: return null
+		holder.add_child(kb); kb.set_meta("map_id", id); _nodes[id] = kb; _apply(id); return kb
 	var scn := ArtCatalog.scene(o["art"] as String)
 	if scn == null: return null
 	var n := scn.instantiate() as Node3D

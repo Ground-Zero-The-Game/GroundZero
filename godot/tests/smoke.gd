@@ -1379,6 +1379,16 @@ func _init() -> void:
 		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
 		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
 		wb_mp.call("remove", wb_id)
+	# World: kit buildings (Police station, cell block, car park, Prison block) are real prefabs: walls solid, loot spots and doors as data.
+	var kb_script := load("res://world/kit_buildings.gd") as GDScript
+	for kb_def: Dictionary in (kb_script.call("list") as Array):
+		var kb_id := kb_def["id"] as String
+		if not (kb_script.call("available", kb_id) as bool): print("SMOKE: SKIP %s (kit not sliced here)" % kb_id); continue
+		var kb_node := kb_script.call("build", kb_id) as Node3D
+		if kb_node == null: fails.append("kit building %s did not build" % kb_id); continue
+		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
+		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
+		kb_node.free()
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
