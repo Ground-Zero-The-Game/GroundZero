@@ -16,6 +16,7 @@ const KINDS := [
 	["Cabinet", "loot_mid"], ["Locker", "loot_high"], ["Bookshelf", "loot_high"], ["Medical_Shelf", "loot_high"], ["WorkShelf", "loot_mid"], ["Shop_Shelf", "loot_mid"],
 	["ShopShelf", "loot_mid"], ["ShopFridge", "loot_mid"], ["Shelf", "loot_mid"], ["Crate_Open", "loot_low"], ["Crate", "loot_low"], ["Luggage", "loot_low"], ["Suitcase", "loot_low"],
 	["MedicalBox", "loot_low"], ["Ammo_Box", "loot_low"], ["Briefcase", "loot_low"], ["CardboardBox", "loot_low"], ["Desk", "loot_mid"], ["SupplyPile", "loot_low"],
+	["ShopCounter", "loot_mid"], ["ShopCheckout", "loot_mid"], ["Duffle_Bag", "loot_low"], ["Slatbox", "loot_low"],      # shops with no shelves had nothing to search (audit: Shop_Small_01 had 0)
 ]
 # Loot by room tag: item id -> weight. Item tiers (ui/items.gd) are filtered by the building tier: low 0-1, mid 0-2, high 0-3.
 const LOOT := {
