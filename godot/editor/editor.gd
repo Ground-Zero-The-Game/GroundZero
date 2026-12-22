@@ -235,8 +235,20 @@ func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Deb
 
 # ---------- editing API (thin wrappers over placement.gd, which the base builder shares) ----------
 func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int: return pl.place(a, Palette.kind_of(a), pos, yaw, scl)
-func delete_selected() -> void: pl.delete(selected); selected.clear(); _refresh()
-func duplicate_selected() -> void: selected = pl.duplicate(selected); _refresh()
+func _undo() -> void:
+	if cmds.undo_stack.is_empty(): _toast("Nothing to undo"); return
+	cmds.undo(); _refresh()
+
+func _redo() -> void:
+	if cmds.redo_stack.is_empty(): _toast("Nothing to redo"); return
+	cmds.redo(); _refresh()
+
+func delete_selected() -> void:
+	if selected.is_empty(): _toast("Nothing selected to delete"); return
+	pl.delete(selected); selected.clear(); _refresh()
+func duplicate_selected() -> void:
+	if selected.is_empty(): _toast("Nothing selected to duplicate"); return
+	selected = pl.duplicate(selected); _refresh()
 func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
 func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(selected, rad, axis)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
@@ -513,8 +525,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		_end_drag()
 	elif e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
 		var k := e as InputEventKey
-		if k.ctrl_pressed and k.keycode == KEY_Z: (cmds.redo() if k.shift_pressed else cmds.undo()); _refresh()
-		elif k.ctrl_pressed and k.keycode == KEY_Y: cmds.redo(); _refresh()
+		if k.ctrl_pressed and k.keycode == KEY_Z: (_redo() if k.shift_pressed else _undo())
+		elif k.ctrl_pressed and k.keycode == KEY_Y: _redo()
 		elif k.ctrl_pressed and k.keycode == KEY_S: save_map()
 		elif k.ctrl_pressed and k.shift_pressed and k.keycode == KEY_R: restore_autosave()
 		elif k.ctrl_pressed and k.keycode == KEY_A: selected.assign(pl_all()); _refresh(); _toast("Selected %d objects" % selected.size())
@@ -854,8 +866,8 @@ func _build_ui() -> void:
 	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
-	top.add_child(Widgets.button("Undo", func() -> void: cmds.undo(); _refresh()))
-	top.add_child(Widgets.button("Redo", func() -> void: cmds.redo(); _refresh()))
+	top.add_child(Widgets.button("Undo", func() -> void: _undo()))
+	top.add_child(Widgets.button("Redo", func() -> void: _redo()))
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: if confirm_discard(): load_map(map.path if map.path != "" else MAPS + "map.json")))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
@@ -872,6 +884,10 @@ func _build_ui() -> void:
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
+	var tips := {"Select": "Click or drag a box to select, drag arrows to move", "Place": "Pick something in the palette, click the ground to put it down", "Road": "Click points, Enter finishes the road", "Region": "Click corners of a biome region, Enter closes it", "Zone": "Click corners of a zone, Enter closes it", "Route": "Click points of a scout route, Enter finishes", "Terrain": "Brush that raises, lowers, flattens or smooths land", "Line": "Drag to build a straight run of walls or sandbags", "Snap": "Cycle the grid step (off, 0.25, 0.5, 1, 2 m)", "Top-down": "Switch between free fly and a top-down view", "Undo": "Undo the last edit (Ctrl+Z)", "Redo": "Redo (Ctrl+Y)", "Save": "Save the map (Ctrl+S)", "Load": "Reload the map from disk (asks first if you have unsaved edits)", "Close": "Leave the editor"}
+	for bn in top.get_children():
+		if bn is Button and (bn as Button).tooltip_text == "":
+			for tk: String in tips: if (bn as Button).text.begins_with(tk): (bn as Button).tooltip_text = tips[tk]; break
 	var left := Widgets.panel(Vector2(330, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
 	var v := VBoxContainer.new(); left.add_child(v)
 	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
