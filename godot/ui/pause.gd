@@ -12,7 +12,7 @@ const Inventory := preload("res://ui/inventory.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const TABS := ["Graphics", "Audio", "Controls", "Gameplay", "Debug"]
-const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ambient": "Ambient"}
+const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ambient": "Ambient", "ui": "UI"}
 var settings: Settings = Settings.new()
 var panel: PanelContainer
 var tabs: TabContainer
@@ -214,7 +214,7 @@ func _spawn_test_zombies() -> void:
 
 # --- applying -------------------------------------------------------------------
 func _ensure_buses() -> void:
-	for n: String in ["Music", "SFX", "Ambient"]:
+	for n: String in ["Music", "SFX", "Ambient", "UI"]:
 		if AudioServer.get_bus_index(n) < 0:
 			AudioServer.add_bus(); var i := AudioServer.bus_count - 1
 			AudioServer.set_bus_name(i, n); AudioServer.set_bus_send(i, "Master")

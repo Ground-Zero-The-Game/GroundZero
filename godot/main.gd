@@ -14,6 +14,7 @@ const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
 const Keys := preload("res://ui/keys.gd")
+const Sfx := preload("res://ui/sfx.gd")
 const Updater := preload("res://ui/updater.gd")
 const Patch := preload("res://ui/patch.gd")
 const Save := preload("res://ui/save.gd")
@@ -47,6 +48,7 @@ var god_mode: bool = false:      # dev: nobody on your side takes damage (player
 		if map_editor != null and map_editor.has_method("on_god_mode"): map_editor.call("on_god_mode", v)
 
 func _ready() -> void:
+	Sfx.setup(self)                           # one sound entry point + UI bus (ui/sfx.gd)
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())

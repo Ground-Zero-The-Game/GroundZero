@@ -2063,6 +2063,10 @@ func _init() -> void:
 	for q in [0, 1, 2]:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
+	var sfx_s := load("res://ui/sfx.gd") as GDScript          # Sfx: one entry point, UI bus, register + play never error
+	if AudioServer.get_bus_index("UI") < 0: fails.append("no UI audio bus")
+	if not (sfx_s.call("has", "ui_click") as bool): fails.append("Sfx has no ui_click row")
+	sfx_s.call("register", "smoke_key", {"bus": "SFX", "tone": [500.0, 0.03]}); sfx_s.call("play", "smoke_key"); sfx_s.call("play", "ui_click"); sfx_s.call("play", "no_such_key")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
