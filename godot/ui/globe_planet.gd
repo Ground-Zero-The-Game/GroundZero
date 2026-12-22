@@ -36,14 +36,39 @@ float vnoise(vec3 x) {
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
-float cloud_cover(vec3 n, float t) { return smoothstep(0.50, 0.74, fbm(n * 3.3 + vec3(t * 0.011, t * 0.004, 0.0))); }
+vec3 warp3(vec3 p, float t) { return p + 0.55 * vec3(vnoise(p * 0.9 + vec3(t * 0.004, 0.0, 0.0)), vnoise(p * 0.9 + vec3(7.1, t * 0.004, 0.0)), vnoise(p * 0.9 + vec3(3.3, 0.0, t * 0.004))) - 0.27; }
+// a spiral storm cell (hurricane): two arms winding in toward a clear eye, fading out with distance; spin follows the hemisphere
+float storm(vec3 n, vec3 c, float t) {
+	float d = acos(clamp(dot(n, c), -1.0, 1.0));
+	if (d > 0.42) return 0.0;
+	vec3 A = normalize(cross(c, vec3(0.0, 1.0, 0.0))); vec3 B = cross(c, A);
+	vec3 tt = n - c * dot(n, c);
+	float th = atan(dot(tt, B), dot(tt, A));
+	float arms = 0.5 + 0.5 * sin(sign(c.y) * (th * 2.0 - log(d + 0.015) * 5.0) + t * 0.05);
+	float fall = smoothstep(0.42, 0.05, d);
+	float eye = smoothstep(0.012, 0.05, d);
+	return (arms * 0.95 + 0.30) * fall * eye;
+}
+// 0..1 cloud cover: banded, domain-warped fbm (swirls) with a few drifting storm cells on top
+float cloud_cover(vec3 n, float t) {
+	vec3 p = warp3(n * 2.6, t);
+	float bands = 0.5 + 0.5 * sin(asin(clamp(n.y, -1.0, 1.0)) * 7.0 + vnoise(n * 3.0) * 3.0);
+	float base = fbm(p * 1.3 + vec3(t * 0.011, t * 0.004, 0.0)) * (0.62 + 0.55 * bands);
+	float c = smoothstep(0.44, 0.70, base);
+	float a = t * 0.004; float ca = cos(a); float sa = sin(a);
+	vec3 s1 = normalize(vec3(-0.62, 0.33, 0.71)); vec3 s2 = normalize(vec3(0.75, 0.28, 0.60)); vec3 s3 = normalize(vec3(0.20, -0.38, 0.90)); vec3 s4 = normalize(vec3(-0.90, -0.30, 0.31));
+	s1 = vec3(s1.x * ca + s1.z * sa, s1.y, -s1.x * sa + s1.z * ca); s2 = vec3(s2.x * ca + s2.z * sa, s2.y, -s2.x * sa + s2.z * ca);
+	s3 = vec3(s3.x * ca + s3.z * sa, s3.y, -s3.x * sa + s3.z * ca); s4 = vec3(s4.x * ca + s4.z * sa, s4.y, -s4.x * sa + s4.z * ca);
+	float st = max(max(storm(n, s1, t), storm(n, s2, t)), max(storm(n, s3, t), storm(n, s4, t)));
+	return clamp(max(c, st), 0.0, 1.0);
+}
 """
 const SHADER_PLANET := """
 shader_type spatial;
 render_mode unshaded, cull_back;
 uniform sampler2D data : filter_linear_mipmap, repeat_enable;
 uniform sampler2D territory : filter_nearest, repeat_enable;
-uniform sampler2D territory_s : filter_linear, repeat_enable;                                              // the same map, smoothed (fill and outline)
+uniform sampler2D territory_s : filter_linear_mipmap, repeat_enable;                                       // the same map, smoothed (fill and outline; mip levels = a wide soft mask)
 uniform vec4 reg_col[8];                                                                                 // territory colour (rgb) and fill strength (a) per region
 uniform int sel_id = 0;
 uniform int hov_id = 0;
@@ -60,8 +85,9 @@ void fragment() {
 	vec3 sun = normalize(sun_dir);
 	float nd = dot(N, sun);
 	float day = smoothstep(-0.10, 0.38, nd);
-	float cc = cloud_cover(n, TIME);
-	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME);               // second tap toward the sun: soft cloud shadow on the ground
+	float thin = 1.0 - 0.88 * smoothstep(0.02, 0.30, textureLod(territory_s, uv, 3.0).g);
+	float cc = cloud_cover(n, TIME) * thin;
+	float shadow = cloud_cover(normalize(n + (sun * vec3(1.0, 1.0, 0.0)) * 0.05), TIME) * thin;               // second tap toward the sun: soft cloud shadow on the ground
 	vec4 dt = texture(data, uv);
 	float land = step(0.02, dt.r);
 	float spread = smoothstep(0.004, 0.07, textureLod(data, uv, 4.0).a) * land;                        // blurred city density = how far the outbreak has spread
@@ -96,8 +122,9 @@ void fragment() {
 		float on = (tid == sel_id ? 1.0 : 0.0) * (0.9 + 0.6 * pulse) + (tid == hov_id ? 0.7 : 0.0);
 		float g = texture(territory_s, uv).g;
 		float inside = smoothstep(0.42, 0.58, g);
-		float line = 1.0 - smoothstep(0.0, 0.07, abs(g - 0.5));                                     // a soft outline where the blurred mask crosses one half
-		tcol = rc.rgb * (0.40 + 0.55 * day); tamt = clamp(rc.a * 1.3 * (1.0 + on * 0.5) * inside, 0.0, 0.38); tline = rc.rgb * line * (0.55 + 0.45 * on);      // fill is mixed in (keeps its colour on bright ground), the outline is added
+		float line = 1.0 - smoothstep(0.0, 0.085, abs(g - 0.5));
+		float halo = (1.0 - smoothstep(0.0, 0.30, abs(g - 0.5))) * 0.35;                              // soft glow outside and inside the outline                                     // a soft outline where the blurred mask crosses one half
+		tcol = rc.rgb * (0.40 + 0.55 * day); tamt = clamp(rc.a * 1.3 * (1.0 + on * 0.5) * inside, 0.0, 0.38); tline = rc.rgb * (line * (0.75 + 0.3 * sin(TIME * 1.8) + 0.45 * on) + halo * (0.5 + 0.5 * sin(TIME * 1.8 + 1.0)) * 0.5);      // fill is mixed in (keeps its colour on bright ground), the outline is added
 	}
 	float rim = pow(1.0 - clamp(dot(N, VIEW), 0.0, 1.0), 3.0);
 	vec3 rimc = vec3(0.20, 0.48, 1.0) * rim * (0.30 + 0.7 * smoothstep(-0.5, 0.4, nd));
@@ -123,6 +150,7 @@ void fragment() {
 const SHADER_CLOUDS := """
 shader_type spatial;
 render_mode unshaded, blend_mix, cull_back, depth_draw_never;
+uniform sampler2D territory_s : filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
 uniform float amount = 1.0;
 varying vec3 obj;
@@ -130,26 +158,13 @@ void vertex() { obj = VERTEX; }
 """ + NOISE + """
 void fragment() {
 	vec3 n = normalize(obj);
-	float c = cloud_cover(n, TIME) * amount;
+	vec2 uv = vec2(atan(n.x, n.z) / 6.2831853 + 0.5, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / 3.1415927);
+	float thin = 1.0 - 0.88 * smoothstep(0.02, 0.30, textureLod(territory_s, uv, 3.0).g);                 // the playable zones stay clear
+	float c = cloud_cover(n, TIME) * amount * thin;
 	float nd = dot(normalize(NORMAL), normalize(sun_dir));
-	vec3 col = mix(vec3(0.10, 0.14, 0.26), vec3(0.96, 0.97, 1.0), smoothstep(-0.25, 0.45, nd));
-	col = mix(col, vec3(1.0, 0.7, 0.5), exp(-pow(nd / 0.15, 2.0)) * 0.35);                                // warm edge at the terminator
-	ALBEDO = col; ALPHA = c * 0.62;
-}
-"""
-const SHADER_SHARDS := """
-shader_type spatial;
-render_mode unshaded, cull_disabled;
-uniform vec3 sun_dir = vec3(-0.45, 0.35, 0.82);
-void vertex() {
-	float a = TIME * (0.018 + COLOR.r * 0.02);                                                           // two layers at different speeds
-	mat2 m = mat2(vec2(cos(a), sin(a)), vec2(-sin(a), cos(a)));
-	VERTEX.xz = m * VERTEX.xz; NORMAL.xz = m * NORMAL.xz;
-}
-void fragment() {
-	float nd = dot(FRONT_FACING ? NORMAL : -NORMAL, normalize(sun_dir));
-	vec3 col = mix(vec3(0.07, 0.10, 0.20), vec3(0.95, 0.97, 1.0), smoothstep(-0.2, 0.5, nd));
-	ALBEDO = col * 0.85; ALPHA = 0.55;
+	vec3 col = mix(vec3(0.07, 0.10, 0.11), vec3(0.70, 0.76, 0.74), smoothstep(-0.25, 0.45, nd));        // the in-game overcast: grey-green, not white
+	col = mix(col, vec3(0.80, 0.62, 0.50), exp(-pow(nd / 0.15, 2.0)) * 0.25);
+	ALBEDO = col; ALPHA = c * 0.74;
 }
 """
 const SHADER_ATMO := """
@@ -190,7 +205,7 @@ func build(subdiv: int) -> void:
 	var sea := MeshInstance3D.new(); var sm := SphereMesh.new(); sm.radius = SEA_LEVEL; sm.height = 2.0 * SEA_LEVEL; sm.radial_segments = 96; sm.rings = 48
 	_sea_mat = _mat(SHADER_SEA); sea.mesh = sm; sea.material_override = _sea_mat; _off(sea); add_child(sea)
 	var shell := MeshInstance3D.new(); var cm := SphereMesh.new(); cm.radius = 1.055; cm.height = 2.11; cm.radial_segments = 96; cm.rings = 48
-	_cloud_mat = _mat(SHADER_CLOUDS); shell.mesh = cm; shell.material_override = _cloud_mat; _off(shell); add_child(shell)
+	_cloud_mat = _mat(SHADER_CLOUDS); _cloud_mat.set_shader_parameter("territory_s", _ttex); shell.mesh = cm; shell.material_override = _cloud_mat; _off(shell); add_child(shell)
 	var atmo := MeshInstance3D.new(); var am := SphereMesh.new(); am.radius = 1.17; am.height = 2.34; am.radial_segments = 64; am.rings = 32
 	_atmo_mat = _mat(SHADER_ATMO); atmo.mesh = am; atmo.material_override = _atmo_mat; _off(atmo); add_child(atmo)
 	_arcs = MeshInstance3D.new(); _arc_mat = _mat(SHADER_ARC); _arcs.material_override = _arc_mat; _off(_arcs); add_child(_arcs)
@@ -253,7 +268,8 @@ func _load_data() -> void:
 	var mip := img.duplicate() as Image; mip.generate_mipmaps(); _tex = ImageTexture.create_from_image(mip)      # mip levels give the blurred outbreak map
 	var ti := load_territory()
 	if ti == null: ti = Image.create(8, 4, false, Image.FORMAT_RGBA8)
-	_tw = ti.get_width(); _th = ti.get_height(); _tbytes = ti.get_data(); _ttex = ImageTexture.create_from_image(ti)
+	_tw = ti.get_width(); _th = ti.get_height(); _tbytes = ti.get_data()
+	var tm := ti.duplicate() as Image; tm.generate_mipmaps(); _ttex = ImageTexture.create_from_image(tm)
 
 # Nearest sample (the grid is pre-blurred). ch: 0 R height, 1 G depth, 2 B biome, 3 A city. Returns 0..1.
 func _s(lat: float, lon: float, ch: int) -> float:

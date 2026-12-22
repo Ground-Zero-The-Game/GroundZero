@@ -51,7 +51,7 @@ class Pin extends Control:
 	func _draw() -> void:                                  # the Synty map_flag glyph (ui/art/icons) on a soft dark halo, tinted by state
 		var c := col.lightened(0.45) if hot else col.lightened(0.25)
 		for i in 4: draw_circle(Vector2(17, 17), 18.0 - i * 3.5, Color(0.02, 0.03, 0.06, 0.16 + i * 0.07))
-		draw_arc(Vector2(17, 17), 14.0, 0, TAU, 28, Color(1, 1, 1, 0.55 if hot else 0.28), 1.5)
+		draw_arc(Vector2(17, 17), 14.5, 0, TAU, 28, Color(1, 1, 1, 0.95 if hot else 0.6), 2.0)
 		draw_texture_rect(Widgets.icon_tex("map_flag"), Rect2(5, 5, 24, 24), false, c)
 		if text != "": draw_string_outline(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color(0.02, 0.03, 0.06, 0.9))
 		if text != "": draw_string(get_theme_default_font(), Vector2(40, 22), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color.WHITE if hot else Color(1, 1, 1, 0.92))
