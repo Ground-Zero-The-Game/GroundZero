@@ -1867,6 +1867,18 @@ func _init() -> void:
 		Input.action_release(ln[0] as String)
 		await _wait(0.8)
 		if absf(ln_arms.get("lean") as float) > 0.02: fails.append("%s: the lean did not return after releasing (%.2f)" % [ln[0], ln_arms.get("lean")])
+	# prone: Y lies the player down (ArmIK.prone -> 1, camera low); pressing it again gets him up
+	var pr_p := p as Node
+	pr_p.set("prone", true)
+	await _wait(0.8)
+	if (pr_p.get("arms").get("prone") as float) < 0.95 or ((pr_p.get("pivot") as Node3D).position.y as float) > 0.7: fails.append("prone: the body did not lie down (prone %.2f, eye %.2f)" % [pr_p.get("arms").get("prone"), (pr_p.get("pivot") as Node3D).position.y])
+	_key(KEY_W, true); await _wait(0.8)
+	var pr_sp := Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()
+	_key(KEY_W, false)
+	if pr_sp > 2.0: fails.append("prone: crawling too fast (%.2f m/s)" % pr_sp)
+	pr_p.set("prone", false)
+	await _wait(1.0)
+	if (pr_p.get("arms").get("prone") as float) > 0.02: fails.append("prone: did not get up")
 	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
 	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
 		_key(KEY_W, true); _key(dg[0] as int, true)

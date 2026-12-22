@@ -28,6 +28,8 @@ var _aim_latch: bool = false      # toggle-aim state (Settings > Gameplay)
 var aiming: bool = false
 var aim_override: bool = false      # tests only: act as if the right mouse button were held
 var crouch: bool = false
+var prone: bool = false          # lying on the belly (key Y toggles): slow crawl, low camera, procedural pose (ArmIK.prone)
+var _prone_t: float = 0.0
 var pivot: Node3D                  # camera pivot (eye)
 var mount: Node3D                  # weapon mount: rides on the upper body so the gun moves with it
 var sprinting: bool = false
@@ -142,6 +144,12 @@ func _physics_process(dt: float) -> void:
 		_aim_and_camera(dt)
 		return
 	crouch = ctl and Input.is_action_pressed("crouch")
+	if ctl and Input.is_action_just_pressed("prone"): prone = not prone
+	if not ctl or not _vault.is_empty(): prone = false
+	if crouch and prone and Input.is_action_just_pressed("crouch"): prone = false      # crouch key gets you up from the ground
+	_prone_t = move_toward(_prone_t, 1.0 if prone else 0.0, dt * 3.0)
+	arms.prone = _prone_t
+	if prone: crouch = false
 	var toggle_aim := (main.get("pause_menu") as Node).get("aim_toggle") as bool       # Settings > Gameplay
 	if not ctl or not toggle_aim: _aim_latch = false
 	aiming = ctl and (aim_override or ((_aim_latch if toggle_aim else Input.is_action_pressed("aim")) and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED))
@@ -154,16 +162,17 @@ func _physics_process(dt: float) -> void:
 	elif rts_dir != Vector3.ZERO and not dead:      # ordered about from the RTS view: turn toward the way and run forward
 		yaw = lerp_angle(yaw, atan2(-rts_dir.x, -rts_dir.z), clampf(dt * 10.0, 0.0, 1.0)); v.z = -1.0
 	v = v.normalized()
-	var sprint := ctl and Input.is_action_pressed("sprint") and v.z < -0.5 and not crouch and not aiming
+	var sprint := ctl and Input.is_action_pressed("sprint") and v.z < -0.5 and not crouch and not aiming and not prone
 	var sp := stats.run_speed
-	if crouch: sp = stats.crouch_speed
+	if prone: sp = stats.crouch_speed * 0.45
+	elif crouch: sp = stats.crouch_speed
 	elif aiming or (ctl and Input.is_action_pressed("walk")): sp = stats.walk_speed
 	elif sprint: sp = stats.sprint_speed
 	var w := global_transform.basis * v * sp
 	var accel := clampf(dt * (12.0 if is_on_floor() else 3.0), 0.0, 1.0)
 	velocity.x = lerpf(velocity.x, w.x, accel); velocity.z = lerpf(velocity.z, w.z, accel)
 	apply_gravity(dt)
-	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch:
+	if ctl and is_on_floor() and Input.is_action_pressed("jump") and not crouch and not prone:
 		var vdir := (global_basis * v).normalized() if v != Vector3.ZERO else -global_basis.z
 		var vo2 := Vault.probe(self, vdir)
 		if not vo2.is_empty():
@@ -389,6 +398,9 @@ func _one_shot(key: String) -> void:
 func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var dt := get_physics_process_delta_time()
 	var still := v.length() < 0.1
+	if prone:      # lying down: the plain idle pose (straight legs); ArmIK tips the whole body flat
+		_os_t = 0.0; _was_still = true
+		play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0 or weapon.is_firing()): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
@@ -533,7 +545,7 @@ func _aim_and_camera(dt: float) -> void:
 	if fp:    # the eye rides on the animated head, so the camera never ends up inside the face or hood
 		pivot.position = pivot.position.lerp(_head + Vector3(-_lean * 0.2, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	else:
-		pivot.position = pivot.position.lerp(Vector3(-_lean * 0.22, EYE_CROUCH if crouch else EYE, 0), k)
+		pivot.position = pivot.position.lerp(Vector3(-_lean * 0.22, 0.42 if prone else (EYE_CROUCH if crouch else EYE), 0), k)
 	arms.spine_pitch = pitch
 	arms.hide_head = fp
 	var ws := weapon.stats

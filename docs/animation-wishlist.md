@@ -89,3 +89,5 @@ MISSING (needed by the ghosts): corner peek / lean left and right with the weapo
 DONE Dec 22 (procedural, no clips in the packs): corner peek / lean left and right = spine roll + camera/gun slide, hold [ and ]; `arms.lean` (radians, + left) is public so RTS ghosts can pose peeking units. STILL MISSING: prone idle/aim/crawl (human), authored peek clips (the procedural lean is a placeholder), pistol/unarmed crouch aim clips (the class crouch idle plus the arm IK aim is used).
 
 BOARD-UP (Dec 22): `Actions.play(actor, "board_up")` (standing, 4 s) and "board_up_low" (kneeling) exist as stand-ins (axe light blows / dig pack); a real hammering-a-plank clip is still wanted (user is hunting one in the Drive).
+
+DONE Dec 22: PRONE is procedural (no human prone clips): key Y toggles lying down (ArmIK.prone 0..1 tips the hips flat, head lifts; low camera, crawl speed 0.45x crouch). `arms.prone` is public for RTS ghosts. Limits: the capsule stays 1.8 m tall (cannot go under low things), no belly-crawl leg motion, legs use the plain idle pose. Authored prone/crawl clips still wanted.

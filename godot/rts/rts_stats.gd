@@ -38,3 +38,5 @@ extends Resource
 @export var roof_fade_time: float = 0.3       # seconds a roof takes to fade in or out
 @export var follow_dist: float = 8.0         # a following unit (a recruit) left this far behind the player in third person walks after them
 @export var follow_close: float = 3.0        # and stops this near
+@export var sound_db: float = -12.0           # volume of the RTS interface blips (select, order, cancel, build)
+@export var select_pop: float = 1.45          # a freshly selected unit's ring starts this much bigger and shrinks back in 0.18 s
