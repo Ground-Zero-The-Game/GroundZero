@@ -140,3 +140,7 @@ Right panel: "Bounds" = city edge / grow with land / unlimited, plus "Remove all
 
 ## Zone look pool (Dec 22)
 Right panel dropdown "look pool": default grounded looks or a pool from `CityZombie.ZONE_POOLS` (now `oddballs`). Stored as `extra.look_pool` ("" = default) on new and selected zones. Zombies · Behaviour reads it when spawning inside a zone via `CityZombie.pool(name)`.
+
+## Biome brush (Dec 22)
+Tool 9 ("Biome"): pick a recipe from `world/recipes/*.json`, set patch radius and density, drag to paint round patches; Shift+drag erases patches under the brush; one undo step per stroke. "Show trees" scatters a live preview (`KitRegion.scatter`, preview only, not saved).
+Data: one object per patch `{kind:"biome", art:"biome.<recipe>", pos, extra:{recipe, r, density, seed}}` (`editor/biome_brush.gd`). **World hook:** for each recipe, gather its patches (`BiomeBrush.patches_of(map, recipe)`) and call `KitRegion.scatter(ctx, bounding_rect, recipe, seed, BiomeBrush.density_fn(patches), height_fn)`; density is 0..density with the outer 30% of each patch fading out, overlaps take the max.

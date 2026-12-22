@@ -90,6 +90,19 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for oid: int in ed.map.objects: zk[ed.map.objects[oid]["kind"]] = ed.map.objects[oid]
 	if zk.has("zone") and (zk["zone"]["extra"] as Dictionary).get("look_pool", "") != "oddballs": f.append("editor: zone look pool was not stored")
 	ed._zone_pool = ""
+	var bb0 := ed.map.objects.size()                                   # biome brush: a stroke is one undo step, Shift erases, save keeps patches
+	ed.bb_recipe = "woodland"; ed.bb_radius = 10.0
+	ed._bb_begin(Vector3(500, 0, 500), false); ed._bb_dab(Vector3(530, 0, 500)); ed._bb_dab(Vector3(560, 0, 500)); ed._bb_end()
+	var bio_count := 0
+	for bid: int in ed.map.objects: if ed.map.objects[bid]["kind"] == "biome": bio_count += 1
+	if bio_count != 3: f.append("editor: biome stroke made %d patches, wanted 3" % bio_count)
+	ed.set_biome_preview(true); ed.set_biome_preview(false)
+	ed._bb_begin(Vector3(530, 0, 500), true); ed._bb_end()
+	var bio_after := 0
+	for bid: int in ed.map.objects: if ed.map.objects[bid]["kind"] == "biome": bio_after += 1
+	if bio_after != 2: f.append("editor: biome erase left %d patches, wanted 2 (patches 30 m apart, radius 10)" % bio_after)
+	ed.cmds.undo(); ed.cmds.undo()
+	if ed.map.objects.size() != bb0: f.append("editor: undoing the biome erase and stroke did not restore the map")
 	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")
