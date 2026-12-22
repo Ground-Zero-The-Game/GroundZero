@@ -81,6 +81,7 @@ var _region_biome: String = "forest"
 var _zone_value: float = 0.5           # new zones: density / danger 0..1
 var _road_lanes: int = 2               # new roads: lanes of 5 m tiles
 var _road_tiles: Dictionary = {}       # road id -> tile count (tests)
+var _zone_pool: String = ""            # new zones: zombie look pool ("" = default grounded pool; see CityZombie.ZONE_POOLS)
 var _zone_faction: String = ""         # new zones and routes: owner (turf, scout routes)
 
 func _ready() -> void:
@@ -253,7 +254,9 @@ func move_selected(delta: Vector3) -> void: pl.move(selected, delta); _refresh()
 func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(selected, rad, axis)
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
-func finish_path() -> void: pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes); pts.clear(); _draw_lines()
+func finish_path() -> void:
+	pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes, _zone_pool)
+	pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
 	if tool == "place" and art.begins_with("land."): return Vector3(floorf(v.x / 128.0) * 128.0 + 64.0, 0.0, floorf(v.z / 128.0) * 128.0 + 64.0)       # land sits in its 128 m cell
 	if tool == "place" and art.begins_with("wr."):
@@ -921,6 +924,14 @@ func _build_ui() -> void:
 		for id in selected:
 			if map.get_obj(id)["kind"] in ["zone", "route"]: var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["faction"] = t; cmds.set_field(id, "extra", ex))
 	rv.add_child(zf)
+	var zp := OptionButton.new(); zp.tooltip_text = "Zombie look pool of the selected zone (and new zones): default grounded looks, or an oddball pool"
+	zp.add_item("look pool: default")
+	for pn: String in ((load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS") as Dictionary).keys(): zp.add_item("look pool: " + pn)
+	zp.item_selected.connect(func(i: int) -> void:
+		_zone_pool = "" if i == 0 else zp.get_item_text(i).trim_prefix("look pool: ")
+		for id in selected:
+			if map.get_obj(id)["kind"] == "zone": var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["look_pool"] = _zone_pool; cmds.set_field(id, "extra", ex))
+	rv.add_child(zp)
 	var wl := HSlider.new(); wl.min_value = -2.0; wl.max_value = 30.0; wl.step = 0.25; wl.value = 0.0; wl.tooltip_text = "Water level of the selected terrain cell, in metres (released = one undo step)"
 	wl.drag_ended.connect(func(_c: bool) -> void: set_water(selected, wl.value))
 	rv.add_child(Widgets.label("Water level (terrain cell)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(wl)
