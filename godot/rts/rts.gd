@@ -12,6 +12,7 @@ const Recruit := preload("res://rts/recruit.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Roofs := preload("res://rts/roofs.gd")
 const LineOrder := preload("res://rts/line_order.gd")
+const Sounds := preload("res://rts/rts_sounds.gd")
 const Ghost := preload("res://rts/ghost.gd")
 const CoverMap := preload("res://rts/cover_map.gd")
 const LineJob := preload("res://rts/line_job.gd")
@@ -55,6 +56,7 @@ var loot_log: Array[Dictionary] = []     # rooms searched: {building, tag, pos}.
 var planks: Array[Node3D] = []           # placeholder planks (art key prop.planks) put up by barricade orders
 var recruiting: Recruit
 var roofs: Roofs
+var sounds: Sounds
 var line_order: LineOrder                 # the drag-to-build drawing (ghost, cost)
 var lines: Array[LineJob] = []            # built or being built drag-lines (sandbag walls)
 var _line_id: int = 0
@@ -90,6 +92,7 @@ func setup(m: Node) -> void:
 	recruiting = Recruit.new(); add_child(recruiting); recruiting.setup(self, m)
 	roofs = Roofs.new(); add_child(roofs); roofs.setup(self, m)
 	line_order = LineOrder.new(); add_child(line_order); line_order.setup(self, m)
+	sounds = Sounds.new(); add_child(sounds); sounds.setup(self)
 	var dr: Node = m.get("data_reload")                                       # live tuning: .tres edits land while the game runs (docs/live-dev-plan.md)
 	if dr != null: dr.connect("reloaded", func(paths: Array) -> void: _on_data_reloaded(paths))
 	_bar = Bar.new(); cl.add_child(_bar); _bar.setup(self); _bar.visible = false
@@ -176,8 +179,12 @@ func select(list: Array, add: bool = false) -> void:
 	if not add:
 		for u in units:
 			if is_instance_valid(u): u.set("selected", false)
+	var newly := 0
 	for u in list:
-		if is_instance_valid(u) and not (u.get("dead") as bool): u.set("selected", true)
+		if is_instance_valid(u) and not (u.get("dead") as bool):
+			if not (u.get("selected") as bool): newly += 1
+			u.set("selected", true)
+	if newly > 0 and active: sounds.play(&"select")
 
 # --- orders ------------------------------------------------------------------------
 # One order for the whole selection: each gets a formation spot (nearest unit takes the nearest spot).
@@ -194,6 +201,7 @@ var _pings: Array[MeshInstance3D] = []
 var _ping_age: Array[float] = []
 var _ping_next: int = 0
 func ping(pos: Vector3) -> void:
+	sounds.play(&"order")
 	if _pings.is_empty():
 		var sh := Shader.new(); sh.code = PING_SHADER
 		var mat := ShaderMaterial.new(); mat.shader = sh
@@ -221,6 +229,7 @@ func toggle_build() -> void:
 	_mode = &"build"; _say("BUILD: hold left mouse and drag a line of sandbags (1-4 sets the height), release to build, right-click cancels.")
 
 func _end_build() -> void:
+	if _mode == &"build": sounds.play(&"cancel")
 	_mode = &""; _line_down = false; line_order.cancel()
 
 func order_line(data: Dictionary) -> Object:
@@ -232,6 +241,7 @@ func order_line(data: Dictionary) -> Object:
 	_line_id += 1
 	var j := LineJob.new(); j.start(self, main, _line_id, sel, data.result as Dictionary)
 	lines.append(j)
+	sounds.play(&"build")
 	_say("Building a sandbag wall: %d bags, %d builders." % [(data.result as Dictionary).count, sel.size()])
 	return j
 
