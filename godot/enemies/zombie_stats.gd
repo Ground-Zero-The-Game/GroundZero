@@ -45,6 +45,16 @@ extends "res://core/character_stats.gd"
 @export var pile_steps: int = 2           # the first this-many (lowest id) of them stand as steps
 @export var pile_step: float = 0.9        # each step adds this much (m) to what the others can climb
 @export var pile_hold: float = 6.0        # seconds a step holds
+# Infection (docs/design-zombie-looks.md section 4): a zombie hit on a person (not the player yet: immune until the user decides) infects them with infect_chance.
+# After a random infection_min_s..infection_max_s they turn (dead or alive) and rise as a zombie in their own outfit, with the zombify layer on.
+@export var infect_chance: float = 1.0
+@export var infection_min_s: float = 120.0
+@export var infection_max_s: float = 300.0
+@export var rise_delay: float = 2.5             # seconds a victim lies collapsed before the zombie gets up
+# Zombify layer: a tint over any outfit (index = level: 0 fresh, 1 rotted, 2 burnt) and a blood tint; per-zombie amounts are rolled between the two numbers.
+@export var zombify_tints: Array[Color] = [Color(0.62, 0.7, 0.58, 0.28), Color(0.45, 0.55, 0.38, 0.4), Color(0.12, 0.1, 0.09, 0.55)]
+@export var zombify_blood: Color = Color(0.45, 0.04, 0.03, 0.4)
+@export var zombify_default: float = 0.0        # chance a spawned crowd zombie gets the layer too (0 = only converted people, until the look is approved)
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
@@ -137,6 +147,16 @@ extends "res://core/character_stats.gd"
 @export var sim_calm_window: float = 20.0
 @export var sim_calm_s: float = 40.0
 @export var sim_min_near: float = 45.0         # while calm (the start, after a fight) no crowd zombie stays or is promoted within this many metres of the player
+# Hordes (the snowball, docs/design-horde-snowball.md): a few small balls roam the streets as ONE record; one that senses the player locks on, runs
+# together as a surge, and every idle crowd zombie near its path joins and takes its target. Far from the player a horde is only numbers.
+@export var horde_count: int = 5                 # roaming balls at the start (Medium); sim presets could scale it
+@export var horde_start: Vector2i = Vector2i(8, 15)
+@export var horde_pickup: float = 14.0           # metres from the horde's path within which an idle zombie joins
+@export var horde_max: int = 150                 # members per horde
+@export var horde_sense: float = 55.0            # the player this close to a roaming horde makes it lock on (not while the start calm lasts)
+@export var horde_lose_s: float = 20.0           # seconds beyond 2.5x the sense range before it gives up and disbands
+@export var horde_roam_speed: float = 1.0
+@export var horde_surge_window: float = 1.5      # members start the surge within this many seconds of each other
 @export var sim_noise_max: int = 40             # most crowd records one noise can rouse (the nearest thousand do not all come)
 @export var sim_recycle_min: float = 110.0       # crowd zombies pushed out of the bubble reappear at least this far away (and beyond the fog)
 @export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end

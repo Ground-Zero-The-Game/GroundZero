@@ -499,6 +499,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		ed.cmds.undo()
 		if ed.map.objects.has(trid) or (ed.map.objects[tid]["extra"] as Dictionary)["heights"] != tex0["heights"]: f.append("line: undo of trench did not restore the terrain and remove the line")
 		ed.cmds.undo()                                                  # the terrain cell itself
+	var fcb := LB.build([[0.0, 0.0], [10.0, 0.0]], "fence"); var bcb := LB.build([[0.0, 0.0], [12.0, 0.0]], "barbed")
+	if fcb["count"] != 4 or bcb["count"] != 4: f.append("line: fence %d panels, barbed %d coils for 10 m / 12 m (wanted 4 and 4)" % [fcb["count"], bcb["count"]])
+	elif absf((fcb["bags"][0]["pos"] as Vector3).x - (-1.25 + 1.0 + 0.0)) > 1.3 or (fcb["bags"][0]["pos"] as Vector3).x < -0.3: f.append("line: fence panel not covering its slot (x %.2f)" % (fcb["bags"][0]["pos"] as Vector3).x)
 	var sb := LB.bag_xform(LB.build([[0.0, 0.0], [6.0, 0.0]], "sandbag", 1, func(x: float, _z: float) -> float: return x * 0.2)["bags"][3])
 	if absf(sb.basis.x.x) < 0.8 or sb.basis.x.y < 0.05: f.append("line: sandbag not tilted up the slope (%s)" % sb.basis.x)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
