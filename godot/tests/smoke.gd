@@ -1096,6 +1096,10 @@ func _init() -> void:
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
+	p.set("_os_t", 0.0); p.set("velocity", Vector3.ZERO); await process_frame      # the builder actions above leave a one-shot (a vault or climb clip) running; the holster and draw clips only play while the player is still and no other one-shot is running (player._animate)
+	var sw_started: Array = []      # every clip the body starts, so a short clip cannot slip between two polls
+	var sw_on := func(cn: StringName) -> void: sw_started.append(String(cn))
+	(p.get("anim") as AnimationPlayer).animation_started.connect(sw_on)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
 	var sw_seen: Array = []
 	for sw_i in 45:
@@ -1104,7 +1108,8 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	(p.get("anim") as AnimationPlayer).animation_started.disconnect(sw_on)
+	if not sw_hit and (sw_seen.has("") or not sw_started.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: polled %s, started %s (one-shot '%s' %.2f, phase %s, air %.2f, speed %.2f, crouch %s)" % [sw_seen, sw_started, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), (p as CharacterBody3D).velocity.length(), p.get("crouch")])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
