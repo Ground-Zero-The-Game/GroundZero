@@ -35,7 +35,7 @@ extends Resource
 # rain = rain intensity 0..1 (particles, rain sound, wet look), wind = wind strength (sound + the atmo_wind shader global), wet = wet-surface look 0..1, lightning = 0..1.
 @export var weathers: Dictionary = {}
 @export var weather_transition: float = 8.0   # seconds to blend between weathers
-@export var rain_by_quality: PackedInt32Array = PackedInt32Array([350, 900, 1800])   # raindrops alive at full rain (Low, Medium, High)
+@export var rain_by_quality: PackedInt32Array = PackedInt32Array([450, 1500, 2600])   # raindrops alive at full rain (Low, Medium, High)
 @export var thunder: Dictionary = {}          # {files, db}
 @export var lightning_every: Vector2 = Vector2(5, 16)   # seconds between strikes in a full storm
 @export var emission_night: float = 3.0       # window/neon glow multiplier when the lamps are fully on (golden hour = 1)
@@ -119,3 +119,5 @@ extends Resource
 @export var lamp_pool_size: float = 11.0            # metres across: the soft light pool on the ground under each lit lamp
 @export var lamp_pool_strength: float = 0.55
 @export var lamp_cone: float = 62.0               # degrees: half-angle of the downward cone of a real lamp light
+@export var player_fill_energy: float = 0.6        # faint cool fill light that follows the player at night (0 = off); scaled by how dark it is
+@export var player_fill_range: float = 7.0
