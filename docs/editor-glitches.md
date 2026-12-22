@@ -3,4 +3,5 @@
 - Top bar wider than the window (spinners cut off): FIXED (wraps into rows; side panels start below it)
 - Ask panel overlapped the right panel; right panel ran off-screen: FIXED (Ask panel sits between the panels, right panel scrolls)
 - F1 sheet, select-all, focus, unsaved prompt, autosave: FIXED. Box select (drag on empty ground) and active-tool highlight: FIXED.
-- Load / Reload map discard unsaved edits without asking: OPEN
+- Load / Reload map discard unsaved edits without asking: FIXED (second press confirms)
+- Buttons without tooltips; Undo/Redo/Delete/Duplicate silent when there is nothing to do: FIXED (tooltips on the top bar, plain-word messages)

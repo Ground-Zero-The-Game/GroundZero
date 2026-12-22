@@ -389,6 +389,38 @@ func _scope_sep(m: Node, p: Node3D) -> void:
 	if not scoped_solid: fails.append("through a scope a zombie 75 m away in view does not collide")
 	a.queue_free(); b.queue_free()
 
+# Every start path (Survival, Creative, Continue; the editor's Play is checked in editor_check): from a fresh start nothing comes within 40 m
+# of the player for 10 s and his health is untouched. (The calm lasts 150 s by design; 10 s keeps the smoke short.)
+func _start_paths(m: Node, p: Node3D) -> void:
+	var GM := load("res://ui/game_mode.gd") as GDScript
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	sim.set("force", true)
+	for path: String in ["survival", "creative", "continue"]:
+		for z in (m.get("zombies") as Array).duplicate(): if is_instance_valid(z): (z as Node).queue_free()
+		await _wait(0.3)
+		sim.set("_start", Vector3.INF)
+		match path:
+			"survival": GM.set("survival", true); GM.call("apply_survival", m)
+			"creative": GM.set("creative", true); GM.set("extra_squads", 1); GM.call("apply", m)
+			"continue":
+				var S := load("res://ui/save.gd") as GDScript
+				S.call("save", m); await _wait(0.3)
+				S.call("apply", m, S.call("read"))
+		var hp0 := p.get("hp") as float
+		var min_d := 1e9
+		for k in 20:
+			await _wait(0.5)
+			for z in (m.get("zombies") as Array):
+				if is_instance_valid(z) and not (z.get("dead") as bool): min_d = minf(min_d, _flat((z as Node3D).global_position, p.global_position))
+			var r: RefCounted = sim.get("r")
+			for id in r.get("top") as int:
+				if (r.get("alive") as PackedByteArray)[id] != 0: min_d = minf(min_d, Vector2((r.get("x") as PackedFloat32Array)[id] - p.global_position.x, (r.get("z") as PackedFloat32Array)[id] - p.global_position.z).length())
+		print("STARTPATH %s: nearest zombie %.0f m, hp %.0f -> %.0f" % [path, min_d, hp0, p.get("hp")])
+		if min_d < 40.0: fails.append("start path %s: a zombie came within %.0f m of a fresh start" % [path, min_d])
+		if (p.get("hp") as float) < hp0 - 0.5 and hp0 < 1.0e8: fails.append("start path %s: the player lost health in the first seconds" % path)
+	GM.set("survival", false); GM.set("creative", false); GM.set("extra_squads", 0)
+	sim.set("force", false)
+
 # A fresh start, even one that moves the player right after (a region start): within 45 m of him there is no crowd zombie and none is promoted,
 # and his health is untouched.
 func _quiet_start(m: Node, p: Node3D) -> void:
@@ -2133,6 +2165,7 @@ func _init() -> void:
 	_bugrec(m)
 	fails.append_array(await (load("res://rts/rts_check.gd") as GDScript).new().run(self, m))      # RTS: squad, box select, move order, shooting
 	fails.append_array(await (load("res://editor/editor_check.gd") as GDScript).new().run(self, m))      # map editor
+	await _start_paths(m, p)                                  # last: it clears the zombies and restarts the game mode
 	if fails.is_empty(): print("SMOKE OK")
 	else: print("SMOKE FAIL: ", "; ".join(fails))
 	quit(0 if fails.is_empty() else 1)

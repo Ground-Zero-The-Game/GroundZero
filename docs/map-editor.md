@@ -137,3 +137,6 @@ Terrain cells carry `extra.splat_b64`: base64 of 64 x 64 texels x 4 layers (gras
 
 ## World bounds (Dec 21)
 Right panel: "Bounds" = city edge / grow with land / unlimited, plus "Remove all backdrops". Stored as one `world_bounds` object `{mode, rect:[x0,z0,x1,z1]}`; `rect` is derived (land + regions) and kept fresh by the editor. World reads `rect` for kill plane, nav extents and camera far. Unlimited = rect of ±1e6 and backdrops hidden. Shot of a placed Town region: `docs/shots/editor-town-region-dec21.webp`.
+
+## Zone look pool (Dec 22)
+Right panel dropdown "look pool": default grounded looks or a pool from `CityZombie.ZONE_POOLS` (now `oddballs`). Stored as `extra.look_pool` ("" = default) on new and selected zones. Zombies · Behaviour reads it when spawning inside a zone via `CityZombie.pool(name)`.
