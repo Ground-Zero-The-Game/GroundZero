@@ -15,6 +15,7 @@ var hp: float = 100.0
 var dead: bool = false
 
 func make_body(art_key: String, layer: int, mask: int, radius: float = 0.35, height: float = 1.8) -> void:
+	set_meta("art_key", art_key)                       # so the infection system can raise a victim as a zombie in the same outfit
 	collision_layer = layer; collision_mask = mask
 	floor_snap_length = 0.3
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = radius; cap.height = height

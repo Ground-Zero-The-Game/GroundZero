@@ -165,7 +165,7 @@ func _build_debug(b: VBoxContainer) -> void:
 		var gm: Variant = get_parent().get("god_mode")
 		_god.visible = gm != null
 		if gm != null: _god.set_pressed_no_signal(gm as bool))
-	b.add_child(Widgets.button("Send bug report  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
+	b.add_child(Widgets.button("Send bug report: save the last 30 s  (F8)", func() -> void: set_paused(false); get_parent().get("bug_report").call("open")))
 	b.add_child(Widgets.button("Open bug reports folder", func() -> void: get_parent().get("bug_report").call("open_folder")))
 	var perf := Widgets.toggle("Performance overlay  (F3)", false, func(on: bool) -> void: _perf_show(on)); b.add_child(perf)
 	_syncers.append(func() -> void: perf.set_pressed_no_signal(_perf_shown()))
