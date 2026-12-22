@@ -370,10 +370,11 @@ func _sync_node(id: int) -> void:
 		elif k == "line_build": _build_line(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
+	if k == "biome" and nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)          # radius or recipe may have changed: rebuild the disc
 	var n: Node3D = nodes.get(id)
 	if n == null:
-		n = Palette.make_node(o["art"] as String, with_art, true); root.add_child(n); nodes[id] = n
-		if k != "world_region": _cull(n, k)
+		n = BBrush.disc(o) if k == "biome" else Palette.make_node(o["art"] as String, with_art, true); root.add_child(n); nodes[id] = n
+		if k != "world_region" and k != "biome": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
 	if k == "world_region": regions.sync(id, o); _region_view(id); _tint_region(n, o)
@@ -510,6 +511,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif _box_from.x >= 0.0: _box_rect.visible = true; _box_rect.position = Vector2(minf(_box_from.x, m.position.x), minf(_box_from.y, m.position.y)); _box_rect.size = (m.position - _box_from).abs()
 		elif not _drag.is_empty(): _drag_to(m.position)
 		elif tool == "terrain" and _tb_id > 0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _stroke_dab(_ground_hit(m.position), m.shift_pressed)
+		elif tool == "biome" and _bb_on and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _bb_dab(_ground_hit(m.position))
 		elif tool == "place" and art != "" and not art.begins_with("tpl.") and not art.begins_with("note.") and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and m.shift_pressed:
 			var at := snapv(_ground_hit(m.position))      # Shift + drag: a brush, one object every max(grid, 1 m)
 			if at.distance_to(_brush_last) >= maxf(pl.snap_step(), 1.0): _brush_last = at; _place_here(at)
@@ -567,6 +569,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_5: set_tool("zone")
 		elif k.keycode == KEY_6: set_tool("route")
 		elif k.keycode == KEY_7: set_tool("terrain")
+		elif k.keycode == KEY_9: set_tool("biome")
 		elif k.keycode == KEY_8: set_tool("line")
 		elif tool == "line" and lt.key(self, k.keycode): pass
 		elif k.keycode == KEY_N and tool == "terrain": new_terrain_cell(_ground_hit(get_viewport().get_mouse_position()))
@@ -682,6 +685,7 @@ func _click(sp: Vector2, add: bool) -> void:
 			elif art.begins_with("tpl."): selected = pl.place_template(pl.load_template(art.trim_prefix("tpl.")), at, _g_rot.y); _refresh()
 			elif art != "": _place_here(at)
 		"terrain": _stroke_begin(g)
+		"biome": _bb_begin(g, Input.is_key_pressed(KEY_SHIFT))
 		"line":
 			if Input.is_key_pressed(KEY_CTRL): lt.cut_gap(self, g)
 			else: lt.press(self, g, add)
@@ -826,6 +830,7 @@ func _drag_to(sp: Vector2) -> void:
 	_draw_gizmo()
 func _end_drag() -> void:
 	if tool == "terrain": _stroke_end(); return
+	if tool == "biome": _bb_end(); return
 	if _drag.is_empty(): return
 	var grp: Array = []
 	for id: int in _drag["from"]:
@@ -863,7 +868,7 @@ func _build_ui() -> void:
 	_ui = CanvasLayer.new(); _ui.layer = 90; add_child(_ui)
 	var rootc := Control.new(); rootc.set_anchors_preset(Control.PRESET_FULL_RECT); rootc.mouse_filter = Control.MOUSE_FILTER_IGNORE; rootc.theme = UITheme.get_theme(); _ui.add_child(rootc)
 	var top := HFlowContainer.new(); top.add_theme_constant_override("h_separation", 4); top.add_theme_constant_override("v_separation", 2); top.set_anchors_preset(Control.PRESET_TOP_WIDE); rootc.add_child(top)
-	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"]]:
+	for t: Array in [["Select 1", "select"], ["Place 2", "place"], ["Road 3", "road"], ["Region 4", "region"], ["Zone 5", "zone"], ["Route 6", "route"], ["Terrain 7", "terrain"], ["Line 8", "line"], ["Biome 9", "biome"]]:
 		var tb: Button = Widgets.button(t[0], func() -> void: set_tool(t[1]), "Tool: " + t[0]); tb.toggle_mode = true; tb.focus_mode = Control.FOCUS_NONE; top.add_child(tb); _tool_btns[t[1]] = tb
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
@@ -882,6 +887,13 @@ func _build_ui() -> void:
 		var sw := Image.create(20, 20, false, Image.FORMAT_RGBA8); sw.fill(TBrush.LAYER_COLORS[lname] as Color); tl.add_icon_item(ImageTexture.create_from_image(sw), lname)
 	tl.tooltip_text = "Ground layer for the paint mode (Shift erases). Colours are the Synty pack's own ground colours."
 	tl.item_selected.connect(func(i: int) -> void: tb_layer = TBrush.LAYERS[i]); top.add_child(tl)
+	var br := OptionButton.new(); br.tooltip_text = "Biome brush recipe (world/recipes). Drag to paint patches, Shift+drag erases"
+	for rn: String in BBrush.recipes(): br.add_item(rn)
+	if br.item_count > 0: bb_recipe = br.get_item_text(0)
+	br.item_selected.connect(func(i: int) -> void: bb_recipe = br.get_item_text(i)); top.add_child(br)
+	var bs := SpinBox.new(); bs.min_value = 4; bs.max_value = 80; bs.value = bb_radius; bs.prefix = "patch r "; bs.custom_minimum_size = Vector2(130, 0); bs.value_changed.connect(func(v: float) -> void: bb_radius = v); top.add_child(bs)
+	var bd := SpinBox.new(); bd.min_value = 0.1; bd.max_value = 2.0; bd.step = 0.1; bd.value = bb_density; bd.prefix = "density "; bd.custom_minimum_size = Vector2(130, 0); bd.value_changed.connect(func(v: float) -> void: bb_density = v); top.add_child(bd)
+	top.add_child(Widgets.button("Show trees", func() -> void: set_biome_preview(not _bb_prev_on), "Scatter the painted patches with their recipe (preview only)"))
 	var tr := SpinBox.new(); tr.min_value = 2; tr.max_value = 60; tr.value = tb_radius; tr.prefix = "r "; tr.custom_minimum_size = Vector2(90, 0); tr.value_changed.connect(func(v: float) -> void: tb_radius = v); top.add_child(tr)
 	var ts := SpinBox.new(); ts.min_value = 0.05; ts.max_value = 3.0; ts.step = 0.05; ts.value = tb_strength; ts.prefix = "str "; ts.custom_minimum_size = Vector2(110, 0); ts.value_changed.connect(func(v: float) -> void: tb_strength = v); top.add_child(ts)
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
@@ -1286,3 +1298,47 @@ func refresh_bounds() -> void:                # derived data, not a user edit: w
 	if old.size() == 4 and absf(float(old[0]) - float(want[0])) + absf(float(old[1]) - float(want[1])) + absf(float(old[2]) - float(want[2])) + absf(float(old[3]) - float(want[3])) < 0.5: return
 	var nex := ex.duplicate(true); nex["rect"] = want
 	_bounds_busy = true; map.set_field(id, "extra", nex); _bounds_busy = false
+
+
+# ---------- biome brush (Dec 22): see editor/biome_brush.gd; patches are kind "biome" objects ----------
+const BBrush := preload("res://editor/biome_brush.gd")
+var bb_recipe: String = "woodland"
+var bb_radius: float = 20.0
+var bb_density: float = 1.0
+var _bb_on: bool = false
+var _bb_erase: bool = false
+var _bb_cmds: Array = []
+var _bb_last: Vector3 = Vector3(1e9, 0, 1e9)
+var _bb_prev: Node3D
+var _bb_prev_on: bool = false
+
+func _bb_begin(g: Vector3, erase: bool) -> void:
+	_bb_on = true; _bb_erase = erase; _bb_cmds = []; _bb_last = Vector3(1e9, 0, 1e9); _bb_dab(g)
+
+func _bb_dab(g: Vector3) -> void:
+	if not _bb_on or g.distance_to(_bb_last) < bb_radius * 0.6: return
+	_bb_last = g
+	if _bb_erase:
+		for id: int in map.objects.keys():
+			var o: Dictionary = map.objects[id]
+			if o["kind"] == "biome" and map.pos_of(id).distance_to(g) < bb_radius:
+				var old: Dictionary = map.call("remove", id)
+				if not old.is_empty(): _bb_cmds.append(["remove", old])
+		return
+	var id: int = map.call("add", {"kind": "biome", "art": "biome." + bb_recipe, "pos": [g.x, g.y, g.z], "pinned": true,
+		"extra": {"recipe": bb_recipe, "r": bb_radius, "density": bb_density, "seed": (hash(bb_recipe) & 0xffff) + 1}})
+	_bb_cmds.append(["add", (map.call("get_obj", id) as Dictionary).duplicate(true)])
+
+func _bb_end() -> void:
+	if not _bb_on: return
+	_bb_on = false
+	if not _bb_cmds.is_empty(): cmds.group(_bb_cmds)           # one undo step per stroke
+	_bb_cmds = []
+	if _bb_prev_on: set_biome_preview(true)
+
+func set_biome_preview(on: bool) -> void:
+	_bb_prev_on = on
+	if _bb_prev != null: _bb_prev.queue_free(); _bb_prev = null
+	if not on: return
+	_bb_prev = Node3D.new(); _bb_prev.name = "BiomePreview"; root.add_child(_bb_prev)
+	BBrush.preview(_bb_prev, map)
