@@ -302,7 +302,7 @@ func _apply() -> void:
 		if sp.y < 56.0 or sp.y > size.y - 30.0 or sp.x > size.x - 170.0 or sp.x < 20.0: node.visible = false; continue      # keep pin labels inside the safe area      # no pin labels under the news card
 		node.visible = true; node.modulate.a = a; node.position = sp - Vector2(17, 30)
 	var e := zoom
-	_news_card.position = Vector2(lerpf(size.x * 0.23, size.x - _news_card.size.x - 40.0, e), 14.0)
+	_news_card.position = Vector2(lerpf(size.x * 0.205, size.x - _news_card.size.x - 40.0, e), 14.0)
 	_news_card.modulate.a = 1.0
 	_region_panel.visible = e > 0.5 and sel >= 0; _region_panel.modulate.a = clampf((e - 0.75) / 0.25, 0.0, 1.0)
 	_region_panel.mouse_filter = Control.MOUSE_FILTER_STOP
