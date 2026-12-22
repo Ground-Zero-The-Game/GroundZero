@@ -257,6 +257,23 @@ func _bosses(m: Node) -> void:
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
 	(Inf.get("entries") as Dictionary).clear()
+	var LZ := load("res://enemies/look_zones.gd") as GDScript                  # zone look pools: a zone object with look_pool "oddballs" makes zombies spawned inside it comic-looking
+	var mwo: Object = (m.get("level") as Object).get("map_world")
+	if mwo != null:                                                              # (the flat test level has no map)
+		var mapd: Object = mwo.get("map")
+		var objs := mapd.get("objects") as Dictionary
+		var zc := p.global_position + Vector3(300.0, 0.0, 300.0)
+		objs[987654] = {"kind": "zone", "art": "zone.turf", "extra": {"look_pool": "oddballs", "pts": [[zc.x - 20, zc.z - 20], [zc.x + 20, zc.z - 20], [zc.x + 20, zc.z + 20], [zc.x - 20, zc.z + 20]]}}
+		if LZ.call("pool_at", m, zc) != "oddballs": fails.append("a point inside a zone with look_pool oddballs did not report it")
+		if LZ.call("pool_at", m, zc + Vector3(60.0, 0.0, 0.0)) != "": fails.append("a point outside every look zone reported a pool")
+		var odd := (load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS")["oddballs"] as Array
+		var zo := m.call("spawn_zombie_at", zc) as Node3D
+		if zo != null:
+			var okk := false
+			for o: String in odd: if (zo.get("art") as String) == "chr.zombie.city." + o: okk = true
+			if not okk: fails.append("a zombie spawned inside an oddballs zone has a look from the default pool (%s)" % zo.get("art"))
+			zo.global_position += Vector3(0, 0, 400.0)
+		objs.erase(987654)
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
