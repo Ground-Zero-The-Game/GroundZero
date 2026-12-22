@@ -522,12 +522,18 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	else: clip += "FwdStrafe" + d
 	play(clip, sp / _ref(clip, def_ref))
 
+var _lean: float = 0.0            # -1 right .. +1 left: corner peek (hold [ or ]); the spine rolls and the camera slides out sideways
 func _aim_and_camera(dt: float) -> void:
 	var k := clampf(dt * 12.0, 0.0, 1.0)
+	var lean_want := 0.0
+	if controllable() and _vault.is_empty() and not sprinting:
+		lean_want = Input.get_action_strength("lean_l") - Input.get_action_strength("lean_r")
+	_lean = move_toward(_lean, lean_want, dt * 5.0)
+	arms.lean = _lean * 0.5
 	if fp:    # the eye rides on the animated head, so the camera never ends up inside the face or hood
-		pivot.position = pivot.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
+		pivot.position = pivot.position.lerp(_head + Vector3(-_lean * 0.3, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	else:
-		pivot.position = pivot.position.lerp(Vector3(0, EYE_CROUCH if crouch else EYE, 0), k)
+		pivot.position = pivot.position.lerp(Vector3(-_lean * 0.35, EYE_CROUCH if crouch else EYE, 0), k)
 	arms.spine_pitch = pitch
 	arms.hide_head = fp
 	var ws := weapon.stats
@@ -561,10 +567,10 @@ func _aim_and_camera(dt: float) -> void:
 	arms.thumb_curl = THUMB_CURL      # the thumb wraps over the grip (data: animation/tuning/tuning.json "grip")
 	weapon.scale = weapon.scale.lerp(Vector3.ONE * (0.85 if fp else 1.0), clampf(dt * 12.0, 0.0, 1.0))      # first person: a slimmer viewmodel
 	# the gun rides on the neck (after animation), so it bobs and leans with the body instead of hanging in the air
-	mount.position = mount.position.lerp(_head + Vector3(0, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
+	mount.position = mount.position.lerp(_head + Vector3(-_lean * 0.3, HEAD_UP, 0), clampf(dt * 30.0, 0.0, 1.0))
 	var follow := 0.0 if arms == null else 1.0
 	if fp: follow = 0.06 if aiming else 0.12      # first person: the gun moves as one piece; the body's sway is only a hint (the step bob below is the visible motion)
-	mount.rotation = Vector3(lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0) + _sway.x * follow, k), 0.0, lerpf(mount.rotation.z, _sway.z * follow, k))
+	mount.rotation = Vector3(lerpf(mount.rotation.x, pitch * (0.3 if sprinting else 1.0) + _sway.x * follow, k), 0.0, lerpf(mount.rotation.z, _sway.z * follow + _lean * 0.3, k))
 	if fp:      # first person has no visible body: fake the rhythm of the steps, scaled by speed, plus breathing
 		var spd := Vector2(velocity.x, velocity.z).length()
 		var clip_len := maxf(anim.current_animation_length, 0.1)

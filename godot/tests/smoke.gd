@@ -982,6 +982,7 @@ func _init() -> void:
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
+	for mdr_z: Node in (m.get("zombies") as Array): if is_instance_valid(mdr_z): mdr_z.process_mode = Node.PROCESS_MODE_DISABLED      # a zombie that reaches him during the draw plays a flinch that replaces the reach (the flake): nobody attacks while this is measured
 	w.call("switch_to", 0)
 	var mdr_t := 0.0      # wait for the state the draw starts from (rifle in hand, no switch or one-shot running), not a fixed second: under load the stow of the previous check was still playing
 	while mdr_t < 4.0 and ((w.get("stats") as Resource).get("weapon_class") == "melee" or (w.call("is_switching") as bool) or (p.get("_os_t") as float) > 0.0): await _wait(0.1); mdr_t += 0.1
@@ -993,6 +994,7 @@ func _init() -> void:
 	w.call("press_key", 1)
 	await _wait(1.0)
 	(p.get("anim") as AnimationPlayer).animation_started.disconnect(mdr_on)
+	for mdr_z2: Node in (m.get("zombies") as Array): if is_instance_valid(mdr_z2): mdr_z2.process_mode = Node.PROCESS_MODE_INHERIT
 	var mdr_hit := false
 	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
 	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s (one-shot '%s' %.2f, phase %s, air %.2f, crouch %s, speed %.2f, on floor %s, hp %.0f, class %s)" % [mdr_seen, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), p.get("crouch"), (p as CharacterBody3D).velocity.length(), (p as CharacterBody3D).is_on_floor(), p.get("hp"), (w.get("stats") as Resource).get("weapon_class")])
@@ -1746,6 +1748,17 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# corner peek: holding lean left / right rolls the spine and slides the camera and gun out sideways; releasing returns it
+	for ln in [["lean_l", 1.0], ["lean_r", -1.0]]:
+		Input.action_press(ln[0] as String)
+		await _wait(0.6)
+		var ln_arms := p.get("arms") as Node
+		var ln_x := ((p.get("pivot") as Node3D).position.x as float)
+		if (ln_arms.get("lean") as float) * (ln[1] as float) < 0.3: fails.append("%s: the spine did not lean (lean %.2f)" % [ln[0], ln_arms.get("lean")])
+		if ln_x * (ln[1] as float) > -0.1: fails.append("%s: the camera did not slide out sideways (x %.2f)" % [ln[0], ln_x])
+		Input.action_release(ln[0] as String)
+		await _wait(0.8)
+		if absf(ln_arms.get("lean") as float) > 0.02: fails.append("%s: the lean did not return after releasing (%.2f)" % [ln[0], ln_arms.get("lean")])
 	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
 	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
 		_key(KEY_W, true); _key(dg[0] as int, true)
