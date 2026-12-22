@@ -11,13 +11,18 @@ const MATS := {
 		"tower": ["Stucco_01.png", false], "prop": ["Stucco_01.png", false], "ground": ["Grass_Dry_01.png", false, 40.0], "floor": ["Tile_Ground_01.png", false]},
 	"police": {"fence": ["", false], "wall": ["PolygonPoliceStation_Wall_Brick_01.png", false], "roof": ["PolygonPoliceStation_Roof_01.png", false],
 		"prop": ["PolygonPoliceStation_Texture_01_A.png", false], "ground": ["PolygonPoliceStation_Concrete_01.png", false, 30.0], "road": ["PolygonPoliceStation_Road_01.png", false, 1.0],
-		"side": ["PolygonPoliceStation_Concrete_01.png", false, 1.0]},
+		"side": ["PolygonPoliceStation_Concrete_01.png", false, 1.0], "floor": ["PolygonPoliceStation_Concrete_01.png", false, 1.0]},
 	"woodland": {"nature": ["PolygonNature_01.png", false], "ground": ["Grass.png", false, 24.0]},
 	"alpine": {"atlas": ["PolygonNatureBiomesS2_Alpine_Texture_01.png", false], "ground": ["Snow_01.png", false, 25.0]},
 	"forest": {"nature": ["PolygonNature_01.png", false], "ground": ["Grass.png", false, 24.0]},
 }
 const SEEDS := {"woodland": 1207, "alpine": 4412, "forest": 9031}
 const GRASS := Color(0.45, 0.47, 0.32)
+
+# A bare context (no ground plate) for building prefabs: kit_buildings.gd places pieces into ctx["root"].
+static func new_ctx(kit: String) -> Dictionary:
+	var root := Node3D.new(); root.name = "KitBuilding_" + kit
+	return {"kit": kit, "root": root, "scenes": {}, "mats": {}, "aabbs": {}}
 
 static func build(kit: String, size: float = 256.0, seed: int = 0) -> Node3D:
 	var root := Node3D.new(); root.name = "Kit_" + kit
@@ -51,7 +56,9 @@ static func _mat(ctx: Dictionary, role: String) -> Material:
 
 # One piece: `pos` = centre of its footprint at ground level (y = base), `yaw` in radians, role picks the material. Returns the wrapper.
 static func piece(ctx: Dictionary, fbx: String, pos: Vector3, yaw: float, role: String, solid: bool = true) -> Node3D:
-	var inst := _scene(ctx, fbx).instantiate() as Node3D
+	var scn := _scene(ctx, fbx)
+	if scn == null: return null                                     # a piece this pack does not have: skip it instead of crashing the layout
+	var inst := scn.instantiate() as Node3D
 	var ab := _aabb(ctx, fbx, inst)
 	var wrap := Node3D.new(); wrap.position = pos; wrap.rotation.y = yaw
 	inst.position = Vector3(-(ab.position.x + ab.size.x * 0.5), -ab.position.y, -(ab.position.z + ab.size.z * 0.5))
@@ -116,26 +123,26 @@ static func _prison(ctx: Dictionary) -> void:
 		piece(ctx, "SM_Bld_Prison_Tower_Bottom_01", p, 0.0, "tower")
 		piece(ctx, "SM_Bld_Prison_Tower_Middle_01", p + Vector3(0, 3.0, 0), 0.0, "tower", false)
 		piece(ctx, "SM_Bld_Prison_Tower_Top_01", p + Vector3(0, 6.0, 0), 0.0, "tower", false)
-	_hall(ctx, Vector3(-30, 0, -12), 40.0, 12.0, true)             # cell block
-	_hall(ctx, Vector3(40, 0, -25), 20.0, 10.0, false)             # guard house
+	hall(ctx, Vector3(-30, 0, -12), 40.0, 12.0, true)             # cell block
+	hall(ctx, Vector3(40, 0, -25), 20.0, 10.0, false)             # guard house
 	for i in 4: piece(ctx, "SM_Prop_Prison_Table_01", Vector3(-10 + i * 6.0, 0, 28), 0.0, "prop")
 
 # A rectangular hall of cell-wall pieces (1.25 m) with a 2.5 m doorway in the middle of its south wall, a corrugated roof on top, optional bunk beds.
-static func _hall(ctx: Dictionary, centre: Vector3, w: float, d: float, beds: bool) -> void:
+static func hall(ctx: Dictionary, centre: Vector3, w: float, d: float, beds: bool, wall_piece: String = "SM_Bld_Wall_Cell_Half_01", roof_piece: String = "SM_Bld_Roof_Corrugated_01") -> void:
 	var x0 := centre.x - w * 0.5; var z0 := centre.z - d * 0.5
 	var nx := int(round(w / 1.25)); var nz := int(round(d / 1.25))
 	for i in nx:
 		var x := x0 + 1.25 * (i + 0.5)
-		piece(ctx, "SM_Bld_Wall_Cell_Half_01", Vector3(x, 0, z0), 0.0, "wall")
+		piece(ctx, wall_piece, Vector3(x, 0, z0), 0.0, "wall")
 		if absf(x - centre.x) < 1.3: continue                      # doorway gap in the south wall (two half pieces)
-		piece(ctx, "SM_Bld_Wall_Cell_Half_01", Vector3(x, 0, z0 + d), 0.0, "wall")
+		piece(ctx, wall_piece, Vector3(x, 0, z0 + d), 0.0, "wall")
 	for j in nz:
 		var z := z0 + 1.25 * (j + 0.5)
-		piece(ctx, "SM_Bld_Wall_Cell_Half_01", Vector3(x0, 0, z), PI / 2.0, "wall")
-		piece(ctx, "SM_Bld_Wall_Cell_Half_01", Vector3(x0 + w, 0, z), PI / 2.0, "wall")
+		piece(ctx, wall_piece, Vector3(x0, 0, z), PI / 2.0, "wall")
+		piece(ctx, wall_piece, Vector3(x0 + w, 0, z), PI / 2.0, "wall")
 	for i in int(round(w / 2.5)):                                  # roof, 2.5 m tiles at wall height
 		for j in int(round(d / 2.5)):
-			piece(ctx, "SM_Bld_Roof_Corrugated_01", Vector3(x0 + 2.5 * (i + 0.5), 3.0, z0 + 2.5 * (j + 0.5)), 0.0, "roof", false)
+			piece(ctx, roof_piece, Vector3(x0 + 2.5 * (i + 0.5), 3.0, z0 + 2.5 * (j + 0.5)), 0.0, "roof", false)
 	if beds:
 		for i in int(w / 5.0) - 1: piece(ctx, "SM_Prop_Prison_Bunkbed_01", Vector3(x0 + 4.0 + i * 5.0, 0, z0 + 2.0), 0.0, "prop")
 
@@ -148,9 +155,7 @@ static func _police(ctx: Dictionary) -> void:
 	for i in int(w / 2.5):                                         # north and south walls; the south wall has the entrance bay in the middle
 		var x := x0 + 2.5 * (i + 0.5)
 		piece(ctx, "SM_Bld_Wall_Window_Large_01" if i % 2 == 0 else "SM_Bld_Wall_Cell_01", Vector3(x, 0, z0), PI, "wall")
-		if absf(x - cx) < 3.0: continue
-		piece(ctx, "SM_Bld_Wall_Door_01" if i == 3 else ("SM_Bld_Wall_Window_Large_01" if i % 2 == 0 else "SM_Bld_Wall_Cell_01"), Vector3(x, 0, z0 + d), 0.0, "wall")
-	piece(ctx, "SM_Bld_Wall_Entrance_01", Vector3(cx, 0, z0 + d + 2.0), 0.0, "wall")
+		piece(ctx, "SM_Bld_Wall_Door_01" if absf(x - cx) < 3.0 else ("SM_Bld_Wall_Window_Large_01" if i % 2 == 0 else "SM_Bld_Wall_Cell_01"), Vector3(x, 0, z0 + d), 0.0, "wall")
 	for j in int(d / 2.5):                                         # west and east walls
 		var z := z0 + 2.5 * (j + 0.5)
 		piece(ctx, "SM_Bld_Wall_Window_Large_01" if j % 2 == 0 else "SM_Bld_Wall_Cell_01", Vector3(x0, 0, z), -PI / 2.0, "wall")

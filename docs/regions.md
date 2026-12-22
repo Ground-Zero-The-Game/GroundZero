@@ -19,3 +19,6 @@ Kits are copied (never published) by `tools/slice_kits.sh` into `godot/Assets/Po
 Profiles (`PROFILES`) hold species, weights, scale ranges, collision sizes, clearings and path polylines: edit data, not code.
 ## Terrain cells
 `kind: "terrain"` records (`world/terrain_cell.gd`): 128 m heightmap cells with collider and water, plates under them hidden; `map_world.terrain_preview(id, heights, dirty)` is the brush fast path.
+## Kit buildings (placeable prefabs, `world/kit_buildings.gd`)
+Art keys `kitbld.police_station_small|large`, `kitbld.police_cell_block`, `kitbld.police_garage`, `kitbld.prison_block` (`KitBuildings.list()` gives id, title, category, tags, footprint for the palette). `map_world.spawn_object` builds them; each node carries meta `doors`, `loot_spots` (tags desk, shelf, evidence, bunk, vehicle) and `footprint` for the systems that make them enterable/lootable.
+PLACEHOLDER: one room per building with desks, chairs, computers, shelves and benches (cell block: partitions); no interior walls or counter yet. The prison block is an open fence cage with a roof (the kit's wall piece is a fence grid): gives no cover, nav and AI treat it as see-through. QA look review OK (Dec 22): `docs/shots/review/kit-buildings-1222b-*.png`, `-1222c-followups.png`.
