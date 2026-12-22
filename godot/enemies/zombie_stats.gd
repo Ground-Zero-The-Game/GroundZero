@@ -52,8 +52,8 @@ extends "res://core/character_stats.gd"
 @export var infection_max_s: float = 300.0
 @export var rise_delay: float = 2.5             # seconds a victim lies collapsed before the zombie gets up
 # Zombify layer: a tint over any outfit (index = level: 0 fresh, 1 rotted, 2 burnt) and a blood tint; per-zombie amounts are rolled between the two numbers.
-@export var zombify_tints: Array[Color] = [Color(0.62, 0.7, 0.58, 0.28), Color(0.45, 0.55, 0.38, 0.4), Color(0.12, 0.1, 0.09, 0.55)]
-@export var zombify_blood: Color = Color(0.45, 0.04, 0.03, 0.4)
+@export var zombify_tints: Array[Color] = [Color(0.6, 0.72, 0.55, 0.4), Color(0.4, 0.52, 0.3, 0.55), Color(0.08, 0.07, 0.06, 0.8)]
+@export var zombify_blood: Color = Color(0.5, 0.03, 0.02, 0.6)
 @export var zombify_default: float = 0.0        # chance a spawned crowd zombie gets the layer too (0 = only converted people, until the look is approved)
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
