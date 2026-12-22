@@ -1152,6 +1152,10 @@ func _init() -> void:
 			if not ((zk_z.get("anim") as AnimationPlayer).has_animation(zk_n)): fails.append("a zombie's animation library lacks %s" % zk_n)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
+	p.set("_os_t", 0.0); p.set("velocity", Vector3.ZERO); await process_frame      # the builder actions above leave a one-shot (a vault or climb clip) running; the holster and draw clips only play while the player is still and no other one-shot is running (player._animate)
+	var sw_started: Array = []      # every clip the body starts, so a short clip cannot slip between two polls
+	var sw_on := func(cn: StringName) -> void: sw_started.append(String(cn))
+	(p.get("anim") as AnimationPlayer).animation_started.connect(sw_on)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
 	var sw_seen: Array = []
 	for sw_i in 45:
@@ -1160,7 +1164,8 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	(p.get("anim") as AnimationPlayer).animation_started.disconnect(sw_on)
+	if not sw_hit and (sw_seen.has("") or not sw_started.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: polled %s, started %s (one-shot '%s' %.2f, phase %s, air %.2f, speed %.2f, crouch %s)" % [sw_seen, sw_started, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), (p as CharacterBody3D).velocity.length(), p.get("crouch")])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
@@ -1435,6 +1440,16 @@ func _init() -> void:
 		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
 		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
 		wb_mp.call("remove", wb_id)
+	# World: kit buildings (Police station, cell block, car park, Prison block) are real prefabs: walls solid, loot spots and doors as data.
+	var kb_script := load("res://world/kit_buildings.gd") as GDScript
+	for kb_def: Dictionary in (kb_script.call("list") as Array):
+		var kb_id := kb_def["id"] as String
+		if not (kb_script.call("available", kb_id) as bool): print("SMOKE: SKIP %s (kit not sliced here)" % kb_id); continue
+		var kb_node := kb_script.call("build", kb_id) as Node3D
+		if kb_node == null: fails.append("kit building %s did not build" % kb_id); continue
+		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
+		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
+		kb_node.free()
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted

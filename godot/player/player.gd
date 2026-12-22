@@ -459,7 +459,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 			play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
 		_idle_t += dt; _idle_clip_t += dt
 		var fid: Dictionary = ClipTable.T.fidget
-		if _idle_t > _idle_limit and not aiming and _hot <= 0.0 and not weapon.is_switching():
+		if _idle_t > _idle_limit and not aiming and _hot <= 0.0 and not weapon.is_switching() and not (fp and weapon.stats.weapon_class != "melee"):      # no idle variation in first person with a gun: the clip (watch check, stretch) takes the left hand off the grip, and the hands are the view
 			_idle_t = 0.0; _idle_limit = randf_range(8.0, 30.0)      # standing around: now and then a different idle, never the same twice in a row
 			var vc := _idle_variation()
 			if vc != "": _once(vc, 1.0, 14.0, "fidget"); _last_var = vc; return
