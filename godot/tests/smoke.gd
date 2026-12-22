@@ -241,6 +241,22 @@ func _bosses(m: Node) -> void:
 	if (zw.get("_climb_t") as float) <= 0.0: fails.append("pile-up: a zombie did not climb a 3 m wall with two steps beside it")
 	for zq in pile: (zq as Node).free()
 	zw.free(); wall.free()
+	var Inf := (load("res://enemies/infection.gd") as GDScript).call("of", m) as Node       # infection: an infected person turns after the timer and rises as a zombie in their outfit
+	var key: String = (load("res://rts/rts.gd") as GDScript).get("KEYS")[0]
+	var vic := (load("res://squad/squad.gd") as GDScript).new() as CharacterBody3D
+	m.add_child(vic); vic.global_position = p.global_position + Vector3(100.0, 0.3, 60.0)
+	vic.call("setup", m, key, load("res://weapons/rifle.tres"), 80.0)
+	var zn := (m.get("zombies") as Array).size()
+	Inf.call("infect", vic, 0.2); Inf.call("infect", p, 0.1)
+	if Inf.call("infected", p) as bool: fails.append("the player was infected (immune for now)")
+	await _wait(5.5)
+	if not (vic.get("dead") as bool): fails.append("an infected person did not collapse when the timer ran out")
+	var risen: Node3D = null
+	for zz in (m.get("zombies") as Array): if is_instance_valid(zz) and (zz as Node).has_meta("zombified"): risen = zz as Node3D
+	if risen == null: fails.append("an infected person did not rise as a zombie (zombies %d -> %d)" % [zn, (m.get("zombies") as Array).size()])
+	else: risen.global_position += Vector3(0, 0, 200.0)
+	vic.free()
+	(Inf.get("entries") as Dictionary).clear()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -813,6 +829,7 @@ func _init() -> void:
 	if p == null:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
+	(load("res://enemies/zombie.tres") as Resource).set("infect_chance", 0.0)      # the squad is made immortal by a huge hp, which a turning infection would still beat: no zombie infects anybody (the infection check calls infect() itself)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on
 	for aid: String in ["ammo_762", "ammo_pistol", "ammo_shotgun"]: (m.get("player_inv") as RefCounted).call("add", aid, 6)      # the tests reload a lot: stock the inventory
 	# the game starts with nobody within 70 m of the player (a quiet start): the tests that need a zombie close by bring the first ones in
@@ -1053,6 +1070,7 @@ func _init() -> void:
 	if (w.get("stats") as Resource).get("weapon_class") == "melee": fails.append("key 2 again did not put the melee weapon away")
 	if back_vis != null and not back_vis.visible: fails.append("the weapon is not back on the back after putting it away")
 	# drawing the melee weapon off the back plays the reach over the shoulder; putting it away plays the matching stow
+	for mdr_z: Node in (m.get("zombies") as Array): if is_instance_valid(mdr_z): mdr_z.process_mode = Node.PROCESS_MODE_DISABLED      # a zombie that reaches him during the draw plays a flinch that replaces the reach (the flake): nobody attacks while this is measured
 	w.call("switch_to", 0)
 	var mdr_t := 0.0      # wait for the state the draw starts from (rifle in hand, no switch or one-shot running), not a fixed second: under load the stow of the previous check was still playing
 	while mdr_t < 4.0 and ((w.get("stats") as Resource).get("weapon_class") == "melee" or (w.call("is_switching") as bool) or (p.get("_os_t") as float) > 0.0): await _wait(0.1); mdr_t += 0.1
@@ -1064,6 +1082,7 @@ func _init() -> void:
 	w.call("press_key", 1)
 	await _wait(1.0)
 	(p.get("anim") as AnimationPlayer).animation_started.disconnect(mdr_on)
+	for mdr_z2: Node in (m.get("zombies") as Array): if is_instance_valid(mdr_z2): mdr_z2.process_mode = Node.PROCESS_MODE_INHERIT
 	var mdr_hit := false
 	for mdr_n in mdr_seen: if String(mdr_n).begins_with("Hit_") or String(mdr_n).begins_with("Death"): mdr_hit = true
 	if not mdr_hit and not mdr_seen.has("Unarmed_Equip_Over_Shoulder"): fails.append("drawing the melee weapon off the back did not play the over-the-shoulder reach: %s (one-shot '%s' %.2f, phase %s, air %.2f, crouch %s, speed %.2f, on floor %s, hp %.0f, class %s)" % [mdr_seen, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), p.get("crouch"), (p as CharacterBody3D).velocity.length(), (p as CharacterBody3D).is_on_floor(), p.get("hp"), (w.get("stats") as Resource).get("weapon_class")])
@@ -1163,10 +1182,19 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
-	for zv_k: String in ["zombie_vault", "zombie_climb"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
+	var zk_z: Variant = null
+	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
+	if zk_z != null:
+		for zk_n: String in ["Rifle_Death_From_The_Front", "Rifle_Death_From_Back_Headshot", "Melee_Standing_React_Large_Gut", "Zombie_Death"]:
+			if not ((zk_z.get("anim") as AnimationPlayer).has_animation(zk_n)): fails.append("a zombie's animation library lacks %s" % zk_n)
 	# weapon switch: the holster and draw clips follow each other with no empty (bind pose) frame in between
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.2)
+	p.set("_os_t", 0.0); p.set("velocity", Vector3.ZERO); await process_frame      # the builder actions above leave a one-shot (a vault or climb clip) running; the holster and draw clips only play while the player is still and no other one-shot is running (player._animate)
+	var sw_started: Array = []      # every clip the body starts, so a short clip cannot slip between two polls
+	var sw_on := func(cn: StringName) -> void: sw_started.append(String(cn))
+	(p.get("anim") as AnimationPlayer).animation_started.connect(sw_on)
 	(p.get("weapon") as Node3D).call("switch_to", 1)
 	var sw_seen: Array = []
 	for sw_i in 45:
@@ -1175,7 +1203,8 @@ func _init() -> void:
 		if sw_seen.is_empty() or sw_seen[-1] != sw_c: sw_seen.append(sw_c)
 	var sw_hit := false
 	for sw_n in sw_seen: if String(sw_n).begins_with("Hit_") or String(sw_n).begins_with("Death") or String(sw_n).begins_with("Rifle_Death"): sw_hit = true      # a zombie bite interrupts it: not a failure
-	if not sw_hit and (sw_seen.has("") or not sw_seen.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: %s" % [sw_seen])
+	(p.get("anim") as AnimationPlayer).animation_started.disconnect(sw_on)
+	if not sw_hit and (sw_seen.has("") or not sw_started.has("Unarmed_Equip_Underarm")): fails.append("weapon switch clips broke: polled %s, started %s (one-shot '%s' %.2f, phase %s, air %.2f, speed %.2f, crouch %s)" % [sw_seen, sw_started, p.get("_os_clip"), p.get("_os_t"), p.get("_sw_phase"), p.get("_air"), (p as CharacterBody3D).velocity.length(), p.get("crouch")])
 	(p.get("weapon") as Node3D).call("switch_to", 0); await _wait(1.0)
 	# gestures (recruit talk): the player and a survivor play a real clip for each key, and go back to idle
 	var gnames: Array = []
@@ -1450,6 +1479,16 @@ func _init() -> void:
 		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
 		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
 		wb_mp.call("remove", wb_id)
+	# World: kit buildings (Police station, cell block, car park, Prison block) are real prefabs: walls solid, loot spots and doors as data.
+	var kb_script := load("res://world/kit_buildings.gd") as GDScript
+	for kb_def: Dictionary in (kb_script.call("list") as Array):
+		var kb_id := kb_def["id"] as String
+		if not (kb_script.call("available", kb_id) as bool): print("SMOKE: SKIP %s (kit not sliced here)" % kb_id); continue
+		var kb_node := kb_script.call("build", kb_id) as Node3D
+		if kb_node == null: fails.append("kit building %s did not build" % kb_id); continue
+		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
+		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
+		kb_node.free()
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1817,6 +1856,17 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# corner peek: holding lean left / right rolls the spine and slides the camera and gun out sideways; releasing returns it
+	for ln in [["lean_l", 1.0], ["lean_r", -1.0]]:
+		Input.action_press(ln[0] as String)
+		await _wait(0.6)
+		var ln_arms := p.get("arms") as Node
+		var ln_x := ((p.get("pivot") as Node3D).position.x as float)
+		if (ln_arms.get("lean") as float) * (ln[1] as float) < 0.3: fails.append("%s: the spine did not lean (lean %.2f)" % [ln[0], ln_arms.get("lean")])
+		if ln_x * (ln[1] as float) > -0.1: fails.append("%s: the camera did not slide out sideways (x %.2f)" % [ln[0], ln_x])
+		Input.action_release(ln[0] as String)
+		await _wait(0.8)
+		if absf(ln_arms.get("lean") as float) > 0.02: fails.append("%s: the lean did not return after releasing (%.2f)" % [ln[0], ln_arms.get("lean")])
 	# diagonal run (user playtest Dec 21): the pistol class has no diagonal clip, so the body turns toward the move direction and the forward clip's foot speed matches the real speed
 	for dg in [[KEY_A, 1.0, "W+A"], [KEY_D, -1.0, "W+D"]]:
 		_key(KEY_W, true); _key(dg[0] as int, true)
@@ -2030,7 +2080,7 @@ func _init() -> void:
 	var ItemsS := load("res://ui/items.gd")
 	for iid: String in (ItemsS.get("TABLE") as Dictionary):
 		var ic: String = ItemsS.call("icon_id", iid)
-		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append(("item %s: icon %s.png exists but is not imported yet: run `godot --headless --import --path godot` (tests/run.sh does it), then rerun" if FileAccess.file_exists("res://ui/art/icons/%s.png" % ic) and not FileAccess.file_exists("res://ui/art/icons/%s.png.import" % ic) else "item %s has no icon in ui/art/icons") % ([iid, ic] if FileAccess.file_exists("res://ui/art/icons/%s.png" % ic) and not FileAccess.file_exists("res://ui/art/icons/%s.png.import" % ic) else iid))
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
 	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()

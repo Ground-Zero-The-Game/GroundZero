@@ -85,3 +85,7 @@ EXISTS: standing aim (Rifle_Aiming_Idle, Rifle_Idle_Aiming, Pistol_Aim), crouch 
 MISSING (needed by the ghosts): corner peek / lean left and right with the weapon up (rifle, pistol), prone idle, prone aim, belly crawl (human), pistol crouch aim, unarmed crouch aim. Until they arrive the ghost can use: crouch aim (rifle) for "behind low cover", Rifle_Aiming_Idle for "standing aim", and a standing aim with the ghost turned/offset sideways for a peek.
 - [P1] Cover peek: lean/peek around a corner, rifle up, left and right (a short loop or a single held pose is enough), why: RTS move-order ghosts and units behind full cover/corners use an offset standing aim as a stand-in, RTS, 2026-12-21
 - [P2] Prone: prone idle + rifle aim prone (and the transition), why: ghost and unit pose behind very low cover and in tall grass, RTS, 2026-12-21
+
+DONE Dec 22 (procedural, no clips in the packs): corner peek / lean left and right = spine roll + camera/gun slide, hold [ and ]; `arms.lean` (radians, + left) is public so RTS ghosts can pose peeking units. STILL MISSING: prone idle/aim/crawl (human), authored peek clips (the procedural lean is a placeholder), pistol/unarmed crouch aim clips (the class crouch idle plus the arm IK aim is used).
+
+BOARD-UP (Dec 22): `Actions.play(actor, "board_up")` (standing, 4 s) and "board_up_low" (kneeling) exist as stand-ins (axe light blows / dig pack); a real hammering-a-plank clip is still wanted (user is hunting one in the Drive).

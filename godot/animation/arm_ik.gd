@@ -7,6 +7,8 @@ var left_target: Node3D
 var follow_hand: float = 0.0           # 0..1: carry the gun with the clip's own right hand (walk/run clips are authored holding a rifle)
 var anim_chest: Basis = Basis()         # chest (Spine_03) pose from the animation alone, before this modifier leans the spine; skeleton space
 var spine_pitch: float = 0.0
+const LEAN_SIDE := 1.0                # sign of the sideways shift in skeleton space (+x = the character's left here)
+var lean: float = 0.0                 # radians, + = lean / peek to the LEFT: the spine rolls round the forward axis (corner peek; RTS ghosts set it too)
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
 var hands_weight: float = 1.0           # 1 = the IK pulls both hands onto the gun; 0 = the playing clip's own arm pose wins (clips flagged in clip_table.gd KEEP_HANDS)
 var left_free: float = 0.0              # 0..1: the left arm keeps the clip's own pose instead of reaching for the support point (one-handed melee swings)
@@ -71,6 +73,14 @@ func _process_modification_with_delta(_delta: float) -> void:
 			var g := sk.get_bone_global_pose(i)
 			g.basis = Basis(Vector3.LEFT, spine_pitch * 0.35) * g.basis
 			sk.set_bone_global_pose(i, g)
+	if absf(lean) > 0.001:      # peek: the upper body shifts out sideways (the head and shoulders clear the corner) and rolls toward that side
+		var first := true
+		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
+			var li := _id(sk, b)
+			var lg := sk.get_bone_global_pose(li)
+			lg.basis = Basis(Vector3.BACK, -lean / 3.0) * lg.basis
+			if first: lg.origin += Vector3(LEAN_SIDE * lean * 0.5, 0.0, 0.0); first = false      # 0.5 rad of lean = 0.25 m out
+			sk.set_bone_global_pose(li, lg)
 	if absf(spine_yaw) > 0.001:
 		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
 			var i := _id(sk, b)
