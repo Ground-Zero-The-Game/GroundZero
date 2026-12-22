@@ -2041,7 +2041,7 @@ func _init() -> void:
 	var ItemsS := load("res://ui/items.gd")
 	for iid: String in (ItemsS.get("TABLE") as Dictionary):
 		var ic: String = ItemsS.call("icon_id", iid)
-		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append("item %s has no icon in ui/art/icons" % iid)
+		if Wg.call("icon_tex", ic) == null or (Wg.call("icon_tex", ic) == Wg.call("icon_tex", "unknown") and ic != "radio" and ic != "unknown"): fails.append(("item %s: icon %s.png exists but is not imported yet: run `godot --headless --import --path godot` (tests/run.sh does it), then rerun" if FileAccess.file_exists("res://ui/art/icons/%s.png" % ic) and not FileAccess.file_exists("res://ui/art/icons/%s.png.import" % ic) else "item %s has no icon in ui/art/icons") % ([iid, ic] if FileAccess.file_exists("res://ui/art/icons/%s.png" % ic) and not FileAccess.file_exists("res://ui/art/icons/%s.png.import" % ic) else iid))
 	if Wg.call("icon_tex", "no_such_icon_zz") == null: fails.append("missing icons should fall back to 'unknown'")
 	var GM := load("res://ui/game_mode.gd")                   # creative mode: unlimited ammo, all guns, extra squad
 	var cm_wpn: Node = (m.get("player") as Node).get("weapon"); var cm_a0: int = cm_wpn.get("ammo"); var squad0 := (m.get("squad") as Array).size()

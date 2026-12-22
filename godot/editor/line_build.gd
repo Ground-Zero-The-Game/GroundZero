@@ -32,6 +32,16 @@ const PROFILES := {
 		"yaw_jit": 0.07, "pos_jit": 0.025, "scale_jit": 0.05, "squash": 0.1, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
 		"cover": "high", "cost_per_bag": {"sandbags": 1},
 	},
+	# Wooden fence: 2.5 m panels, 2.1 m high. The piece starts at its origin and runs +x (not centred), so "origin": "start".
+	"fence": {
+		"piece": "SM_Prop_Fence_Wood_Straight_01", "along": "x", "origin": "start", "bag": Vector3(2.5, 2.11, 0.35), "step": 2.11, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.01, "pos_jit": 0.01, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "low", "cost_per_bag": {"wood": 2},
+	},
+	# Razor / barbed wire coil: 3 m coils, 1 m high, 1 m deep (slows and cuts; no cover).
+	"barbed": {
+		"piece": "SM_Prop_Wire_01", "along": "x", "bag": Vector3(3.0, 1.02, 0.96), "step": 1.0, "rows": [1], "bond": 0.0,
+		"yaw_jit": 0.03, "pos_jit": 0.02, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "none", "cost_per_bag": {"wire": 1},
+	},
 	# Wired barricade (fence): 3.1 m sections, 1.3 m high.
 	"wire": {
 		"piece": "SM_Prop_Barricade_Wired_01", "along": "x", "bag": Vector3(3.1, 1.31, 0.7), "step": 1.31, "rows": [1], "bond": 0.0,
@@ -123,6 +133,7 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 					rng.seed = hash([seed, c, i, r] if si == 0 else [seed, c, i, r, si])
 					var lat := float(sides[si]) + ((r - (nr - 1) * 0.5) * bag.z * 0.92) + rng.randf_range(-1, 1) * float(pf["pos_jit"])
 					var q := pos + side * lat + t * rng.randf_range(-1, 1) * float(pf["pos_jit"])
+					if pf.get("origin", "center") == "start": q -= t * bag.x * 0.5                          # the piece runs from its origin: shift so it covers the slot
 					var gq := pos if cg else q; var e0 := gq - t * bag.x * 0.4; var e1 := gq + t * bag.x * 0.4          # follow the slope: tilt along the path, sit on the lower end
 					var y0: float = gy.call(e0.x, e0.y); var y1: float = gy.call(e1.x, e1.y)
 					var yb := minf(y0, y1) + c * float(pf["step"]) - 0.02
