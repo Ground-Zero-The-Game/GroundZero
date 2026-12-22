@@ -12,7 +12,7 @@ const VISUALS := {
 	"riot_helmet": {"attach": [["Head", "RiotCop_Male_Helmet_01"]]},
 	"gasmask": {"attach": [["Head", "GasMask_01"]]},
 	# armour: shoulder plates for now (no vest mesh in the packs)
-	"vest": {"attach": [["Shoulder_L", "Armour_Shoulder_Metal_L_01"], ["Shoulder_R", "Armour_Shoulder_Metal_R_01"], ["Spine_03", "Pouch_Mag_Double_01"], ["Hips", "Pouch_01"]]},
+	"vest": {"attach": [["Shoulder_L", "Armour_Shoulder_Metal_L_01"], ["Shoulder_R", "Armour_Shoulder_Metal_R_01"]]},
 	"riot_armour": {"attach": [["Shoulder_L", "Armour_Shoulder_Metal_L_02"], ["Shoulder_R", "Armour_Shoulder_Metal_R_02"], ["UpperLeg_L", "Armour_Thigh_Metal_L_01"], ["UpperLeg_R", "Armour_Thigh_Metal_R_01"]]},
 	# pack
 	"backpack": {"attach": [["Spine_03", "Backpack_01"]]},
