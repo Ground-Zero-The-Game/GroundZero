@@ -147,6 +147,16 @@ extends "res://core/character_stats.gd"
 @export var sim_calm_window: float = 20.0
 @export var sim_calm_s: float = 40.0
 @export var sim_min_near: float = 45.0         # while calm (the start, after a fight) no crowd zombie stays or is promoted within this many metres of the player
+# Hordes (the snowball, docs/design-horde-snowball.md): a few small balls roam the streets as ONE record; one that senses the player locks on, runs
+# together as a surge, and every idle crowd zombie near its path joins and takes its target. Far from the player a horde is only numbers.
+@export var horde_count: int = 5                 # roaming balls at the start (Medium); sim presets could scale it
+@export var horde_start: Vector2i = Vector2i(8, 15)
+@export var horde_pickup: float = 14.0           # metres from the horde's path within which an idle zombie joins
+@export var horde_max: int = 150                 # members per horde
+@export var horde_sense: float = 55.0            # the player this close to a roaming horde makes it lock on (not while the start calm lasts)
+@export var horde_lose_s: float = 20.0           # seconds beyond 2.5x the sense range before it gives up and disbands
+@export var horde_roam_speed: float = 1.0
+@export var horde_surge_window: float = 1.5      # members start the surge within this many seconds of each other
 @export var sim_noise_max: int = 40             # most crowd records one noise can rouse (the nearest thousand do not all come)
 @export var sim_recycle_min: float = 110.0       # crowd zombies pushed out of the bubble reappear at least this far away (and beyond the fog)
 @export var sim_draw_share: float = 1.0        # draw crowd instances out to this share of the fog end

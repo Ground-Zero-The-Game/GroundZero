@@ -163,6 +163,133 @@ func _generate() -> void:
 			_zlist[zid].append(id)
 		_znext[zid] = rng.randf_range(0.0, 2.0)
 		_zdirty[zid] = 1
+	_make_roaming_hordes()
+
+# ---- hordes (the snowball) -----------------------------------------------------------------------------------------------------
+# One record per horde: {id, members: PackedInt32Array, x, z, node, tx, tz, state "roam"|"chase", lost: seconds without the player in range}.
+# Updated every 0.5 s (never per zombie per frame): the members just get a target (the horde's wander point, or the player).
+var hordes := {}
+var _horde_id: int = 0
+var _horde_t: float = 0.0
+var horde_joined: int = 0                    # total zombies that joined a surge (tests, F3)
+signal horde_locked(id: int, size: int)
+
+func horde_count() -> int: return hordes.size()
+func horde_size(id: int) -> int: return (hordes[id]["members"] as PackedInt32Array).size() if hordes.has(id) else 0
+
+# Gathers up to n loose records within 40 m of `center` into a new roaming horde. Returns its id (0 if nobody was near).
+func make_horde(center: Vector3, n: int) -> int:
+	var picks: Array = []
+	for zid in N * N:
+		var c := _zcenter[zid]
+		if Vector2(c.x - center.x, c.z - center.z).length() > 40.0 + ZONE * 0.75: continue
+		for id in _zlist[zid]:
+			if r.horde[id] != 0 or r.actor[id] != 0 or r.alive[id] == 0: continue
+			var d := Vector2(r.x[id] - center.x, r.z[id] - center.z).length()
+			if d < 40.0: picks.append([d, id])
+	if picks.size() < 3: return 0
+	picks.sort_custom(func(a: Array, b: Array) -> bool: return (a[0] as float) < (b[0] as float))
+	_horde_id += 1
+	var mem := PackedInt32Array()
+	for e: Array in picks.slice(0, n): mem.append(e[1] as int); r.horde[e[1] as int] = _horde_id
+	var nid := _nearest_node(center.x, center.z, zone_of(center.x, center.z))
+	hordes[_horde_id] = {"id": _horde_id, "members": mem, "x": center.x, "z": center.z, "node": nid, "tx": center.x, "tz": center.z, "state": "roam", "lost": 0.0}
+	return _horde_id
+
+func _make_roaming_hordes() -> void:
+	hordes.clear(); _horde_id = 0
+	var rng := RandomNumberGenerator.new(); rng.seed = seed_world ^ 0x484f
+	var want := _st.get("horde_count") as int
+	var sz := _st.get("horde_start") as Vector2i
+	var tries := 0
+	while hordes.size() < want and tries < want * 12:
+		tries += 1
+		var zid := rng.randi() % (N * N)
+		var nodes := _zone_nodes[zid]
+		if nodes.is_empty(): continue
+		var p := _node_pos[nodes[rng.randi() % nodes.size()]]
+		make_horde(p, rng.randi_range(sz.x, sz.y))
+
+func disband_horde(id: int) -> void:
+	if not hordes.has(id): return
+	for rid: int in (hordes[id]["members"] as PackedInt32Array):
+		if r.alive[rid] != 0 and r.horde[rid] == id: r.horde[rid] = 0; r.mode[rid] = Records.WANDER; r.t_next[rid] = 0.0
+	hordes.erase(id)
+
+func lock_horde(id: int, pl: Node3D) -> void:
+	if not hordes.has(id): return
+	var h: Dictionary = hordes[id]
+	h["state"] = "chase"; h["lost"] = 0.0
+	var w := _st.get("horde_surge_window") as float
+	for rid: int in (h["members"] as PackedInt32Array):
+		r.go_at[rid] = now + r.rnd(rid) * w                 # one surge: everybody starts within a short window, each at its own gait
+	horde_locked.emit(id, (h["members"] as PackedInt32Array).size())
+	var hud: Variant = _main.get("hud_ui")
+	if hud != null and (hud as Object).has_method("toast"): (hud as Object).call("toast", "A horde has locked on to you (%d)" % (h["members"] as PackedInt32Array).size(), 3.0)
+
+func _hordes_tick(dt: float, pl: Node3D) -> void:
+	if hordes.is_empty(): return
+	var pp := pl.global_position
+	var dead := bool(pl.get("dead"))
+	var sense := _st.get("horde_sense") as float
+	var pick := _st.get("horde_pickup") as float
+	var cap := _st.get("horde_max") as int
+	var rm := _st.get("horde_roam_speed") as float
+	var gone: Array = []
+	for id: int in hordes.keys():
+		var h: Dictionary = hordes[id]
+		var mem := h["members"] as PackedInt32Array
+		var keep := PackedInt32Array(); var cx := 0.0; var cz := 0.0
+		for rid in mem:
+			if r.alive[rid] != 0 and r.horde[rid] == id: keep.append(rid); cx += r.x[rid]; cz += r.z[rid]
+		if keep.size() < 3: gone.append(id); continue
+		h["members"] = keep; mem = keep
+		cx /= float(keep.size()); cz /= float(keep.size())
+		var dp := Vector2(cx - pp.x, cz - pp.z).length()
+		if h["state"] == "roam":
+			var tx := h["tx"] as float; var tz := h["tz"] as float
+			if Vector2(tx - h["x"], tz - h["z"]).length() < 3.0 or Vector2(tx - cx, tz - cz).length() < 6.0:      # arrived: pick the next lane
+				var nid := h["node"] as int
+				var links: PackedInt32Array = _node_links[nid] if nid >= 0 and nid < _node_links.size() else PackedInt32Array()
+				if not links.is_empty():
+					var nn := links[randi() % links.size()]; h["node"] = nn; h["tx"] = _node_pos[nn].x; h["tz"] = _node_pos[nn].z
+			var lx := h["x"] as float; var lz := h["z"] as float
+			var ddx := (h["tx"] as float) - lx; var ddz := (h["tz"] as float) - lz
+			var dl := maxf(sqrt(ddx * ddx + ddz * ddz), 0.01)
+			var stp := minf(rm * dt, dl)
+			h["x"] = lx + ddx / dl * stp; h["z"] = lz + ddz / dl * stp
+			for rid in mem:
+				r.mode[rid] = Records.HORDE; r.tx[rid] = (h["x"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.tz[rid] = (h["z"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.t_next[rid] = now + 60.0
+				_znext[r.zone[rid]] = minf(_znext[r.zone[rid]], now + 0.5)
+			if not dead and not is_calm() and dp < sense and Vector2(cx - _start.x, cz - _start.z).length() > (_st.get("sim_safe_start") as float): lock_horde(id, pl)
+		else:
+			h["x"] = cx; h["z"] = cz
+			for rid in mem:
+				r.mode[rid] = Records.CHASE; r.tx[rid] = pp.x + (r.rnd(rid) - 0.5) * 10.0; r.tz[rid] = pp.z + (r.rnd(rid) - 0.5) * 10.0; r.t_next[rid] = now + 60.0
+				_znext[r.zone[rid]] = minf(_znext[r.zone[rid]], now + 0.5)
+			# the snowball: any loose crowd zombie near the path (centroid -> player) joins and takes the target
+			if mem.size() < cap:
+				var steps := clampi(int(dp / 20.0), 1, 12)
+				for k in steps + 1:
+					var f := float(k) / float(steps)
+					var sx := cx + (pp.x - cx) * f; var sz := cz + (pp.z - cz) * f
+					if k > 0 and Vector2(sx - pp.x, sz - pp.z).length() < 50.0: break               # near the player the surge is already there
+					var z0 := zone_of(sx, sz)
+					for dz in [-1, 0, 1]:
+						for dx in [-1, 0, 1]:
+							var zz: int = z0 + dz * N + dx
+							if zz < 0 or zz >= N * N: continue
+							for rid in _zlist[zz]:
+								if r.horde[rid] != 0 or r.actor[rid] != 0 or r.alive[rid] == 0 or mem.size() >= cap: continue
+								if Vector2(r.x[rid] - sx, r.z[rid] - sz).length() < pick:
+									r.horde[rid] = id; mem.append(rid); horde_joined += 1
+									r.go_at[rid] = now + r.rnd(rid) * (_st.get("horde_surge_window") as float)
+				h["members"] = mem
+			if dead or dp > sense * 2.5:
+				h["lost"] = (h["lost"] as float) + dt
+				if (h["lost"] as float) > (_st.get("horde_lose_s") as float): gone.append(id)
+			else: h["lost"] = 0.0
+	for id in gone: disband_horde(id)
 
 # ---- breathing room ----------------------------------------------------------------------------------------------------------
 # Crowd zombies (records, with or without an actor) are never allowed to crowd the player: within sim_cap_radius of him there are at most
@@ -191,6 +318,7 @@ func _recycle(initial: bool) -> void:
 		if Vector2(c.x - pp.x, c.z - pp.z).length() > maxf(radius, safe) + ZONE * 0.75 + 70.0: continue
 		for id in _zlist[zid]:
 			if r.alive[id] == 0: continue
+			if r.horde[id] != 0 and hordes.has(r.horde[id]) and hordes[r.horde[id]]["state"] == "chase": continue          # a surge that locked on is allowed to arrive (the actor cap and attacker slots limit what reaches him)
 			var d := Vector2(r.x[id] - pp.x, r.z[id] - pp.z).length()
 			var ds := Vector2(r.x[id] - _start.x, r.z[id] - _start.z).length() if _start != Vector3.INF else 1e9
 			if ds < safe and (now - _t_start) < 600.0: near_ids.append([-1.0, id])        # in the safe start area: always moved out (for the first ten minutes)
@@ -221,7 +349,7 @@ func _relocate(id: int, pp: Vector3, far: float, rng: RandomNumberGenerator) -> 
 		var d := Vector2(p.x - pp.x, p.z - pp.z).length()
 		if d < far or d > far + 260.0: continue
 		if _start != Vector3.INF and Vector2(p.x - _start.x, p.z - _start.z).length() < (_st.get("sim_safe_start") as float): continue
-		_remove_from_zone(id)
+		_remove_from_zone(id); r.horde[id] = 0
 		r.x[id] = p.x; r.y[id] = p.y; r.z[id] = p.z; r.zone[id] = zid; r.node[id] = nid; r.mode[id] = Records.WANDER; r.vx[id] = 0.0; r.vz[id] = 0.0; r.t_next[id] = 0.0
 		_zlist[zid].append(id); _zdirty[zid] = 1
 		recycled += 1; recycle_min_dist = minf(recycle_min_dist, d)
@@ -238,6 +366,8 @@ func _process(dt: float) -> void:
 		if _start == Vector3.INF: _start = pl.global_position; _t_start = now; _recycle(true)
 		elif now - _t_start < 30.0 and Vector2(pl.global_position.x - _start.x, pl.global_position.z - _start.z).length() > 25.0:
 			_start = pl.global_position; _t_start = now; _recycle(true)            # the player was moved right after the start (a region start, a teleport): the quiet start follows him
+		_horde_t -= dt
+		if _horde_t <= 0.0: _horde_t = 0.5; _hordes_tick(0.5, pl)
 		_recycle_t -= dt
 		if _recycle_t <= 0.0: _recycle_t = 1.0; _recycle(false)
 	var t0 := Time.get_ticks_usec()
@@ -300,6 +430,8 @@ func _tick_zone(zid: int, dt: float) -> void:
 		var px := r.x[id]; var pz := r.z[id]
 		var dx := r.tx[id] - px; var dz := r.tz[id] - pz
 		var dist := sqrt(dx * dx + dz * dz)
+		if r.horde[id] != 0 and dist < 1.5:
+			r.vx[id] = 0.0; r.vz[id] = 0.0; continue            # a horde member at its spot waits for the next horde update
 		if dist < 1.5 or now >= r.t_next[id]:
 			if m == Records.WANDER or dist < 1.5:
 				if m != Records.WANDER:                  # a noise/horde walker arrived: back to wandering from the nearest lane
