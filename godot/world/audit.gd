@@ -38,8 +38,7 @@ func _init() -> void:
 		var nc := 0
 		for rm: Dictionary in rooms:
 			for it: String in rm["items"]:
-				for f: String in CONTAINERS:
-					if it.contains(f): nc += 1; break
+				if (load("res://world/containers.gd") as GDScript).call("_hand", it) != "": nc += 1      # the real rule (containers.gd KINDS), so the audit cannot drift from the game
 		# nav: from a street spot outside to each ground-floor room
 		var outs: Array = []
 		for k in 300:       # a street spot outside the building, on the navmesh (spawn_spots needs a path from its centre, which is indoors)
