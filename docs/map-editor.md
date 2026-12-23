@@ -147,3 +147,6 @@ Data: one object per patch `{kind:"biome", art:"biome.<recipe>", pos, extra:{rec
 
 ## New random map (Dec 23)
 Top bar: seed box + "New random map" (`editor/random_map.gd`). Replaces every biome patch, road and world region with a layout generated from the seed: region slots on the 128 m grid (town, prison, police, woodland; no overlap), roads joining them nearest-first with one elbow, and recipe patches over the rest where a noise field allows. Same seed = same layout; the whole change is one undo step. Terrain cells, props and zones are left alone. Smoke checks richness, determinism and undo.
+
+## Template library: save + place (Dec 23)
+Right panel: category dropdown + tags box next to "Save selection as template". A template file (`editor/templates/<name>.json`) is now `{name, category, tags, footprint:[w,d], objects:[{...,off}], rules:{}, effects:[]}`; `rules` (POI placement rules) and `effects` (gameplay link) are open for the next steps in `docs/design-templates-pois.md`. The Templates palette shows an auto-rendered picture of the whole group (redrawn on re-save). Not yet: rules fields, random slots, generator placement. Check: `tests/template_shot.gd`.

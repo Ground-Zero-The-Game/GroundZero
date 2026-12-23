@@ -968,7 +968,11 @@ func _build_ui() -> void:
 	var ex_row := HBoxContainer.new(); rv.add_child(ex_row)
 	for dd: Array in [["N", Vector2i(0, -1)], ["E", Vector2i(1, 0)], ["S", Vector2i(0, 1)], ["W", Vector2i(-1, 0)]]:
 		ex_row.add_child(Widgets.button("Extend " + (dd[0] as String), func() -> void: extend_land(dd[1] as Vector2i, _view_centre_ground()), "Adds a flat, walkable terrain cell on that side of the selection / the middle of the screen"))
-	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template()))
+	_tpl_cat = OptionButton.new(); _tpl_cat.tooltip_text = "Template category (what kind of place this is)"
+	for c: String in pl.CATEGORIES: _tpl_cat.add_item(c if c != "" else "category: none")
+	rv.add_child(_tpl_cat)
+	_tpl_tags = LineEdit.new(); _tpl_tags.placeholder_text = "tags (comma separated)"; rv.add_child(_tpl_tags)
+	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template(), "Saves the selection under the file name above, with the category and tags; shows a picture in the Templates palette"))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
 	rv.add_child(Widgets.label("Slot stage (empty / half / full / broken)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(_stage)
@@ -1011,7 +1015,12 @@ func send_request() -> String:
 
 func save_template() -> void:
 	var n := _file_name.text.strip_edges() if _file_name and _file_name.text.strip_edges() != "" else "template_%d" % pl.template_names().size()
-	_toast("Template saved: " + n if pl.save_template(selected, n) else "Select objects first"); _fill_list()
+	var cat: String = pl.CATEGORIES[maxi(_tpl_cat.selected, 0)] if _tpl_cat else ""
+	var tags: Array = []
+	if _tpl_tags: for t: String in _tpl_tags.text.split(","): if t.strip_edges() != "": tags.append(t.strip_edges().to_lower())
+	var ok: bool = pl.save_template(selected, n, cat, tags)
+	if ok: _thumbs.forget("tpl." + n)                                  # the picture is redrawn from the new contents
+	_toast("Template saved: " + n if ok else "Select objects first"); _fill_list()
 
 # ---- capture helper (trailer, Steam page): F7 hides every UI layer (editor panels, HUD), F6 saves the screen to user://captures/.
 # Works in the game and in edit mode; in edit mode the free camera (and T for top-down) frames the shot.
@@ -1346,6 +1355,8 @@ func set_biome_preview(on: bool) -> void:
 	BBrush.preview(_bb_prev, map)
 
 var rm_seed: int = 1
+var _tpl_cat: OptionButton
+var _tpl_tags: LineEdit
 
 func new_random_map(seed: int) -> Dictionary:
 	var st: Dictionary = RMap.generate(map, cmds, seed, 1024.0, bb_recipe)
