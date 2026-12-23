@@ -120,6 +120,8 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if world_map != null: world_map.call("set_streaming", not on)      # World: the game streams cells/regions/roads/patches by distance; while editing everything is loaded
+	if not on: regions.release_all()                                    # the editor's own region loads go; the game's streaming takes over again
 	if on:
 		_playtest = false
 		if main != null and not _god_saved: _god_before = main.get("god_mode") as bool; _god_saved = true
@@ -398,7 +400,7 @@ func _sync_node(id: int) -> void:
 		if k != "world_region" and k != "biome": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
-	if k == "world_region": regions.sync(id, o); _region_view(id); _tint_region(n, o)
+	if k == "world_region": (regions.sync(id, o) if (active or world_map == null or not bool((world_map.get("stream") as Node).get("enabled"))) else null); _region_view(id); _tint_region(n, o)      # only while editing: in the game World streams regions by distance
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)

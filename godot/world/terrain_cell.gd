@@ -30,6 +30,11 @@ static var _shader: Shader
 static func flat_heights(h: float = 0.0) -> PackedFloat32Array:
 	var a := PackedFloat32Array(); a.resize(N * N); a.fill(h); return a
 
+# A record with no (valid) heights array is flat ground at 0 m: it takes the cheap path (a 2-triangle plane and one box collider) instead of a 16k-vertex mesh and a heightfield.
+static func is_flat(o: Dictionary) -> bool:
+	var src: Variant = (o.get("extra", {}) as Dictionary).get("heights", [])
+	return not ((src is PackedFloat32Array and (src as PackedFloat32Array).size() == N * N) or (src is Array and (src as Array).size() == N * N))
+
 static func heights_of(o: Dictionary) -> PackedFloat32Array:
 	var ex := o.get("extra", {}) as Dictionary
 	var src: Variant = ex.get("heights", [])
@@ -84,12 +89,18 @@ static func build(o: Dictionary) -> Node3D:
 static func apply(root: Node3D, o: Dictionary) -> void:
 	var p := o["pos"] as Array
 	root.position = Vector3(float(p[0]), 0.0, float(p[2]))
+	if is_flat(o):
+		_set_flat(root); (root.get_node("Mesh") as MeshInstance3D).material_override = _material(splat_of(o))
+		_water(root, float((o.get("extra", {}) as Dictionary).get("water", NO_WATER))); return
+	root.set_meta("flat", false)
 	var h := heights_of(o)
 	var st := {"verts": PackedVector3Array(), "norms": PackedVector3Array()}
 	_fill_arrays(h, st)
 	_set_mesh(root, st)
 	(root.get_node("Mesh") as MeshInstance3D).material_override = _material(splat_of(o))
-	var hs := (root.get_node("Body/Shape") as CollisionShape3D).shape as HeightMapShape3D
+	var cs := root.get_node("Body/Shape") as CollisionShape3D
+	if not (cs.shape is HeightMapShape3D): cs.shape = HeightMapShape3D.new(); cs.position = Vector3.ZERO
+	var hs := cs.shape as HeightMapShape3D
 	hs.map_width = N; hs.map_depth = N; hs.map_data = h
 	root.set_meta("arrays", st)
 	_water(root, float((o.get("extra", {}) as Dictionary).get("water", NO_WATER)))
@@ -97,6 +108,12 @@ static func apply(root: Node3D, o: Dictionary) -> void:
 # Brush fast path: only the rows in `dirty` (x, y = sample column/row, size = columns/rows) are recomputed. Does not touch the map record.
 static func preview(root: Node3D, h: PackedFloat32Array, dirty: Rect2i) -> void:
 	if h.size() != N * N: return
+	if root.get_meta("flat", false):                         # a flat cell is being sculpted: switch it to the full heightfield first
+		root.set_meta("flat", false); root.remove_meta("arrays")
+		var cs0 := root.get_node("Body/Shape") as CollisionShape3D
+		cs0.shape = HeightMapShape3D.new(); cs0.position = Vector3.ZERO
+		(cs0.shape as HeightMapShape3D).map_width = N; (cs0.shape as HeightMapShape3D).map_depth = N
+		dirty = Rect2i(0, 0, N, N)
 	var st: Dictionary = root.get_meta("arrays") if root.has_meta("arrays") else {"verts": PackedVector3Array(), "norms": PackedVector3Array()}
 	if (st["verts"] as PackedVector3Array).size() != N * N: _fill_arrays(h, st)
 	else:
@@ -116,6 +133,14 @@ static func paint_preview(root: Node3D, splat: PackedByteArray, _dirty: Rect2i) 
 	root.set_meta("splat", splat)                         # kept for callers and tests (the headless renderer cannot read textures back)
 	var tex := m.get_shader_parameter("splat") as ImageTexture
 	tex.update(Image.create_from_data(SPLAT, SPLAT, false, Image.FORMAT_RGBA8, splat))
+
+# Flat fast path: one 128 m plane (2 triangles) and one box collider with its top at y = 0.
+static func _set_flat(root: Node3D) -> void:
+	root.set_meta("flat", true)
+	var mi := root.get_node("Mesh") as MeshInstance3D
+	var pm := PlaneMesh.new(); pm.size = Vector2(SIZE, SIZE); mi.mesh = pm
+	var cs := root.get_node("Body/Shape") as CollisionShape3D
+	var bx := BoxShape3D.new(); bx.size = Vector3(SIZE, 1.0, SIZE); cs.shape = bx; cs.position = Vector3(0, -0.5, 0)
 
 static func _fill_arrays(h: PackedFloat32Array, st: Dictionary, r0: int = 0, r1: int = N - 1, c0: int = 0, c1: int = N - 1) -> void:
 	var v: PackedVector3Array = st["verts"]; var nm: PackedVector3Array = st["norms"]

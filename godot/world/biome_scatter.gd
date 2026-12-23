@@ -25,3 +25,15 @@ static func build(map: RefCounted, height_fn: Callable = Callable()) -> Node3D:
 		var ctx := {"kit": kit, "root": rn, "scenes": {}, "mats": {}, "aabbs": {}}
 		KitRegion.scatter(ctx, Rect2(x0, z0, x1 - x0, z1 - z0), recipe, int(ps[0]["seed"]), BiomeBrush.density_fn(ps), height_fn)
 	return root
+
+# One recipe's trees inside one chunk rectangle (streaming): the same deterministic scatter as build(), cut to `rect`, so neighbouring chunks never double or gap.
+static func build_chunk(map: RefCounted, recipe: String, rect: Rect2, height_fn: Callable = Callable()) -> Node3D:
+	if not FileAccess.file_exists("res://world/recipes/%s.json" % recipe): return null
+	var ps := BiomeBrush.patches_of(map, recipe)
+	if ps.is_empty(): return null
+	var kit := "alpine" if recipe.contains("alpine") else "woodland"
+	if DirAccess.open((KitRegion.PACK[kit] as String) + "FBX") == null: return null
+	var rn := Node3D.new(); rn.name = "Chunk_%s_%d_%d" % [recipe, floori(rect.position.x / rect.size.x), floori(rect.position.y / rect.size.y)]
+	var ctx := {"kit": kit, "root": rn, "scenes": {}, "mats": {}, "aabbs": {}}
+	KitRegion.scatter(ctx, rect, recipe, int(ps[0]["seed"]), BiomeBrush.density_fn(ps), height_fn)
+	return rn
