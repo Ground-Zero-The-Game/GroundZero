@@ -316,6 +316,8 @@ func _bosses(m: Node) -> void:
 	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
+	for row: Array in [["F", false, "zombie_death_front"], ["B", false, "zombie_death_back"], ["R", false, "zombie_death_right"], ["F", true, "zombie_death_head_front"], ["B", true, "zombie_death_head_back"]]:
+		if hz.call("_death_key", row[0], row[1]) != row[2]: fails.append("no %s death clip for side %s" % [row[2], row[0]])
 	hz.free()
 	var sim := get_first_node_in_group("zombie_sim")                              # the surge: an actor whose record is in a chasing horde runs at the player
 	if sim != null and ((sim.get("r") as Object).get("horde") as PackedInt32Array).size() > 0:

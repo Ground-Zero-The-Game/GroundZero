@@ -14,7 +14,8 @@ const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 # Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
-const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+const DEATH_LIES := {"Rifle_Death_From_The_Front": Vector2(0.23, 0.2), "Rifle_Death_From_The_Back": Vector2(0.29, 0.07), "Rifle_Death_From_Right": Vector2(0.08, -0.21),
+	"Rifle_Death_From_Front_Headshot": Vector2(-0.27, -0.11), "Rifle_Death_From_Back_Headshot": Vector2(0.25, 0.14), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
@@ -450,6 +451,12 @@ func _heavy_clip(kind: String, side: String) -> String:
 	if kind != "torso" or key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
 	return key
 
+# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the left, or clip missing).
+func _death_key(from: String, head: bool) -> String:
+	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"F": "zombie_death_front", "B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
+	if key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
+	return key
+
 # Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
 func _side(dir: Vector3) -> String:
 	var f := (-global_basis.z).dot(dir); var r := global_basis.x.dot(dir)
@@ -488,6 +495,8 @@ func die() -> void:
 		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
 		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
 		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
+		var key := _death_key(from, String(last_zone) == "head")
+		if key != "": clip = (Actions.T[key] as Dictionary)["clip"] as String    # Animation's zombie deaths, by shot direction and zone (from the left: the older clip)
 		anim.play(clip, 0.1); anim.speed_scale = 1.0
 		var lies := DEATH_LIES[clip] as Vector2
 		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)
@@ -586,7 +595,7 @@ func _try_climb(dir: Vector3) -> void:
 			land = r.position; depth = dd; break
 	if depth == 0.0: return
 	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
-	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.9 + 0.15
 	rotation.y = atan2(-dir.x, -dir.z)
 
 # Pile-up at a barrier (data: stats.pile_min / pile_steps / pile_step): zombies stuck at a barrier that is too tall register here. When pile_min of them
@@ -631,6 +640,10 @@ func _check_surge() -> void:
 		var p := main.get("player") as Node3D
 		goal = p.global_position; state = &"search"; _lost = 0.0; _travel = 0.0
 
+# Height above the straight line at share k of a hop: a flat-topped arc (square root of a sine), so the feet clear the barrier on the way up and down.
+static func hop_height(k: float, arc: float) -> float:
+	return sqrt(maxf(sin(clampf(k, 0.0, 1.0) * PI), 0.0)) * arc
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -649,7 +662,7 @@ func _physics_process(dt: float) -> void:
 	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
 		_climb_t -= dt
 		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
-		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, sin(k * PI) * _climb_arc, 0)
+		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, hop_height(k, _climb_arc), 0)
 		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
 		return
 	apply_gravity(dt)

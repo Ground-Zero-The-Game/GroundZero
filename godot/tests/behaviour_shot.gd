@@ -30,7 +30,7 @@ func _init() -> void:
 	var b := p.global_position + Vector3(0, 0, -30)
 	var hop: Array = []
 	for i in 3:
-		var at := b + Vector3(0, 0, i * 3.0)
+		var at := b + Vector3(i * 4.0, 0, 0)
 		var wall := StaticBody3D.new(); wall.collision_layer = 1
 		var cs := CollisionShape3D.new(); var box := BoxShape3D.new(); box.size = Vector3(0.4, 0.9, 1.6); cs.shape = box; wall.add_child(cs)
 		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = box.size; mi.mesh = bm; wall.add_child(mi); m.add_child(wall); wall.global_position = at + Vector3(0, 0.45, 0)
@@ -38,12 +38,12 @@ func _init() -> void:
 		var k := [0.2, 0.5, 0.8][i] as float
 		if (z.get("_climb_t") as float) > 0.0:
 			var from := z.get("_climb_from") as Vector3; var to := z.get("_climb_to") as Vector3
-			z.global_position = from.lerp(to, k) + Vector3(0, sin(k * PI) * (z.get("_climb_arc") as float), 0)
+			z.global_position = from.lerp(to, k) + Vector3(0, z.call("hop_height", k, z.get("_climb_arc") as float) as float, 0)
 		else: print("SHOT hop did not start")
 		hop.append(z)
 	await create_timer(0.4).timeout
 	cam.global_position = b + Vector3(0, 1.3, 14.0); cam.look_at(b + Vector3(0, 1.0, 3.0), Vector3.UP)
-	cam.global_position = b + Vector3(0.0, 2.0, 16.0); cam.look_at(b + Vector3(0.0, 0.8, 3.0), Vector3.UP)
+	cam.global_position = b + Vector3(4.0, 1.6, 12.0); cam.look_at(b + Vector3(4.0, 0.9, 0.0), Vector3.UP)
 	await _shot("hop")
 	for z: Node3D in hop: z.global_position += Vector3(0, -80, 0)
 	# 2) queue: six zombies after the player, after a few seconds, from above
@@ -52,15 +52,17 @@ func _init() -> void:
 	cam.global_position = p.global_position + Vector3(0, 9.0, 0.1); cam.look_at(p.global_position, Vector3.FORWARD)
 	await _shot("queue")
 	for z in (m.get("zombies") as Array): if is_instance_valid(z): (z as Node3D).global_position += Vector3(0, -80, 0)
-	# 3) deaths: three killed from front, back and left, lying, low side view
+	# 3) deaths: shot from front, back, right, left, plus both headshots; lying, low side view
 	var d := p.global_position + Vector3(20, 0, -10)
-	var dead: Array = []
-	for i in 3:
-		var z := _zombie(d + Vector3(i * 2.5, 0.0, 0.0))
+	var rows := [[Vector3(0, 0, 1), "torso"], [Vector3(0, 0, -1), "torso"], [Vector3(-1, 0, 0), "torso"], [Vector3(1, 0, 0), "torso"], [Vector3(0, 0, 1), "head"], [Vector3(0, 0, -1), "head"]]
+	for i in rows.size():
+		var z := _zombie(d + Vector3((i % 3) * 3.0, 0.0, (i / 3) * 3.5))
 		await create_timer(0.1).timeout
-		var dir := [Vector3(0, 0, 1), Vector3(0, 0, -1), Vector3(1, 0, 0)][i] as Vector3
-		z.set("_shot_dir", dir); z.call("die"); dead.append(z)
-	await create_timer(5.0).timeout
-	cam.global_position = d + Vector3(2.5, 1.0, 9.0); cam.look_at(d + Vector3(2.5, 0.3, 0.0), Vector3.UP)
-	await _shot("deaths")
+		z.set("_shot_dir", rows[i][0]); z.set("last_zone", StringName(rows[i][1])); z.call("die")
+		print("SHOT death ", i, " ", (z.get("anim") as AnimationPlayer).current_animation)
+	await create_timer(6.0).timeout
+	cam.global_position = d + Vector3(3.0, 1.6, 11.0); cam.look_at(d + Vector3(3.0, 0.2, 1.5), Vector3.UP)
+	await _shot("deaths_side")
+	cam.global_position = d + Vector3(3.0, 9.0, 1.75); cam.look_at(d + Vector3(3.0, 0.0, 1.7), Vector3.FORWARD)
+	await _shot("deaths_top")
 	quit(0)
