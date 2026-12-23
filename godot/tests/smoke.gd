@@ -62,12 +62,19 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 # Zombie senses: far away and unprovoked it does not hunt; an unsuppressed shot brings it to look.
 func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
-	z.global_position = p.global_position + Vector3(50.0, 0.5, 0.0)
+	var spot := p.global_position + Vector3(50.0, 0.5, 0.0)
+	for k in 12:                                           # a quiet spot: another zombie near it that sees somebody would stir this one up (that is correct behaviour, not what this checks)
+		var cand := p.global_position + Vector3(50.0, 0.5, 0.0).rotated(Vector3.UP, k * TAU / 12.0)
+		var quiet := true
+		for o in (z.get_parent().get("zombies") as Array): if o != z and is_instance_valid(o) and (o as Node3D).global_position.distance_to(cand) < 30.0: quiet = false
+		for sq in (z.get_parent().get("squad") as Array): if is_instance_valid(sq) and (sq as Node3D).global_position.distance_to(cand) < 40.0: quiet = false
+		if quiet: spot = cand; break
+	z.global_position = spot
 	z.set("state", &"idle"); z.set("tgt", null)
 	await _wait(1.2)
 	if z.get("dead") as bool: return
 	var st := z.get("state") as StringName
-	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
+	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s; tgt %s, last_known age %.1f, last_known %s, near zombies %d, noises %s)" % [st, z.get("tgt"), z.get("last_known_age"), z.get("last_known"), (z.get_parent().get("zombies") as Array).filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D) != z and (o as Node3D).global_position.distance_to(z.global_position) < 15.0).size(), (load("res://enemies/horde.gd") as GDScript).call("of", z.get_parent()).get("_recent")]); return
 	(z.get("genes") as Dictionary)["hearing"] = 1.0; (z.get("genes") as Dictionary)["sight"] = 1.0         # genes vary the radius: test with the average
 	w.emit_signal("fired", p.global_position, p.global_position, {})
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
