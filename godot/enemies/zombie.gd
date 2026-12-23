@@ -438,7 +438,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	var clip := "Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"]
 	if not heavy and kind == "arm": clip = "Hit_Shoulder_%s_React" % String(zone).get_slice("_", 1).to_upper()
 	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
-	var big := _heavy_clip(kind, _side(dir)) if heavy else ""
+	var big := _heavy_clip(kind, _side(dir)) if heavy and stats.big_hit_clips else ""
 	if big != "":                                                         # a heavy body blow from the front or a side: the big Actions reaction (Animation's zombie clips)
 		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4); return
 	anim.play(clip, 0.08); anim.speed_scale = 1.4
