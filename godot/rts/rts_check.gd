@@ -695,6 +695,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ring_u.scale.x < 1.2: fails.append("rts: a newly selected unit's ring did not pop (scale %.2f)" % ring_u.scale.x)
 	snd.call("play", &"order"); snd.call("play", &"cancel")
 	if (snd.get("plays") as int) < pl0 + 2: fails.append("rts: interface sounds did not play (%d -> %d)" % [pl0, snd.get("plays")])
+	var sfx: GDScript = load("res://ui/sfx.gd")
+	for sk: String in ["rts_select", "rts_move_ack", "rts_build", "ui_back"]:
+		if not (sfx.call("has", sk) as bool): fails.append("rts: sound key %s is not registered with Sfx" % sk)
 	# job edge cases (city only): an unknown building is refused without a job; a second order replaces the first cleanly; a unit that dies
 	# mid-job drops out and the job still ends (nobody left = done) without script errors.
 	if not OS.has_environment("GZ_NOCITY"):
