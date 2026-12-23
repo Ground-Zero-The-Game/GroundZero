@@ -90,7 +90,17 @@ func _say(text: String) -> void:
 	var ui: Object = main.get("hud_ui")
 	if ui != null and text != "": ui.call("toast", text, 3.5)
 
+# While the talk box is up it owns the conversation: no new hold, no prompt; walking away, dying or switching to the RTS view closes it.
+func _dialogue_open() -> bool:
+	var dlg: Node = main.get("dialogue_ui")
+	if dlg == null or not (dlg.call("is_open") as bool): return false
+	var player := main.get("player") as Node3D
+	var gone := _near != null and _alive(_near) and player != null and player.global_position.distance_to(_near.global_position) > (rules.get("talk_range") as float) * 2.0
+	if (main.get("rts") as bool) or player == null or (player.get("dead") as bool) or gone: dlg.call("close"); return false
+	return true
+
 func _process(dt: float) -> void:
+	if _dialogue_open(): _held = 0.0; _clear_hint(); return
 	if survivors.is_empty(): return
 	_t -= dt
 	for s in survivors: if _alive(s): s.set("trust", maxf((s.get("trust") as float) - (rules.get("decay_per_minute") as float) / 60.0 * dt, 0.0))
@@ -115,8 +125,9 @@ func _process(dt: float) -> void:
 		if _held >= (rules.get("hold_seconds") as float):
 			_held = 0.0
 			var near := _near
-			var msg := gift(near) if (not (near.get("gifted") as bool) and (main.get("player_inv").call("count", rules.get("need_item")) as int) >= (rules.get("need_count") as int)) else talk(near)
-			_say(msg)
+			var dlg: Node = main.get("dialogue_ui")
+			if dlg != null: _clear_hint(); dlg.call("open_survivor", self, near)          # the talk box (ui/dialogue.gd): join / give / leave
+			else: _say(talk(near))
 	else: _held = 0.0
 
 func _clear_hint() -> void:
