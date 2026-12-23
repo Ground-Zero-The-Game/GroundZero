@@ -27,6 +27,7 @@ const REGIONS := {
 	"wr.alpine_512": {"size": [512.0, 512.0], "color": Color(0.8, 0.85, 0.9)},
 }
 const ArtCatalog := preload("res://world/art_catalog.gd")
+const KitBuildings := preload("res://world/kit_buildings.gd")      # generated police / prison buildings ("kitbld.<name>")
 static var _cache: Dictionary = {}
 
 static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" or "bld"
@@ -41,6 +42,7 @@ static func list(kind: String) -> Array:   # sorted art keys of a kind: "prop" o
 	out.sort(); _cache[key] = out; return out
 
 static func exists(art: String) -> bool:      # can this id be drawn? (catalog entries come from prefab names; ArtCatalog indexes the same folders)
+	if art.begins_with("kitbld."): return KitBuildings.available(art)      # hidden on machines without the sliced kit
 	return ArtCatalog.has(art) or scene_path(art) != ""
 
 static func kind_of(art: String) -> String:
@@ -49,7 +51,7 @@ static func kind_of(art: String) -> String:
 	if art.begins_with("zone."): return "zone"
 	if art.begins_with("route."): return "route"
 	if MARKERS.has(art): return art.get_slice(".", 0)
-	return "building" if (art.begins_with("bld.") or art.begins_with("SM_Bld_")) else "prop"
+	return "building" if (art.begins_with("kitbld.") or art.begins_with("bld.") or art.begins_with("SM_Bld_")) else "prop"
 
 static func scene_path(art: String) -> String:
 	if art.begins_with("SM_Prop_"): return BASE + "Props/" + art + ".tscn"
@@ -63,6 +65,11 @@ static func scene_path(art: String) -> String:
 static func make_node(art: String, with_art: bool = true, solid: bool = false) -> Node3D:
 	if art.begins_with("wr."): return _region_plate(art)
 	if art.begins_with("land."): return _land_ghost(art)
+	if art.begins_with("kitbld.") and with_art:
+		var kb := KitBuildings.build(art)
+		if kb != null:
+			if not solid: _strip(kb)
+			return kb
 	var p := scene_path(art)
 	var ps: PackedScene = load(p) as PackedScene if p != "" and ResourceLoader.exists(p) else (ArtCatalog.scene(art) if ArtCatalog.has(art) else null)
 	if with_art and ps != null:

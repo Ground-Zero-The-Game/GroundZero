@@ -67,7 +67,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if pl_node and (ppa.distance_to(ppb) > 0.001 or ppb.distance_to(ppc) > 0.001): f.append("editor: toggling edit mode moved the player (%s -> %s -> %s)" % [ppa, ppb, ppc])
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
-	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
+	if not ed.pl.save_template(ed.selected, "check_tpl", "Outpost", ["sandbags", "watch"]): f.append("editor: template save failed")
+	var tmeta: Dictionary = ed.pl.load_template("check_tpl")
+	if tmeta.get("category", "") != "Outpost" or (tmeta.get("tags", []) as Array) != ["sandbags", "watch"] or (tmeta.get("footprint", []) as Array).size() != 2 or not tmeta.has("rules"): f.append("editor: template lost its category, tags or footprint: %s" % str(tmeta.keys()))
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
 	if ids.size() != 2 or ed.map.count() != n0 + 2: f.append("editor: template did not place as a group")
 	ed.cmds.undo()
@@ -103,6 +105,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if bio_after != 2: f.append("editor: biome erase left %d patches, wanted 2 (patches 30 m apart, radius 10)" % bio_after)
 	ed.cmds.undo(); ed.cmds.undo()
 	if ed.map.objects.size() != bb0: f.append("editor: undoing the biome erase and stroke did not restore the map")
+	var txt0: String = _layout(ed.map)                               # random map: seeded (same seed, same layout), one undo step restores the map
+	var rst: Dictionary = ed.new_random_map(7); var txt1: String = _layout(ed.map)
+	if int(rst["regions"]) < 2 or int(rst["roads"]) < 1 or int(rst["patches"]) < 10: f.append("editor: random map is too empty: %s" % str(rst))
+	ed.cmds.undo()
+	if _layout(ed.map) != txt0: f.append("editor: undoing the random map did not restore the map")
+	ed.new_random_map(7)
+	if _layout(ed.map) != txt1: f.append("editor: the same seed gave a different random map")
+	ed.cmds.undo()
 	if not zk.has("zone") or (zk["zone"]["extra"] as Dictionary)["faction"] != "wolves" or not zk.has("route"): f.append("editor: zone or route was not created")
 	ed.place("spawn.lone_npc", Vector3(5, 0, 5))
 	if Palette.swatch("zone.turf") == null or Palette.swatch("wr.city") != Palette.swatch("wr.city"): f.append("editor: swatch thumbnails missing or not cached")
@@ -520,3 +530,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TMP))
 	ed.queue_free(); ed2.queue_free()
 	return f
+
+
+func _layout(m: RefCounted) -> String:        # the map without ids (a regenerated layout gets new ids), sorted
+	var l: Array = []
+	for id: int in (m.get("objects") as Dictionary):
+		var o: Dictionary = (m.get("objects") as Dictionary)[id]
+		l.append("%s|%s|%s|%s" % [o["kind"], o["art"], str(o["pos"]), str(o.get("extra", {}))])
+	l.sort(); return "\n".join(l)

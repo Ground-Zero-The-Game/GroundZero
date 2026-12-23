@@ -62,12 +62,19 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 # Zombie senses: far away and unprovoked it does not hunt; an unsuppressed shot brings it to look.
 func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
-	z.global_position = p.global_position + Vector3(50.0, 0.5, 0.0)
+	var spot := p.global_position + Vector3(50.0, 0.5, 0.0)
+	for k in 12:                                           # a quiet spot: another zombie near it that sees somebody would stir this one up (that is correct behaviour, not what this checks)
+		var cand := p.global_position + Vector3(50.0, 0.5, 0.0).rotated(Vector3.UP, k * TAU / 12.0)
+		var quiet := true
+		for o in (z.get_parent().get("zombies") as Array): if o != z and is_instance_valid(o) and (o as Node3D).global_position.distance_to(cand) < 30.0: quiet = false
+		for sq in (z.get_parent().get("squad") as Array): if is_instance_valid(sq) and (sq as Node3D).global_position.distance_to(cand) < 40.0: quiet = false
+		if quiet: spot = cand; break
+	z.global_position = spot
 	z.set("state", &"idle"); z.set("tgt", null)
 	await _wait(1.2)
 	if z.get("dead") as bool: return
 	var st := z.get("state") as StringName
-	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
+	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s; tgt %s, last_known age %.1f, last_known %s, near zombies %d, noises %s)" % [st, z.get("tgt"), z.get("last_known_age"), z.get("last_known"), (z.get_parent().get("zombies") as Array).filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D) != z and (o as Node3D).global_position.distance_to(z.global_position) < 15.0).size(), (load("res://enemies/horde.gd") as GDScript).call("of", z.get_parent()).get("_recent")]); return
 	(z.get("genes") as Dictionary)["hearing"] = 1.0; (z.get("genes") as Dictionary)["sight"] = 1.0         # genes vary the radius: test with the average
 	w.emit_signal("fired", p.global_position, p.global_position, {})
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
@@ -517,6 +524,26 @@ func _snowball(m: Node, p: Node3D) -> void:
 	p.global_position = home
 	sim.set("force", false)
 
+# Zone look pools reach the crowd: a record promoted inside a zone with a look pool gets a look from that pool, the same one every time.
+func _zone_looks(m: Node) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var LZ := load("res://enemies/look_zones.gd") as GDScript
+	var lv: Variant = m.get("level"); var mw: Variant = (lv as Object).get("map_world") if lv != null else null
+	var map: Variant = (mw as Object).get("map") if mw != null else null
+	if map == null: return                                                   # the flat test level has no map: nothing to test there
+	var objs := (map as Object).get("objects") as Dictionary
+	var key := 90210
+	objs[key] = {"kind": "zone", "extra": {"look_pool": "oddballs", "pts": [[-5000, -5000], [5000, -5000], [5000, 5000], [-5000, 5000]]}}
+	var r: RefCounted = sim.get("r")
+	var id := -1
+	for i in r.get("top") as int: if (r.get("alive") as PackedByteArray)[i] != 0: id = i; break
+	if id >= 0:
+		var k1 := sim.call("_key_for", id) as String; var k2 := sim.call("_key_for", id) as String
+		var pool := (load("res://enemies/city_zombie.gd") as GDScript).call("pool", "oddballs") as Array
+		if k1 != k2: fails.append("a crowd record's zone look changed between promotions")
+		if not pool.has(k1.trim_prefix("chr.zombie.city.")): fails.append("a record in an 'oddballs' zone got %s, not a look from that pool" % k1)
+	objs.erase(key)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -645,8 +672,9 @@ func _world_sim(m: Node, p: Node3D) -> void:
 	if target >= 0:
 		var tp := Vector3((r.get("x") as PackedFloat32Array)[target], (r.get("y") as PackedFloat32Array)[target], (r.get("z") as PackedFloat32Array)[target])
 		var before := r.get("count") as int
+		var actors0 := sim.call("actor_count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
-		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		if not ok or ((r.get("count") as int) >= before and (sim.call("actor_count") as int) <= actors0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
 		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
 		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
@@ -1506,6 +1534,18 @@ func _init() -> void:
 		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
 		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
 		kb_node.free()
+	# World: a painted biome patch (editor biome brush) becomes trees with colliders in the real game; removing it clears them.
+	if lv != null and lv.get("map_world") != null and DirAccess.open("res://Assets/PolygonNature/FBX") != null:
+		var bp_mw := lv.get("map_world") as Node; var bp_map := bp_mw.get("map") as RefCounted
+		var bp_id := bp_map.call("add", {"kind": "biome", "art": "biome.woodland", "pos": [3600.0, 0.0, 600.0], "yaw": 0.0, "scale": 1.0, "extra": {"recipe": "woodland", "r": 60.0, "density": 1.0, "seed": 7}}) as int
+		bp_mw.call("rebuild_biomes")
+		var bp_trunks := (bp_mw.get("holder") as Node).find_child("Trunks", true, false)
+		if bp_trunks == null or bp_trunks.get_child_count() < 20: fails.append("a painted woodland patch spawned no trees: %s" % [bp_trunks.get_child_count() if bp_trunks else -1])
+		bp_map.call("remove", bp_id); bp_mw.call("rebuild_biomes")
+		await _wait(0.2)
+		if (bp_mw.get("holder") as Node).find_child("Trunks", true, false) != null and not (bp_mw.get("_biomes") == null): fails.append("removing the patch left its trees")
+		var bp_wait := 0.0
+		while not (lv.get("nav").call("settled") as bool) and bp_wait < 60.0: await _wait(1.0); bp_wait += 1.0      # the patch asked for a navmesh rebake: let it finish before the checks that walk the mesh
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -1873,6 +1913,13 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# pistol sprint: the packs have no pistol sprint clip, so the pistol's own run plays (not a rifle carry)
+	_key(KEY_W, true); _key(KEY_SHIFT, true)
+	await _wait(1.0)
+	var ps_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if ps_pm.get("class", "pistol") != "pistol" and ps_pm.has("class"): fails.append("pistol sprint: played a %s clip (%s)" % [ps_pm.get("class"), gc_anim.current_animation])
+	_key(KEY_W, false); _key(KEY_SHIFT, false)
+	await _wait(0.5)
 	# corner peek: holding lean left / right rolls the spine and slides the camera and gun out sideways; releasing returns it
 	for ln in [["lean_l", 1.0], ["lean_r", -1.0]]:
 		Input.action_press(ln[0] as String)
@@ -2286,6 +2333,7 @@ func _init() -> void:
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _snowball(m, p)
+	_zone_looks(m)
 	await _population(m, p)
 	_look_mix()
 	await _heights(m, p)

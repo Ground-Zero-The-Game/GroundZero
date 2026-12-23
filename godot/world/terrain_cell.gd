@@ -39,6 +39,13 @@ static func heights_of(o: Dictionary) -> PackedFloat32Array:
 		for i in N * N: a[i] = float((src as Array)[i])
 	return a
 
+# Ground height at a world point inside a cell record (bilinear on its heights); NAN outside.
+static func height_at(o: Dictionary, x: float, z: float, h: PackedFloat32Array) -> float:
+	var p := o["pos"] as Array; var lx := x - float(p[0]) + SIZE * 0.5; var lz := z - float(p[2]) + SIZE * 0.5
+	if lx < 0.0 or lz < 0.0 or lx > SIZE or lz > SIZE: return NAN
+	var ix := mini(int(lx / RES), N - 2); var iz := mini(int(lz / RES), N - 2); var fx := lx / RES - ix; var fz := lz / RES - iz
+	return lerpf(lerpf(h[iz * N + ix], h[iz * N + ix + 1], fx), lerpf(h[(iz + 1) * N + ix], h[(iz + 1) * N + ix + 1], fx), fz)
+
 static func footprint(o: Dictionary) -> Rect2:
 	var p := o["pos"] as Array; var s := float((o.get("extra", {}) as Dictionary).get("size", SIZE))
 	return Rect2(float(p[0]) - s * 0.5, float(p[2]) - s * 0.5, s, s)

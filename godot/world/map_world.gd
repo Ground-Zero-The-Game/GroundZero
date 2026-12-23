@@ -10,6 +10,7 @@ const ArtCatalog := preload("res://world/art_catalog.gd")
 const MapData := preload("res://world/map_data.gd")
 const TerrainCell := preload("res://world/terrain_cell.gd")
 const KitBuildings := preload("res://world/kit_buildings.gd")
+const BiomeScatter := preload("res://world/biome_scatter.gd")
 const LIVE := "res://editor/maps/live.json"
 const GEO := [["Mountains", "mountain"], ["Beach", "coast"], ["SemiCircle", "backdrop"], ["BackgroundCard", "backdrop"], ["Generic_Ground_0", "land"], ["Tunnel_Entrance", "tunnel"]]
 
@@ -38,10 +39,11 @@ func bind_all() -> int:
 			var node := city.get_node_or_null(NodePath(ex["legacy"] as String)) as Node3D
 			if node == null: continue
 			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
-		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region"]) and (o["art"] as String) != "":
+		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds"]) and (o["art"] as String) != "":
 			spawn_object(o)
 	_recover()
 	_apply_bounds()
+	rebuild_biomes()
 	return n
 
 # The editor's one `world_bounds` record (extra {mode: city|auto|unlimited, rect: [x0, z0, x1, z1]}) decides the world's extent: the safety floor and the nav box
@@ -177,7 +179,33 @@ func _recover() -> void:
 	for id: int in changed: if _nodes.has(id): _apply(id)
 	if level != null and level.get("nav") != null: level.nav.mark_dirty()
 
+# Painted biome patches become trees, rocks and bushes (world/biome_scatter.gd). Rebuilt (debounced) whenever a patch is added, edited or removed.
+var _biomes: Node3D
+var _biomes_wait := false
+func rebuild_biomes() -> void:
+	if is_instance_valid(_biomes): _biomes.queue_free()
+	_hcache.clear()
+	for tid: int in map.objects:
+		if map.objects[tid]["kind"] == "terrain": _hcache[tid] = TerrainCell.heights_of(map.objects[tid])      # converted once per rebuild, not per tree
+	_biomes = BiomeScatter.build(map, _terrain_height)
+	if _biomes != null: holder.add_child(_biomes)
+	if level != null and level.get("nav") != null and _biomes != null: level.nav.mark_dirty()
+	_biomes_wait = false
+
+func _schedule_biomes() -> void:
+	if _biomes_wait: return
+	_biomes_wait = true
+	get_tree().create_timer(0.5).timeout.connect(rebuild_biomes)
+
+var _hcache := {}
+func _terrain_height(x: float, z: float) -> float:
+	for tid: int in _hcache:
+		var hv := TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array)
+		if not is_nan(hv): return hv
+	return 0.0
+
 func _on_changed(id: int, op: String) -> void:
+	if (map.objects.has(id) and map.objects[id]["kind"] == "biome") or (op == "remove" and is_instance_valid(_biomes)): _schedule_biomes()
 	if map.objects.has(id) and map.objects[id]["kind"] == "world_bounds": _apply_bounds(); return
 	match op:
 		"add": if map.objects.has(id): spawn_object(map.objects[id])
