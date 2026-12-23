@@ -1,0 +1,189 @@
+{
+	"version": 1,
+	"next_id": 9,
+	"objects": [
+		{
+			"id": 1,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				-150.0,
+				4.0,
+				-6.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "city street golden hour",
+				"yaw": -1.5707963267948966,
+				"pitch": -0.03490658503988659,
+				"fov": 62.0,
+				"hour": 18.0,
+				"weather": "clear",
+				"horde": 0,
+				"order": 1
+			}
+		},
+		{
+			"id": 2,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				40.0,
+				24.0,
+				-30.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "rooftop view",
+				"yaw": -2.0943951023931953,
+				"pitch": -0.20943951023931956,
+				"fov": 70.0,
+				"hour": 18.5,
+				"weather": "clear",
+				"horde": 0,
+				"order": 2
+			}
+		},
+		{
+			"id": 3,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				100.0,
+				4.5,
+				8.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "horde in the street",
+				"yaw": 1.5707963267948966,
+				"pitch": 0.05235987755982989,
+				"fov": 58.0,
+				"hour": 17.5,
+				"weather": "overcast",
+				"horde": 45,
+				"order": 3
+			}
+		},
+		{
+			"id": 4,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				-60.0,
+				2.2,
+				10.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "base with sandbag line",
+				"yaw": 1.2740903539558606,
+				"pitch": -0.05235987755982989,
+				"fov": 60.0,
+				"hour": 18.0,
+				"weather": "clear",
+				"horde": 0,
+				"order": 4
+			}
+		},
+		{
+			"id": 6,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				-20.0,
+				2.0,
+				-6.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "street at dusk rain",
+				"yaw": -1.5707963267948966,
+				"pitch": 0.017453292519943295,
+				"fov": 62.0,
+				"hour": 20.0,
+				"weather": "light_rain",
+				"horde": 0,
+				"order": 6
+			}
+		},
+		{
+			"id": 7,
+			"kind": "line_build",
+			"art": "line.sandbag",
+			"pos": [
+				-90.0,
+				0.0,
+				-12.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"pts": [
+					[
+						-90.0,
+						-12.0
+					],
+					[
+						-96.0,
+						-4.0
+					],
+					[
+						-96.0,
+						4.0
+					],
+					[
+						-90.0,
+						12.0
+					]
+				],
+				"profile": "sandbag",
+				"seed": 7,
+				"courses": 0
+			}
+		},
+		{
+			"id": 8,
+			"kind": "line_build",
+			"art": "line.sandbag",
+			"pos": [
+				-110.0,
+				0.0,
+				14.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"pts": [
+					[
+						-110.0,
+						14.0
+					],
+					[
+						-104.0,
+						22.0
+					],
+					[
+						-96.0,
+						26.0
+					]
+				],
+				"profile": "sandbag",
+				"seed": 9,
+				"courses": 0
+			}
+		}
+	]
+}

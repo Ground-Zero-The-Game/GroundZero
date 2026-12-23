@@ -115,6 +115,14 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if poi_crates != 3: f.append("editor: random map placed %d copies of a template with count 3 (%s)" % [poi_crates, str(poi_st)])
 	ed.cmds.undo(); ed.cmds.undo(); DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_poi.json"))
 	ed.set_legend_shown(true); ed.set_legend_shown(false)
+	var bm_n: int = ed.bookmarks().size()                              # shot bookmarks: add, jump, update, delete, undo
+	ed.cam.global_position = Vector3(11, 22, 33); ed._yaw = 0.7; ed._pitch = -0.4; ed.cam.fov = 55.0
+	var bm_id: int = ed.bm_add("check shot", 5)
+	ed.cam.global_position = Vector3.ZERO; ed._yaw = 0.0; ed.cam.fov = 70.0
+	if not ed.bm_jump_index(ed.bookmarks().size() - 1) or ed.cam.global_position.distance_to(Vector3(11, 22, 33)) > 0.01 or absf(ed._yaw - 0.7) > 0.001 or absf(ed.cam.fov - 55.0) > 0.01: f.append("editor: jumping to a bookmark did not restore the view")
+	if ed.bookmarks().size() != bm_n + 1 or int((ed.map.objects[bm_id]["extra"] as Dictionary)["horde"]) != 5: f.append("editor: bookmark was not stored")
+	ed.cmds.undo()
+	if ed.bookmarks().size() != bm_n: f.append("editor: undo of a bookmark failed")
 	var vstack0: int = ed.cmds.undo_stack.size()
 	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
 	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))
