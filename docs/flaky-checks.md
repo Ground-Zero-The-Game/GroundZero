@@ -27,3 +27,4 @@ A flaky check is a bug: fix the cause, never loosen it.
 
 ## rts: "navmesh route crosses a solid obstacle" (Dec 23)
 Cause: the start points were random (`spawn_spots`), so some runs picked a pair whose navmesh route goes through a doorway with a closed door. Routes go through closed doors on purpose (a unit opens them, `containers.open_door`), but the check's rays hit the door's body. Fix: fixed RNG seed for the spots, door bodies excluded from the rays, the failure message names the collider, and the check now fails if it finds no pair to test (so it cannot pass without testing anything). Not loosened: every other collider still counts.
+| `rts: move order not reached after 40 s (... vel=(.., -2.67, ..) ...)` | seen once (Dec 23, city) | Not mine: RTS unit with a downward velocity at a spot above the ground. RTS / Systems; open. | n |
