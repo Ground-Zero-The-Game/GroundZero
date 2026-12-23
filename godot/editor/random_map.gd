@@ -91,7 +91,7 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 				if close: continue
 				placed.append(p); n += 1
 				var ids: Array[int] = []
-				grp.append_array(pl.call("template_cmds", t, Vector3(p.x, 0, p.y), float(rng.randi_range(0, 3)) * PI * 0.5, ids))
+				grp.append_array(pl.call("template_cmds", t, Vector3(p.x, 0, p.y), float(rng.randi_range(0, 3)) * PI * 0.5, ids, rng))
 				break
 	return n
 

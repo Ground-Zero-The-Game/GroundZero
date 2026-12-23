@@ -759,10 +759,12 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		rec_node.call("gift", sur)
 		if (sur.get("trust") as float) <= trust_before: fails.append("rts: a gift earned no trust")
 		var joined := false
+		var dlg: Node = m.get("dialogue_ui")
+		if dlg == null: fails.append("rts: main has no dialogue_ui")
 		var units_before: int = (ctl.get("units") as Array).size()
 		for k in 8:
 			if not (rec_node.get("survivors") as Array).has(sur): joined = true; break          # recruited survivors leave the list (the node frees at frame end)
-			sur.set("cooldown", 0.0); rec_node.call("talk", sur)
+			sur.set("cooldown", 0.0); dlg.call("open_survivor", rec_node, sur); dlg.call("_pick", "join"); dlg.call("close")      # join through the talk box
 		if not (rec_node.get("survivors") as Array).has(sur): joined = true
 		if not joined or (ctl.get("units") as Array).size() != units_before + 1: fails.append("rts: a survivor with enough trust did not join the squad")
 	# the real input path: standing beside a survivor and holding the interact key for the hold time starts a conversation
@@ -773,7 +775,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	Input.action_press("interact")
 	await tree.create_timer(2.4).timeout
 	Input.action_release("interact")
-	if (s2.get("trust") as float) <= 0.0 and (s2.get("cooldown") as float) <= 0.0: fails.append("rts: holding interact beside a survivor did not start a conversation")
+	var dlg2: Node = m.get("dialogue_ui")
+	if not (dlg2.call("is_open") as bool): fails.append("rts: holding interact beside a survivor did not open the talk box")
+	else:
+		dlg2.call("_pick", "join")                                            # the first choice: a talk
+		if (s2.get("trust") as float) <= 0.0: fails.append("rts: choosing Join in the talk box earned no trust")
+		dlg2.call("close")
+		if dlg2.call("is_open") as bool: fails.append("rts: the talk box did not close")
 	rec_node.get("survivors").erase(s2); s2.queue_free()
 	if m.get("rts") as bool: m.call("toggle_rts")
 	# the recruit end to end: the one who joined follows the player and fights what attacks (third person, no orders), and the recruited
