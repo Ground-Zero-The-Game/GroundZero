@@ -180,7 +180,8 @@ func zombify(level: int, blood: float) -> void:
 	if not _zmats.has(key):
 		var c := stats.zombify_tints[clampi(level, 0, stats.zombify_tints.size() - 1)]
 		var b := stats.zombify_blood; var k := clampf(blood, 0.0, 1.0)
-		var mat := StandardMaterial3D.new(); mat.albedo_color = c.lerp(b, k * 0.6); mat.albedo_color.a = lerpf(c.a, b.a, k)
+		var mat := StandardMaterial3D.new(); k = 0.0 if level >= 2 else k                                     # a burnt body is charred, not bloody
+		mat.albedo_color = c.lerp(b, k * 0.4); mat.albedo_color.a = lerpf(c.a, c.a + 0.1, k)      # a uniform wash: a light red cast (patchy blood needs a mask texture, later)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_zmats[key] = mat
 	for mi in _meshes: mi.material_overlay = _zmats[key] as Material
