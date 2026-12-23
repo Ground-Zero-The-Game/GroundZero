@@ -90,11 +90,18 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 	if heard == (w.get("suppressed") as bool): fails.append("gunshot hearing is wrong (suppressed %s, heard %s)" % [w.get("suppressed"), heard])
 	# Noise table: a door slam heard 8 m away sends a zombie to the spot (and sets its last known spot), not 40 m away.
 	var H := (load("res://enemies/horde.gd") as GDScript).call("of", p.get_parent()) as Node
+	z.set("tgt", null)                                                          # a stale (dead) target would cancel the search
 	z.set("state", &"idle"); z.set("_heard_loud", 0.0); z.set("last_known_age", 1e9); z.global_position = p.global_position + Vector3(8.0, 0.5, 0.0)
 	z.look_at(z.global_position + Vector3(1, 0, 0), Vector3.UP)                  # facing away from the player
 	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0))             # a slam 6 m to its side: it goes there and does not see the player
 	await _wait(0.6)
-	if not ((z.get("state") as StringName) in [&"search", &"chase"]) or (z.get("last_known") as Vector3) == Vector3.ZERO: fails.append("a door slam 8 m away did not send the zombie to the spot (state %s, last_known %s, dead %s, dist %.1f)" % [z.get("state"), z.get("last_known"), z.get("dead"), z.global_position.distance_to(p.global_position)])
+	var corpse := Node3D.new(); corpse.set_script(load("res://tests/dead_prey.gd")); p.get_parent().add_child(corpse); corpse.global_position = z.global_position + Vector3(20.0, 0, 0)
+	z.set("state", &"search"); z.set("tgt", corpse); z.set("goal", z.global_position + Vector3(0, 0, 8.0)); z.set("_travel", 0.0)
+	await _wait(0.3)
+	if z.get("state") == &"idle" or z.get("tgt") == corpse: fails.append("a searching zombie with a dead old target dropped its search (state %s)" % z.get("state"))
+	corpse.queue_free(); z.set("state", &"idle"); z.set("_heard_loud", 0.0); z.set("last_known_age", 1e9)
+	H.call("noise", "door", z.global_position + Vector3(0, 0, 6.0)); await _wait(0.6)
+	if not ((z.get("state") as StringName) in [&"search", &"chase"]) or (z.get("last_known") as Vector3) == Vector3.ZERO: fails.append("a door slam 8 m away did not send the zombie to the spot (state %s, last_known %s, dead %s, dist %.1f)" % [z.get("state"), z.get("last_known"), z.get("dead"), z.global_position.distance_to(p.global_position)] + " [tgt %s, burn %s, asleep %s, heard %s, hearing %s]" % [z.get("tgt"), z.get("_burn"), z.get("_asleep"), z.get("_heard_loud"), (z.get("genes") as Dictionary).get("hearing")])
 	z.set("state", &"idle"); z.set("last_known", Vector3.ZERO); z.set("last_known_age", 1e9); z.set("_heard_loud", 0.0); z.global_position = p.global_position + Vector3(40.0, 0.5, 0.0)
 	H.call("noise", "door", p.global_position)
 	await _wait(0.6)
@@ -312,6 +319,10 @@ func _bosses(m: Node) -> void:
 		var far := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
 		m.add_child(far); far.global_position = bz.global_position + Vector3(40.0, 0.0, 0.0)
 		far.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(far)
+		var shooters: Array = (m.get("squad") as Array).duplicate(); var rts: Variant = m.get("rts_ctl")
+		if rts != null: shooters.append_array((rts as Object).get("units") as Array)
+		var held: Array = []
+		for u in shooters: if is_instance_valid(u): held.append([u, u.get("hold_fire")]); u.set("hold_fire", true)          # 25 m from the player is in the squad's rifle range: a shot, not the fire, must not be what kills it
 		(atmo.get("blaster") as Object).emit_signal("blasted", bz.global_position + Vector3(2.0, 0.0, 0.0), 10.0, "napalm")
 		await _wait(0.3)
 		if (bz.get("_burn") as float) <= 0.0: fails.append("a napalm blast did not set a zombie 2 m from it alight")
@@ -322,6 +333,7 @@ func _bosses(m: Node) -> void:
 		await _wait(8.0)
 		if not (bz.get("dead") as bool) and (bz.get("_burn") as float) > 0.0: fails.append("a burning zombie is still alight after the burn time")
 		(m.get("zombies") as Array).erase(bz); (m.get("zombies") as Array).erase(far); bz.free(); far.free()
+		for h: Array in held: if is_instance_valid(h[0]): (h[0] as Object).set("hold_fire", h[1])
 	var hz := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D            # heavy hit reactions: each Actions clip by hit side, and it is in the zombie's library
 	m.add_child(hz); hz.global_position = p.global_position + Vector3(90.0, 0.3, 40.0)
 	hz.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")

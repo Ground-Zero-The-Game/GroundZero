@@ -730,7 +730,8 @@ func _physics_process(dt: float) -> void:
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			if is_instance_valid(tgt) and not crawling and _kd == 0 and global_position.distance_to(tgt.global_position) < stats.attack_range * 1.6:
 				_stagger = Actions.play(self, "zombie_bite")                  # its prey is down: it feeds (triggered action)
-			_rest()
+			if state == &"chase" or state == &"attack": _rest()
+			else: tgt = null                                                 # already off after a noise: forget the dead prey, keep searching
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
 		if not hunting and (state == &"chase" or state == &"attack"): _rest()
 		var top := stats.runner_speed if runner and hunting else speed
