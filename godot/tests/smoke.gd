@@ -1201,14 +1201,20 @@ func _init() -> void:
 			var mclips: Array = []      # every clip the body starts: a short swing clip (a knife stab, sped up) can already be over when a slow CI frame comes back to look, and then current_animation is empty
 			var on_clip := func(cn: StringName) -> void: mclips.append(String(cn))
 			(p.get("anim") as AnimationPlayer).animation_started.connect(on_clip)
+			var sw_frozen: Array = []
+			for zq in (m.get("zombies") as Array): if is_instance_valid(zq) and (zq as Node).is_physics_processing(): sw_frozen.append(zq); (zq as Node).set_physics_process(false)      # no other zombie bites the player now (a bite plays a hit flinch and shoves the body, and a swing during that plays no body clip)
+			var sw_wait := 0
+			while (p.get("_os_t") as float) > 0.0 and sw_wait < 30: await _wait(0.1); sw_wait += 1      # let the flinch end
 			p.set("velocity", Vector3.ZERO); await process_frame      # a swing while the body still drifts (a shove from the zombie, 0.3-0.6 m/s) plays no body clip by design ("moving": the legs do not stop for it): stand still first
+			var sw_fire := [(p as CharacterBody3D).velocity.length(), p.get("_air"), (p as CharacterBody3D).is_on_floor(), p.get("_os_clip"), p.get("_os_t")]
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
 			(p.get("anim") as AnimationPlayer).animation_started.disconnect(on_clip)
 			var mcl_ok := false
 			for mcn: String in mclips: if mcn.begins_with("Melee_") or mcn.begins_with("Hit_") or mcn.begins_with("Death"): mcl_ok = true
-			if not mcl_ok: fails.append("a melee swing did not play a body swing clip (started %s, now '%s', crouch %s, air %.2f, speed %.2f)" % [str(mclips), String((p.get("anim") as AnimationPlayer).current_animation), p.get("crouch"), p.get("_air"), Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length()])
+			if not mcl_ok: fails.append("a melee swing did not play a body swing clip (started %s, now '%s', crouch %s, air %.2f, speed %.2f; at the swing: speed %.2f air %.2f floor %s one-shot '%s' %.2f)" % [str(mclips), String((p.get("anim") as AnimationPlayer).current_animation), p.get("crouch"), p.get("_air"), Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length(), sw_fire[0], sw_fire[1], sw_fire[2], sw_fire[3], sw_fire[4]])
 			await _wait(0.8)
+			for zq in sw_frozen: if is_instance_valid(zq): (zq as Node).set_physics_process(true)      # the zombies run again for the checks that follow
 			w.disconnect("melee_hit", on_mh); w.disconnect("fired", _count_shot)
 			zm.set_physics_process(true); zm.set("hp", zm_hp)
 	w.call("switch_to", 0); await _wait(0.8)
