@@ -7,7 +7,7 @@ const BBrush := preload("res://editor/biome_brush.gd")
 const SLOTS := ["wr.town", "wr.prison", "wr.police", "wr.woodland"]   # one of each, in this order, as many as fit
 
 # Returns {regions, roads, patches} counts. `cmds` is the editor's Commands, `map` the shared map.
-static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland") -> Dictionary:
+static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland", pl: RefCounted = null) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed
 	var grp: Array = []
 	for id: int in (map.get("objects") as Dictionary).keys():                      # clear the old layout (kept in the undo step)
@@ -52,8 +52,57 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 				patches += 1
 			gz += step
 		gx += step
+	var pois := _place_pois(map, pl, rng, grp, half, taken, size) if pl != null else 0
 	if not grp.is_empty(): cmds.call("group", grp)
-	return {"regions": centres.size(), "roads": roads, "patches": patches}
+	return {"regions": centres.size(), "roads": roads, "patches": patches, "pois": pois}
+
+# Points of interest: every saved template with rules {count:[min,max], regions, min_road_dist, min_poi_dist, biomes} is placed that many times
+# (seeded). `regions` non-empty = only inside a region of that art key. slope_max_deg is a rule for the game's own placement (no terrain here).
+static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenerator, grp: Array, half: float, regions: Array, _size: float) -> int:
+	var roads: Array = []                                                            # polylines of the roads just made
+	for id: int in (map.get("objects") as Dictionary):
+		var o: Dictionary = (map.get("objects") as Dictionary)[id]
+		if o["kind"] == "road": roads.append((o["extra"] as Dictionary)["pts"])
+	var reg_arts: Array = []                                                         # [Rect2 footprint (without the margin), art]
+	for id: int in (map.get("objects") as Dictionary):
+		var o: Dictionary = (map.get("objects") as Dictionary)[id]
+		if o["kind"] == "world_region": reg_arts.append([pl.call("region_rect", id), str(o["art"])])
+	var placed: Array = []; var n := 0
+	for tn: String in (pl.call("template_names") as Array):
+		var t: Dictionary = pl.call("load_template", tn); var rules: Dictionary = t.get("rules", {})
+		var cnt: Array = rules.get("count", [0, 0]); if cnt.size() < 2: continue
+		var want := rng.randi_range(int(cnt[0]), int(cnt[1]))
+		var mrd := float(rules.get("min_road_dist", 0.0)); var mpd := float(rules.get("min_poi_dist", 60.0)); var allowed: Array = rules.get("regions", [])
+		var fp: Array = t.get("footprint", [8.0, 8.0]); var rad := maxf(float(fp[0]), float(fp[1])) * 0.5
+		for _i in want:
+			for _try in 60:
+				var p := Vector2(rng.randf_range(-half + rad, half - rad), rng.randf_range(-half + rad, half - rad))
+				if not allowed.is_empty():                                           # must sit inside an allowed region
+					var inside := false
+					for ra: Array in reg_arts: if (ra[1] as String) in allowed and (ra[0] as Rect2).grow(-rad).has_point(p): inside = true; break
+					if not inside: continue
+				else:
+					var in_reg := false
+					for ra: Array in reg_arts: if (ra[0] as Rect2).grow(rad + 8.0).has_point(p): in_reg = true; break
+					if in_reg: continue
+				if mrd > 0.0 and _road_dist(roads, p) < mrd + rad: continue
+				var close := false
+				for q: Vector2 in placed: if q.distance_to(p) < mpd + rad: close = true; break
+				if close: continue
+				placed.append(p); n += 1
+				var ids: Array[int] = []
+				grp.append_array(pl.call("template_cmds", t, Vector3(p.x, 0, p.y), float(rng.randi_range(0, 3)) * PI * 0.5, ids, rng))
+				break
+	return n
+
+static func _road_dist(roads: Array, p: Vector2) -> float:
+	var best := INF
+	for pts: Array in roads:
+		for i in pts.size() - 1:
+			var a := Vector2(pts[i][0], pts[i][1]); var b := Vector2(pts[i + 1][0], pts[i + 1][1]); var ab := b - a
+			var tt := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+			best = minf(best, p.distance_to(a + ab * tt))
+	return best
 
 static func _add(map: RefCounted, o: Dictionary) -> Array:
 	var id: int = map.call("add", o)

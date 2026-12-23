@@ -261,7 +261,7 @@ func _hordes_tick(dt: float, pl: Node3D) -> void:
 			for rid in mem:
 				r.mode[rid] = Records.HORDE; r.tx[rid] = (h["x"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.tz[rid] = (h["z"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.t_next[rid] = now + 60.0
 				_znext[r.zone[rid]] = minf(_znext[r.zone[rid]], now + 0.5)
-			if not dead and not is_calm() and dp < sense and Vector2(cx - _start.x, cz - _start.z).length() > (_st.get("sim_safe_start") as float): lock_horde(id, pl)
+			if not dead and (_st.get("horde_lock_enabled") as bool) and not is_calm() and dp < sense and Vector2(cx - _start.x, cz - _start.z).length() > (_st.get("sim_safe_start") as float): lock_horde(id, pl)
 		else:
 			h["x"] = cx; h["z"] = cz
 			for rid in mem:
@@ -525,7 +525,7 @@ func _promote(id: int) -> void:
 	H.set("no_roll", r.special[id] == 0)                                   # the record decides what it is: a regular one never rolls a special, a special always is one
 	if r.special[id] > 0: H.set("force_mutant", _kinds[r.special[id] - 1])
 	z.set_meta("height", r.height[id])     # the same height the crowd draws it at
-	z.call("setup", _main, _st, _keys[r.variant[id]])
+	z.call("setup", _main, _st, _key_for(id))
 	H.set("no_roll", false)
 	z.set("hp", r.hp[id])
 	z.rotation.y = r.yaw[id] + PI
@@ -538,6 +538,15 @@ func _promote(id: int) -> void:
 	r.actor[id] = z.get_instance_id(); _actors[id] = z
 	_zdirty[r.zone[id]] = 1
 	promoted += 1
+
+# The look a record has when it becomes a real zombie: the crowd's own key, or, inside a map zone with a look pool (enemies/look_zones.gd), a
+# look from that pool chosen by the record's seed (so it is the same every time it is promoted).
+func _key_for(id: int) -> String:
+	var pool := (load("res://enemies/look_zones.gd") as GDScript).call("pool_at", _main, Vector3(r.x[id], 0.0, r.z[id])) as String
+	if pool == "": return _keys[r.variant[id]]
+	var stems := (load("res://enemies/city_zombie.gd") as GDScript).call("pool", pool) as Array
+	if stems.is_empty(): return _keys[r.variant[id]]
+	return "chr.zombie.city." + (stems[(r.seed_[id] & 0x7fffffff) % stems.size()] as String)
 
 func _remove_from_zone(id: int) -> void:
 	var zid := r.zone[id]

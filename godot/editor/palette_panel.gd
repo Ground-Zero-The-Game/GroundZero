@@ -155,7 +155,7 @@ func _load_visible() -> void:                  # only what is on screen gets a t
 		if r.position.y > h: break
 		var k: String = _keys[i]
 		if thumbs.cache.has(k): _icon(i, k)
-		elif Palette.swatch_color(k).a <= 0.0 and not k.begins_with("tpl."): thumbs.request(k)
+		elif Palette.swatch_color(k).a <= 0.0: thumbs.request(k)
 
 func _on_click(i: int, _pos: Vector2, btn: int) -> void:
 	if btn != MOUSE_BUTTON_RIGHT: return

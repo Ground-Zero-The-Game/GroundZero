@@ -50,6 +50,10 @@ extends "res://core/character_stats.gd"
 @export var infect_chance: float = 1.0
 @export var infection_min_s: float = 120.0
 @export var infection_max_s: float = 300.0
+# Dead people rise (design section 3): chance by cause of death, and the delay before the body gets up (random between the two numbers).
+# Causes: bite (a zombie killed them) always, shot some, melee some; a head shot, fire or an explosion never. A bitten body follows the infection timer instead.
+@export var rise_chance: Dictionary = {"bite": 1.0, "shot": 0.35, "melee": 0.5, "head": 0.0, "fire": 0.0, "explosion": 0.0}
+@export var rise_delay_range: Vector2 = Vector2(20.0, 90.0)
 @export var rise_delay: float = 2.5             # seconds a victim lies collapsed before the zombie gets up
 # Zombify layer: a tint over any outfit (index = level: 0 fresh, 1 rotted, 2 burnt) and a blood tint; per-zombie amounts are rolled between the two numbers.
 @export var zombify_tints: Array[Color] = [Color(0.6, 0.72, 0.55, 0.4), Color(0.4, 0.52, 0.3, 0.55), Color(0.08, 0.07, 0.06, 0.8)]
@@ -151,6 +155,7 @@ extends "res://core/character_stats.gd"
 # together as a surge, and every idle crowd zombie near its path joins and takes its target. Far from the player a horde is only numbers.
 @export var horde_count: int = 5                 # roaming balls at the start (Medium); sim presets could scale it
 @export var horde_start: Vector2i = Vector2i(8, 15)
+@export var horde_lock_enabled: bool = true     # false: roaming hordes never lock on (the smoke runs with this off, a dedicated check forces a lock itself)
 @export var horde_pickup: float = 14.0           # metres from the horde's path within which an idle zombie joins
 @export var horde_max: int = 150                 # members per horde
 @export var horde_sense: float = 55.0            # the player this close to a roaming horde makes it lock on (not while the start calm lasts)

@@ -67,7 +67,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if pl_node and (ppa.distance_to(ppb) > 0.001 or ppb.distance_to(ppc) > 0.001): f.append("editor: toggling edit mode moved the player (%s -> %s -> %s)" % [ppa, ppb, ppc])
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
-	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
+	if not ed.pl.save_template(ed.selected, "check_tpl", "Outpost", ["sandbags", "watch"]): f.append("editor: template save failed")
+	var tmeta: Dictionary = ed.pl.load_template("check_tpl")
+	if tmeta.get("category", "") != "Outpost" or (tmeta.get("tags", []) as Array) != ["sandbags", "watch"] or (tmeta.get("footprint", []) as Array).size() != 2 or not tmeta.has("rules"): f.append("editor: template lost its category, tags or footprint: %s" % str(tmeta.keys()))
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
 	if ids.size() != 2 or ed.map.count() != n0 + 2: f.append("editor: template did not place as a group")
 	ed.cmds.undo()
@@ -75,7 +77,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var sl := ed.place("slot.sandbag_line", Vector3(1, 0, 1)); ed.pl.set_stage([sl], 3)
 	if int((ed.map.get_obj(sl)["extra"] as Dictionary)["stage"]) != 3: f.append("editor: slot stage not set")
 	ed.cmds.undo(); ed.cmds.undo()
-	DirAccess.remove_absolute(ed.pl.TPL_DIR + "check_tpl.json")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_tpl.json"))
 	var r1 := ed.place("wr.blank_256", Vector3(0, 0, 2000)); var r2 := ed.place("wr.blank_256", Vector3(128, 0, 2000)); var r3 := ed.place("wr.blank_256", Vector3(1024, 0, 2000))
 	if ed.map.get_obj(r1)["kind"] != "world_region": f.append("editor: world region has the wrong kind")
 	if not (r2 in ed.pl.region_overlaps(r1)) or ed.pl.region_overlaps(r3).size() != 0: f.append("editor: region overlap check wrong")
@@ -103,6 +105,24 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if bio_after != 2: f.append("editor: biome erase left %d patches, wanted 2 (patches 30 m apart, radius 10)" % bio_after)
 	ed.cmds.undo(); ed.cmds.undo()
 	if ed.map.objects.size() != bb0: f.append("editor: undoing the biome erase and stroke did not restore the map")
+	var poi_sel: Array[int] = []                                       # a template with rules becomes POIs in the random map
+	poi_sel.append(ed.pl.place("prop.crate", "prop", Vector3(900, 0, 900)))
+	ed.pl.save_template(poi_sel, "check_poi", "Camp", ["t"], {"regions": [], "min_road_dist": 40.0, "count": [3, 3], "min_poi_dist": 50.0, "slope_max_deg": 20.0})
+	var poi_st: Dictionary = ed.new_random_map(11)
+	if int(poi_st.get("pois", 0)) != 3: f.append("editor: random map placed %s POIs of a template with count 3 (templates %s, rules %s)" % [str(poi_st.get("pois")), str(ed.pl.template_names()), str(ed.pl.load_template("check_poi").get("rules"))])
+	ed.cmds.undo(); ed.cmds.undo(); DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_poi.json"))
+	var vstack0: int = ed.cmds.undo_stack.size()
+	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
+	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))
+	ed.set_variant([vsel[1], vsel[2]], "boxes")
+	var vt: Dictionary = ed.pl.template_of(vsel, "check_var")
+	var vcount: Array = []
+	for vs in [1, 2, 3, 4, 5, 6]:
+		var vr := RandomNumberGenerator.new(); vr.seed = vs; var vo: Array[int] = []
+		var vg := ed.pl.template_cmds(vt, Vector3(0, 0, 0), 0.0, vo, vr); vcount.append(vo.size())
+		for vc: Array in vg: ed.map.call("remove", int((vc[1] as Dictionary)["id"]))
+	if vcount.any(func(c: int) -> bool: return c != 2): f.append("editor: a template with a 2-way variant group should place 2 objects, got %s" % str(vcount))
+	while ed.cmds.undo_stack.size() > vstack0: ed.cmds.undo()
 	var txt0: String = _layout(ed.map)                               # random map: seeded (same seed, same layout), one undo step restores the map
 	var rst: Dictionary = ed.new_random_map(7); var txt1: String = _layout(ed.map)
 	if int(rst["regions"]) < 2 or int(rst["roads"]) < 1 or int(rst["patches"]) < 10: f.append("editor: random map is too empty: %s" % str(rst))
