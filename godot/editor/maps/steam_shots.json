@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"next_id": 11,
+	"next_id": 12,
 	"objects": [
 		{
 			"id": 1,
@@ -191,6 +191,29 @@
 				"profile": "sandbag",
 				"seed": 17,
 				"courses": 0
+			}
+		},
+		{
+			"id": 11,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				22.0,
+				2.06,
+				-12.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "diner interior",
+				"yaw": 1.301,
+				"pitch": -0.156,
+				"fov": 75.0,
+				"hour": 18.0,
+				"weather": "clear",
+				"horde": 0,
+				"order": 11
 			}
 		}
 	]
