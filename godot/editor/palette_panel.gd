@@ -46,8 +46,8 @@ func _ready() -> void:
 	_search.text_changed.connect(func(_t: String) -> void: fill()); add_child(_search)
 	_sub = OptionButton.new(); _sub.tooltip_text = "Narrow to one sub-folder"; _sub.item_selected.connect(func(_i: int) -> void: fill()); add_child(_sub)
 	_count = Label.new(); _count.add_theme_font_size_override("font_size", UITheme.FS_SMALL); _count.add_theme_color_override("font_color", UITheme.C_MUTED); add_child(_count)
-	_list = ItemList.new(); _list.icon_mode = ItemList.ICON_MODE_TOP; _list.fixed_icon_size = Vector2i(72, 72); _list.max_columns = 0; _list.same_column_width = true; _list.fixed_column_width = 112; _list.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
-	_list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.custom_minimum_size = Vector2(0, 180)
+	_list = ItemList.new(); _list.icon_mode = ItemList.ICON_MODE_TOP; _list.fixed_icon_size = Vector2i(88, 88); _list.max_columns = 0; _list.same_column_width = true; _list.fixed_column_width = 118; _list.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
+	_list.max_text_lines = 3; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.custom_minimum_size = Vector2(0, 180)
 	_list.allow_rmb_select = true; _list.item_selected.connect(func(i: int) -> void: _pick(_keys[i]))
 	_list.item_clicked.connect(_on_click); _list.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _lazy.start())
 	_list.resized.connect(func() -> void: _lazy.start()); add_child(_list)
@@ -124,7 +124,20 @@ func fill() -> void:
 	_count.text = "%d items%s" % [_keys.size(), "  (all categories)" if _search.text != "" else ""]
 	_lazy.start()
 
-func _label(k: String) -> String:
+func _label(k: String) -> String: return _wrap(_label_raw(k))
+
+# Breaks long names at a space (nearest the middle) so the list never splits a word; names without a space are left alone.
+static func _wrap(t: String) -> String:
+	var out: Array = []
+	for line: String in t.split("\n"):
+		if line.length() > 13 and line.contains(" "):
+			var best := -1
+			for i in line.length(): if line[i] == " " and (best < 0 or absi(i - line.length() / 2) < absi(best - line.length() / 2)): best = i
+			line = line.substr(0, best) + "\n" + line.substr(best + 1)
+		out.append(line)
+	return "\n".join(out)
+
+func _label_raw(k: String) -> String:
 	if entries.has(k) and entries[k].has("title"): return ("★ " if favs.has(k) else "") + String(entries[k]["title"]).replace(" (", "\n").trim_suffix(")")
 	if k.begins_with("wr."): return ("★ " if favs.has(k) else "") + k.trim_prefix("wr.").replace("_", " ").capitalize() + " (region)"
 	var s := k.trim_prefix("SM_").trim_prefix("tpl.").trim_prefix("wr.")
