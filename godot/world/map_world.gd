@@ -200,12 +200,15 @@ func _schedule_biomes() -> void:
 var _hcache := {}
 # Ground height under (x, z) from the terrain cells (0 elsewhere), NAN where the cell is under its water level (nothing is scattered in water).
 func _terrain_height(x: float, z: float) -> float:
+	var hv := _terrain_height_raw(x, z)
 	for tid: int in _hcache:
-		var hv := TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array)
-		if is_nan(hv): continue
 		var water := float((map.objects[tid]["extra"] as Dictionary).get("water", TerrainCell.NO_WATER))
-		return NAN if water > TerrainCell.NO_WATER + 1.0 and hv < water + 0.15 else hv
-	return 0.0
+		if water <= TerrainCell.NO_WATER + 1.0: continue
+		var lim := water + 0.15
+		if hv < lim: return NAN
+		for o: Vector2 in [Vector2(1.5, 0), Vector2(-1.5, 0), Vector2(0, 1.5), Vector2(0, -1.5)]:      # 1.5 m margin: nothing stands on the lip of the water
+			if _terrain_height_raw(x + o.x, z + o.y) < lim: return NAN
+	return hv
 
 # Slope in degrees at a world point from the terrain cells (0 on the flat city and outside cells): the editor's template/POI placement uses it for rules.slope_max_deg.
 func slope_deg_at(x: float, z: float) -> float:
