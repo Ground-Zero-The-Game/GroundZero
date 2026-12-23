@@ -24,7 +24,7 @@ void fragment() {
 	float a = tint.a * (0.65 + 0.7 * dirt);
 	vec3 col = tint.rgb * (0.8 + 0.4 * noise(rest * 14.0 + seed * 2.0));
 	float zone = max(max(1.0 - smoothstep(0.1, 0.32, length(rest - vec3(0.0, 1.32, 0.12))),
-		1.0 - smoothstep(0.04, 0.16, length(rest - vec3(0.0, 1.6, 0.12)))), smoothstep(0.55, 0.72, abs(rest.x)));
+		1.0 - smoothstep(0.04, 0.16, length(rest - vec3(0.0, 1.6, 0.12)))), smoothstep(0.55, 0.72, abs(rest.x)) * (1.0 - smoothstep(0.76, 0.9, abs(rest.x))) * 0.6);      // hands: less of it, fading toward the fingers
 	float spot = noise(rest * 11.0 + seed * 3.0) * 0.65 + noise(rest * 27.0 + seed) * 0.35;
 	float b = smoothstep(0.02, 0.1, spot - (0.78 - 0.45 * amount * (0.25 + 0.75 * zone))) * step(0.001, amount);
 	ALBEDO = mix(col, blood.rgb, b);

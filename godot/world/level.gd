@@ -40,6 +40,7 @@ func _ready() -> void:
 		_tune_env((city.get_node("WorldEnvironment") as WorldEnvironment).environment)
 		mirrored_fixed = _fix_mirrored_colliders(city)
 		print("GZ level: ", mirrored_fixed, " mirrored mesh colliders made two-sided")
+		print("GZ level: ", _clear_street_mannequins(city), " street mannequins removed")
 		map_world = MapWorld.new(); map_world.name = "MapWorld"; add_child(map_world); map_world.setup(self, city)
 		print("GZ level: ", map_world.bind_all(), " map objects bound (geography ", map_world.map.count(), " records)")
 		if not OS.has_environment("GZ_NOINTERIORS"):
@@ -185,6 +186,25 @@ func player_start() -> Vector3:
 # (grow_bounds) to cover every placed region and terrain cell plus a margin, so stitched maps have no edge to fall off.
 var bounds := Rect2(-750, -750, 1500, 1500)
 var _ground_cs: CollisionShape3D
+# The demo scene dumps shop mannequins in the street; next to the zombies they read as unclothed people. The ones standing inside a
+# building (shop windows) stay. Run before anything collects meshes or colliders.
+func _clear_street_mannequins(c: Node) -> int:
+	var props := c.get_node_or_null("Props")
+	if props == null: return 0
+	var houses: Array[AABB] = []
+	for n: Node in c.find_children("SM_Bld_*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null: continue
+		var bb := mi.global_transform * mi.mesh.get_aabb()
+		if bb.size.x >= 8.0 and bb.size.z >= 8.0 and bb.size.y >= 4.5: houses.append(bb)
+	var gone := 0
+	for n: Node in props.get_children():
+		if not String(n.name).begins_with("SM_Prop_Mannequin") or not (n is Node3D): continue
+		var p := (n as Node3D).global_position
+		if houses.any(func(b: AABB) -> bool: return p.x > b.position.x and p.x < b.end.x and p.z > b.position.z and p.z < b.end.z): continue
+		n.free(); gone += 1
+	return gone
+
 func _fallback_ground() -> void:
 	var g := StaticBody3D.new(); g.collision_layer = GROUND_LAYER
 	_ground_cs = CollisionShape3D.new(); _ground_cs.shape = BoxShape3D.new()
