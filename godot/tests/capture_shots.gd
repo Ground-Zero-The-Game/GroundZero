@@ -32,6 +32,10 @@ func _init() -> void:
 		if only > 0 and n != only: continue
 		var zs: Array = (m.get("zombies") as Array).duplicate()
 		ed.bm_jump(id, true); ed.set_ui_hidden(true)
+		var env: Environment = ed.get_viewport().world_3d.environment if ed.get_viewport().world_3d != null else null
+		if env == null: for we in m.find_children("*", "WorldEnvironment", true, false): env = (we as WorldEnvironment).environment; break
+		var ev := float((ed.map.objects[id]["extra"] as Dictionary).get("ev", 0.0)); var adj0: bool = env.adjustment_enabled if env != null else false; var br0: float = env.adjustment_brightness if env != null else 1.0
+		if env != null and ev != 0.0: env.adjustment_enabled = true; env.adjustment_brightness = br0 * pow(2.0, ev)          # bookmark "ev": exposure compensation in stops, applied to this capture only
 		var hidden: Array = []                                                   # bookmark "hide": [name words]: street set dressing that should not be in the shot (shop mannequins standing outdoors)
 		for hw: Variant in ((ed.map.objects[id]["extra"] as Dictionary).get("hide", []) as Array):
 			for hn in m.find_children("*" + str(hw) + "*", "Node3D", true, false):
@@ -50,6 +54,7 @@ func _init() -> void:
 		var ok: bool = await ed.capture_to(path)
 		print("CAPTURE ", n, " ", nm, " ", "ok" if ok else "FAILED", " ", get_root().size)
 		for z: Node in (m.get("zombies") as Array).duplicate(): if not zs.has(z) and is_instance_valid(z): (m.get("zombies") as Array).erase(z); z.queue_free()
+		if env != null and ev != 0.0: env.adjustment_enabled = adj0; env.adjustment_brightness = br0
 		for hn2: Node3D in hidden: if is_instance_valid(hn2): hn2.visible = true
 		ed.set_ui_hidden(false)
 	print("CAPTURE DONE ", n)
