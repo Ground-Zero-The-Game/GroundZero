@@ -22,6 +22,7 @@ var _last_wet: float = -1.0
 var _bolt: MeshInstance3D
 var _bolt_mat: StandardMaterial3D
 var _rain: GPUParticles3D
+var _was_still: bool = false
 var _quality: int = -1
 var _strike_in: float = 6.0
 var _pulses: Array = []              # pending flash pulses [seconds until, strength]
@@ -94,7 +95,7 @@ func active() -> bool:     # anything differs from clear sky right now
 
 func _process(dt: float) -> void:
 	_t += dt * (atmo.call("eff_motion") as float)      # fog banks drift at the Calm setting's pace
-	if auto:
+	if auto and not get_tree().paused:
 		_auto_in -= dt
 		if _auto_in <= 0.0:
 			var ae := data.get("auto_every") as Vector2
@@ -103,6 +104,7 @@ func _process(dt: float) -> void:
 	_roof_check(dt)
 	var tw := (data.get("weathers") as Dictionary)[target] as Dictionary
 	var rate := dt / maxf(data.get("weather_transition") as float, 0.1)
+	if get_tree().paused: rate = 1000.0          # editor / capture: a bookmarked weather shows at once, not after a 25 s blend
 	for k: String in tw.keys(): cur[k] = move_toward(cur[k] as float, tw[k] as float, rate * 3.0)
 	wind = cur["wind"] as float
 	bank = (cur["fogbank"] as float) * (0.5 + 0.5 * sin(_t * 0.07) * sin(_t * 0.031 + 1.0)) * 2.0 if cur.has("fogbank") else 0.0
@@ -120,6 +122,13 @@ func _update_rain() -> void:
 	if _rain.amount != qmax: _rain.amount = qmax
 	_rain.emitting = r * (1.0 - sheltered) > 0.01
 	_rain.amount_ratio = clampf(r * (1.0 - sheltered), 0.02, 1.0)
+	var still := get_tree().paused          # editor / capture stills: thin drops vanish in a single frame, so they are drawn heavier there
+	if still: _rain.amount_ratio = clampf(_rain.amount_ratio * 2.5, 0.02, 1.0)
+	if still != _was_still:                 # the particle system was frozen by the pause notification: start it again, already full
+		_was_still = still; _rain.speed_scale = 1.0; _rain.preprocess = 1.0 if still else 0.0; _rain.restart()
+	var bm := _rain.draw_pass_1 as BoxMesh
+	var w := 0.018 if still else 0.008
+	if absf(bm.size.x - w) > 0.001: bm.size = Vector3(w, 0.55 if still else 0.5, w)
 	var cam := get_viewport().get_camera_3d()
 	if cam != null: _rain.global_position = cam.global_position + Vector3(0, 12.0, 0)
 
