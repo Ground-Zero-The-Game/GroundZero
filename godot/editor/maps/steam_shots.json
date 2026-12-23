@@ -1,22 +1,22 @@
 {
 	"version": 1,
-	"next_id": 9,
+	"next_id": 12,
 	"objects": [
 		{
 			"id": 1,
 			"kind": "bookmark",
 			"art": "",
 			"pos": [
-				-150.0,
+				-135.0,
 				4.0,
-				-6.0
+				12.0
 			],
 			"yaw": 0.0,
 			"scale": 1.0,
 			"pinned": true,
 			"extra": {
 				"name": "city street golden hour",
-				"yaw": -1.5707963267948966,
+				"yaw": -1.710422666954443,
 				"pitch": -0.03490658503988659,
 				"fov": 62.0,
 				"hour": 18.0,
@@ -101,7 +101,7 @@
 			"pos": [
 				-20.0,
 				2.0,
-				-6.0
+				3.0
 			],
 			"yaw": 0.0,
 			"scale": 1.0,
@@ -118,71 +118,102 @@
 			}
 		},
 		{
-			"id": 7,
+			"id": 9,
 			"kind": "line_build",
 			"art": "line.sandbag",
 			"pos": [
-				-90.0,
+				-72.49,
 				0.0,
+				16.64
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"pts": [
+					[
+						-72.49,
+						16.64
+					],
+					[
+						-73.15,
+						12.25
+					],
+					[
+						-72.9,
+						8.15
+					],
+					[
+						-71.73,
+						4.32
+					],
+					[
+						-69.64,
+						0.78
+					],
+					[
+						-66.64,
+						-2.49
+					]
+				],
+				"profile": "sandbag",
+				"seed": 16,
+				"courses": 0
+			}
+		},
+		{
+			"id": 10,
+			"kind": "line_build",
+			"art": "line.sandbag",
+			"pos": [
+				-69.14,
+				0.0,
+				17.66
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"pts": [
+					[
+						-69.14,
+						17.66
+					],
+					[
+						-69.81,
+						13.28
+					],
+					[
+						-69.55,
+						9.17
+					]
+				],
+				"profile": "sandbag",
+				"seed": 17,
+				"courses": 0
+			}
+		},
+		{
+			"id": 11,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				22.0,
+				2.06,
 				-12.0
 			],
 			"yaw": 0.0,
 			"scale": 1.0,
 			"pinned": true,
 			"extra": {
-				"pts": [
-					[
-						-90.0,
-						-12.0
-					],
-					[
-						-96.0,
-						-4.0
-					],
-					[
-						-96.0,
-						4.0
-					],
-					[
-						-90.0,
-						12.0
-					]
-				],
-				"profile": "sandbag",
-				"seed": 7,
-				"courses": 0
-			}
-		},
-		{
-			"id": 8,
-			"kind": "line_build",
-			"art": "line.sandbag",
-			"pos": [
-				-110.0,
-				0.0,
-				14.0
-			],
-			"yaw": 0.0,
-			"scale": 1.0,
-			"pinned": true,
-			"extra": {
-				"pts": [
-					[
-						-110.0,
-						14.0
-					],
-					[
-						-104.0,
-						22.0
-					],
-					[
-						-96.0,
-						26.0
-					]
-				],
-				"profile": "sandbag",
-				"seed": 9,
-				"courses": 0
+				"name": "diner interior",
+				"yaw": 1.18,
+				"pitch": -0.156,
+				"fov": 75.0,
+				"hour": 18.0,
+				"weather": "clear",
+				"horde": 0,
+				"order": 11
 			}
 		}
 	]

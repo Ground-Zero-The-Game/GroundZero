@@ -85,6 +85,7 @@ var _quality: int = -1
 var _bg_mode: Environment.BGMode = Environment.BG_CLEAR_COLOR
 
 func _ready() -> void:
+	_add_editor_watch()
 	data = load(DATA_PATH)
 	hour = data.get("default_time") as float
 	cycle_minutes = (data.get("day_seconds") as float) / 60.0 if (data.get("day_seconds") as float) > 0.0 else cycle_minutes
@@ -211,6 +212,17 @@ func set_biome(look: Resource) -> void:
 		if (look.get("fog_visibility_m") as PackedFloat32Array).size() == 3: data.set("fog_visibility_m", look.get("fog_visibility_m"))
 		if (look.get("fog_clear_m") as float) >= 0.0: data.set("fog_clear_m", look.get("fog_clear_m"))
 	_env_sig = 0; _fog_sig = 0; _far_in = 0.0; _apply()
+
+# The map editor pauses the tree but keeps looking around (fly camera, capture run): the sky, fog, rain and shafts must keep following its
+# camera, or the dome stays behind as a hard-edged ball. This little node is always on and switches the atmosphere to ALWAYS while editing.
+func _add_editor_watch() -> void:
+	var w := Node.new(); w.name = "EditorWatch"; w.process_mode = Node.PROCESS_MODE_ALWAYS; add_child(w)
+	var t := Timer.new(); t.wait_time = 0.1; t.autostart = true; w.add_child(t)
+	t.timeout.connect(func() -> void:
+		var ed: Variant = get_parent().get("map_editor")
+		var on: bool = ed != null and (ed as Object).get("active") == true
+		var want := Node.PROCESS_MODE_ALWAYS if on else Node.PROCESS_MODE_INHERIT
+		if process_mode != want: process_mode = want)
 
 func eff_motion() -> float:      # what drifting things multiply their speed by (Reduce motion pins it near zero)
 	return data.get("reduce_motion_factor") as float if reduce_motion else motion
@@ -474,7 +486,7 @@ func _process(dt: float) -> void:
 	var pm: Variant = get_parent().get("pause_menu")
 	if pm != null and (pm.get("quality") as int) != _quality:
 		_quality = pm.get("quality") as int; _vignette.visible = _quality > 0; _build_lights(); _pick_timer = 0.0; _apply_quality_env()
-	if auto_cycle:
+	if auto_cycle and not get_tree().paused:
 		hour = fposmod(hour + dt * 24.0 / (cycle_minutes * 60.0), 24.0); touched = true; _sync_menu()
 	if weather != null: weather.call("set_quality", _quality)
 	if godrays != null: godrays.call("set_quality", _quality)
@@ -621,7 +633,7 @@ func _apply_fog_look(wx: Dictionary) -> void:
 	if not wx.is_empty(): wmul = sqrt(wx["fog"] as float) * (1.0 + 0.3 * (weather.get("bank") as float))
 	if sf > 0.0: wmul = lerpf(1.0, wmul, 0.5)       # the street layer is already heavy: weather tightens it by half as much
 	end /= wmul
-	var snap := 1.0 if _far_in <= 0.0 else 0.08         # first frame or a fog level change: jump to the target, otherwise glide
+	var snap := 1.0 if _far_in <= 0.0 or get_tree().paused else 0.08         # first frame or a fog level change: jump to the target, otherwise glide
 	fog_end_eff = lerpf(fog_end_eff, end, snap)
 	fog_vis_eff = lerpf(fog_vis_eff, vis / wmul, snap)
 	var rts_k := 1.0 - clampf((camy - 4.0) / maxf((data.get("street_fog_rts_height") as float) - 4.0, 1.0), 0.0, 1.0)   # 1 at street level, 0 high up (RTS)

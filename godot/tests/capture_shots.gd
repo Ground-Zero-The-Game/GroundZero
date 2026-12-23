@@ -23,13 +23,23 @@ func _init() -> void:
 		var o: Dictionary = (src.get("objects") as Dictionary)[oid]
 		ids.append(ed.map.call("add", o.duplicate(true)))                       # the bookmarks and the set dressing the file carries (sandbag lines...)
 	ed.set_active(true); await process_frame
+	# stills want the game's look: undo the editor's lite mode for particles (else no rain) and lamp lights; the environment stays lite
+	for r: Array in (ed.get("_lite_saved") as Array):
+		if is_instance_valid(r[0]) and not (r[0] is Environment): (r[0] as Object).set(r[1] as String, r[2])       # particles and lights; env stays lite (glow blows the sky out here)
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
 		if only > 0 and n != only: continue
 		var zs: Array = (m.get("zombies") as Array).duplicate()
 		ed.bm_jump(id, true); ed.set_ui_hidden(true)
-		await create_timer(4.0).timeout; for i in 6: await process_frame
+		await create_timer(10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0).timeout; for i in 6: await process_frame
+		var lb := 0
+		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
+		for lid2: int in ed.map.objects:
+			if ed.map.objects[lid2]["kind"] == "line_build" and ed.nodes.has(lid2):
+				var ln: Node3D = ed.nodes[lid2]; var kids := ln.find_children("*", "MultiMeshInstance3D", true, false)
+				print("CAPTURE line ", lid2, " pos ", ln.global_position, " visible ", ln.is_visible_in_tree(), " multimeshes ", kids.size(), " instances ", (kids[0] as MultiMeshInstance3D).multimesh.instance_count if kids.size() > 0 else 0, " first ", (kids[0] as MultiMeshInstance3D).multimesh.get_instance_transform(0).origin if kids.size() > 0 and (kids[0] as MultiMeshInstance3D).multimesh.instance_count > 0 else "-")
+		print("CAPTURE line_build nodes ", lb, " of ", ed.map.objects.values().filter(func(o: Dictionary) -> bool: return o["kind"] == "line_build").size())
 		var nm: String = str((ed.map.objects[id]["extra"] as Dictionary).get("name", "shot")).to_lower().replace(" ", "_").replace("/", "_")
 		var path := "%s/%02d_%s.png" % [out, n, nm]
 		var ok: bool = await ed.capture_to(path)
