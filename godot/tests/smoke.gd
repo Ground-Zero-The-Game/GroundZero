@@ -1285,6 +1285,8 @@ func _init() -> void:
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
 	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
+	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
+	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
