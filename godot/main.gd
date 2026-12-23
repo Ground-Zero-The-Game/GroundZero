@@ -3,6 +3,7 @@ extends Node3D
 const Player := preload("res://player/player.gd")
 const Zombie := preload("res://enemies/zombie.gd")
 const Art := preload("res://core/art.gd")
+const LookZones := preload("res://enemies/look_zones.gd")
 const Rts := preload("res://rts/rts.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
@@ -14,6 +15,7 @@ const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
 const Keys := preload("res://ui/keys.gd")
+const Sfx := preload("res://ui/sfx.gd")
 const Updater := preload("res://ui/updater.gd")
 const Patch := preload("res://ui/patch.gd")
 const Save := preload("res://ui/save.gd")
@@ -47,6 +49,7 @@ var god_mode: bool = false:      # dev: nobody on your side takes damage (player
 		if map_editor != null and map_editor.has_method("on_god_mode"): map_editor.call("on_god_mode", v)
 
 func _ready() -> void:
+	Sfx.setup(self)                           # one sound entry point + UI bus (ui/sfx.gd)
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())
@@ -115,7 +118,7 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 func spawn_zombie_at(pos: Vector3, art_key: String = "", hp: float = -1.0) -> Node3D:
 	var zs: Resource = load("res://enemies/zombie.tres")
 	var z := Zombie.new(); add_child(z); z.global_position = pos + Vector3(0, 0.2, 0)
-	z.setup(self, zs, art_key if art_key != "" else Art.random_zombie_key())
+	z.setup(self, zs, art_key if art_key != "" else Art.random_zombie_key(LookZones.pool_at(self, pos)))   # a map zone can name a look pool (enemies/look_zones.gd)
 	if hp > 0.0: z.hp = hp
 	zombies.append(z)
 	z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)

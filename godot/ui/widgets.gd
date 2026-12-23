@@ -1,6 +1,7 @@
 extends RefCounted
 # Reusable UI components, all styled by UITheme. Preload as `const Widgets := preload("res://ui/widgets.gd")`, then `Widgets.button("Text", callable)`.
 const UITheme := preload("res://ui/theme.gd")
+const Sfx := preload("res://ui/sfx.gd")
 # Every function returns a plain Control; the screen's root needs `theme = UITheme.get_theme()`.
 
 static func panel(min_size: Vector2 = Vector2.ZERO) -> PanelContainer:
@@ -16,7 +17,7 @@ static func label(text: String, size: int = UITheme.FS, color: Color = UITheme.C
 
 static func button(text: String, on_press: Callable, tip: String = "") -> Button:
 	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(0, UITheme.BTN_H); b.tooltip_text = tip
-	b.pressed.connect(on_press); return b
+	b.pressed.connect(on_press); b.pressed.connect(func() -> void: Sfx.play("ui_click")); return b
 
 # Square button with a short glyph/text (the art pass later swaps this for an icon texture).
 static func icon_button(glyph: String, on_press: Callable, tip: String = "") -> Button:
@@ -24,7 +25,7 @@ static func icon_button(glyph: String, on_press: Callable, tip: String = "") -> 
 
 static func toggle(text: String, value: bool, on_change: Callable, tip: String = "") -> CheckButton:
 	var c := CheckButton.new(); c.text = text; c.button_pressed = value; c.tooltip_text = tip
-	c.toggled.connect(on_change); return c
+	c.toggled.connect(on_change); c.toggled.connect(func(_on: bool) -> void: Sfx.play("ui_toggle")); return c
 
 # Label row + slider. `fmt` is applied to the value for the label, e.g. "Volume: %d%%".
 # Returns the HSlider; the label is a sibling in a VBox returned via slider.get_parent().

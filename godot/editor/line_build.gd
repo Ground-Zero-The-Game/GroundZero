@@ -27,7 +27,7 @@ const PROFILES := {
 	# Trench: a sandbag lining on both sides of the line, standing on the trench floor (the path centre's ground, which editor/trench.gd lowers).
 	# Where the ground was not carved it is a raised parapet either side of a flat floor.
 	"trench": {
-		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965, 0.6], "side_courses": [6, 6, 2], "box_sides": 2, "end_caps": 2, "duckboard": 0.9, "center_ground": true,
+		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965, 0.6], "side_courses": [8, 8, 2], "box_sides": 2, "end_caps": 2, "duckboard": 0.9, "center_ground": true,
 		"depth": 1.2, "floor_half": 0.75, "bank": 1.0,
 		"yaw_jit": 0.07, "pos_jit": 0.025, "scale_jit": 0.05, "squash": 0.1, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
 		"cover": "high", "cost_per_bag": {"sandbags": 1},
