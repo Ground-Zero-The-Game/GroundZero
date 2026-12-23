@@ -5,6 +5,7 @@ extends Node
 # (so a pile spreads out instead of stacking), (3) answers alerts (a zombie spotting prey, a gunshot) in one pass.
 # Work per tick is about O(n log n) for the sort plus O(n) for the grid; zombies themselves only read their results.
 const CELL := 3.0
+const SignalGrid := preload("res://enemies/signal_grid.gd")
 const BodyGrid := preload("res://sim/body_grid.gd")
 var body_grid = BodyGrid.new()            # the shared body grid (squad/player can add themselves and ask push_at)
 var force_scoped: bool = false          # tests: act as if the player looked through a scope
@@ -126,6 +127,7 @@ func noise(id: String, pos: Vector3, source: Object = null) -> void:
 		var nm: Variant = source.get("noise_mult")
 		if nm != null: l *= clampf(nm as float, 0.05, 3.0)
 	if l <= 0.0: return
+	SignalGrid.deposit(pos, l, (load("res://enemies/zombie.tres") as Resource).get("signal_halflife") as float)     # the signal map (Behaviour)
 	_noise_n += 1
 	_recent.append([pos, Time.get_ticks_msec() * 0.001])
 	if _recent.size() > 24: _recent.pop_front()

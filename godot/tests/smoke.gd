@@ -340,6 +340,17 @@ func _bosses(m: Node) -> void:
 	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
+	var SG := load("res://enemies/signal_grid.gd") as GDScript                  # the signal map: a loud cell draws an idle zombie's stroll, fades, and a quiet one is ignored
+	SG.call("clear")
+	var hp0 := hz.global_position
+	SG.call("deposit", hp0 + Vector3(90.0, 0.0, 0.0), 120.0, 60.0)
+	var zst := load("res://enemies/zombie.tres") as Resource; var pull0 := zst.get("signal_pull") as float; zst.set("signal_pull", 1.0)
+	hz.call("_wander")
+	if (hz.get("goal") as Vector3).x - hp0.x < 3.0: fails.append("an idle zombie did not stroll toward the loud cell (goal %s from %s)" % [hz.get("goal"), hp0])
+	if (SG.call("value", SG.call("key", hp0 + Vector3(90.0, 0.0, 0.0)), 60.0, Time.get_ticks_msec() * 0.001 + 120.0) as float) > 35.0: fails.append("the signal did not fade with time")
+	SG.call("clear"); SG.call("deposit", hp0 + Vector3(90.0, 0.0, 0.0), 10.0, 60.0)
+	if SG.call("strongest", hp0, 150.0, 20.0, 60.0) != Vector3.INF: fails.append("a quiet noise drew the zombies")
+	zst.set("signal_pull", pull0); SG.call("clear"); hz.call("_rest")
 	hz.call("zombify", 0, 0.8)                                                # the zombify layer: patchy-blood shader overlay on meshes that carry their rest positions
 	for mi: MeshInstance3D in hz.get("_meshes"):
 		if not (mi.material_overlay is ShaderMaterial) or not mi.mesh.has_meta("has_rest"): fails.append("zombify did not give %s the blood overlay" % mi.name); break

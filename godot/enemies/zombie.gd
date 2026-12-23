@@ -6,6 +6,7 @@ const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Zombie := preload("res://enemies/zombie.gd")
 const ZombifyMat := preload("res://enemies/zombify_mat.gd")
+const SignalGrid := preload("res://enemies/signal_grid.gd")
 const Horde := preload("res://enemies/horde.gd")
 const Infection := preload("res://enemies/infection.gd")
 const Voice := preload("res://enemies/zombie_voice.gd")
@@ -654,6 +655,11 @@ func _ring_place(reach: float) -> Vector3:
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
+	if _panic <= 0.0 and randf() < stats.signal_pull:                    # drift toward the loudest noise lately (signal_grid.gd), a stroll's length at a time
+		var loud := SignalGrid.strongest(global_position, stats.signal_reach, stats.signal_min, stats.signal_halflife)
+		if loud != Vector3.INF:
+			var to := loud - global_position; to.y = 0.0
+			goal = global_position + to.limit_length(stats.wander_radius)
 	state = &"wander"; _timer = 8.0
 
 func _rest() -> void:

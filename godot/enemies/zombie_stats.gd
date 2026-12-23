@@ -71,6 +71,11 @@ extends "res://core/character_stats.gd"
 @export var keep_off: float = 1.0            # a zombie never stands closer (centre to centre, m) to its prey
 @export var hit_stagger_max: float = 0.9     # a big hit reaction never holds a zombie out of moving and attacking longer than this (s)
 @export var hit_pose_share: float = 0.3      # share of the zombie hunch kept while a big hit reaction plays
+# The signal map (enemies/signal_grid.gd): when a zombie picks a stroll, with chance signal_pull it heads toward the loudest recent noise within signal_reach.
+@export var signal_pull: float = 0.35
+@export var signal_reach: float = 150.0
+@export var signal_min: float = 20.0         # a cell quieter than this is ignored (a door is 10, a gunshot 60+)
+@export var signal_halflife: float = 60.0
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
