@@ -6,11 +6,12 @@ cd "$(dirname "$0")/.."
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
 if [ "$1" = "fast" ]; then export GZ_NOCITY=1; fi
 # the smoke runs on an EMPTY launch map (editor/maps/live.json is content, not a test fixture); `tests/run.sh launch` loads the real one
-if [ "$1" = "launch" ]; then unset GZ_MAP_FILE; else export GZ_MAP_FILE="user://no_launch_map.json"; fi
+if [ "$1" = "launch" ]; then if [ -f editor/maps/live.json ]; then export GZ_MAP_FILE="res://editor/maps/live.json"; else export GZ_MAP_FILE="res://editor/maps/launch_draft.json"; fi; else export GZ_MAP_FILE="user://no_launch_map.json"; fi
 # fresh container: the pack slices (Town, Military) are copies made by setup.sh; make them here too so the region checks do not fail on a machine that never ran it
 [ -e Assets/PolygonTown ] || { [ -d ../synty/town-godot ] && ./tools/slice_town.sh >/dev/null 2>&1; } || true
 ./tools/slice_kits.sh >/dev/null 2>&1
 "$G" --headless --import --path . >/dev/null 2>&1     # picks up FBX/WAV files that arrived in a merge
+if [ "$1" = "launch" ]; then timeout 400 "$G" --headless --fixed-fps 60 --path . -s res://tests/launch_perf.gd 2>&1 | grep -E "LAUNCH PERF|SCRIPT ERROR|Parse Error"; exit ${PIPESTATUS[0]}; fi
 OUT=$(timeout 600 "$G" --headless --fixed-fps 60 --path . -s res://tests/smoke.gd 2>&1)
 echo "$OUT" | grep -E "SMOKE|SCRIPT ERROR|Parse Error"
 if echo "$OUT" | grep -q "Failed to create underlying Jolt Physics body"; then echo "SMOKE FAIL: Jolt body cap hit (bodies silently missing); raise jolt_physics_3d/limits/max_bodies or merge colliders"; echo "SMOKE: NOT OK (do not push)"; exit 1; fi
