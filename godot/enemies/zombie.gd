@@ -14,7 +14,7 @@ const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 # Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
-const DEATH_LIES := {"Zombie_Death": Vector2(0, 0.9), "Zombie_Dying": Vector2(0, 0.9), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+const DEATH_LIES := {"Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
@@ -438,7 +438,16 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	var clip := "Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"]
 	if not heavy and kind == "arm": clip = "Hit_Shoulder_%s_React" % String(zone).get_slice("_", 1).to_upper()
 	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
+	var big := _heavy_clip(kind, _side(dir)) if heavy else ""
+	if big != "":                                                         # a heavy body blow from the front or a side: the big Actions reaction (Animation's zombie clips)
+		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4); return
 	anim.play(clip, 0.08); anim.speed_scale = 1.4
+
+# The Actions key of the big reaction for a heavy hit, "" if this hit keeps the older clips (or the library lacks the clip).
+func _heavy_clip(kind: String, side: String) -> String:
+	var key := {"F": "zombie_hit_gut", "L": "zombie_hit_left", "R": "zombie_hit_right"}.get(side, "") as String
+	if kind != "torso" or key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
+	return key
 
 # Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
 func _side(dir: Vector3) -> String:
@@ -478,9 +487,6 @@ func die() -> void:
 		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
 		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
 		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
-		if String(last_zone) != "head" and randf() < 0.25:      # sometimes the packs' own zombie death
-			var zd := ["Zombie_Death", "Zombie_Dying"][randi() % 2] as String
-			if anim.has_animation(zd): clip = zd
 		anim.play(clip, 0.1); anim.speed_scale = 1.0
 		var lies := DEATH_LIES[clip] as Vector2
 		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)

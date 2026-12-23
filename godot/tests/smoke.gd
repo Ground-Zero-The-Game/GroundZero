@@ -69,13 +69,14 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 		for o in (z.get_parent().get("zombies") as Array): if o != z and is_instance_valid(o) and (o as Node3D).global_position.distance_to(cand) < 30.0: quiet = false
 		for sq in (z.get_parent().get("squad") as Array): if is_instance_valid(sq) and (sq as Node3D).global_position.distance_to(cand) < 40.0: quiet = false
 		if quiet: spot = cand; break
+	z.set("_climb_t", 0.0)                                               # a hop over a barrier in progress would carry it back to where it was
 	z.global_position = spot
 	(z.get("genes") as Dictionary)["sight"] = 0.8                       # genes vary sight 0.6-1.6 (x the player's visibility): at 1.6 a zombie really sees 45+ m, which is not "no reason"
 	z.set("state", &"idle"); z.set("tgt", null)
 	await _wait(1.2)
 	if z.get("dead") as bool: return
 	var st := z.get("state") as StringName
-	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s; tgt %s, last_known age %.1f, last_known %s, near zombies %d, noises %s)" % [st, z.get("tgt"), z.get("last_known_age"), z.get("last_known"), (z.get_parent().get("zombies") as Array).filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D) != z and (o as Node3D).global_position.distance_to(z.global_position) < 15.0).size(), (load("res://enemies/horde.gd") as GDScript).call("of", z.get_parent()).get("_recent")]); return
+	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (at %s, moved %.1f m, tgt at %s; %s; tgt %s, last_known age %.1f, last_known %s, near zombies %d, noises %s)" % [z.global_position, z.global_position.distance_to(spot), (z.get("tgt") as Node3D).global_position if is_instance_valid(z.get("tgt")) else Vector3.ZERO, st, z.get("tgt"), z.get("last_known_age"), z.get("last_known"), (z.get_parent().get("zombies") as Array).filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D) != z and (o as Node3D).global_position.distance_to(z.global_position) < 15.0).size(), (load("res://enemies/horde.gd") as GDScript).call("of", z.get_parent()).get("_recent")]); return
 	(z.get("genes") as Dictionary)["hearing"] = 1.0; (z.get("genes") as Dictionary)["sight"] = 1.0         # genes vary the radius: test with the average
 	w.emit_signal("fired", p.global_position, p.global_position, {})
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
@@ -309,6 +310,13 @@ func _bosses(m: Node) -> void:
 		await _wait(8.0)
 		if not (bz.get("dead") as bool) and (bz.get("_burn") as float) > 0.0: fails.append("a burning zombie is still alight after the burn time")
 		(m.get("zombies") as Array).erase(bz); (m.get("zombies") as Array).erase(far); bz.free(); far.free()
+	var hz := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D            # heavy hit reactions: each Actions clip by hit side, and it is in the zombie's library
+	m.add_child(hz); hz.global_position = p.global_position + Vector3(90.0, 0.3, 40.0)
+	hz.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0")
+	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
+		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
+	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
+	hz.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
