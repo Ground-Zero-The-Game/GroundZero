@@ -3,6 +3,7 @@ extends Node3D
 const Player := preload("res://player/player.gd")
 const Zombie := preload("res://enemies/zombie.gd")
 const Art := preload("res://core/art.gd")
+const LookZones := preload("res://enemies/look_zones.gd")
 const Rts := preload("res://rts/rts.gd")
 const Pause := preload("res://ui/pause.gd")
 const BugReport := preload("res://ui/bug_report.gd")
@@ -14,11 +15,13 @@ const Level := preload("res://world/level.gd")
 const Hud := preload("res://ui/hud.gd")
 const Menu := preload("res://ui/menu.gd")
 const Keys := preload("res://ui/keys.gd")
+const Sfx := preload("res://ui/sfx.gd")
 const Updater := preload("res://ui/updater.gd")
 const Patch := preload("res://ui/patch.gd")
 const Save := preload("res://ui/save.gd")
 const InvUI := preload("res://ui/inv_ui.gd")
 const GearUI := preload("res://ui/gear_ui.gd")
+const Dialogue := preload("res://ui/dialogue.gd")
 const Inventory := preload("res://ui/inventory.gd")
 const Atmosphere := preload("res://atmosphere/atmosphere.gd")
 const ZOMBIES := 6
@@ -31,6 +34,7 @@ var rts_cam: Camera3D
 var rts_ctl: Rts           # RTS mode: camera, selection, orders (rts/rts.gd)
 var menu_ui: Menu          # main menu + loading screen (ui/menu.gd), null in headless runs
 var updater: Updater       # in-game updates (ui/updater.gd)
+var dialogue_ui: Dialogue    # talk box with portrait, trust and choices (ui/dialogue.gd); RTS calls dialogue_ui.open_survivor(recruit, survivor)
 var gear_ui: GearUI        # gear screen / paperdoll (ui/gear_ui.gd), opened with I
 var inv_ui: InvUI          # inventory + container search panel (ui/inv_ui.gd)
 var player_inv: Inventory  # the player's items (ui/inventory.gd; item defs in ui/items.gd)
@@ -47,6 +51,7 @@ var god_mode: bool = false:      # dev: nobody on your side takes damage (player
 		if map_editor != null and map_editor.has_method("on_god_mode"): map_editor.call("on_god_mode", v)
 
 func _ready() -> void:
+	Sfx.setup(self)                           # one sound entry point + UI bus (ui/sfx.gd)
 	Keys.setup()                              # input actions + saved bindings (ui/keys.gd)
 	level = Level.new(); add_child(level)
 	add_child(Fx.new())
@@ -60,6 +65,7 @@ func _ready() -> void:
 	for it: Array in (load("res://weapons/ammo.tres") as Resource).call("start_kit"): player_inv.add(it[0] as String, it[1] as int)      # starting ammo: weapons/ammo.tres (little or none)
 	inv_ui = InvUI.new(); add_child(inv_ui); inv_ui.setup(player_inv)
 	gear_ui = GearUI.new(); add_child(gear_ui)
+	dialogue_ui = Dialogue.new(); add_child(dialogue_ui)
 	if Menu.wanted(): menu_ui = Menu.new(); add_child(menu_ui)
 	add_child(Perf.new())                      # F3: performance overlay
 	data_reload = DataReload.new(); add_child(data_reload)      # dev builds: .tres/.json hot reload (editor/data_reload.gd)
@@ -115,7 +121,7 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 func spawn_zombie_at(pos: Vector3, art_key: String = "", hp: float = -1.0) -> Node3D:
 	var zs: Resource = load("res://enemies/zombie.tres")
 	var z := Zombie.new(); add_child(z); z.global_position = pos + Vector3(0, 0.2, 0)
-	z.setup(self, zs, art_key if art_key != "" else Art.random_zombie_key())
+	z.setup(self, zs, art_key if art_key != "" else Art.random_zombie_key(LookZones.pool_at(self, pos)))   # a map zone can name a look pool (enemies/look_zones.gd)
 	if hp > 0.0: z.hp = hp
 	zombies.append(z)
 	z.tree_exiting.connect(func() -> void: zombies.erase(z))      # a freed corpse must not stay in the list (iterating it raised script errors)

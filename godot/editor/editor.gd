@@ -893,6 +893,8 @@ func _build_ui() -> void:
 	br.item_selected.connect(func(i: int) -> void: bb_recipe = br.get_item_text(i)); top.add_child(br)
 	var bs := SpinBox.new(); bs.min_value = 4; bs.max_value = 80; bs.value = bb_radius; bs.prefix = "patch r "; bs.custom_minimum_size = Vector2(130, 0); bs.value_changed.connect(func(v: float) -> void: bb_radius = v); top.add_child(bs)
 	var bd := SpinBox.new(); bd.min_value = 0.1; bd.max_value = 2.0; bd.step = 0.1; bd.value = bb_density; bd.prefix = "density "; bd.custom_minimum_size = Vector2(130, 0); bd.value_changed.connect(func(v: float) -> void: bb_density = v); top.add_child(bd)
+	var rs := SpinBox.new(); rs.min_value = 1; rs.max_value = 999999; rs.value = rm_seed; rs.prefix = "seed "; rs.custom_minimum_size = Vector2(130, 0); rs.value_changed.connect(func(v: float) -> void: rm_seed = int(v)); top.add_child(rs)
+	top.add_child(Widgets.button("New random map", func() -> void: if confirm_discard(): new_random_map(rm_seed), "Replaces biome patches, roads and regions with a layout generated from the seed (one undo step)"))
 	top.add_child(Widgets.button("Show trees", func() -> void: set_biome_preview(not _bb_prev_on), "Scatter the painted patches with their recipe (preview only)"))
 	var tr := SpinBox.new(); tr.min_value = 2; tr.max_value = 60; tr.value = tb_radius; tr.prefix = "r "; tr.custom_minimum_size = Vector2(90, 0); tr.value_changed.connect(func(v: float) -> void: tb_radius = v); top.add_child(tr)
 	var ts := SpinBox.new(); ts.min_value = 0.05; ts.max_value = 3.0; ts.step = 0.05; ts.value = tb_strength; ts.prefix = "str "; ts.custom_minimum_size = Vector2(110, 0); ts.value_changed.connect(func(v: float) -> void: tb_strength = v); top.add_child(ts)
@@ -1342,3 +1344,12 @@ func set_biome_preview(on: bool) -> void:
 	if not on: return
 	_bb_prev = Node3D.new(); _bb_prev.name = "BiomePreview"; root.add_child(_bb_prev)
 	BBrush.preview(_bb_prev, map)
+
+var rm_seed: int = 1
+
+func new_random_map(seed: int) -> Dictionary:
+	var st: Dictionary = RMap.generate(map, cmds, seed, 1024.0, bb_recipe)
+	selected.clear(); _refresh()
+	if _bb_prev_on: set_biome_preview(true)
+	return st
+const RMap := preload("res://editor/random_map.gd")

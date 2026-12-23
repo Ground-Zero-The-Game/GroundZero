@@ -11,6 +11,7 @@ const DEFS := {
 	"music": {"section": "audio", "key": "music", "default": 1.0},
 	"sfx": {"section": "audio", "key": "sfx", "default": 1.0},
 	"ambient": {"section": "audio", "key": "ambient", "default": 1.0},
+	"ui": {"section": "audio", "key": "ui", "default": 1.0},
 	"mouse_sens": {"section": "input", "key": "mouse_sens", "default": 1.0},
 	"fov": {"section": "input", "key": "fov", "default": 70.0},
 	"invert_y": {"section": "input", "key": "invert_y", "default": false},

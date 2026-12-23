@@ -257,6 +257,23 @@ func _bosses(m: Node) -> void:
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
 	(Inf.get("entries") as Dictionary).clear()
+	var LZ := load("res://enemies/look_zones.gd") as GDScript                  # zone look pools: a zone object with look_pool "oddballs" makes zombies spawned inside it comic-looking
+	var mwo: Object = (m.get("level") as Object).get("map_world")
+	if mwo != null:                                                              # (the flat test level has no map)
+		var mapd: Object = mwo.get("map")
+		var objs := mapd.get("objects") as Dictionary
+		var zc := p.global_position + Vector3(300.0, 0.0, 300.0)
+		objs[987654] = {"kind": "zone", "art": "zone.turf", "extra": {"look_pool": "oddballs", "pts": [[zc.x - 20, zc.z - 20], [zc.x + 20, zc.z - 20], [zc.x + 20, zc.z + 20], [zc.x - 20, zc.z + 20]]}}
+		if LZ.call("pool_at", m, zc) != "oddballs": fails.append("a point inside a zone with look_pool oddballs did not report it")
+		if LZ.call("pool_at", m, zc + Vector3(60.0, 0.0, 0.0)) != "": fails.append("a point outside every look zone reported a pool")
+		var odd := (load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS")["oddballs"] as Array
+		var zo := m.call("spawn_zombie_at", zc) as Node3D
+		if zo != null:
+			var okk := false
+			for o: String in odd: if (zo.get("art") as String) == "chr.zombie.city." + o: okk = true
+			if not okk: fails.append("a zombie spawned inside an oddballs zone has a look from the default pool (%s)" % zo.get("art"))
+			zo.global_position += Vector3(0, 0, 400.0)
+		objs.erase(987654)
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -2087,6 +2104,23 @@ func _init() -> void:
 	for q in [0, 1, 2]:
 		pm.set("quality", q); pm.call("_apply_gfx")
 		if q == 0 and (load("res://enemies/zombie.tres").get("shadow_range") as float) != 0.0: fails.append("Low graphics did not turn zombie shadows off")
+	var sfx_s := load("res://ui/sfx.gd") as GDScript          # Sfx: one entry point, UI bus, register + play never error
+	if AudioServer.get_bus_index("UI") < 0: fails.append("no UI audio bus")
+	if not (sfx_s.call("has", "ui_click") as bool): fails.append("Sfx has no ui_click row")
+	sfx_s.call("register", "smoke_key", {"bus": "SFX", "tone": [500.0, 0.03]}); sfx_s.call("play", "smoke_key"); sfx_s.call("play", "ui_click"); sfx_s.call("play", "no_such_key")
+	var dlg := m.get("dialogue_ui") as Node                    # dialogue box: opens, a choice calls back, update swaps the text, close hides it
+	var dpick := []
+	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
+	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
+	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	dlg.call("close")
+	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
+	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time
+	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
+		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
+		if not h1 or h2: fails.append("onboarding hint should show exactly once (first %s, second %s)" % [h1, h2])
+		var cfh := ConfigFile.new(); cfh.load("user://settings.cfg"); cfh.erase_section_key("hints", "smoke_once"); cfh.save("user://settings.cfg")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")
