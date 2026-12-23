@@ -317,6 +317,19 @@ func _bosses(m: Node) -> void:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
 	hz.free()
+	var sim := get_first_node_in_group("zombie_sim")                              # the surge: an actor whose record is in a chasing horde runs at the player
+	if sim != null and ((sim.get("r") as Object).get("horde") as PackedInt32Array).size() > 0:
+		var rh := (sim.get("r") as Object).get("horde") as PackedInt32Array
+		var hz2 := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(hz2); hz2.global_position = p.global_position + Vector3(70.0, 0.3, 30.0)
+		hz2.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); hz2.set_meta("rec", 0)
+		var was := rh[0]; var hd := sim.get("hordes") as Dictionary
+		rh[0] = 99999; (sim.get("r") as Object).set("horde", rh); hd[99999] = {"state": "chase", "members": PackedInt32Array([0])}
+		hz2.call("_check_surge")
+		if not (hz2.get("_surging") as bool) or (hz2.get("state") as StringName) != &"search": fails.append("a member of a chasing horde did not surge (surging %s, state %s)" % [hz2.get("_surging"), hz2.get("state")])
+		hd.erase(99999); hz2.call("_check_surge")
+		if hz2.get("_surging") as bool: fails.append("a zombie kept surging after its horde disbanded")
+		rh[0] = was; (sim.get("r") as Object).set("horde", rh); hz2.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -1272,6 +1285,8 @@ func _init() -> void:
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
 	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
+	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
+	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
