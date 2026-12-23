@@ -58,6 +58,8 @@ func _load_catalog() -> void:
 	if not FileAccess.file_exists(CATALOG): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
 	if d is Dictionary: entries = d.get("entries", {}); cats = d.get("cats", [])
+	for k: Dictionary in Palette.KitBuildings.list():      # World's generated buildings, live: Buildings > Police / Prison
+		entries[k["id"]] = {"cat": "Buildings", "sub": String(k["category"]).get_slice("/", 1), "tags": (k["tags"] as Array) + ["kit"], "pack": "Kit", "title": k["title"], "size": k["footprint"]}
 
 func _load_prefs() -> void:
 	if not FileAccess.file_exists(PREFS): return
@@ -91,7 +93,7 @@ func _source() -> Array:
 	var out2: Array = []
 	for k: String in entries:
 		if entries[k]["cat"] == cat and Palette.exists(k): out2.append(k)
-	out2.sort(); return out2
+	out2.sort_custom(func(a: String, b: String) -> bool: return a.begins_with("kitbld.") if a.begins_with("kitbld.") != b.begins_with("kitbld.") else a < b); return out2      # the generated buildings first
 
 func _matches(k: String, q: String) -> bool:
 	for w in q.split(" ", false):
@@ -119,6 +121,8 @@ func fill() -> void:
 	_lazy.start()
 
 func _label(k: String) -> String:
+	if entries.has(k) and entries[k].has("title"): return ("★ " if favs.has(k) else "") + String(entries[k]["title"])
+	if k.begins_with("wr."): return ("★ " if favs.has(k) else "") + k.trim_prefix("wr.").replace("_", " ").capitalize() + " (region)"
 	var s := k.trim_prefix("SM_").trim_prefix("tpl.").trim_prefix("wr.")
 	for p in ["Prop_", "Bld_", "Veh_", "Env_", "Item_"]: s = s.trim_prefix(p)
 	return ("★ " if favs.has(k) else "") + s.replace("_", " ")
@@ -126,7 +130,8 @@ func _label(k: String) -> String:
 func _tip(k: String) -> String:
 	var e: Dictionary = entries.get(k, {})
 	if e.is_empty(): return k
-	return "%s\n%s > %s  (%s)\ntags: %s\nright-click: favourite / show similar" % [k, e["cat"], e["sub"], e["pack"], ", ".join(e["tags"])]
+	var size := "\nfootprint %d x %d m" % [(e["size"] as Vector2).x, (e["size"] as Vector2).y] if e.has("size") else ""
+	return "%s\n%s > %s  (%s)%s\ntags: %s\nright-click: favourite / show similar" % [e.get("title", k), e["cat"], e["sub"], e["pack"], size, ", ".join(e["tags"])]
 
 func _icon(i: int, k: String) -> void:
 	if thumbs != null and thumbs.cache.has(k): _list.set_item_icon(i, thumbs.cache[k])
