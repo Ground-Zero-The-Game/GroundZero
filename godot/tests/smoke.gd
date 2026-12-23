@@ -54,8 +54,14 @@ func wcarry(w: Node) -> float:
 
 func ClipTable_T() -> Dictionary: return (load("res://animation/clip_table.gd") as GDScript).get_script_constant_map()["T_DEFAULT"]
 
+var _trace_t := 0.0
 func _wait(s: float) -> void:
 	await create_timer(s).timeout
+	_trace_t += s
+	if _trace_t > 15.0 and OS.has_environment("GZ_TRACE"):
+		_trace_t = 0.0
+		var tm := get_root().get_node_or_null("Main")
+		if tm != null and tm.get("player") != null: print("SMOKE TRACE player ", (tm.get("player") as Node3D).global_position, " t=", Time.get_ticks_msec() / 1000)
 
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -294,7 +300,7 @@ func _bosses(m: Node) -> void:
 	for c in m.get_children(): if c.get("blaster") != null: atmo = c
 	if atmo != null:
 		var bz := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
-		m.add_child(bz); bz.global_position = p.global_position + Vector3(120.0, 0.3, 80.0)
+		m.add_child(bz); bz.global_position = p.global_position + Vector3(25.0, 0.3, 15.0); var bz_spawn := bz.global_position
 		bz.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(bz)
 		var far := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
 		m.add_child(far); far.global_position = bz.global_position + Vector3(40.0, 0.0, 0.0)
@@ -305,7 +311,7 @@ func _bosses(m: Node) -> void:
 		if (far.get("_burn") as float) > 0.0: fails.append("a napalm blast set a zombie 40 m away alight")
 		var hp0 := bz.get("hp") as float
 		await _wait(1.0)
-		if (bz.get("hp") as float) >= hp0: fails.append("a burning zombie took no burn damage")
+		if (bz.get("hp") as float) >= hp0: fails.append("a burning zombie took no burn damage (hp %s -> %s, burn %s, physics %s, visible %s, pos %s, frozen %s, dead %s)" % [hp0, bz.get("hp"), bz.get("_burn"), bz.is_physics_processing(), bz.visible, bz.global_position, bz.get("_frozen"), bz.get("dead")] + " player %s spawn %s" % [p.global_position, bz_spawn])
 		await _wait(8.0)
 		if not (bz.get("dead") as bool) and (bz.get("_burn") as float) > 0.0: fails.append("a burning zombie is still alight after the burn time")
 		(m.get("zombies") as Array).erase(bz); (m.get("zombies") as Array).erase(far); bz.free(); far.free()
@@ -1443,6 +1449,7 @@ func _init() -> void:
 			if nx.distance_to(b) < 10.0: fails.append("next_point jumped to the goal")
 			var near := Vector3(0.0, 0.0, 0.0); var nearb := Vector3(0.0, 0.0, -10.0)     # a clear 10 m on the start street needs no path
 			if (lv.call("next_point", near, nearb) as Vector3).distance_to(nearb) > 0.01 and (lv.call("next_point", near, nearb, 0.6, true) as Vector3).distance_to(nearb) > 12.0: fails.append("next_point on a clear street went the wrong way")
+	if lv != null and lv.get("map_world") != null: (lv.get("map_world") as Node).call("set_streaming", false)      # the World map checks below add far objects and wait: nothing may stream away mid-test
 	# World (M5): geography is map data: mountains/coast/land objects exist, moving one moves its node, deleting hides and un-solids it, props spawn and free.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var mw := lv.get("map_world") as Node
@@ -1554,11 +1561,16 @@ func _init() -> void:
 	# World: the editor's world_bounds record drives the extent (unlimited = a huge floor; a region 1 km past the old edge has ground and no fall).
 	if lv != null and lv.get("map_world") != null:
 		var wb_mp := (lv.get("map_world") as Node).get("map") as RefCounted
-		var wb_id := wb_mp.call("add", {"kind": "world_bounds", "art": "world.bounds", "pos": [0.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "extra": {"mode": "unlimited", "rect": [-1.0e7, -1.0e7, 1.0e7, 1.0e7]}}) as int
+		var wb_old := 0; var wb_old_ex: Dictionary = {}
+		for wb_k: int in (wb_mp.get("objects") as Dictionary): if (wb_mp.get("objects") as Dictionary)[wb_k]["kind"] == "world_bounds": wb_old = wb_k; wb_old_ex = ((wb_mp.get("objects") as Dictionary)[wb_k]["extra"] as Dictionary).duplicate(true)
+		var wb_id := wb_old
+		if wb_old > 0: wb_mp.call("set_field", wb_old, "extra", {"mode": "unlimited", "rect": [-1.0e7, -1.0e7, 1.0e7, 1.0e7]})
+		else: wb_id = wb_mp.call("add", {"kind": "world_bounds", "art": "world.bounds", "pos": [0.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "extra": {"mode": "unlimited", "rect": [-1.0e7, -1.0e7, 1.0e7, 1.0e7]}}) as int
 		if not (lv.call("world_rect") as Rect2).has_point(Vector2(15000, -15000)): fails.append("world_bounds unlimited did not widen the world")
 		var wb_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(1900, 5, 0), Vector3(1900, -5, 0), 0xFFFF))      # 1 km past the old 750 m edge
 		if wb_ray.is_empty(): fails.append("no ground 1 km past the old city edge")
-		wb_mp.call("remove", wb_id)
+		if wb_old > 0: wb_mp.call("set_field", wb_old, "extra", wb_old_ex)
+		else: wb_mp.call("remove", wb_id)
 	# World: kit buildings (Police station, cell block, car park, Prison block) are real prefabs: walls solid, loot spots and doors as data.
 	var kb_script := load("res://world/kit_buildings.gd") as GDScript
 	for kb_def: Dictionary in (kb_script.call("list") as Array):
@@ -1572,13 +1584,18 @@ func _init() -> void:
 	# World: a painted biome patch (editor biome brush) becomes trees with colliders in the real game; removing it clears them.
 	if lv != null and lv.get("map_world") != null and DirAccess.open("res://Assets/PolygonNature/FBX") != null:
 		var bp_mw := lv.get("map_world") as Node; var bp_map := bp_mw.get("map") as RefCounted
+		var bp_count := func() -> int:
+			var tot := 0
+			for tn in (bp_mw.get("holder") as Node).find_children("Trunks", "StaticBody3D", true, false): tot += tn.get_child_count()
+			return tot
+		bp_mw.call("rebuild_biomes"); var bp_before := bp_count.call() as int
 		var bp_id := bp_map.call("add", {"kind": "biome", "art": "biome.woodland", "pos": [3600.0, 0.0, 600.0], "yaw": 0.0, "scale": 1.0, "extra": {"recipe": "woodland", "r": 60.0, "density": 1.0, "seed": 7}}) as int
 		bp_mw.call("rebuild_biomes")
-		var bp_trunks := (bp_mw.get("holder") as Node).find_child("Trunks", true, false)
-		if bp_trunks == null or bp_trunks.get_child_count() < 20: fails.append("a painted woodland patch spawned no trees: %s" % [bp_trunks.get_child_count() if bp_trunks else -1])
+		var bp_after := bp_count.call() as int
+		if bp_after - bp_before < 20: fails.append("a painted woodland patch spawned no trees: %d -> %d colliders" % [bp_before, bp_after])
 		bp_map.call("remove", bp_id); bp_mw.call("rebuild_biomes")
 		await _wait(0.2)
-		if (bp_mw.get("holder") as Node).find_child("Trunks", true, false) != null and not (bp_mw.get("_biomes") == null): fails.append("removing the patch left its trees")
+		if (bp_count.call() as int) > bp_before: fails.append("removing the patch left its trees")
 		var bp_wait := 0.0
 		while not (lv.get("nav").call("settled") as bool) and bp_wait < 60.0: await _wait(1.0); bp_wait += 1.0      # the patch asked for a navmesh rebake: let it finish before the checks that walk the mesh
 	# World: slope helper (editor template rules.slope_max_deg) and a saved template's objects land at centre + off in a loaded map.
@@ -1604,6 +1621,37 @@ func _init() -> void:
 				if tp_n.global_position.distance_to(tp_centre + Vector3(float(tp_off[0]), float(tp_off[1]), float(tp_off[2]))) > 0.05: fails.append("template %s object %d is not at centre + off" % [tp_f, tp_i])
 			for tp_id in tp_ids: tp_map.call("remove", tp_id)
 			tp_checked += 1
+	# World: distance streaming. Far regions, flat terrain cells, roads and biome chunks are NOT loaded at the start view; they load near the focus and free again when it leaves.
+	if lv != null and lv.get("map_world") != null and DirAccess.open("res://Assets/PolygonPrison/FBX") != null:
+		var st_mw := lv.get("map_world") as Node; var st_map := st_mw.get("map") as RefCounted; var strm := st_mw.get("stream") as Node
+		var st_ids: Array = []
+		st_ids.append(st_map.call("add", {"kind": "world_region", "art": "wr.prison", "pos": [7000.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "extra": {}}))
+		st_ids.append(st_map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [7000.0, 0.0, 180.0], "yaw": 0.0, "scale": 1.0, "extra": {"size": 128.0, "surface": "grass"}}))
+		st_ids.append(st_map.call("add", {"kind": "road", "art": "road.road", "pos": [7000.0, 0.0, -150.0], "yaw": 0.0, "scale": 1.0, "extra": {"lanes": 2.0, "width": 20.0, "pts": [[6900.0, -150.0], [7100.0, -150.0]]}}))
+		st_ids.append(st_map.call("add", {"kind": "biome", "art": "biome.woodland", "pos": [7000.0, 0.0, -120.0], "yaw": 0.0, "scale": 1.0, "extra": {"recipe": "woodland", "r": 40.0, "density": 1.0, "seed": 3}}))
+		st_mw.call("set_streaming", true)
+		strm.set("focus_override", Vector3(0, 0, 0))
+		(st_mw.get("_held") as Dictionary).clear(); st_mw.call("unload_object", st_ids[1])          # add() spawned the cell right away (held for the editor); release it so the far cell streams out
+		for st_i in 4: strm.call("tick")
+		var st_far: Dictionary = strm.call("loaded_counts")
+		if int(st_far["regions"]) != 0 or int(st_far["roads"]) != 0 or int(st_far["chunks"]) != 0 or int(st_far["terrain"]) != 0: fails.append("far map content loaded at the start view: %s" % st_far)
+		strm.set("focus_override", Vector3(7000, 0, 0))
+		for st_i in 6: strm.call("tick"); await _wait(0.3)
+		var st_t := 0.0
+		while (lv.call("region_state", (strm.get("_regions") as Dictionary)[st_ids[0]]["h"]) as String) == "loading" and st_t < 60.0: await _wait(1.0); st_t += 1.0
+		var st_near: Dictionary = strm.call("loaded_counts")
+		if int(st_near["regions"]) != 1 or int(st_near["terrain"]) != 1 or int(st_near["roads"]) != 1: fails.append("streaming did not load the nearby region, cell and road: %s" % st_near)
+		for st_i in 6: strm.call("tick"); await _wait(0.3)
+		if int((strm.call("loaded_counts") as Dictionary)["chunks"]) < 1: fails.append("streaming loaded no biome chunk near a patch")
+		strm.set("focus_override", Vector3(0, 0, 0))
+		for st_i in 4: strm.call("tick")
+		var st_gone: Dictionary = strm.call("loaded_counts")
+		if int(st_gone["regions"]) != 0 or int(st_gone["roads"]) != 0 or int(st_gone["terrain"]) != 0 or int(st_gone["chunks"]) != 0: fails.append("streaming did not free the far content: %s" % st_gone)
+		for st_id in st_ids: st_map.call("remove", st_id)
+		strm.set("focus_override", null)
+		st_mw.call("set_streaming", false)        # the editor checks after this add cells and rely on them staying (the real editor turns streaming off while it edits)
+		var st_w := 0.0
+		while not (lv.get("nav").call("settled") as bool) and st_w < 60.0: await _wait(1.0); st_w += 1.0
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -2406,6 +2454,11 @@ func _init() -> void:
 	_bosses(m)
 	await _night(m, p)
 	await _stealth(m, p)
+	var lv_for_budget := m.get("level") as Node
+	if lv_for_budget != null and lv_for_budget.get("map_world") != null:        # the budget is the START view: streaming on, focus at the start, far content freed
+		var bmw := lv_for_budget.get("map_world") as Node
+		bmw.call("set_streaming", true); (bmw.get("stream") as Node).set("focus_override", lv_for_budget.call("player_start"))
+		for bi in 8: (bmw.get("stream") as Node).call("tick"); await _wait(0.4)
 	if not OS.has_environment("GZ_NOCITY"): _budget(m)
 	await _perf(m)
 	_bugrec(m)

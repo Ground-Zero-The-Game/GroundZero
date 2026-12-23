@@ -120,6 +120,8 @@ func toggle() -> void: set_active(not active)
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	if world_map != null: world_map.call("set_streaming", not on)      # World: the game streams cells/regions/roads/patches by distance; while editing everything is loaded
+	if not on: regions.release_all()                                    # the editor's own region loads go; the game's streaming takes over again
 	if on:
 		_playtest = false
 		if main != null and not _god_saved: _god_before = main.get("god_mode") as bool; _god_saved = true
@@ -369,7 +371,8 @@ func _sync_node(id: int) -> void:
 	if o.is_empty() and _alias.has(id): nodes.erase(id); _alias.erase(id); return
 	if not o.is_empty() and o.get("kind", "") == "terrain":
 		var ex2: Dictionary = o["extra"]
-		_fallback_mesh(id, TBrush.from_array(ex2["heights"] as Array), float(ex2.get("size", 128.0)), float(ex2.get("res", 1.0)))
+		var hv2: Array = ex2.get("heights", []) as Array      # a flat cell may have no heights array at all (World: terrain_cell.gd flat fast path)
+		_fallback_mesh(id, TBrush.from_array(hv2 if hv2.size() == 129 * 129 else TBrush.to_array(TBrush.flat())), float(ex2.get("size", 128.0)), float(ex2.get("res", 1.0)))
 		return
 	if o.is_empty() and _tb_meshes.has(id): (_tb_meshes[id] as Node).queue_free(); _tb_meshes.erase(id)
 	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
@@ -393,7 +396,7 @@ func _sync_node(id: int) -> void:
 		if k != "world_region" and k != "biome": _cull(n, k)
 		n.set_meta("id", id)
 	n.position = map.pos_of(id); n.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); n.scale = Vector3.ONE * float(o["scale"])
-	if k == "world_region": regions.sync(id, o); _region_view(id); _tint_region(n, o)
+	if k == "world_region": (regions.sync(id, o) if (active or world_map == null or not bool((world_map.get("stream") as Node).get("enabled"))) else null); _region_view(id); _tint_region(n, o)      # only while editing: in the game World streams regions by distance
 	if k == "world_region": n.visible = bool((o["extra"] as Dictionary).get("visible", true)); n.scale = Vector3.ONE
 	if k == "slot":                      # stage preview: height and colour by stage (empty grey, half yellow, full green, broken red); 4 shared materials
 		var st := clampi(int((o["extra"] as Dictionary).get("stage", 2)), 0, 3)
@@ -1130,7 +1133,8 @@ func _stroke_begin(g: Vector3) -> void:
 	var id := terrain_cell_at(g.x, g.z)
 	if id == 0: _toast("No terrain cell here: press N to make one"); return
 	_tb_id = id; _tb_extra = (map.objects[id]["extra"] as Dictionary).duplicate(true)
-	_tb_heights = TBrush.from_array(_tb_extra["heights"] as Array)
+	var hv3: Array = _tb_extra.get("heights", []) as Array      # flat cells (no heights stored) start from 0 m
+	_tb_heights = TBrush.from_array(hv3 if hv3.size() == 129 * 129 else TBrush.to_array(TBrush.flat()))
 	_tb_splat = TBrush.splat_from_b64(str(_tb_extra.get("splat_b64", "")), str(_tb_extra.get("surface", "grass")))
 	var p := map.pos_of(id); var sz := float(_tb_extra["size"])
 	_tb_target = TBrush.height_at(_tb_heights, sz, float(_tb_extra["res"]), g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5))

@@ -11,6 +11,7 @@ const MapData := preload("res://world/map_data.gd")
 const TerrainCell := preload("res://world/terrain_cell.gd")
 const KitBuildings := preload("res://world/kit_buildings.gd")
 const BiomeScatter := preload("res://world/biome_scatter.gd")
+const MapStream := preload("res://world/map_stream.gd")
 const LIVE := "res://editor/maps/live.json"
 const GEO := [["Mountains", "mountain"], ["Beach", "coast"], ["SemiCircle", "backdrop"], ["BackgroundCard", "backdrop"], ["Generic_Ground_0", "land"], ["Tunnel_Entrance", "tunnel"]]
 
@@ -19,6 +20,8 @@ var map: MapData
 var city: Node
 var _nodes := {}                # id -> Node3D (instanced objects and bound legacy nodes)
 var holder: Node3D
+var stream: Node                # distance streaming of regions, cells, roads and biome chunks (world/map_stream.gd)
+var _terrain_height_cb: Callable
 var _covered := {}              # legacy land plate id -> true while an editable terrain cell lies over it (plate hidden, not deleted)
 
 func setup(lv: Node, c: Node) -> void:
@@ -28,6 +31,8 @@ func setup(lv: Node, c: Node) -> void:
 	if FileAccess.file_exists(LIVE): map.load_file(LIVE)
 	if not map.has_legacy(): export_geography()
 	map.changed.connect(_on_changed)
+	_terrain_height_cb = Callable(self, "_terrain_height")
+	stream = MapStream.new(); stream.name = "Stream"; add_child(stream); stream.setup(self)
 
 # Before batching: bind every legacy record to its scene node and apply the saved transform.
 func bind_all() -> int:
@@ -40,6 +45,7 @@ func bind_all() -> int:
 			if node == null: continue
 			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
 		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds"]) and (o["art"] as String) != "":
+			if o["kind"] != "landmark" and stream.enabled: continue        # cells, props and buildings stream in by distance (map_stream.gd)
 			spawn_object(o)
 	_recover()
 	_apply_bounds()
@@ -140,6 +146,19 @@ func free_object(id: int) -> void:
 
 func node_of(id: int) -> Node3D: return _nodes.get(id)
 
+# Streaming on (the game): cells, regions, roads and biome chunks load by distance from the camera. Off (the editor): everything is loaded and stays.
+func set_streaming(on: bool) -> void:
+	stream.enabled = on
+	if not on: stream.tick()                  # load everything now
+	else: _held.clear(); stream.clear_chunks()
+
+# Frees a streamed terrain cell's node; its record stays in the map.
+func unload_object(id: int) -> void:
+	var n: Node3D = _nodes.get(id)
+	if n == null: return
+	if (map.objects.get(id, {}).get("extra", {}) as Dictionary).has("legacy"): return
+	_nodes.erase(id); n.queue_free(); _recover()
+
 # The first player spawn marker the user dropped in the editor (art "spawn.player"), or null: level.player_start() prefers it.
 func player_spawn() -> Variant:
 	var ids: Array = map.objects.keys(); ids.sort()
@@ -184,9 +203,10 @@ var _biomes: Node3D
 var _biomes_wait := false
 func rebuild_biomes() -> void:
 	if is_instance_valid(_biomes): _biomes.queue_free()
-	_hcache.clear()
-	for tid: int in map.objects:
-		if map.objects[tid]["kind"] == "terrain": _hcache[tid] = TerrainCell.heights_of(map.objects[tid])      # converted once per rebuild, not per tree
+	_biomes = null
+	_hcache.clear(); _refresh_hcache()
+	if stream.enabled:                       # streaming: chunks rebuild themselves near the camera
+		stream.clear_chunks(); _biomes_wait = false; return
 	_biomes = BiomeScatter.build(map, _terrain_height)
 	if _biomes != null: holder.add_child(_biomes)
 	if level != null and level.get("nav") != null and _biomes != null: level.nav.mark_dirty()
@@ -197,6 +217,7 @@ func _schedule_biomes() -> void:
 	_biomes_wait = true
 	get_tree().create_timer(0.5).timeout.connect(rebuild_biomes)
 
+var _held := {}                 # ids spawned by an editor add: the stream does not unload them
 var _hcache := {}
 # Ground height under (x, z) from the terrain cells (0 elsewhere), NAN where the cell is under its water level (nothing is scattered in water).
 func _terrain_height(x: float, z: float) -> float:
@@ -220,19 +241,21 @@ func slope_deg_at(x: float, z: float) -> float:
 func _refresh_hcache() -> void:
 	if not _hcache.is_empty(): return
 	for tid: int in map.objects:
-		if map.objects[tid]["kind"] == "terrain": _hcache[tid] = TerrainCell.heights_of(map.objects[tid])
+		if map.objects[tid]["kind"] == "terrain": _hcache[tid] = null if TerrainCell.is_flat(map.objects[tid]) else TerrainCell.heights_of(map.objects[tid])      # converted once, not per tree; flat cells need no array
 
 func _terrain_height_raw(x: float, z: float) -> float:
 	for tid: int in _hcache:
-		var hv := TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array)
+		var hv := 0.0 if _hcache[tid] == null and TerrainCell.footprint(map.objects[tid]).has_point(Vector2(x, z)) else TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array) if _hcache[tid] != null else NAN
 		if not is_nan(hv): return hv
 	return 0.0
 
 func _on_changed(id: int, op: String) -> void:
+	if (map.objects.has(id) and map.objects[id]["kind"] in ["terrain", "world_region", "road"]) or op == "remove": _hcache.clear()
+	if map.objects.has(id) and map.objects[id]["kind"] in ["road", "biome"]: stream.mark_dirty()
 	if (map.objects.has(id) and map.objects[id]["kind"] == "biome") or (op == "remove" and is_instance_valid(_biomes)): _schedule_biomes()
 	if map.objects.has(id) and map.objects[id]["kind"] == "world_bounds": _apply_bounds(); return
 	match op:
-		"add": if map.objects.has(id): spawn_object(map.objects[id])
+		"add": if map.objects.has(id): spawn_object(map.objects[id]); _held[id] = true      # placed by hand (the editor): stays loaded until streaming is switched back on
 		"remove": free_object(id)
 		"set": _apply(id)
 		"load": pass
