@@ -2147,8 +2147,12 @@ func _init() -> void:
 	var dpick := []
 	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
 	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
-	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	dlg.call("_pick", "a")
 	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	var d3 := {"name": "Test", "text": "Again", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}, {"id": "c", "label": "C"}]}
+	dlg.call("update", d3); await _wait(0.1); var dh0 := ((dlg.get("_panel") as Control).size.y)
+	for dk in 3: dlg.call("update", d3); await _wait(0.1)
+	if absf(((dlg.get("_panel") as Control).size.y) - dh0) > 1.0: fails.append("dialogue box grows with each choice (%.0f -> %.0f)" % [dh0, (dlg.get("_panel") as Control).size.y])
 	dlg.call("close")
 	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
 	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time
