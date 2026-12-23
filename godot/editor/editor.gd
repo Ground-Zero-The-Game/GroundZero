@@ -493,7 +493,7 @@ func _process(dt: float) -> void:
 	if fo is TextEdit or fo is LineEdit: return                      # typing in the Ask box or a name field: do not fly
 	var f := Input.get_vector("move_left", "move_right", "move_back", "move_fwd")
 	var up := (1.0 if (Input.is_key_pressed(KEY_SPACE) or Input.is_key_pressed(KEY_R)) else 0.0) - (1.0 if Input.is_key_pressed(KEY_F) else 0.0)      # Ctrl is for shortcuts only (Ctrl+Z used to drop the camera)
-	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * (cam.global_position.y / 14.0 if topdown else 1.0)
+	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * _fly_mult * (cam.global_position.y / 14.0 if topdown else 1.0)
 	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var right := cam.global_basis.x
 	cam.global_position += (fwd * f.y + right * f.x + Vector3.UP * up) * spd * dt
@@ -551,6 +551,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		release_text_focus()                                                     # a click in the 3D view always gives the keyboard back
 		if (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and b.ctrl_pressed:
 			_turn((1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * deg_to_rad(1.0 if b.shift_pressed else 15.0), "yaw")
+		elif (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):      # RMB held + wheel: fly speed
+			_fly_mult = clampf(_fly_mult * (1.25 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 0.1, 10.0); _toast("Fly speed x%.2f" % _fly_mult)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
 		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
@@ -653,8 +655,13 @@ func _box_select(to: Vector2) -> void:
 		if not cam.is_position_behind(p) and r.has_point(cam.unproject_position(p)) and not selected.has(id): selected.append(id)
 	_refresh(); _toast("Selected %d object(s)" % selected.size())
 
+var _tool_ctl: Dictionary = {}
+var _fly_mult: float = 1.0                # RMB held + wheel changes it
+func _apply_tool_ctl() -> void:
+	for t: String in _tool_ctl: for c: Variant in (_tool_ctl[t] as Array): if c is Control: (c as Control).visible = (t == tool)
+
 func set_tool(t: String) -> void:
-	tool = t; pts.clear(); _draw_lines(); _clear_ghost()
+	tool = t; _apply_tool_ctl(); pts.clear(); _draw_lines(); _clear_ghost()
 	if t == "place" and art != "": _make_ghost()
 	_refresh()
 
@@ -937,6 +944,10 @@ func _build_ui() -> void:
 	var ls := SpinBox.new(); ls.min_value = 1; ls.max_value = 6; ls.value = _road_lanes; ls.prefix = "lanes "; ls.custom_minimum_size = Vector2(120, 0); ls.value_changed.connect(func(v: float) -> void: _road_lanes = int(v)); top.add_child(ls)
 	var zs := SpinBox.new(); zs.min_value = 0; zs.max_value = 40; zs.value = test_zombies; zs.prefix = "zombies "; zs.custom_minimum_size = Vector2(140, 0); zs.value_changed.connect(func(v: float) -> void: test_zombies = int(v)); top.add_child(zs)
 	top.add_child(Widgets.button("Close (F10)", func() -> void: set_active(false)))
+	var biome_btns: Array = []                                                      # per-tool controls only show for their tool (the bar wrapped to 3 rows)
+	for bc in top.get_children(): if bc is Button and (bc as Button).text in ["New random map", "Show trees"]: biome_btns.append(bc)
+	_tool_ctl = {"terrain": [tm, tl, tr, ts], "biome": [br, bs, bd, rs] + biome_btns, "road": [ls]}
+	_apply_tool_ctl()
 	var tips := {"Select": "Click or drag a box to select, drag arrows to move", "Place": "Pick something in the palette, click the ground to put it down", "Road": "Click points, Enter finishes the road", "Region": "Click corners of a biome region, Enter closes it", "Zone": "Click corners of a zone, Enter closes it", "Route": "Click points of a scout route, Enter finishes", "Terrain": "Brush that raises, lowers, flattens or smooths land", "Line": "Drag to build a straight run of walls or sandbags", "Snap": "Cycle the grid step (off, 0.25, 0.5, 1, 2 m)", "Top-down": "Switch between free fly and a top-down view", "Undo": "Undo the last edit (Ctrl+Z)", "Redo": "Redo (Ctrl+Y)", "Save": "Save the map (Ctrl+S)", "Load": "Reload the map from disk (asks first if you have unsaved edits)", "Close": "Leave the editor"}
 	for bn in top.get_children():
 		if bn is Button and (bn as Button).tooltip_text == "":
@@ -1021,7 +1032,7 @@ func _build_ui() -> void:
 	rv.add_child(Widgets.button("Hide edge pictures", func() -> void: _toast("%d edge pictures hidden" % hide_backdrops(true)), "The big flat pictures at the end of the land are backdrops. This hides them (undo brings them back)"))
 	var ex_row := HBoxContainer.new(); rv.add_child(ex_row)
 	for dd: Array in [["N", Vector2i(0, -1)], ["E", Vector2i(1, 0)], ["S", Vector2i(0, 1)], ["W", Vector2i(-1, 0)]]:
-		ex_row.add_child(Widgets.button("Extend " + (dd[0] as String), func() -> void: extend_land(dd[1] as Vector2i, _view_centre_ground()), "Adds a flat, walkable terrain cell on that side of the selection / the middle of the screen"))
+		ex_row.add_child(Widgets.button("+ " + (dd[0] as String), func() -> void: extend_land(dd[1] as Vector2i, _view_centre_ground()), "Adds a flat, walkable terrain cell on that side of the selection / the middle of the screen"))
 	_tpl_cat = OptionButton.new(); _tpl_cat.tooltip_text = "Template category (what kind of place this is)"
 	for c: String in pl.CATEGORIES: _tpl_cat.add_item(c if c != "" else "category: none")
 	rv.add_child(_tpl_cat)
@@ -1051,8 +1062,10 @@ func _build_ui() -> void:
 	_box_rect = Panel.new(); _box_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box_rect.visible = false
 	var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(1, 0.8, 0.2, 0.15); bsb.border_color = Color(1, 0.8, 0.2, 0.9); bsb.set_border_width_all(1); _box_rect.add_theme_stylebox_override("panel", bsb); rootc.add_child(_box_rect)
 	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom, T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
+	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom (RMB held: fly speed), T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
 	rootc.add_child(_help)
+	for pn: Control in [right, _bm_panel, _legend]:                                # a long single-line label used to widen the panel (the right one drew 550 px wide): wrap them
+		for lb in pn.find_children("*", "Label", true, false): (lb as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; (lb as Label).custom_minimum_size.x = 10.0
 	if FileAccess.file_exists(AUTOSAVE) and FileAccess.get_modified_time(AUTOSAVE) > FileAccess.get_modified_time(map.path if map.path != "" else LIVE): _autosave_note = true
 	_fill_list(); _fill_files()
 
