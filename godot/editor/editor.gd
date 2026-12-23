@@ -975,12 +975,13 @@ func _build_ui() -> void:
 	var vg := LineEdit.new(); vg.placeholder_text = "variant group of selection (one is picked per placement)"; vg.tooltip_text = "Objects sharing a variant group name are alternatives: a template placement (or the random map) keeps exactly one of them. Empty clears."
 	vg.text_submitted.connect(func(t: String) -> void: set_variant(selected, t.strip_edges()))
 	rv.add_child(vg)
-	var _rl := Widgets.label("Placement rules (random map)", UITheme.FS_SMALL, UITheme.C_MUTED); rv.add_child(_rl)
+	var _rl := Widgets.label("Placement rules (random map; applied to the next template you save)", UITheme.FS_SMALL, UITheme.C_MUTED); rv.add_child(_rl)
 	_tpl_rules = {}
 	for rr: Array in [["count min", "cmin", 0, 20, 0], ["count max", "cmax", 0, 20, 1], ["min road dist m", "road", 0, 300, 0], ["min other POI m", "poi", 0, 500, 60], ["slope max deg", "slope", 0, 60, 25]]:
 		var sb := SpinBox.new(); sb.min_value = rr[2]; sb.max_value = rr[3]; sb.value = rr[4]; sb.prefix = (rr[0] as String) + " "; sb.tooltip_text = "Template rule: " + (rr[0] as String)
 		var rk: String = rr[1]; _tpl_rules[rk] = float(rr[4]); sb.value_changed.connect(func(v: float) -> void: _tpl_rules[rk] = v); rv.add_child(sb)
-	_tpl_regions = LineEdit.new(); _tpl_regions.placeholder_text = "only inside regions (wr.town, wr.prison...)"; rv.add_child(_tpl_regions)
+	_tpl_regions = LineEdit.new(); _tpl_regions.placeholder_text = "only inside regions (wr.town, wr.prison...)"; _tpl_regions.tooltip_text = "Comma-separated region art keys (wr.town, wr.prison, wr.police, wr.woodland). Empty = anywhere outside regions."
+	rv.add_child(_tpl_regions)
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template(), "Saves the selection under the file name above, with the category and tags; shows a picture in the Templates palette"))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
