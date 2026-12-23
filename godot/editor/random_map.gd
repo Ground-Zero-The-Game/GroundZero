@@ -7,7 +7,7 @@ const BBrush := preload("res://editor/biome_brush.gd")
 const SLOTS := ["wr.town", "wr.prison", "wr.police", "wr.woodland"]   # one of each, in this order, as many as fit
 
 # Returns {regions, roads, patches} counts. `cmds` is the editor's Commands, `map` the shared map.
-static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland", pl: RefCounted = null) -> Dictionary:
+static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland", pl: RefCounted = null, origin: Vector2 = Vector2.ZERO, fixed: Array = [], avoid: Array = [], step: float = 40.0) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed
 	var grp: Array = []
 	for id: int in (map.get("objects") as Dictionary).keys():                      # clear the old layout (kept in the undo step)
@@ -15,11 +15,16 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 			var old: Dictionary = map.call("remove", id)
 			if not old.is_empty(): grp.append(["remove", old])
 	var half := size * 0.5; var taken: Array = []; var centres: Array = []
-	for art: String in SLOTS:
+	for a: Variant in avoid: taken.append(a as Rect2)                                    # rectangles nothing may be placed in (the city)
+	for fx: Array in fixed:                                                              # hand-placed regions [art, x, z] (the launch map): kept as they are
+		var fsz := Palette.region_size(fx[0] as String); var fc := Vector2(float(fx[1]), float(fx[2]))
+		taken.append(Rect2(fc - fsz * 0.5, fsz).grow(48.0)); centres.append(fc)
+		grp.append(_add(map, {"kind": "world_region", "art": fx[0], "pos": [fc.x, 0.0, fc.y], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {}}))
+	for art: String in (SLOTS if fixed.is_empty() else []):
 		var sz := Palette.region_size(art)
 		for _try in 40:
-			var x := roundf(rng.randf_range(-half + sz.x * 0.5, half - sz.x * 0.5) / 128.0) * 128.0
-			var z := roundf(rng.randf_range(-half + sz.y * 0.5, half - sz.y * 0.5) / 128.0) * 128.0
+			var x := roundf((origin.x + rng.randf_range(-half + sz.x * 0.5, half - sz.x * 0.5)) / 128.0) * 128.0
+			var z := roundf((origin.y + rng.randf_range(-half + sz.y * 0.5, half - sz.y * 0.5)) / 128.0) * 128.0
 			var r := Rect2(Vector2(x, z) - sz * 0.5, sz).grow(48.0)
 			var clash := false
 			for t: Rect2 in taken: if t.intersects(r): clash = true; break
@@ -38,11 +43,11 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 			"extra": {"pts": [[cur.x, cur.y], [elbow.x, elbow.y], [nx.x, nx.y]], "lanes": 2.0, "width": 20.0}}))
 		roads += 1; cur = nx
 	var noise := FastNoiseLite.new(); noise.seed = seed; noise.frequency = 1.0 / 160.0; noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	var patches := 0; var step := 40.0
-	var gx := -half
-	while gx < half:
-		var gz := -half
-		while gz < half:
+	var patches := 0
+	var gx := origin.x - half
+	while gx < origin.x + half:
+		var gz := origin.y - half
+		while gz < origin.y + half:
 			var p := Vector2(gx + rng.randf_range(-12.0, 12.0), gz + rng.randf_range(-12.0, 12.0))
 			var blocked := false
 			for t: Rect2 in taken: if t.grow(12.0).has_point(p): blocked = true; break
@@ -52,13 +57,13 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 				patches += 1
 			gz += step
 		gx += step
-	var pois := _place_pois(map, pl, rng, grp, half, taken, size) if pl != null else 0
+	var pois := _place_pois(map, pl, rng, grp, half, taken, size, origin) if pl != null else 0
 	if not grp.is_empty(): cmds.call("group", grp)
 	return {"regions": centres.size(), "roads": roads, "patches": patches, "pois": pois}
 
 # Points of interest: every saved template with rules {count:[min,max], regions, min_road_dist, min_poi_dist, biomes} is placed that many times
 # (seeded). `regions` non-empty = only inside a region of that art key. slope_max_deg is a rule for the game's own placement (no terrain here).
-static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenerator, grp: Array, half: float, regions: Array, _size: float) -> int:
+static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenerator, grp: Array, half: float, regions: Array, _size: float, origin: Vector2 = Vector2.ZERO) -> int:
 	var roads: Array = []                                                            # polylines of the roads just made
 	for id: int in (map.get("objects") as Dictionary):
 		var o: Dictionary = (map.get("objects") as Dictionary)[id]
@@ -76,7 +81,7 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 		var fp: Array = t.get("footprint", [8.0, 8.0]); var rad := maxf(float(fp[0]), float(fp[1])) * 0.5
 		for _i in want:
 			for _try in 60:
-				var p := Vector2(rng.randf_range(-half + rad, half - rad), rng.randf_range(-half + rad, half - rad))
+				var p := origin + Vector2(rng.randf_range(-half + rad, half - rad), rng.randf_range(-half + rad, half - rad))
 				if not allowed.is_empty():                                           # must sit inside an allowed region
 					var inside := false
 					for ra: Array in reg_arts: if (ra[1] as String) in allowed and (ra[0] as Rect2).grow(-rad).has_point(p): inside = true; break
@@ -84,6 +89,7 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 				else:
 					var in_reg := false
 					for ra: Array in reg_arts: if (ra[0] as Rect2).grow(rad + 8.0).has_point(p): in_reg = true; break
+					for tr: Rect2 in regions: if tr.has_point(p): in_reg = true; break          # also the rectangles to avoid (the city)
 					if in_reg: continue
 				if mrd > 0.0 and _road_dist(roads, p) < mrd + rad: continue
 				var close := false

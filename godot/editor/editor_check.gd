@@ -110,7 +110,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	poi_sel.append(ed.pl.place("prop.crate", "prop", Vector3(900, 0, 900)))
 	ed.pl.save_template(poi_sel, "check_poi", "Camp", ["t"], {"regions": [], "min_road_dist": 40.0, "count": [3, 3], "min_poi_dist": 50.0, "slope_max_deg": 20.0})
 	var poi_st: Dictionary = ed.new_random_map(11)
-	if int(poi_st.get("pois", 0)) != 3: f.append("editor: random map placed %s POIs of a template with count 3 (templates %s, rules %s)" % [str(poi_st.get("pois")), str(ed.pl.template_names()), str(ed.pl.load_template("check_poi").get("rules"))])
+	var poi_crates := 0                                                # only this template uses art "prop.crate"; other saved templates add their own POIs
+	for poid: int in ed.map.objects: if ed.map.objects[poid]["art"] == "prop.crate" and poid != poi_sel[0]: poi_crates += 1
+	if poi_crates != 3: f.append("editor: random map placed %d copies of a template with count 3 (%s)" % [poi_crates, str(poi_st)])
 	ed.cmds.undo(); ed.cmds.undo(); DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_poi.json"))
 	ed.set_legend_shown(true); ed.set_legend_shown(false)
 	var vstack0: int = ed.cmds.undo_stack.size()

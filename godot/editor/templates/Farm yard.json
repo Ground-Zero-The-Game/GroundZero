@@ -1,0 +1,148 @@
+{
+	"category": "Farm",
+	"effects": [],
+	"footprint": [
+		17.0,
+		14.0
+	],
+	"name": "Farm yard",
+	"objects": [
+		{
+			"art": "SM_Bld_WaterTank_01",
+			"extra": {
+
+			},
+			"kind": "building",
+			"off": [
+				-0.875,
+				0.0,
+				-4.625
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Env_Fence_Wood_Straight_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-8.875,
+				0.0,
+				5.375
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Env_Fence_Wood_Straight_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-3.875,
+				0.0,
+				5.375
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Env_Fence_Wood_Straight_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				1.125,
+				0.0,
+				5.375
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Env_Fence_Wood_Straight_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				6.125,
+				0.0,
+				5.375
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Pallet_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				8.125,
+				0.0,
+				-7.625
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Tractor_Tire_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-6.875,
+				0.0,
+				-8.625
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Barrel_02",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				5.125,
+				0.0,
+				-0.625
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		}
+	],
+	"rules": {
+		"biomes": [
+			"temperate"
+		],
+		"count": [
+			2,
+			2
+		],
+		"min_poi_dist": 120.0,
+		"min_road_dist": 40.0,
+		"regions": [],
+		"slope_max_deg": 10.0
+	},
+	"tags": [
+		"farm",
+		"water"
+	]
+}

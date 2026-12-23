@@ -1,0 +1,49 @@
+extends SceneTree
+# Builds the launch map with the editor's own tools and saves it as editor/maps/launch_draft.json (copy to live.json to make it THE map Play Survival loads).
+#   godot --headless --path godot -s res://tests/build_launch_map.gd
+# Layout (east of the generated city, which stays where it is): start town, police yard north of it, prison south-east, woodland north-east,
+# roads, woodland / forest patches, templated POIs (garage camp, farm yard), zones with look pools and surfaces, sandbag lines at the chokepoints.
+const SEED := 2207
+func _init() -> void:
+	var m: Node = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(m)
+	while m.get("player") == null: await create_timer(0.5).timeout
+	await create_timer(3.0).timeout
+	var ed: Node = m.get("map_editor"); ed.main = m
+	ed.set_active(true); await process_frame
+	var pl: RefCounted = ed.pl
+	# 1. the two POI templates (props only: the Apocalypse pack has no farm pieces, see docs/missing-assets.md)
+	_template(ed, "Garage camp", "Camp", ["garage", "vehicles"], [["SM_Bld_AutoRepair_01", Vector3(0, 0, 0)], ["SM_Prop_Barrel_01", Vector3(11, 0, 3)], ["SM_Prop_Crate_01", Vector3(-9, 0, 5)],
+		["SM_Prop_Generator_01", Vector3(-9, 0, -5)], ["SM_Prop_Sandbag_Wall_01", Vector3(0, 0, 12)], ["SM_Prop_Barrel_Water_01", Vector3(12, 0, -4)]], {"count": [2, 3], "min_road_dist": 30.0, "min_poi_dist": 120.0, "slope_max_deg": 12.0})
+	_template(ed, "Farm yard", "Farm", ["farm", "water"], [["SM_Bld_WaterTank_01", Vector3(0, 0, 0)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-8, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-3, 0, 10)],
+		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [2, 2], "min_road_dist": 40.0, "min_poi_dist": 120.0, "slope_max_deg": 10.0})
+	# 2. regions, roads, patches, POIs: fixed regions, seeded patches and POIs
+	var fixed := [["wr.town", 640.0, 0.0], ["wr.police", 640.0, -384.0], ["wr.prison", 1152.0, 256.0], ["wr.woodland", 1280.0, -384.0]]
+	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 1536.0, "woodland", pl, Vector2(900, 0), fixed, [Rect2(-360, -360, 720, 720)], 100.0)
+	print("LAUNCH generated ", st)
+	# 3. the road from the city to the town
+	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
+	# 4. zones: look pool, surface, value
+	for z: Array in [["zone.density_high", [[460, -170], [820, -170], [820, 170], [460, 170]], 0.8, "oddballs", "", ""], ["zone.density_low", [[900, -620], [1540, -620], [1540, -150], [900, -150]], 0.3, "", "grass", ""],
+			["zone.turf", [[1030, 130], [1280, 130], [1280, 390], [1030, 390]], 0.7, "", "dirt", "prisoners"], ["zone.safe", [[590, -445], [690, -445], [690, -325], [590, -325]], 0.1, "", "", ""]]:
+		ed.tool = "zone"; ed.art = z[0]; ed._zone_value = z[2]; ed._zone_pool = z[3]; ed._zone_surface = z[4]; ed._zone_faction = z[5]
+		ed.pts = z[1]; ed.finish_path()
+	ed._zone_pool = ""; ed._zone_surface = ""; ed._zone_faction = ""
+	# 5. sandbag lines at the chokepoints: the road east of the town, and the police yard gate
+	for ln: Array in [[[838.0, -14.0], [838.0, -4.0]], [[838.0, 4.0], [838.0, 14.0]], [[622.0, -330.0], [632.0, -330.0]], [[648.0, -330.0], [658.0, -330.0]]]:
+		ed.lt.commit(ed, ln, 0, 0.0, "sandbag")
+	# 6. bounds follow the land and regions; save
+	ed.set_bounds_mode("auto")
+	ed.map.path = OS.get_environment("LAUNCH_OUT") if OS.get_environment("LAUNCH_OUT") != "" else "res://editor/maps/launch_draft.json"      # live.json only once World can stream it inside the perf budget
+	print("LAUNCH saved ", ed.save_map(), " objects ", ed.map.objects.size())
+	var kinds := {}
+	for id: int in ed.map.objects: kinds[ed.map.objects[id]["kind"]] = int(kinds.get(ed.map.objects[id]["kind"], 0)) + 1
+	print("LAUNCH kinds ", kinds)
+	for n: String in ["Garage camp", "Farm yard"]: pass
+	quit(0)
+
+func _template(ed: Node, tname: String, cat: String, tags: Array, specs: Array, rules: Dictionary) -> void:
+	var ids: Array = []
+	for sp: Array in specs: ids.append(ed.place(sp[0], (sp[1] as Vector3) + Vector3(0, 0, -3000)))
+	rules["biomes"] = ["temperate"]; rules["regions"] = []
+	ed.pl.save_template(ids, tname, cat, tags, rules)
+	for id: int in ids: ed.pl.delete([id])
