@@ -510,6 +510,9 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 		var aw: Dictionary = ClipTable.T.aim_walk; var awc := _role("fire", aw.clip as String); play(awc, sp / _ref(awc, aw.ref as float)); return      # walking forward with the gun up
 	var tag := "crouch" if crouch else ""
 	var list := _loco_list(gkey, dir8, tag)
+	if sprint and not list.is_empty() and ClipTable.clip_class(list[0] as String) != _wclass() and _wclass() in ["pistol", "revolver"]:      # no pistol sprint clip in the packs: the pistol's own run, played at sprint speed (feet matched), beats a rifle carry on a pistol grip
+		var pr := _loco_list("run", dir8, tag)
+		if not pr.is_empty() and ClipTable.clip_class(pr[0] as String) == _wclass(): list = pr
 	_diag_target = 0.0
 	if _diag_fb and not fp:      # no diagonal clip for this class: turn the body toward the move direction so the straight clip's feet run along it (no sideways slide)
 		var da := atan2(-v.x, -v.z)

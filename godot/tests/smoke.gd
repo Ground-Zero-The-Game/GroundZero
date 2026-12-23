@@ -1873,6 +1873,13 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# pistol sprint: the packs have no pistol sprint clip, so the pistol's own run plays (not a rifle carry)
+	_key(KEY_W, true); _key(KEY_SHIFT, true)
+	await _wait(1.0)
+	var ps_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if ps_pm.get("class", "pistol") != "pistol" and ps_pm.has("class"): fails.append("pistol sprint: played a %s clip (%s)" % [ps_pm.get("class"), gc_anim.current_animation])
+	_key(KEY_W, false); _key(KEY_SHIFT, false)
+	await _wait(0.5)
 	# corner peek: holding lean left / right rolls the spine and slides the camera and gun out sideways; releasing returns it
 	for ln in [["lean_l", 1.0], ["lean_r", -1.0]]:
 		Input.action_press(ln[0] as String)
