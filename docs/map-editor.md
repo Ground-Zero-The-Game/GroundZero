@@ -158,3 +158,8 @@ Right panel "Placement rules": count min/max per map, min distance from roads, m
 
 ## Variant slots (Dec 23)
 Type a group name into "variant group" (right panel, Enter) with objects selected: they get `extra.variant = "<group>"`. Objects sharing a group are alternatives; each template placement (and each POI in the random map) keeps exactly ONE per group, picked by the map seed. Objects without a group are always placed. The choice is made in `Placement.template_cmds(t, pos, yaw, out, rng)`; World reading template files should do the same (group by `extra.variant`, pick one).
+
+## Play from here, zone fields, legend (Dec 23)
+- Top bar: **Play at spawn** (selected spawn marker, else the map's `spawn.player`, else the cursor), **Play from view** (ground at the screen centre), **Play here (F9)** (cursor). All three use the same safe start: test zombies 50-90 m away, none within 45 m; F9/F10 returns and removes them. Smoke checks the marker start and the 45 m rule.
+- Zones carry `extra.value`, `faction`, `look_pool` and now `surface` (none/grass/dirt/sand/rock; World reads it, the editor stores it). The right panel dropdowns follow the selected zone and the info text lists its fields. World's bounds stay in the Bounds dropdown.
+- **Legend** button: colour, name and count of each zone type, the look pools, and the heat key.

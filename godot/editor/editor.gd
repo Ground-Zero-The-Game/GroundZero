@@ -81,6 +81,7 @@ var _region_biome: String = "forest"
 var _zone_value: float = 0.5           # new zones: density / danger 0..1
 var _road_lanes: int = 2               # new roads: lanes of 5 m tiles
 var _road_tiles: Dictionary = {}       # road id -> tile count (tests)
+var _zone_surface: String = ""         # new zones: ground surface ("" = none)
 var _zone_pool: String = ""            # new zones: zombie look pool ("" = default grounded pool; see CityZombie.ZONE_POOLS)
 var _zone_faction: String = ""         # new zones and routes: owner (turf, scout routes)
 
@@ -209,9 +210,24 @@ func on_god_mode(v: bool) -> void:
 		_god_label = Widgets.label("GOD MODE", UITheme.FS_SMALL, UITheme.C_ACCENT); _god_label.set_anchors_preset(Control.PRESET_CENTER_TOP); _god_label.position = Vector2(0, 40); _god_label.theme = UITheme.get_theme(); cl.add_child(_god_label)
 	_god_label.visible = v
 
-func play_from_cursor() -> void:
+func play_from_cursor() -> void: play_at(_ground_hit(get_viewport().get_mouse_position()))
+
+# Play from the middle of the view (the ground under the screen centre).
+func play_from_camera() -> void: play_at(_ground_hit(get_viewport().get_visible_rect().size * 0.5))
+
+# Play at the selected spawn marker, else the map's player spawn (spawn.player), else the cursor. Returns false when it fell back.
+func play_at_spawn() -> bool:
+	var at := Vector3.INF
+	for id: int in selected: if str(map.objects[id]["kind"]) == "spawn": at = map.pos_of(id); break
+	if at == Vector3.INF and world_map != null and world_map.has_method("player_spawn"):
+		var ps: Variant = world_map.call("player_spawn")
+		if ps is Vector3: at = ps
+	if at == Vector3.INF: play_from_cursor(); return false
+	play_at(at); return true
+
+func play_at(at: Vector3) -> void:
 	_playtest = true
-	cursor = _ground_hit(get_viewport().get_mouse_position())
+	cursor = at
 	if main and main.get("player"): (main.get("player") as Node3D).global_position = cursor + Vector3(0, 0.3, 0)
 	set_active(false)
 	if main and test_zombies > 0 and main.has_method("spawn_zombies"):
@@ -255,7 +271,7 @@ func rotate_selected(rad: float, axis: String = "yaw") -> void: pl.rotate(select
 func scale_selected(f: float) -> void: pl.scale_by(selected, f)
 func toggle_pin() -> void: pl.toggle_pin(selected)
 func finish_path() -> void:
-	pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes, _zone_pool)
+	pl.path_object(tool, pts, art if tool == "zone" else _region_biome, _zone_value, _zone_faction, _road_lanes, _zone_pool, _zone_surface)
 	pts.clear(); _draw_lines()
 func snapv(v: Vector3) -> Vector3:
 	if tool == "place" and art.begins_with("land."): return Vector3(floorf(v.x / 128.0) * 128.0 + 64.0, 0.0, floorf(v.z / 128.0) * 128.0 + 64.0)       # land sits in its 128 m cell
@@ -423,6 +439,11 @@ func _refresh() -> void:
 	for tn: String in _tool_btns: (_tool_btns[tn] as Button).set_pressed_no_signal(tn == tool)
 	selected = selected.filter(func(i: int) -> bool: return map.objects.has(i))
 	if _info: _info.text = _describe()
+	if selected.size() == 1 and zp != null and zsf != null and map.objects.has(selected[0]) and map.objects[selected[0]]["kind"] == "zone":      # the dropdowns show the selected zone's values
+		var zex: Dictionary = map.objects[selected[0]]["extra"]
+		var pn := str(zex.get("look_pool", "")); var sf := str(zex.get("surface", ""))
+		for i in zp.item_count: if zp.get_item_text(i).trim_prefix("look pool: ") == (pn if pn != "" else "default"): zp.select(i)
+		for i in zsf.item_count: if zsf.get_item_text(i).trim_prefix("surface: ") == (sf if sf != "" else "none"): zsf.select(i)
 	if _status: _status.text = "%s | snap %s | %d objects | %s%s | sel %d | (%.0f, %.0f)%s" % [tool, "off" if Placement.SNAPS[pl.snap_i] == 0.0 else str(Placement.SNAPS[pl.snap_i]) + " m", map.count(), map.path.get_file() if map.path != "" else "unsaved", "  [placing " + art + "]" if tool == "place" else "", selected.size(), cursor.x, cursor.z, "   * UNSAVED (autosaves every minute)" if _dirty else ""]
 	_draw_gizmo()
 
@@ -433,6 +454,9 @@ func _describe() -> String:
 	var extra_txt := ""
 	if o["kind"] == "world_region":
 		var ov := pl.region_overlaps(selected[0]); extra_txt = "\nOVERLAPS " + str(ov) if not ov.is_empty() else "\nno overlap"
+	if o["kind"] == "zone":
+		var zx: Dictionary = o["extra"]
+		extra_txt += "\nzone value %.2f  look pool: %s  surface: %s%s" % [float(zx.get("value", 0.5)), str(zx.get("look_pool", "")) if str(zx.get("look_pool", "")) != "" else "default", str(zx.get("surface", "")) if str(zx.get("surface", "")) != "" else "none", ("  faction: " + str(zx["faction"])) if str(zx.get("faction", "")) != "" else ""]
 	if (o["extra"] as Dictionary).get("geo", "") == "backdrop": extra_txt += "\nEdge picture: delete or move me"
 	return "#%d %s\n(%.1f, %.1f, %.1f)\nyaw %.0f  scale %.2f\n%s%s" % [o["id"], o["art"], p.x, p.y, p.z, rad_to_deg(float(o["yaw"])), float(o["scale"]), "PINNED" if o["pinned"] else "generated", extra_txt]
 
@@ -872,12 +896,15 @@ func _build_ui() -> void:
 		var tb: Button = Widgets.button(t[0], func() -> void: set_tool(t[1]), "Tool: " + t[0]); tb.toggle_mode = true; tb.focus_mode = Control.FOCUS_NONE; top.add_child(tb); _tool_btns[t[1]] = tb
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
+	top.add_child(Widgets.button("Legend", func() -> void: set_legend_shown(not _legend.visible), "Colours of zone types and what is on the map"))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
 	top.add_child(Widgets.button("Undo", func() -> void: _undo()))
 	top.add_child(Widgets.button("Redo", func() -> void: _redo()))
 	top.add_child(Widgets.button("Save", func() -> void: save_map()))
 	top.add_child(Widgets.button("Load", func() -> void: if confirm_discard(): load_map(map.path if map.path != "" else MAPS + "map.json")))
+	top.add_child(Widgets.button("Play at spawn", func() -> void: play_at_spawn(), "Starts the game at the selected spawn marker, else the map's player spawn (zombies 50-90 m away; F9/F10 returns)"))
+	top.add_child(Widgets.button("Play from view", play_from_camera, "Starts the game on the ground at the middle of the screen"))
 	top.add_child(Widgets.button("Play here (F9)", play_from_cursor, "Drops the player at the cursor with test zombies; F9 or F10 returns and removes them"))
 	var tm := OptionButton.new()
 	for mname: String in TBrush.MODES: tm.add_item(mname)
@@ -922,6 +949,7 @@ func _build_ui() -> void:
 	bb.add_child(Widgets.button("Send to Claude", send_request, "Saves your text with the map, camera, selection and a screenshot to user://claude_requests/"))
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
 	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "" and confirm_discard(): load_map(map.path)))
+	_legend = Widgets.panel(Vector2(250, 0)); _legend.anchor_left = 0.0; _legend.anchor_right = 0.0; _legend.anchor_top = 1.0; _legend.anchor_bottom = 1.0; _legend.grow_vertical = Control.GROW_DIRECTION_BEGIN; _legend.offset_left = 345; _legend.offset_right = 595; _legend.offset_top = -230; _legend.offset_bottom = -40; _legend.visible = false; rootc.add_child(_legend)
 	var right := Widgets.panel(Vector2(260, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.offset_left = -290; right.offset_right = 0; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
 	var rsc := ScrollContainer.new(); rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
 	var rv := VBoxContainer.new(); rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rsc.add_child(rv)
@@ -938,7 +966,7 @@ func _build_ui() -> void:
 		for id in selected:
 			if map.get_obj(id)["kind"] in ["zone", "route"]: var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["faction"] = t; cmds.set_field(id, "extra", ex))
 	rv.add_child(zf)
-	var zp := OptionButton.new(); zp.tooltip_text = "Zombie look pool of the selected zone (and new zones): default grounded looks, or an oddball pool"
+	zp = OptionButton.new(); zp.tooltip_text = "Zombie look pool of the selected zone (and new zones): default grounded looks, or an oddball pool"
 	zp.add_item("look pool: default")
 	for pn: String in ((load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS") as Dictionary).keys(): zp.add_item("look pool: " + pn)
 	zp.item_selected.connect(func(i: int) -> void:
@@ -946,6 +974,13 @@ func _build_ui() -> void:
 		for id in selected:
 			if map.get_obj(id)["kind"] == "zone": var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["look_pool"] = _zone_pool; cmds.set_field(id, "extra", ex))
 	rv.add_child(zp)
+	zsf = OptionButton.new(); zsf.tooltip_text = "Ground surface of the selected zone (and new zones): World paints/uses it inside the outline"
+	for sn: String in ["surface: none", "surface: grass", "surface: dirt", "surface: sand", "surface: rock"]: zsf.add_item(sn)
+	zsf.item_selected.connect(func(i: int) -> void:
+		_zone_surface = "" if i == 0 else zsf.get_item_text(i).trim_prefix("surface: ")
+		for id in selected:
+			if map.get_obj(id)["kind"] == "zone": var ex := (map.get_obj(id)["extra"] as Dictionary).duplicate(true); ex["surface"] = _zone_surface; cmds.set_field(id, "extra", ex))
+	rv.add_child(zsf)
 	var wl := HSlider.new(); wl.min_value = -2.0; wl.max_value = 30.0; wl.step = 0.25; wl.value = 0.0; wl.tooltip_text = "Water level of the selected terrain cell, in metres (released = one undo step)"
 	wl.drag_ended.connect(func(_c: bool) -> void: set_water(selected, wl.value))
 	rv.add_child(Widgets.label("Water level (terrain cell)", UITheme.FS_SMALL, UITheme.C_MUTED)); rv.add_child(wl)
@@ -1388,3 +1423,21 @@ func set_variant(ids: Array, group: String) -> void:
 		if group == "": ex.erase("variant")
 		else: ex["variant"] = group
 		cmds.set_field(id, "extra", ex)
+
+# ---------- legend (zones, roads, regions: colour and count) ----------
+var _legend: Control
+var zp: OptionButton
+var zsf: OptionButton
+func set_legend_shown(on: bool) -> void:
+	_legend.visible = on
+	if not on: return
+	for c in _legend.get_children(): c.queue_free()
+	var v := VBoxContainer.new(); _legend.add_child(v); v.add_child(Widgets.label("Legend", UITheme.FS_SMALL, UITheme.C_MUTED))
+	var count := {}
+	for id: int in map.objects: var k := str(map.objects[id]["art"]); count[k] = int(count.get(k, 0)) + 1
+	for key: String in Palette.ZONES:
+		var row := HBoxContainer.new(); var sw := ColorRect.new(); sw.color = Palette.ZONES[key]; sw.custom_minimum_size = Vector2(16, 16); row.add_child(sw)
+		row.add_child(Widgets.label("  %s  (%d)" % [key.get_slice(".", 1), int(count.get(key, 0))], UITheme.FS_SMALL)); v.add_child(row)
+	var pools: Array = [""] + ((load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS") as Dictionary).keys()
+	v.add_child(Widgets.label("look pools: " + ", ".join(pools.map(func(p: String) -> String: return p if p != "" else "default")), UITheme.FS_SMALL, UITheme.C_MUTED))
+	v.add_child(Widgets.label("heat key: green easy, red hard (H)", UITheme.FS_SMALL, UITheme.C_MUTED))
