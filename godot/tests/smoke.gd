@@ -873,6 +873,7 @@ func _init() -> void:
 	var p := m.get("player") as CharacterBody3D
 	if p == null:
 		print("SMOKE FAIL: player never spawned"); quit(1); return
+	(load("res://enemies/zombie.tres") as Resource).set("horde_lock_enabled", false)      # roaming hordes do not lock onto the test player mid-check (a zombie hitting him flinches clips); _snowball locks one by hand
 	for sq in (m.get("squad") as Array): sq.set("hold_fire", true); sq.set("hp", 1.0e9)
 	(load("res://enemies/zombie.tres") as Resource).set("infect_chance", 0.0)      # the squad is made immortal by a huge hp, which a turning infection would still beat: no zombie infects anybody (the infection check calls infect() itself)
 	p.set("hp", 1.0e9)      # nothing may kill the player or the squad before the RTS check counts them (a dead pilot once made it see 4 of 5)      # the squad would kill the test zombies; rts/rts_check.gd turns fire back on

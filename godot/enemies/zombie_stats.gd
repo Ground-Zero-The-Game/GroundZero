@@ -151,6 +151,7 @@ extends "res://core/character_stats.gd"
 # together as a surge, and every idle crowd zombie near its path joins and takes its target. Far from the player a horde is only numbers.
 @export var horde_count: int = 5                 # roaming balls at the start (Medium); sim presets could scale it
 @export var horde_start: Vector2i = Vector2i(8, 15)
+@export var horde_lock_enabled: bool = true     # false: roaming hordes never lock on (the smoke runs with this off, a dedicated check forces a lock itself)
 @export var horde_pickup: float = 14.0           # metres from the horde's path within which an idle zombie joins
 @export var horde_max: int = 150                 # members per horde
 @export var horde_sense: float = 55.0            # the player this close to a roaming horde makes it lock on (not while the start calm lasts)
