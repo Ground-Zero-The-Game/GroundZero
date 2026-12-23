@@ -14,8 +14,8 @@ const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 # Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
-const DEATH_LIES := {"Rifle_Death_From_The_Front": Vector2(0.23, 0.2), "Rifle_Death_From_The_Back": Vector2(0.29, 0.07), "Rifle_Death_From_Right": Vector2(0.08, -0.21),
-	"Rifle_Death_From_Front_Headshot": Vector2(-0.27, -0.11), "Rifle_Death_From_Back_Headshot": Vector2(0.25, 0.14), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+const DEATH_LIES := {"Rifle_Death_From_The_Front": Vector2(-0.1, -0.25), "Rifle_Death_From_The_Back": Vector2(0.07, 0.28), "Rifle_Death_From_Right": Vector2(0.2, -0.09),
+	"Rifle_Death_From_Front_Headshot": Vector2(0.02, -0.27), "Rifle_Death_From_Back_Headshot": Vector2(-0.03, 0.27), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
@@ -442,7 +442,8 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
 	var big := _heavy_clip(kind, _side(dir)) if heavy and stats.big_hit_clips else ""
 	if big != "":                                                         # a heavy body blow from the front or a side: the big Actions reaction (Animation's zombie clips)
-		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4); return
+		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4)
+		pose.influence = stats.hit_pose_share; return                     # the hunch steps back so the reaction can be read
 	anim.play(clip, 0.08); anim.speed_scale = 1.4
 
 # The Actions key of the big reaction for a heavy hit, "" if this hit keeps the older clips (or the library lacks the clip).
@@ -451,10 +452,9 @@ func _heavy_clip(kind: String, side: String) -> String:
 	if kind != "torso" or key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
 	return key
 
-# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the front or left: zombie_death_front
-# pitches the body forward, toward the shooter; or the clip is missing).
+# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the left, or the clip is missing).
 func _death_key(from: String, head: bool) -> String:
-	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
+	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"F": "zombie_death_front", "B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
 	if key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
 	return key
 
@@ -721,6 +721,7 @@ func _physics_process(dt: float) -> void:
 	if _stagger > 0.0:
 		_stagger -= dt
 	else:
+		if pose.influence < 1.0 and _kd == 0 and not crawling: pose.influence = move_toward(pose.influence, 1.0, dt * 3.0)
 		if _panic > 0.0 and (state != &"wander" or _timer <= 0.0 or is_on_wall()): _wander(); _timer = 1.0; tgt = null     # panic: a new random dash every second
 		_think -= dt
 		if _think <= 0.0:
