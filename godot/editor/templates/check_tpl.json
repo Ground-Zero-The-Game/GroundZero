@@ -1,4 +1,10 @@
 {
+	"category": "Outpost",
+	"effects": [],
+	"footprint": [
+		2.0,
+		1.0
+	],
 	"name": "check_tpl",
 	"objects": [
 		{
@@ -31,5 +37,12 @@
 			"scale": 2.0,
 			"yaw": 0.3
 		}
+	],
+	"rules": {
+
+	},
+	"tags": [
+		"sandbags",
+		"watch"
 	]
 }

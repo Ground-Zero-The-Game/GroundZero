@@ -688,8 +688,8 @@ func _physics_process(dt: float) -> void:
 					if dist <= reach * 1.3:
 						var hit_dmg := stats.attack_damage * (genes["strength"] as float)
 						var fin: Variant = tgt.get("hp")
+						if tgt != main.get("player") and randf() < stats.infect_chance: Infection.of(main).infect(tgt)     # infected first: if this blow kills, the infection timer (not the cause-of-death roll) decides
 						tgt.call("damage", hit_dmg, tgt.global_position - global_position)        # stepping back in time dodges it
-						if tgt != main.get("player") and randf() < stats.infect_chance: Infection.of(main).infect(tgt)
 						if fin != null and (fin as float) <= hit_dmg and not crawling and _kd == 0:       # the killing blow: it goes for the neck (triggered action)
 							_stagger = Actions.play(self, "zombie_neck_bite")
 				if _wind <= stats.attack_windup - stats.attack_interval: state = &"chase"
