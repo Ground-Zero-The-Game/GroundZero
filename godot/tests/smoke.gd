@@ -904,6 +904,10 @@ func _budget(m: Node) -> void:
 		census[key] = int(census.get(key, 0)) + 1
 	var ck := census.keys(); ck.sort_custom(func(x, y): return census[x] > census[y])
 	if nbod > int(lim.get("physics_bodies_max", 1 << 30)): fails.append("perf budget: %d physics bodies, limit %d (Jolt cap is 40960; hordes and bases need the headroom)" % [nbod, int(lim["physics_bodies_max"])])
+	if (m.get("level").get("city") as Node) != null:      # no mannequin stands out in the street: among the zombies it reads as an unclothed person
+		var cpr: Node = (m.get("level").get("city") as Node).get_node_or_null("Props")
+		var lvn: Node = m.get("level")
+		if cpr != null and int(lvn.call("_clear_street_mannequins", lvn.get("city"))) > 0: fails.append("shop mannequins are standing outdoors on the street")
 	print("PHYSBODIES total %d top: %s" % [nbod, ", ".join(ck.slice(0, 8).map(func(k): return "%s %d" % [k, census[k]]))])
 	print("BUDGET meshes %d multimeshes %d (instances %d) lights %d (shadowed %d) nodes %d draw_calls %d triangles %d" % [meshes, multis, instances, lights, shadow_lights, nodes, calls, tris])
 	var got := {"visible_meshes": meshes, "multimeshes": multis, "multimesh_instances": instances, "lights": lights, "shadow_lights": shadow_lights, "nodes": nodes}
