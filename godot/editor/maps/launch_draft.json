@@ -1,5 +1,5 @@
 {
-	"next_id": 347,
+	"next_id": 448,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -7912,6 +7912,1723 @@
 			"yaw": 1.5707963267949
 		},
 		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 337,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 338,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 339,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				-576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 340,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				-448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 341,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				-320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 342,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 343,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 344,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 345,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 346,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 347,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 348,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 349,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 350,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 351,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				448.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 352,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 353,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 354,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 355,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				-576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 356,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				-576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 357,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				576.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 358,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 359,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 360,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 361,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 362,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				704.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 363,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 364,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				-576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 365,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				-448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 366,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				-320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 367,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 368,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 369,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 370,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 371,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 372,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 373,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				-448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 374,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 375,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				832.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 376,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 377,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 378,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 379,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 380,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 381,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 382,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 383,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 384,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 385,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 386,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 387,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 388,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 389,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 390,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				960.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 391,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1088.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 392,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 393,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 394,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 395,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 396,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 397,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 398,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1216.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 399,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 400,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 401,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 402,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 403,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 404,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 405,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 406,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 407,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 408,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 409,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 410,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 411,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 412,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1344.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 413,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 414,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 415,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 416,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1472.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 417,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 418,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 419,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 420,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 421,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 422,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 423,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 424,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 425,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				-448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 426,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				-320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 427,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				-192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 428,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				64.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 429,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 430,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				192.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 431,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				320.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 432,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				448.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 433,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				576.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 434,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 435,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1600.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 436,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				704.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "terrain.cell",
+			"extra": {
+				"size": 128.0,
+				"surface": "grass"
+			},
+			"id": 437,
+			"kind": "terrain",
+			"pinned": true,
+			"pos": [
+				1728.0,
+				0.0,
+				832.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
 			"art": "road.road",
 			"extra": {
 				"lanes": 2.0,
@@ -7927,7 +9644,7 @@
 				],
 				"width": 20.0
 			},
-			"id": 337,
+			"id": 438,
 			"kind": "road",
 			"pinned": true,
 			"pos": [
@@ -7964,7 +9681,7 @@
 				"surface": "",
 				"value": 0.8
 			},
-			"id": 338,
+			"id": 439,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -8001,7 +9718,7 @@
 				"surface": "grass",
 				"value": 0.3
 			},
-			"id": 339,
+			"id": 440,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -8038,7 +9755,7 @@
 				"surface": "dirt",
 				"value": 0.7
 			},
-			"id": 340,
+			"id": 441,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -8075,7 +9792,7 @@
 				"surface": "",
 				"value": 0.1
 			},
-			"id": 341,
+			"id": 442,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -8103,7 +9820,7 @@
 				],
 				"seed": 2258206081
 			},
-			"id": 342,
+			"id": 443,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -8131,7 +9848,7 @@
 				],
 				"seed": 3719612893
 			},
-			"id": 343,
+			"id": 444,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -8159,7 +9876,7 @@
 				],
 				"seed": 406708196
 			},
-			"id": 344,
+			"id": 445,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -8187,7 +9904,7 @@
 				],
 				"seed": 4180382032
 			},
-			"id": 345,
+			"id": 446,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -8205,11 +9922,11 @@
 				"rect": [
 					-970.235229492188,
 					-994.28759765625,
-					1536.00012207031,
-					642.036376953125
+					1792.00012207031,
+					896.0
 				]
 			},
-			"id": 346,
+			"id": 447,
 			"kind": "world_bounds",
 			"pinned": true,
 			"pos": [

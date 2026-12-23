@@ -5,6 +5,11 @@ extends RefCounted
 const MODES := ["raise", "lower", "flatten", "smooth", "paint"]      # paint = texture layers (below); Shift erases the layer
 
 static func grid_n(size: float, res: float) -> int: return roundi(size / res) + 1
+# A cell's heights; a cell saved without them (World's compact flat cell) is flat.
+static func heights_of(ex: Dictionary) -> PackedFloat32Array:
+	if ex.has("heights"): return from_array(ex["heights"] as Array)
+	return flat(float(ex.get("size", 128.0)), float(ex.get("res", 1.0)))
+
 static func flat(size: float = 128.0, res: float = 1.0, h: float = 0.0) -> PackedFloat32Array:
 	var n := grid_n(size, res); var a := PackedFloat32Array(); a.resize(n * n); a.fill(h); return a
 

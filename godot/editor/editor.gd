@@ -369,7 +369,7 @@ func _sync_node(id: int) -> void:
 	if o.is_empty() and _alias.has(id): nodes.erase(id); _alias.erase(id); return
 	if not o.is_empty() and o.get("kind", "") == "terrain":
 		var ex2: Dictionary = o["extra"]
-		_fallback_mesh(id, TBrush.from_array(ex2["heights"] as Array), float(ex2.get("size", 128.0)), float(ex2.get("res", 1.0)))
+		_fallback_mesh(id, TBrush.heights_of(ex2), float(ex2.get("size", 128.0)), float(ex2.get("res", 1.0)))
 		return
 	if o.is_empty() and _tb_meshes.has(id): (_tb_meshes[id] as Node).queue_free(); _tb_meshes.erase(id)
 	if not o.is_empty() and o.get("kind", "") == "geo":        # city nodes are moved in place, no editor node
@@ -1130,7 +1130,7 @@ func _stroke_begin(g: Vector3) -> void:
 	var id := terrain_cell_at(g.x, g.z)
 	if id == 0: _toast("No terrain cell here: press N to make one"); return
 	_tb_id = id; _tb_extra = (map.objects[id]["extra"] as Dictionary).duplicate(true)
-	_tb_heights = TBrush.from_array(_tb_extra["heights"] as Array)
+	_tb_heights = TBrush.heights_of(_tb_extra)
 	_tb_splat = TBrush.splat_from_b64(str(_tb_extra.get("splat_b64", "")), str(_tb_extra.get("surface", "grass")))
 	var p := map.pos_of(id); var sz := float(_tb_extra["size"])
 	_tb_target = TBrush.height_at(_tb_heights, sz, float(_tb_extra["res"]), g.x - (p.x - sz * 0.5), g.z - (p.z - sz * 0.5))

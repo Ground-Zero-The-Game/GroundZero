@@ -20,6 +20,26 @@ func _init() -> void:
 	var fixed := [["wr.town", 640.0, 0.0], ["wr.police", 640.0, -384.0], ["wr.prison", 1152.0, 256.0], ["wr.woodland", 1280.0, -384.0]]
 	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 1536.0, "woodland", pl, Vector2(900, 0), fixed, [Rect2(-360, -360, 720, 720)], 100.0)
 	print("LAUNCH generated ", st)
+	# 2b. flat ground under the patches and POIs (compact cells: no heights; regions bring their own ground), outside the regions and the city
+	var no_ground: Array = [Rect2(-360, -360, 720, 720)]
+	for fx: Array in fixed: no_ground.append(Rect2(Vector2(float(fx[1]), float(fx[2])) - ed.RMap.Palette.region_size(fx[0] as String) * 0.5, ed.RMap.Palette.region_size(fx[0] as String)))
+	var cells := {}
+	for id: int in ed.map.objects:
+		var o: Dictionary = ed.map.objects[id]
+		if not (o["kind"] in ["biome", "building", "prop"]) or (o["extra"] as Dictionary).has("legacy"): continue
+		var p: Vector3 = ed.map.pos_of(id); var rr := float((o["extra"] as Dictionary).get("r", 6.0))
+		if p.x < 380.0: continue
+		for dx in [-rr, 0.0, rr]: for dz in [-rr, 0.0, rr]:
+			var cx := floorf((p.x + dx) / 128.0) * 128.0 + 64.0; var cz := floorf((p.z + dz) / 128.0) * 128.0 + 64.0
+			var covered := false
+			for nr: Rect2 in no_ground: if nr.has_point(Vector2(cx, cz)): covered = true; break
+			if not covered: cells[Vector2i(int(cx), int(cz))] = true
+	var cell_grp: Array = []
+	for cv: Vector2i in cells:
+		var nid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cv.x), 0.0, float(cv.y)], "pinned": true, "extra": {"size": 128.0, "surface": "grass"}})
+		cell_grp.append(["add", (ed.map.call("get_obj", nid) as Dictionary).duplicate(true)])
+	if not cell_grp.is_empty(): ed.cmds.group(cell_grp)
+	print("LAUNCH ground cells ", cells.size())
 	# 3. the road from the city to the town
 	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
 	# 4. zones: look pool, surface, value
