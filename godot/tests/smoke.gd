@@ -317,6 +317,19 @@ func _bosses(m: Node) -> void:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
 	hz.free()
+	var sim := get_first_node_in_group("zombie_sim")                              # the surge: an actor whose record is in a chasing horde runs at the player
+	if sim != null and ((sim.get("r") as Object).get("horde") as PackedInt32Array).size() > 0:
+		var rh := (sim.get("r") as Object).get("horde") as PackedInt32Array
+		var hz2 := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(hz2); hz2.global_position = p.global_position + Vector3(70.0, 0.3, 30.0)
+		hz2.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); hz2.set_meta("rec", 0)
+		var was := rh[0]; var hd := sim.get("hordes") as Dictionary
+		rh[0] = 99999; (sim.get("r") as Object).set("horde", rh); hd[99999] = {"state": "chase", "members": PackedInt32Array([0])}
+		hz2.call("_check_surge")
+		if not (hz2.get("_surging") as bool) or (hz2.get("state") as StringName) != &"search": fails.append("a member of a chasing horde did not surge (surging %s, state %s)" % [hz2.get("_surging"), hz2.get("state")])
+		hd.erase(99999); hz2.call("_check_surge")
+		if hz2.get("_surging") as bool: fails.append("a zombie kept surging after its horde disbanded")
+		rh[0] = was; (sim.get("r") as Object).set("horde", rh); hz2.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)

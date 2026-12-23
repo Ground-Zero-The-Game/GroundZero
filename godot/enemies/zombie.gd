@@ -52,6 +52,7 @@ var _heard_loud: float = 0.0           # loudness (m) of the noise it is going t
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
 var _screamed: bool = false
+var _surging: bool = false                  # its horde is chasing the player: run at him with the others
 var _burn: float = 0.0                    # seconds still alight (burn_dps a second); a burning zombie panics
 var _panic: float = 0.0
 var _stagger: float = 0.0
@@ -614,6 +615,22 @@ func _join_pile(at: Vector3) -> void:
 			(_pile[near[i]] as Array)[2] = now + stats.pile_hold
 			z.set("_stagger", stats.pile_hold)                           # a step stands still, bowed
 
+# The horde surge (docs/design-horde-snowball.md): a member of a horde that has locked on (the record of this actor, sim/zombie_sim.gd) runs at
+# the player with the rest, even before it sees him. Read only; when the horde disbands it gives up like any searcher.
+func _check_surge() -> void:
+	_surging = false
+	if dead or not has_meta("rec"): return
+	var sim := get_tree().get_first_node_in_group("zombie_sim")
+	if sim == null: return
+	var rec := get_meta("rec") as int
+	var hid := ((sim.get("r") as Object).get("horde") as PackedInt32Array)[rec]
+	var hordes := sim.get("hordes") as Dictionary
+	if hid == 0 or not hordes.has(hid) or (hordes[hid] as Dictionary).get("state", "") != "chase": return
+	_surging = true
+	if state != &"chase" and state != &"attack":
+		var p := main.get("player") as Node3D
+		goal = p.global_position; state = &"search"; _lost = 0.0; _travel = 0.0
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -685,7 +702,7 @@ func _physics_process(dt: float) -> void:
 		_think -= dt
 		if _think <= 0.0:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
-			_look_around()
+			_look_around(); _check_surge()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			if is_instance_valid(tgt) and not crawling and _kd == 0 and global_position.distance_to(tgt.global_position) < stats.attack_range * 1.6:
 				_stagger = Actions.play(self, "zombie_bite")                  # its prey is down: it feeds (triggered action)
@@ -693,6 +710,7 @@ func _physics_process(dt: float) -> void:
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
 		if not hunting and (state == &"chase" or state == &"attack"): _rest()
 		var top := stats.runner_speed if runner and hunting else speed
+		if _surging: top = maxf(top, stats.surge_speed * (genes["speed"] as float))
 		top *= 1.0 - _limp * stats.limp_slow
 		var reach := stats.attack_range
 		if crawling:
@@ -768,6 +786,6 @@ func _physics_process(dt: float) -> void:
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
-	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and hunting and is_on_wall()) else 0.0
+	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and (hunting or _surging) and is_on_wall()) else 0.0
 	if _blocked_t > stats.climb_after and _kd == 0 and not dead and lod < 3: _try_climb(goal - global_position)
 	move_and_slide()
