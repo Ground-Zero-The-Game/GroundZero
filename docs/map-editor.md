@@ -150,3 +150,8 @@ Top bar: seed box + "New random map" (`editor/random_map.gd`). Replaces every bi
 
 ## Template library: save + place (Dec 23)
 Right panel: category dropdown + tags box next to "Save selection as template". A template file (`editor/templates/<name>.json`) is now `{name, category, tags, footprint:[w,d], objects:[{...,off}], rules:{}, effects:[]}`; `rules` (POI placement rules) and `effects` (gameplay link) are open for the next steps in `docs/design-templates-pois.md`. The Templates palette shows an auto-rendered picture of the whole group (redrawn on re-save). Not yet: rules fields, random slots, generator placement. Check: `tests/template_shot.gd`.
+
+## Template rules and POIs in the random map (Dec 23)
+Right panel "Placement rules": count min/max per map, min distance from roads, min distance between POIs, slope limit, and "only inside regions" (art keys such as `wr.town`). Saved in the template as
+`rules: {biomes:["temperate"], regions:[...], min_road_dist:m, count:[min,max], slope_max_deg:deg, min_poi_dist:m}`.
+"New random map" (`editor/random_map.gd`) places every template that has rules, `count` times (seeded, random 90° yaw), outside regions unless `regions` lists one, away from roads and other POIs. `slope_max_deg` is for the game/World's own placement (the generator has no terrain). Format for World · Regions: read `editor/templates/<name>.json`, objects carry `off` offsets from the template centre, `footprint` is [w,d] metres.

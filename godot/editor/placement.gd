@@ -113,7 +113,9 @@ const TPL_DIR := "res://editor/templates/"
 # Template file (docs/design-templates-pois.md): {name, category, tags, footprint:[w,d] m, objects, rules:{}, effects:[]}.
 # rules (POI placement rules) and effects (gameplay link) are open dictionaries/lists for later; only category, tags and footprint are filled today.
 const CATEGORIES := ["", "Hospital", "Forge", "Outpost", "Watchpost", "Farm", "Camp", "Checkpoint", "Shop", "Workshop", "Church", "Other"]
-func template_of(ids: Array, tname: String, category: String = "", tags: Array = []) -> Dictionary:
+# rules (all optional): {biomes:[], regions:[art keys, empty = anywhere], min_road_dist:m, count:[min,max] per map, slope_max_deg, min_poi_dist:m}
+const RULE_DEFAULTS := {"biomes": [], "regions": [], "min_road_dist": 0.0, "count": [0, 1], "slope_max_deg": 25.0, "min_poi_dist": 60.0}
+func template_of(ids: Array, tname: String, category: String = "", tags: Array = [], rules: Dictionary = {}) -> Dictionary:
 	if ids.is_empty(): return {}
 	var c := Vector3.ZERO
 	for id: int in ids: c += map.call("pos_of", id)
@@ -126,10 +128,10 @@ func template_of(ids: Array, tname: String, category: String = "", tags: Array =
 	var x0 := INF; var z0 := INF; var x1 := -INF; var z1 := -INF
 	for o: Dictionary in objs:
 		var of := o["off"] as Array; x0 = minf(x0, float(of[0])); x1 = maxf(x1, float(of[0])); z0 = minf(z0, float(of[2])); z1 = maxf(z1, float(of[2]))
-	return {"name": tname, "category": category, "tags": tags, "footprint": [snappedf(x1 - x0, 0.1), snappedf(z1 - z0, 0.1)], "objects": objs, "rules": {}, "effects": []}
+	return {"name": tname, "category": category, "tags": tags, "footprint": [snappedf(x1 - x0, 0.1), snappedf(z1 - z0, 0.1)], "objects": objs, "rules": rules, "effects": []}
 
-func save_template(ids: Array, tname: String, category: String = "", tags: Array = []) -> bool:
-	var t := template_of(ids, tname, category, tags)
+func save_template(ids: Array, tname: String, category: String = "", tags: Array = [], rules: Dictionary = {}) -> bool:
+	var t := template_of(ids, tname, category, tags, rules)
 	if t.is_empty(): return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TPL_DIR))
 	var f := FileAccess.open(TPL_DIR + tname + ".json", FileAccess.WRITE)
@@ -144,19 +146,27 @@ func load_template(tname: String) -> Dictionary:
 
 func template_names() -> Array:
 	var out: Array = []
-	for f in DirAccess.get_files_at(TPL_DIR): if f.ends_with(".json"): out.append(f.get_basename())
+	var files := DirAccess.get_files_at(ProjectSettings.globalize_path(TPL_DIR))          # the disk, not res:// (which can miss a file saved a moment ago)
+	if files.is_empty(): files = DirAccess.get_files_at(TPL_DIR)
+	for f in files: if f.ends_with(".json"): out.append(f.get_basename())
 	out.sort(); return out
 
 # Places a template as one unit (one undo step): offsets rotate with yaw. Returns the new ids.
 func place_template(t: Dictionary, pos: Vector3, yaw: float = 0.0) -> Array[int]:
-	var grp: Array = []; var out: Array[int] = []
+	var out: Array[int] = []
+	var grp := template_cmds(t, pos, yaw, out)
+	if not grp.is_empty(): cmds.group(grp)
+	return out
+
+# Adds the template's objects to the map and returns the undo entries (the caller pushes them, alone or inside a bigger group); ids go to `out`.
+func template_cmds(t: Dictionary, pos: Vector3, yaw: float, out: Array[int]) -> Array:
+	var grp: Array = []
 	for src: Dictionary in (t.get("objects", []) as Array):
 		var o := src.duplicate(true); var off := o["off"] as Array; o.erase("off")
 		var r := Vector3(off[0], off[1], off[2]).rotated(Vector3.UP, yaw) + pos
 		o["pos"] = [r.x, r.y, r.z]; o["yaw"] = float(o.get("yaw", 0.0)) + yaw; o["pinned"] = true
 		var nid: int = map.call("add", o); out.append(nid); grp.append(["add", (map.call("get_obj", nid) as Dictionary).duplicate(true)])
-	if not grp.is_empty(): cmds.group(grp)
-	return out
+	return grp
 
 # ---- build slots: an object with stages (empty, half, full, broken); extra.stage is the one shown.
 const STAGES := ["empty", "half", "full", "broken"]
