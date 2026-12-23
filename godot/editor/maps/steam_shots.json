@@ -1,6 +1,6 @@
 {
 	"version": 1,
-	"next_id": 11,
+	"next_id": 12,
 	"objects": [
 		{
 			"id": 1,
@@ -16,7 +16,7 @@
 			"pinned": true,
 			"extra": {
 				"name": "city street golden hour",
-				"yaw": -1.3962634015954636,
+				"yaw": -1.710422666954443,
 				"pitch": -0.03490658503988659,
 				"fov": 62.0,
 				"hour": 18.0,
@@ -101,7 +101,7 @@
 			"pos": [
 				-20.0,
 				2.0,
-				-6.0
+				3.0
 			],
 			"yaw": 0.0,
 			"scale": 1.0,
@@ -191,6 +191,29 @@
 				"profile": "sandbag",
 				"seed": 17,
 				"courses": 0
+			}
+		},
+		{
+			"id": 11,
+			"kind": "bookmark",
+			"art": "",
+			"pos": [
+				22.0,
+				2.06,
+				-12.0
+			],
+			"yaw": 0.0,
+			"scale": 1.0,
+			"pinned": true,
+			"extra": {
+				"name": "diner interior",
+				"yaw": 1.18,
+				"pitch": -0.156,
+				"fov": 75.0,
+				"hour": 18.0,
+				"weather": "clear",
+				"horde": 0,
+				"order": 11
 			}
 		}
 	]
