@@ -1,0 +1,118 @@
+{
+	"category": "Camp",
+	"effects": [],
+	"footprint": [
+		21.0,
+		17.0
+	],
+	"name": "Garage camp",
+	"objects": [
+		{
+			"art": "SM_Bld_AutoRepair_01",
+			"extra": {
+
+			},
+			"kind": "building",
+			"off": [
+				-0.833333313465118,
+				0.0,
+				-1.833251953125
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Barrel_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				10.1666669845581,
+				0.0,
+				1.166748046875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Crate_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-9.83333301544189,
+				0.0,
+				3.166748046875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Generator_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-9.83333301544189,
+				0.0,
+				-6.833251953125
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Sandbag_Wall_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				-0.833333313465118,
+				0.0,
+				10.166748046875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Barrel_Water_01",
+			"extra": {
+
+			},
+			"kind": "prop",
+			"off": [
+				11.1666669845581,
+				0.0,
+				-5.833251953125
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		}
+	],
+	"rules": {
+		"biomes": [
+			"temperate"
+		],
+		"count": [
+			2,
+			3
+		],
+		"min_poi_dist": 120.0,
+		"min_road_dist": 30.0,
+		"regions": [],
+		"slope_max_deg": 12.0
+	},
+	"tags": [
+		"garage",
+		"vehicles"
+	]
+}

@@ -96,7 +96,7 @@ func toggle_pin(ids: Array) -> void:
 	for id: int in ids: cmds.set_field(id, "pinned", not ((map.call("get_obj", id) as Dictionary)["pinned"] as bool))
 
 # A road or region from clicked [x,z] points. Returns the new id, or 0 if there are too few points.
-func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "", lanes: int = 2, look_pool: String = "") -> int:
+func path_object(tool: String, pts: Array, biome: String = "forest", value: float = 0.5, faction: String = "", lanes: int = 2, look_pool: String = "", surface: String = "") -> int:
 	var closed := tool == "region" or tool == "zone"
 	if pts.size() < (3 if closed else 2): return 0
 	var extra := {"pts": pts.duplicate()}
@@ -104,7 +104,7 @@ func path_object(tool: String, pts: Array, biome: String = "forest", value: floa
 	match tool:
 		"road": extra["lanes"] = float(lanes); extra["width"] = lanes * 5.0 + 10.0
 		"region": extra["biome"] = biome; art = "region." + biome
-		"zone": extra["value"] = value; extra["faction"] = faction; art = biome; extra["look_pool"] = look_pool   # biome carries the zone type art key here, e.g. zone.turf; look_pool = zombie look pool ("" = default)
+		"zone": extra["value"] = value; extra["faction"] = faction; art = biome; extra["look_pool"] = look_pool; extra["surface"] = surface   # biome carries the zone type art key here, e.g. zone.turf; look_pool = zombie look pool ("" = default)
 		"route": extra["faction"] = faction; art = "route.scout"
 	return cmds.add({"kind": tool, "art": art, "pos": [pts[0][0], 0.0, pts[0][1]], "extra": extra, "pinned": true})
 

@@ -86,12 +86,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.selected = [r1]; ed.rotate_selected(0.1); ed.scale_selected(3.0)
 	if absf(float(ed.map.get_obj(r1)["yaw"]) - PI / 2.0) > 0.01 or float(ed.map.get_obj(r1)["scale"]) != 1.0: f.append("editor: region must turn in 90 degree steps and never scale")
 	if ed.nodes[r1].get_child_count() > 3: f.append("editor: a region should be a plate, a label and an outline, nothing heavier")
-	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed._zone_pool = "oddballs"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
+	ed.tool = "zone"; ed.art = "zone.turf"; ed._zone_faction = "wolves"; ed._zone_pool = "oddballs"; ed._zone_surface = "sand"; ed.pts = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0]]; ed.finish_path()
 	ed.tool = "route"; ed.pts = [[0.0, 0.0], [30.0, 5.0]]; ed.finish_path()
 	var zk := {}
 	for oid: int in ed.map.objects: zk[ed.map.objects[oid]["kind"]] = ed.map.objects[oid]
 	if zk.has("zone") and (zk["zone"]["extra"] as Dictionary).get("look_pool", "") != "oddballs": f.append("editor: zone look pool was not stored")
-	ed._zone_pool = ""
+	if zk.has("zone") and (zk["zone"]["extra"] as Dictionary).get("surface", "") != "sand": f.append("editor: zone surface was not stored")
+	ed._zone_pool = ""; ed._zone_surface = ""
 	var bb0 := ed.map.objects.size()                                   # biome brush: a stroke is one undo step, Shift erases, save keeps patches
 	ed.bb_recipe = "woodland"; ed.bb_radius = 10.0
 	ed._bb_begin(Vector3(500, 0, 500), false); ed._bb_dab(Vector3(530, 0, 500)); ed._bb_dab(Vector3(560, 0, 500)); ed._bb_end()
@@ -109,8 +110,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	poi_sel.append(ed.pl.place("prop.crate", "prop", Vector3(900, 0, 900)))
 	ed.pl.save_template(poi_sel, "check_poi", "Camp", ["t"], {"regions": [], "min_road_dist": 40.0, "count": [3, 3], "min_poi_dist": 50.0, "slope_max_deg": 20.0})
 	var poi_st: Dictionary = ed.new_random_map(11)
-	if int(poi_st.get("pois", 0)) != 3: f.append("editor: random map placed %s POIs of a template with count 3 (templates %s, rules %s)" % [str(poi_st.get("pois")), str(ed.pl.template_names()), str(ed.pl.load_template("check_poi").get("rules"))])
+	var poi_crates := 0                                                # only this template uses art "prop.crate"; other saved templates add their own POIs
+	for poid: int in ed.map.objects: if ed.map.objects[poid]["art"] == "prop.crate" and poid != poi_sel[0]: poi_crates += 1
+	if poi_crates != 3: f.append("editor: random map placed %d copies of a template with count 3 (%s)" % [poi_crates, str(poi_st)])
 	ed.cmds.undo(); ed.cmds.undo(); DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_poi.json"))
+	ed.set_legend_shown(true); ed.set_legend_shown(false)
 	var vstack0: int = ed.cmds.undo_stack.size()
 	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
 	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))
@@ -458,6 +462,11 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		if is_instance_valid(tz) and Vector2((tz as Node3D).global_position.x - (m.get("player") as Node3D).global_position.x, (tz as Node3D).global_position.z - (m.get("player") as Node3D).global_position.z).length() < 45.0: f.append("editor: a play-test zombie was dropped within 45 m of the player (safe-start rule)")
 	ed.set_active(true); await tree.process_frame
 	if (m.get("zombies") as Array).size() != zn0: f.append("editor: returning to the editor did not remove the test zombies")
+	var sp_id: int = ed.pl.place("spawn.player", "spawn", Vector3(-40, 0, -40)); ed.selected.clear(); ed.selected.append(sp_id)
+	ed.test_zombies = 0; var used_marker: bool = ed.play_at_spawn(); await tree.process_frame
+	var ppos := (m.get("player") as Node3D).global_position
+	if not used_marker or Vector2(ppos.x + 40.0, ppos.z + 40.0).length() > 1.5: f.append("editor: Play at spawn did not start at the marker (%s)" % str(ppos))
+	ed.cmds.undo(); ed.set_active(true); await tree.process_frame
 	ed.set_active(false); await tree.process_frame
 	if m.get("player"): (m.get("player") as Node3D).global_position = p0
 	# god mode: on, 9999 damage does nothing; off, it kills (the player and a squad member)

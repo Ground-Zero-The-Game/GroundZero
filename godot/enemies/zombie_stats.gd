@@ -56,9 +56,16 @@ extends "res://core/character_stats.gd"
 @export var rise_delay_range: Vector2 = Vector2(20.0, 90.0)
 @export var rise_delay: float = 2.5             # seconds a victim lies collapsed before the zombie gets up
 # Zombify layer: a tint over any outfit (index = level: 0 fresh, 1 rotted, 2 burnt) and a blood tint; per-zombie amounts are rolled between the two numbers.
-@export var zombify_tints: Array[Color] = [Color(0.6, 0.72, 0.55, 0.4), Color(0.4, 0.52, 0.3, 0.55), Color(0.08, 0.07, 0.06, 0.8)]
-@export var zombify_blood: Color = Color(0.5, 0.03, 0.02, 0.6)
+@export var zombify_tints: Array[Color] = [Color(0.72, 0.78, 0.68, 0.3), Color(0.5, 0.46, 0.2, 0.6), Color(0.07, 0.06, 0.05, 0.85)]
+@export var zombify_blood: Color = Color(0.55, 0.02, 0.02, 0.85)
 @export var zombify_default: float = 0.0        # chance a spawned crowd zombie gets the layer too (0 = only converted people, until the look is approved)
+# (zombie max_hp is 3, so the numbers are small)
+# Blasts (Atmosphere.blaster.blasted): per kind, zombies within the blast radius take `dmg` (full at the centre, none at the edge), are shoved `knock` m/s away (5 or more knocks
+# them down), and with `burn` set alight for burn_secs: they run about in a panic (panic_pace x speed), take burn_dps a second and go dark (burnt zombify level).
+@export var blast_kinds: Dictionary = {"napalm": {"dmg": 0.5, "knock": 2.5, "burn": true}, "explosion": {"dmg": 6.0, "knock": 9.0, "burn": false}}
+@export var burn_secs: float = 7.0
+@export var burn_dps: float = 0.6      # max_hp is 3: a burning zombie lasts about 5 s
+@export var panic_pace: float = 1.5
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)

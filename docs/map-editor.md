@@ -158,3 +158,12 @@ Right panel "Placement rules": count min/max per map, min distance from roads, m
 
 ## Variant slots (Dec 23)
 Type a group name into "variant group" (right panel, Enter) with objects selected: they get `extra.variant = "<group>"`. Objects sharing a group are alternatives; each template placement (and each POI in the random map) keeps exactly ONE per group, picked by the map seed. Objects without a group are always placed. The choice is made in `Placement.template_cmds(t, pos, yaw, out, rng)`; World reading template files should do the same (group by `extra.variant`, pick one).
+
+## Play from here, zone fields, legend (Dec 23)
+- Top bar: **Play at spawn** (selected spawn marker, else the map's `spawn.player`, else the cursor), **Play from view** (ground at the screen centre), **Play here (F9)** (cursor). All three use the same safe start: test zombies 50-90 m away, none within 45 m; F9/F10 returns and removes them. Smoke checks the marker start and the 45 m rule.
+- Zones carry `extra.value`, `faction`, `look_pool` and now `surface` (none/grass/dirt/sand/rock; World reads it, the editor stores it). The right panel dropdowns follow the selected zone and the info text lists its fields. World's bounds stay in the Bounds dropdown.
+- **Legend** button: colour, name and count of each zone type, the look pools, and the heat key.
+
+## Launch map draft (Dec 23)
+`tests/build_launch_map.gd` builds the launch map with the editor's own tools and saves `editor/maps/launch_draft.json` (run: `godot --headless --path godot -s res://tests/build_launch_map.gd`, env `LAUNCH_OUT` changes the file). East of the city: start town (`wr.town` 640,0), police yard north (640,-384), prison south-east (1152,256), woodland north-east (1280,-384); roads between them and one from the city's east edge; ~95 woodland patches; templated POIs (`Garage camp`, `Farm yard`, saved in `editor/templates`, count 2-3 / 2, 30-40 m from roads, 120 m apart); four zones (oddballs look pool over the town, grass over the woodland, dirt + turf over the prison, a safe zone at the police yard); four sandbag lines at the road east of the town and the police gate; world bounds "auto".
+It is NOT `live.json` yet: with every region and patch loaded at once the city smoke's perf budget fails (nodes, multimeshes), and the editor/world smoke checks assume an empty map. Needs World streaming of regions and patches by distance first. Farm pieces (barn, silo, hay) are not in the packs: the yard uses a water tank, fences and pallets (docs/missing-assets.md).
