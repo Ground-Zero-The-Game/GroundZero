@@ -20,6 +20,11 @@ func _open_walk(m: Node, around: Vector3, length: float = 8.0) -> Array[Vector3]
 			if Vector2(onf.x - far.x, onf.z - far.z).length() > 0.5 or absf(onf.y - ons.y) > 0.08 or absf(omid.y - ons.y) > 0.08: continue
 			if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 0.5, 0), far + Vector3(0, 0.5, 0), 1)).is_empty(): continue
 			if not sp.intersect_ray(PhysicsRayQueryParameters3D.create(cand + Vector3(0, 1.5, 0), far + Vector3(0, 1.5, 0), 1)).is_empty(): continue
+			# a body is 0.7 m wide: sweep it along the walk (rays down the centre line miss a corner that snags the shoulder where there is no navmesh)
+			var cap := CapsuleShape3D.new(); cap.radius = 0.5; cap.height = 1.4
+			var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = cap; sq.collision_mask = 1
+			sq.transform = Transform3D(Basis(), cand + Vector3(0, 1.05, 0)); sq.motion = far - cand
+			if sp.cast_motion(sq)[0] < 0.999: continue
 			return [cand, far]
 	return []
 
