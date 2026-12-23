@@ -14,9 +14,11 @@ const RIG_KEY := "chr.zombie.0"            # the Apocalypse zombie whose skeleto
 const MIX := ["businessman_male_01", "business_female_01", "businessshirt_male_01", "paramedic_female_01", "riotcop_male_01", "police_male_01", "police_female_01",
 	"military_male_01", "firefighter_male_01", "roadworker_male_01", "prisoner_male_01", "patient_female_01", "hobo_male_01", "hoodie_male_01",
 	"jacket_male_01", "jacket_female_01", "coat_female_01", "father_male_01", "father_male_02", "mother_female_01", "mother_female_02",
-	"grandma_female_01", "grandpa_male_01", "shopkeeper_male_01", "shopkeeper_female_01", "tourist_male_01", "biker_male_01", "gangster_male_01",
+	"shopkeeper_male_01", "shopkeeper_female_01", "tourist_male_01", "biker_male_01", "gangster_male_01",
 	"schoolgirl_female_01", "schoolboy_male_01"]
-const ZONE_POOLS := {"oddballs": ["footballer_male_01", "jock_male_01", "cheerleader_female_01", "clown_male_01", "hotdogsuit_male_01", "bride_female_01",
+# Outfits whose colours sit in the skin-tone range (QA, Steam shot 1: they read as nude at 1600 px). Kept out of the default pool; a map zone may name them.
+const SKIN_TONE_OUTFITS := ["grandma_female_01", "grandpa_male_01"]
+const ZONE_POOLS := {"elders": ["grandma_female_01", "grandpa_male_01"], "oddballs": ["footballer_male_01", "jock_male_01", "cheerleader_female_01", "clown_male_01", "hotdogsuit_male_01", "bride_female_01",
 	"bellboy_male_01", "gamergirl_female_01", "fastfoodworker_male_01", "summergirl_female_01", "diver_male_01", "biohazardsuit_male_01",
 	"underwear_male_01", "underwear_female_01", "punk_male_01", "punk_female_01", "hipster_male_01", "hipster_female_01"]}
 static func pool(name: String = "") -> Array:                           # the look pool of a map zone ("" or unknown = the default grounded pool)
