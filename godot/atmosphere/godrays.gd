@@ -95,7 +95,7 @@ func _process(_dt: float) -> void:
 # Sun shafts: a few tall additive quads along the sun's direction around the camera, refreshed on a timer, hidden when the sun is behind.
 func _update_shafts(cam: Camera3D, key: DirectionalLight3D, to_sun: Vector3, amt: float) -> void:
 	var n := _g.get("shafts", 0) as int
-	var strength := amt * (data.get("shaft_strength") as float)
+	var strength := amt * (data.get("shaft_strength") as float) * (1.0 - smoothstep(8.0, 22.0, cam.global_position.y))      # street-level effect: from rooftops the quads read as wedges
 	for i in _shafts.size():
 		_shafts[i].visible = i < n and strength > 0.01
 	if n <= 0 or strength <= 0.01: return

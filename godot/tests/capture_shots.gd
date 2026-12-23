@@ -23,6 +23,9 @@ func _init() -> void:
 		var o: Dictionary = (src.get("objects") as Dictionary)[oid]
 		ids.append(ed.map.call("add", o.duplicate(true)))                       # the bookmarks and the set dressing the file carries (sandbag lines...)
 	ed.set_active(true); await process_frame
+	# stills want the game's look: undo the editor's lite mode for particles (else no rain) and lamp lights; the environment stays lite
+	for r: Array in (ed.get("_lite_saved") as Array):
+		if is_instance_valid(r[0]) and not (r[0] is Environment): (r[0] as Object).set(r[1] as String, r[2])       # particles and lights; env stays lite (glow blows the sky out here)
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
