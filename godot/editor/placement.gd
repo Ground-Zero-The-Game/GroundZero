@@ -110,7 +110,10 @@ func path_object(tool: String, pts: Array, biome: String = "forest", value: floa
 
 # ---- templates: a named group of objects with offsets (bases, sandbags beside a tower...). Also reused by the map generator and colony builder.
 const TPL_DIR := "res://editor/templates/"
-func template_of(ids: Array, tname: String) -> Dictionary:
+# Template file (docs/design-templates-pois.md): {name, category, tags, footprint:[w,d] m, objects, rules:{}, effects:[]}.
+# rules (POI placement rules) and effects (gameplay link) are open dictionaries/lists for later; only category, tags and footprint are filled today.
+const CATEGORIES := ["", "Hospital", "Forge", "Outpost", "Watchpost", "Farm", "Camp", "Checkpoint", "Shop", "Workshop", "Church", "Other"]
+func template_of(ids: Array, tname: String, category: String = "", tags: Array = []) -> Dictionary:
 	if ids.is_empty(): return {}
 	var c := Vector3.ZERO
 	for id: int in ids: c += map.call("pos_of", id)
@@ -120,10 +123,13 @@ func template_of(ids: Array, tname: String) -> Dictionary:
 		var o: Dictionary = (map.call("get_obj", id) as Dictionary).duplicate(true); var p: Vector3 = (map.call("pos_of", id) as Vector3) - c
 		for k: String in ["id", "pos"]: o.erase(k)
 		o["off"] = [p.x, p.y, p.z]; objs.append(o)
-	return {"name": tname, "objects": objs}
+	var x0 := INF; var z0 := INF; var x1 := -INF; var z1 := -INF
+	for o: Dictionary in objs:
+		var of := o["off"] as Array; x0 = minf(x0, float(of[0])); x1 = maxf(x1, float(of[0])); z0 = minf(z0, float(of[2])); z1 = maxf(z1, float(of[2]))
+	return {"name": tname, "category": category, "tags": tags, "footprint": [snappedf(x1 - x0, 0.1), snappedf(z1 - z0, 0.1)], "objects": objs, "rules": {}, "effects": []}
 
-func save_template(ids: Array, tname: String) -> bool:
-	var t := template_of(ids, tname)
+func save_template(ids: Array, tname: String, category: String = "", tags: Array = []) -> bool:
+	var t := template_of(ids, tname, category, tags)
 	if t.is_empty(): return false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(TPL_DIR))
 	var f := FileAccess.open(TPL_DIR + tname + ".json", FileAccess.WRITE)

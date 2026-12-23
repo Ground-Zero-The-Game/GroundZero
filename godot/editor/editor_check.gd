@@ -67,7 +67,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if tree.paused: f.append("editor: leaving edit mode left the game paused")
 	if pl_node and (ppa.distance_to(ppb) > 0.001 or ppb.distance_to(ppc) > 0.001): f.append("editor: toggling edit mode moved the player (%s -> %s -> %s)" % [ppa, ppb, ppc])
 	var n0 := ed.map.count(); ed.selected = [zid, sid]
-	if not ed.pl.save_template(ed.selected, "check_tpl"): f.append("editor: template save failed")
+	if not ed.pl.save_template(ed.selected, "check_tpl", "Outpost", ["sandbags", "watch"]): f.append("editor: template save failed")
+	var tmeta: Dictionary = ed.pl.load_template("check_tpl")
+	if tmeta.get("category", "") != "Outpost" or (tmeta.get("tags", []) as Array) != ["sandbags", "watch"] or (tmeta.get("footprint", []) as Array).size() != 2 or not tmeta.has("rules"): f.append("editor: template lost its category, tags or footprint: %s" % str(tmeta.keys()))
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
 	if ids.size() != 2 or ed.map.count() != n0 + 2: f.append("editor: template did not place as a group")
 	ed.cmds.undo()

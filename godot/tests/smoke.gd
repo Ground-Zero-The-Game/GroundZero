@@ -264,6 +264,14 @@ func _bosses(m: Node) -> void:
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
 	(Inf.get("entries") as Dictionary).clear()
+	var rst := load("res://enemies/zombie.tres") as Resource                    # dead people rise by cause of death: a head shot never, a certain cause always (chance forced to 1)
+	var rc := (rst.get("rise_chance") as Dictionary).duplicate()
+	(rst.get("rise_chance") as Dictionary)["melee"] = 1.0
+	var v2 := Node3D.new(); m.add_child(v2); var v3 := Node3D.new(); m.add_child(v3)
+	Inf.call("died", v2, "head"); Inf.call("died", v3, "melee")
+	if (Inf.get("entries") as Dictionary).has(v2.get_instance_id()): fails.append("a head-shot body was set to rise")
+	if not (Inf.get("entries") as Dictionary).has(v3.get_instance_id()): fails.append("a body with a certain rise cause was not set to rise")
+	(Inf.get("entries") as Dictionary).clear(); v2.free(); v3.free(); rst.set("rise_chance", rc)
 	var LZ := load("res://enemies/look_zones.gd") as GDScript                  # zone look pools: a zone object with look_pool "oddballs" makes zombies spawned inside it comic-looking
 	var mwo: Object = (m.get("level") as Object).get("map_world")
 	if mwo != null:                                                              # (the flat test level has no map)
@@ -524,6 +532,26 @@ func _snowball(m: Node, p: Node3D) -> void:
 	p.global_position = home
 	sim.set("force", false)
 
+# Zone look pools reach the crowd: a record promoted inside a zone with a look pool gets a look from that pool, the same one every time.
+func _zone_looks(m: Node) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var LZ := load("res://enemies/look_zones.gd") as GDScript
+	var lv: Variant = m.get("level"); var mw: Variant = (lv as Object).get("map_world") if lv != null else null
+	var map: Variant = (mw as Object).get("map") if mw != null else null
+	if map == null: return                                                   # the flat test level has no map: nothing to test there
+	var objs := (map as Object).get("objects") as Dictionary
+	var key := 90210
+	objs[key] = {"kind": "zone", "extra": {"look_pool": "oddballs", "pts": [[-5000, -5000], [5000, -5000], [5000, 5000], [-5000, 5000]]}}
+	var r: RefCounted = sim.get("r")
+	var id := -1
+	for i in r.get("top") as int: if (r.get("alive") as PackedByteArray)[i] != 0: id = i; break
+	if id >= 0:
+		var k1 := sim.call("_key_for", id) as String; var k2 := sim.call("_key_for", id) as String
+		var pool := (load("res://enemies/city_zombie.gd") as GDScript).call("pool", "oddballs") as Array
+		if k1 != k2: fails.append("a crowd record's zone look changed between promotions")
+		if not pool.has(k1.trim_prefix("chr.zombie.city.")): fails.append("a record in an 'oddballs' zone got %s, not a look from that pool" % k1)
+	objs.erase(key)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -652,8 +680,9 @@ func _world_sim(m: Node, p: Node3D) -> void:
 	if target >= 0:
 		var tp := Vector3((r.get("x") as PackedFloat32Array)[target], (r.get("y") as PackedFloat32Array)[target], (r.get("z") as PackedFloat32Array)[target])
 		var before := r.get("count") as int
+		var actors0 := sim.call("actor_count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
-		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		if not ok or ((r.get("count") as int) >= before and (sim.call("actor_count") as int) <= actors0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
 		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
 		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
@@ -1892,6 +1921,13 @@ func _init() -> void:
 	await _wait(0.8)
 	var gc_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
 	if gc_pm.get("class", "") != "pistol" or gc_pm.get("dir", "") != "l": fails.append("pistol strafe: a pistol clip walking left was not played (%s)" % gc_anim.current_animation)
+	# pistol sprint: the packs have no pistol sprint clip, so the pistol's own run plays (not a rifle carry)
+	_key(KEY_W, true); _key(KEY_SHIFT, true)
+	await _wait(1.0)
+	var ps_pm: Dictionary = (load("res://animation/clip_table.gd") as GDScript).get("META").get(String(gc_anim.current_animation), {})
+	if ps_pm.get("class", "pistol") != "pistol" and ps_pm.has("class"): fails.append("pistol sprint: played a %s clip (%s)" % [ps_pm.get("class"), gc_anim.current_animation])
+	_key(KEY_W, false); _key(KEY_SHIFT, false)
+	await _wait(0.5)
 	# corner peek: holding lean left / right rolls the spine and slides the camera and gun out sideways; releasing returns it
 	for ln in [["lean_l", 1.0], ["lean_r", -1.0]]:
 		Input.action_press(ln[0] as String)
@@ -2119,8 +2155,12 @@ func _init() -> void:
 	var dpick := []
 	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
 	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
-	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	dlg.call("_pick", "a")
 	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	var d3 := {"name": "Test", "text": "Again", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}, {"id": "c", "label": "C"}]}
+	dlg.call("update", d3); await _wait(0.1); var dh0 := ((dlg.get("_panel") as Control).size.y)
+	for dk in 3: dlg.call("update", d3); await _wait(0.1)
+	if absf(((dlg.get("_panel") as Control).size.y) - dh0) > 1.0: fails.append("dialogue box grows with each choice (%.0f -> %.0f)" % [dh0, (dlg.get("_panel") as Control).size.y])
 	dlg.call("close")
 	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
 	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time
@@ -2305,6 +2345,7 @@ func _init() -> void:
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _snowball(m, p)
+	_zone_looks(m)
 	await _population(m, p)
 	_look_mix()
 	await _heights(m, p)
