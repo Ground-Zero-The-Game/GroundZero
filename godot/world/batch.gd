@@ -75,7 +75,7 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 				inst.cast_shadow = first.cast_shadow; inst.layers = first.layers; inst.gi_mode = first.gi_mode
 				_apply_range(inst, first, first.global_transform)
 				into.add_child(inst)
-				for mi in list: (mi as MeshInstance3D).visible = false
+				for mi in list: _hide(mi as MeshInstance3D)
 				job["batched"] = (job["batched"] as int) + list.size(); job["chunks"] = (job["chunks"] as int) + 1
 			job["i"] = 0; job["phase"] = 2
 		2:
@@ -100,7 +100,7 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 					var b: Dictionary = buckets[key]
 					(b["st"] as SurfaceTool).append_from(mi.mesh, s, gt)
 					b["n"] = (b["n"] as int) + 1
-				mi.visible = false
+				_hide(mi)
 			job["bkeys"] = buckets.keys(); job["i"] = 0; job["phase"] = 3
 		3:
 			var bkeys: Array = job["bkeys"]; var buckets: Dictionary = job["buckets"]
@@ -119,6 +119,21 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 			job["result"] = {"before": job["total"], "batched": job["batched"], "chunks": job["chunks"], "merged": (job["leftovers"] as Array).size(), "merged_meshes": job["merged"]}
 			job["phase"] = 4
 	return int(job["phase"]) >= 4
+
+# Hide a mesh that is now drawn by a batch. `visible = false` also hides every child, and some children stay individual nodes (whole
+# building pieces such as high-rise floor stacks, doors): their parent must stay "visible" but draw nothing, or the building vanishes and
+# only its batched roof floats in the sky.
+static func _hide(mi: MeshInstance3D) -> void:
+	if _keeps_child(mi): mi.layers = 0
+	else: mi.visible = false
+
+static func _keeps_child(n: Node) -> bool:
+	for c in n.get_children():
+		if c is MeshInstance3D:
+			var m := c as MeshInstance3D
+			if m.visible and (String(m.name).begins_with("SM_Bld_Door") or String(m.name).contains("Diner_Door") or m.has_meta("geo") or _is_real_building(m)): return true
+		if _keeps_child(c): return true
+	return false
 
 # A whole building (not a door, sign or porch piece): big in plan and tall. About 130 of these stay individual nodes so a roof can fade.
 static func _is_real_building(mi: MeshInstance3D) -> bool:
