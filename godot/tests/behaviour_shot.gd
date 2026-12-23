@@ -51,6 +51,24 @@ func _init() -> void:
 	await create_timer(5.0).timeout
 	cam.global_position = p.global_position + Vector3(0, 9.0, 0.1); cam.look_at(p.global_position, Vector3.FORWARD)
 	await _shot("queue")
+	for z in (m.get("zombies") as Array):
+		if not is_instance_valid(z) or (z as Node3D).global_position.y < -10.0: continue
+		var zz := z as Node3D; var sk := zz.get("skeleton") as Skeleton3D
+		var flat := func(v: Vector3) -> float: return Vector2(v.x - p.global_position.x, v.z - p.global_position.z).length()
+		var feet: Array = []
+		for bn: String in ["Ankle_L", "Ankle_R", "Hips"]:
+			var bp := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(bn)).origin
+			feet.append(snappedf(flat.call(bp) as float, 0.01))
+			var mi := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.07; bm.bottom_radius = 0.07; bm.height = 0.02; mi.mesh = bm
+			var mt := StandardMaterial3D.new(); mt.albedo_color = Color.RED if bn != "Hips" else Color.BLUE; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mi.material_override = mt
+			m.add_child(mi); mi.global_position = Vector3(bp.x, p.global_position.y + 0.03, bp.z)
+		print("SHOT dist root ", snappedf(flat.call(zz.global_position) as float, 0.01), " feet/hips ", feet, " state ", zz.get("state"))
+	paused = true
+	cam.global_position = p.global_position + Vector3(0, 1.0, 6.0); cam.look_at(p.global_position + Vector3(0, 0.8, 0), Vector3.UP)
+	await _shot("queue_side")
+	cam.global_position = p.global_position + Vector3(6.0, 1.0, 0.0); cam.look_at(p.global_position + Vector3(0, 0.8, 0), Vector3.UP)
+	await _shot("queue_side2")
+	paused = false
 	for z in (m.get("zombies") as Array): if is_instance_valid(z): (z as Node3D).global_position += Vector3(0, -80, 0)
 	# 3) deaths: shot from front, back, right, left, plus both headshots; lying, low side view
 	var d := p.global_position + Vector3(20, 0, -10)
