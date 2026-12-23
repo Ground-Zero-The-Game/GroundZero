@@ -395,7 +395,10 @@ func _draw_cross() -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventKey and (e as InputEventKey).pressed and not (e as InputEventKey).echo:
-		if (e as InputEventKey).keycode == KEY_F2: root.visible = not root.visible; get_viewport().set_input_as_handled()      # F2: hide the whole HUD (screenshots, trailer)
+		if (e as InputEventKey).keycode == KEY_F2:
+			root.visible = not root.visible; get_viewport().set_input_as_handled()
+			var br: Node = get_parent().get("bug_report")                # the red REC dot goes too, so captures are clean
+			if br != null and br.get("_dot") != null: (br.get("_dot") as Label).modulate.a = 1.0 if root.visible else 0.0      # F2: hide the whole HUD (screenshots, trailer)
 		elif e.is_action_pressed("log"):
 			_log_panel.visible = not _log_panel.visible
 			if _log_panel.visible: _log_label.text = "MESSAGES  (L)\n" + ("\n".join(_log.slice(maxi(0, _log.size() - 14))) if not _log.is_empty() else "(none yet)")
