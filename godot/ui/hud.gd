@@ -198,6 +198,30 @@ func search_begin(title: String) -> void:
 func search_progress(f: float) -> void: _search_bar.value = clampf(f, 0.0, 1.0)
 func search_end() -> void: _search_box.visible = false
 
+# First-minute onboarding: each hint shows once ever (remembered in user://settings.cfg [hints]), only one at a time, no permanent bar.
+const ONBOARD_GAP := 8.0
+var _seen: Dictionary = {}
+var _seen_loaded: bool = false
+var _play_t: float = 0.0
+var _hint_gap: float = 0.0
+func hint_once(id: String, text: String, secs: float = 6.0) -> bool:      # true when it was shown now
+	if not _seen_loaded:
+		_seen_loaded = true; var cf := ConfigFile.new(); cf.load("user://settings.cfg")
+		for k: String in cf.get_section_keys("hints") if cf.has_section("hints") else PackedStringArray(): _seen[k] = true
+	if _seen.has(id) or _hint_gap > 0.0 or GameMode.creative: return false
+	_seen[id] = true; _hint_gap = ONBOARD_GAP
+	var cf2 := ConfigFile.new(); cf2.load("user://settings.cfg"); cf2.set_value("hints", id, true); cf2.save("user://settings.cfg")
+	toast(text, secs, UITheme.C_ACCENT); return true
+
+func _onboard(dt: float, hp: float, maxhp: float) -> void:
+	if not root.visible or get_tree().paused: return
+	_play_t += dt; _hint_gap = maxf(0.0, _hint_gap - dt)
+	if _play_t > 2.0: hint_once("move", "WASD to move, mouse to look, Shift to sprint")
+	elif _prompt.text.begins_with("[E]"): hint_once("interact", "E interacts: open doors, take items, search. Hold E on a survivor to talk")
+	if _ammo_label.text.begins_with("EMPTY"): hint_once("reload", "Press R to reload")
+	if hp < maxhp * 0.5: hint_once("health", "Hurt: use food or meds from the Gear screen (I)")
+	if _play_t > 40.0: hint_once("rts", "Tab opens the RTS view, F1 lists every control")
+
 func prompt(text: String) -> void:
 	if _prompt.text != text: _prompt.text = text
 
@@ -230,7 +254,7 @@ func update_from(main: Node, dt: float) -> void:
 	_count_t -= dt                                  # counting zombies walks the whole horde: 4 times a second is plenty
 	if _count_t <= 0.0:
 		_count_t = 0.25; _alive = 0
-		_slow_update(main, p, hp, maxhp)
+		_slow_update(main, p, hp, maxhp); _onboard(0.25, hp, maxhp)
 		for z in (main.get("zombies") as Array):
 			if is_instance_valid(z) and not (z.get("dead") as bool): _alive += 1
 		var sim_n := get_tree().get_first_node_in_group("zombie_sim")
