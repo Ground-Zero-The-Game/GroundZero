@@ -69,6 +69,7 @@ extends "res://core/character_stats.gd"
 @export var big_hit_clips: bool = true       # heavy torso hits use the Actions zombie_hit_* clips (QA OK, docs/shots/review/zombie-hit-reactions.png); the stagger is the clip length / 1.4
 @export var surge_speed: float = 3.0         # m/s a zombie runs while its horde is surging at the player (runner_speed is 3.6)
 @export var keep_off: float = 1.0            # a zombie never stands closer (centre to centre, m) to its prey
+@export var hit_stagger_max: float = 0.9     # a big hit reaction never holds a zombie out of moving and attacking longer than this (s)
 @export var hit_pose_share: float = 0.3      # share of the zombie hunch kept while a big hit reaction plays
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08

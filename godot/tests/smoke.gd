@@ -340,6 +340,14 @@ func _bosses(m: Node) -> void:
 	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
+	var hst := load("res://enemies/zombie.tres") as Resource                  # a heavy hit from any side holds it no longer than hit_stagger_max, then it moves and hunches again
+	for dirn: Vector3 in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
+		hz.set("hp", 100.0); hz.set("_stagger", 0.0); hz.set("_burst", 0.0); hz.set("zone_dmg", {})
+		hz.call("hit_zone", &"torso", hst.get("heavy_hit") as float, Vector3.INF, hz.global_basis * dirn)
+		var held2 := hz.get("_stagger") as float
+		if held2 <= 0.0 or held2 > (hst.get("hit_stagger_max") as float) + 0.001: fails.append("a heavy hit from %s staggers for %.2f s (limit %.2f)" % [dirn, held2, hst.get("hit_stagger_max")])
+	await _wait((hst.get("hit_stagger_max") as float) + 0.8)
+	if (hz.get("_stagger") as float) > 0.0 or (hz.get("pose") as SkeletonModifier3D).influence < 0.99: fails.append("a zombie did not recover after a heavy hit (stagger %.2f, posture %.2f)" % [hz.get("_stagger"), (hz.get("pose") as SkeletonModifier3D).influence])
 	for row: Array in [["F", false, "zombie_death_front"], ["B", false, "zombie_death_back"], ["R", false, "zombie_death_right"], ["F", true, "zombie_death_head_front"], ["B", true, "zombie_death_head_back"]]:
 		if hz.call("_death_key", row[0], row[1]) != row[2]: fails.append("no %s death clip for side %s" % [row[2], row[0]])
 	hz.free()

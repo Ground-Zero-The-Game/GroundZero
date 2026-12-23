@@ -442,7 +442,7 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
 	var big := _heavy_clip(kind, _side(dir)) if heavy and stats.big_hit_clips else ""
 	if big != "":                                                         # a heavy body blow from the front or a side: the big Actions reaction (Animation's zombie clips)
-		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4)
+		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, minf(secs / 1.4, stats.hit_stagger_max))
 		pose.influence = stats.hit_pose_share; return                     # the hunch steps back so the reaction can be read
 	anim.play(clip, 0.08); anim.speed_scale = 1.4
 
