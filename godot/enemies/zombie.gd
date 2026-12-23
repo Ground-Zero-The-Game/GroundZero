@@ -451,9 +451,10 @@ func _heavy_clip(kind: String, side: String) -> String:
 	if kind != "torso" or key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
 	return key
 
-# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the left, or clip missing).
+# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the front or left: zombie_death_front
+# pitches the body forward, toward the shooter; or the clip is missing).
 func _death_key(from: String, head: bool) -> String:
-	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"F": "zombie_death_front", "B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
+	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
 	if key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
 	return key
 
@@ -644,6 +645,15 @@ func _check_surge() -> void:
 static func hop_height(k: float, arc: float) -> float:
 	return sqrt(maxf(sin(clampf(k, 0.0, 1.0) * PI), 0.0)) * arc
 
+# Where round its prey this zombie heads when close: attackers share the circle evenly (max_attackers places), the queue spreads on a wider one.
+func _ring_place(reach: float) -> Vector3:
+	var m: Dictionary = _slots.get(tgt.get_instance_id(), {})
+	var ids := m.keys(); ids.sort()
+	var i := ids.find(get_instance_id())
+	var a := TAU * (float(i) / maxf(ids.size(), 1.0)) if i >= 0 else TAU * fposmod(float(get_instance_id()) * 0.618034, 1.0)
+	var rad := maxf(stats.keep_off + 0.1, reach * 0.9) if i >= 0 else reach * 1.8
+	return tgt.global_position + Vector3(cos(a), 0, sin(a)) * rad
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -748,7 +758,7 @@ func _physics_process(dt: float) -> void:
 			&"chase":
 				pace = top
 				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
-					pace = top * 0.35; d = d.rotated(Vector3.UP, 1.3 if get_instance_id() % 2 == 0 else -1.3)      # it circles the others (half each way) instead of piling up on one spot
+					pace = top * 0.45; face(d, dt, 4.0)                          # it walks to its own place on the wider circle instead of piling up on one spot
 				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
@@ -776,6 +786,7 @@ func _physics_process(dt: float) -> void:
 		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 		if pace > 0.0 and dist > 0.05:
 			var heading := d                                                # walk the navmesh path round walls; straight in when close
+			if hunting and not crawling and dist < reach * 2.5: heading = _ring_place(reach) - global_position; heading.y = 0.0
 			_way_t -= dt
 			if dist > reach * 2.0:
 				if _way_t <= 0.0:
@@ -796,6 +807,12 @@ func _physics_process(dt: float) -> void:
 			elif state != &"attack": _idle_dir.cancel(); play(_idle_base())          # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
+	if state == &"attack" and tgt != null and not crawling and _stagger <= 0.0:      # while swinging it edges to its own place on the circle
+		var go := _ring_place(stats.attack_range) - global_position; go.y = 0.0
+		if go.length() > 0.2: v = go.normalized() * minf(go.length() * 2.0, 1.2)
+	if hunting and tgt != null and not crawling:                          # never inside its prey: it backs off to keep_off
+		var off := global_position - tgt.global_position; off.y = 0.0
+		if off.length() < stats.keep_off: v = (off.normalized() if off.length() > 0.05 else global_basis.z) * 1.2
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)

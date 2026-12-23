@@ -221,6 +221,12 @@ func _bosses(m: Node) -> void:
 		zc.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); zc.set("tgt", p); crowd.append(zc)
 		if zc.call("_claim_slot") as bool: got += 1
 	if got != (load("res://enemies/zombie.tres") as Resource).get("max_attackers") as int: fails.append("attacker limit: %d of 6 got a slot" % got)
+	var seen: Array = []                                                # the circle round the prey: every attacker has its own place
+	for zc in crowd.slice(0, got):
+		var pl := zc.call("_ring_place", 1.1) as Vector3
+		for o: Vector3 in seen: if o.distance_to(pl) < 0.5: fails.append("two attackers were given the same place round the prey")
+		if pl.distance_to(p.global_position) < 0.7: fails.append("an attacker's place is inside the prey")
+		seen.append(pl)
 	for zc in crowd: (zc as Node).free()
 	var wall := StaticBody3D.new(); wall.collision_layer = 1                # climbing: a 1.0 m wall 0.4 m thick; a zombie against it hops over, a 3.5 m one stops it
 	var wcs := CollisionShape3D.new(); var wbox := BoxShape3D.new(); wbox.size = Vector3(0.4, 1.0, 8.0); wcs.shape = wbox; wall.add_child(wcs); m.add_child(wall)
@@ -316,7 +322,7 @@ func _bosses(m: Node) -> void:
 	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
-	for row: Array in [["F", false, "zombie_death_front"], ["B", false, "zombie_death_back"], ["R", false, "zombie_death_right"], ["F", true, "zombie_death_head_front"], ["B", true, "zombie_death_head_back"]]:
+	for row: Array in [["F", false, ""], ["B", false, "zombie_death_back"], ["R", false, "zombie_death_right"], ["F", true, "zombie_death_head_front"], ["B", true, "zombie_death_head_back"]]:
 		if hz.call("_death_key", row[0], row[1]) != row[2]: fails.append("no %s death clip for side %s" % [row[2], row[0]])
 	hz.free()
 	var sim := get_first_node_in_group("zombie_sim")                              # the surge: an actor whose record is in a chasing horde runs at the player

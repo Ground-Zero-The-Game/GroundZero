@@ -58,6 +58,11 @@ func _init() -> void:
 	for i in rows.size():
 		var z := _zombie(d + Vector3((i % 3) * 3.0, 0.0, (i / 3) * 3.5))
 		await create_timer(0.1).timeout
+		var sd := rows[i][0] as Vector3                               # red post = the shooter, red bar = the bullet's path toward the body
+		for mk: Array in [[Vector3(0.15, 1.2, 0.15), z.global_position - sd * 1.6 + Vector3(0, 0.6, 0)], [Vector3(0.06, 0.06, 0.06) + sd.abs() * 0.7, z.global_position - sd * 1.1 + Vector3(0, 0.05, 0)]]:
+			var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = mk[0]; mi.mesh = bm
+			var mt := StandardMaterial3D.new(); mt.albedo_color = Color.RED; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mi.material_override = mt
+			m.add_child(mi); mi.global_position = mk[1]
 		z.set("_shot_dir", rows[i][0]); z.set("last_zone", StringName(rows[i][1])); z.call("die")
 		print("SHOT death ", i, " ", (z.get("anim") as AnimationPlayer).current_animation)
 	await create_timer(6.0).timeout
