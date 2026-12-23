@@ -14,7 +14,8 @@ const LimbCut := preload("res://enemies/limb_cut.gd")
 const Pose := preload("res://enemies/zombie_pose.gd")
 const Gore := preload("res://enemies/gore.gd")
 # Death clips: where the body ends up, in the model's own space (x = its left, z = its front), for the blood pool.
-const DEATH_LIES := {"Zombie_Death": Vector2(0, 0.9), "Zombie_Dying": Vector2(0, 0.9), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
+const DEATH_LIES := {"Rifle_Death_From_The_Front": Vector2(0.23, 0.2), "Rifle_Death_From_The_Back": Vector2(0.29, 0.07), "Rifle_Death_From_Right": Vector2(0.08, -0.21),
+	"Rifle_Death_From_Front_Headshot": Vector2(-0.27, -0.11), "Rifle_Death_From_Back_Headshot": Vector2(0.25, 0.14), "Death_F_01": Vector2(0, 1.0), "Death_B_01": Vector2(0, -0.3), "Death_L_01": Vector2(-0.5, -0.6),
 	"Death_R_01": Vector2(0.6, -0.6), "Death_Head_F": Vector2(0, -0.3), "Death_Head_L": Vector2(-0.5, -0.6),
 	"Death_Head_R": Vector2(0.6, -0.6), "Death_Spine_B": Vector2(0, -0.2), "Death_Stomach_F": Vector2(0, 0.5)}
 const BODY_LAYER := 32      # zombies block each other on layer 32; layer 2 is what shots hit
@@ -52,6 +53,7 @@ var _heard_loud: float = 0.0           # loudness (m) of the noise it is going t
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
 var _screamed: bool = false
+var _surging: bool = false                  # its horde is chasing the player: run at him with the others
 var _burn: float = 0.0                    # seconds still alight (burn_dps a second); a burning zombie panics
 var _panic: float = 0.0
 var _stagger: float = 0.0
@@ -438,7 +440,23 @@ func _react(zone: StringName, kind: String, d: float, dir: Vector3) -> void:
 	var clip := "Hit_%s_%s" % [_side(dir), "Stagger" if heavy else "React"]
 	if not heavy and kind == "arm": clip = "Hit_Shoulder_%s_React" % String(zone).get_slice("_", 1).to_upper()
 	elif not heavy and kind == "head": clip = "Hit_Head_%s_React" % _side(dir)
+	var big := _heavy_clip(kind, _side(dir)) if heavy and stats.big_hit_clips else ""
+	if big != "":                                                         # a heavy body blow from the front or a side: the big Actions reaction (Animation's zombie clips)
+		var secs := Actions.play(self, big); anim.speed_scale = 1.4; _stagger = maxf(_stagger, secs / 1.4); return
 	anim.play(clip, 0.08); anim.speed_scale = 1.4
+
+# The Actions key of the big reaction for a heavy hit, "" if this hit keeps the older clips (or the library lacks the clip).
+func _heavy_clip(kind: String, side: String) -> String:
+	var key := {"F": "zombie_hit_gut", "L": "zombie_hit_left", "R": "zombie_hit_right"}.get(side, "") as String
+	if kind != "torso" or key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
+	return key
+
+# The Actions key of the death clip for a killing shot: side F/B/R/L as the clips name it; "" = keep the older clips (from the front or left: zombie_death_front
+# pitches the body forward, toward the shooter; or the clip is missing).
+func _death_key(from: String, head: bool) -> String:
+	var key := ({"F": "zombie_death_head_front", "B": "zombie_death_head_back"} if head else {"B": "zombie_death_back", "R": "zombie_death_right"}).get(from, "") as String
+	if key == "" or not anim.has_animation((Actions.T[key] as Dictionary)["clip"] as String): return ""
+	return key
 
 # Which side a shot travelling along dir came from, as the clips name it: F front, B behind, L left, R right.
 func _side(dir: Vector3) -> String:
@@ -478,9 +496,8 @@ func die() -> void:
 		if String(last_zone) == "head" and from != "B": clip = "Death_Head_" + from
 		elif from == "F" and randf() < 0.5: clip = "Death_Stomach_F"
 		elif from == "B" and randf() < 0.3: clip = "Death_Spine_B"
-		if String(last_zone) != "head" and randf() < 0.25:      # sometimes the packs' own zombie death
-			var zd := ["Zombie_Death", "Zombie_Dying"][randi() % 2] as String
-			if anim.has_animation(zd): clip = zd
+		var key := _death_key(from, String(last_zone) == "head")
+		if key != "": clip = (Actions.T[key] as Dictionary)["clip"] as String    # Animation's zombie deaths, by shot direction and zone (from the left: the older clip)
 		anim.play(clip, 0.1); anim.speed_scale = 1.0
 		var lies := DEATH_LIES[clip] as Vector2
 		fall = global_basis * Vector3(-lies.x, 0.0, -lies.y)
@@ -579,7 +596,7 @@ func _try_climb(dir: Vector3) -> void:
 			land = r.position; depth = dd; break
 	if depth == 0.0: return
 	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
-	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.6 + 0.15
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.9 + 0.15
 	rotation.y = atan2(-dir.x, -dir.z)
 
 # Pile-up at a barrier (data: stats.pile_min / pile_steps / pile_step): zombies stuck at a barrier that is too tall register here. When pile_min of them
@@ -608,6 +625,35 @@ func _join_pile(at: Vector3) -> void:
 			(_pile[near[i]] as Array)[2] = now + stats.pile_hold
 			z.set("_stagger", stats.pile_hold)                           # a step stands still, bowed
 
+# The horde surge (docs/design-horde-snowball.md): a member of a horde that has locked on (the record of this actor, sim/zombie_sim.gd) runs at
+# the player with the rest, even before it sees him. Read only; when the horde disbands it gives up like any searcher.
+func _check_surge() -> void:
+	_surging = false
+	if dead or not has_meta("rec"): return
+	var sim := get_tree().get_first_node_in_group("zombie_sim")
+	if sim == null: return
+	var rec := get_meta("rec") as int
+	var hid := ((sim.get("r") as Object).get("horde") as PackedInt32Array)[rec]
+	var hordes := sim.get("hordes") as Dictionary
+	if hid == 0 or not hordes.has(hid) or (hordes[hid] as Dictionary).get("state", "") != "chase": return
+	_surging = true
+	if state != &"chase" and state != &"attack":
+		var p := main.get("player") as Node3D
+		goal = p.global_position; state = &"search"; _lost = 0.0; _travel = 0.0
+
+# Height above the straight line at share k of a hop: a flat-topped arc (square root of a sine), so the feet clear the barrier on the way up and down.
+static func hop_height(k: float, arc: float) -> float:
+	return sqrt(maxf(sin(clampf(k, 0.0, 1.0) * PI), 0.0)) * arc
+
+# Where round its prey this zombie heads when close: attackers share the circle evenly (max_attackers places), the queue spreads on a wider one.
+func _ring_place(reach: float) -> Vector3:
+	var m: Dictionary = _slots.get(tgt.get_instance_id(), {})
+	var ids := m.keys(); ids.sort()
+	var i := ids.find(get_instance_id())
+	var a := TAU * (float(i) / maxf(ids.size(), 1.0)) if i >= 0 else TAU * fposmod(float(get_instance_id()) * 0.618034, 1.0)
+	var rad := maxf(stats.keep_off + 0.1, reach * 0.9) if i >= 0 else reach * 1.8
+	return tgt.global_position + Vector3(cos(a), 0, sin(a)) * rad
+
 func _wander() -> void:
 	var a := randf() * TAU
 	goal = global_position + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, stats.wander_radius)
@@ -626,7 +672,7 @@ func _physics_process(dt: float) -> void:
 	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
 		_climb_t -= dt
 		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
-		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, sin(k * PI) * _climb_arc, 0)
+		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, hop_height(k, _climb_arc), 0)
 		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
 		return
 	apply_gravity(dt)
@@ -679,7 +725,7 @@ func _physics_process(dt: float) -> void:
 		_think -= dt
 		if _think <= 0.0:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
-			_look_around()
+			_look_around(); _check_surge()
 		if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)):
 			if is_instance_valid(tgt) and not crawling and _kd == 0 and global_position.distance_to(tgt.global_position) < stats.attack_range * 1.6:
 				_stagger = Actions.play(self, "zombie_bite")                  # its prey is down: it feeds (triggered action)
@@ -687,6 +733,7 @@ func _physics_process(dt: float) -> void:
 		hunting = tgt != null and (state == &"chase" or state == &"attack")
 		if not hunting and (state == &"chase" or state == &"attack"): _rest()
 		var top := stats.runner_speed if runner and hunting else speed
+		if _surging: top = maxf(top, stats.surge_speed * (genes["speed"] as float))
 		top *= 1.0 - _limp * stats.limp_slow
 		var reach := stats.attack_range
 		if crawling:
@@ -711,7 +758,7 @@ func _physics_process(dt: float) -> void:
 			&"chase":
 				pace = top
 				if dist <= reach * 1.4 and not _claim_slot():                    # the front ring is full: it shuffles in behind the others and waits for a free place
-					pace = top * 0.35; d = d.rotated(Vector3.UP, 1.3 if get_instance_id() % 2 == 0 else -1.3)      # it circles the others (half each way) instead of piling up on one spot
+					pace = top * 0.45; face(d, dt, 4.0)                          # it walks to its own place on the wider circle instead of piling up on one spot
 				elif dist <= reach:
 					state = &"attack"; _wind = stats.attack_windup; _struck = false; say("attack")
 					if not crawling:
@@ -739,6 +786,7 @@ func _physics_process(dt: float) -> void:
 		else: pose.lurch = lerpf(pose.lurch, 0.0, clampf(dt * 5.0, 0.0, 1.0))
 		if pace > 0.0 and dist > 0.05:
 			var heading := d                                                # walk the navmesh path round walls; straight in when close
+			if hunting and not crawling and dist < reach * 2.5: heading = _ring_place(reach) - global_position; heading.y = 0.0
 			_way_t -= dt
 			if dist > reach * 2.0:
 				if _way_t <= 0.0:
@@ -759,9 +807,15 @@ func _physics_process(dt: float) -> void:
 			elif state != &"attack": _idle_dir.cancel(); play(_idle_base())          # the swipe clip plays through an attack
 			model.rotation.z = sin(_sway * 4.0) * 0.12 * _limp if v.length() > 0.1 else 0.0   # limp: lurches side to side
 			model.rotation.x = lerpf(model.rotation.x, -0.05 - (0.25 if swing > 0.0 else 0.0), clampf(dt * 12.0, 0.0, 1.0))   # lunges into the hit
+	if state == &"attack" and tgt != null and not crawling and _stagger <= 0.0:      # while swinging it edges to its own place on the circle
+		var go := _ring_place(stats.attack_range) - global_position; go.y = 0.0
+		if go.length() > 0.2: v = go.normalized() * minf(go.length() * 2.0, 1.2)
+	if hunting and tgt != null and not crawling:                          # never inside its prey: it backs off to keep_off
+		var off := global_position - tgt.global_position; off.y = 0.0
+		if off.length() < stats.keep_off: v = (off.normalized() if off.length() > 0.05 else global_basis.z) * 1.2
 	if not _solid and not dead: v += crowd_push * stats.crowd_push       # a far zombie does not collide: steer away from its neighbours instead
 	velocity.x = lerpf(velocity.x, v.x, 0.2); velocity.z = lerpf(velocity.z, v.z, 0.2)
 	if lod < 3: step_up(dt)                                               # far zombies skip the curb hop (3 physics queries)
-	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and hunting and is_on_wall()) else 0.0
+	_blocked_t = _blocked_t + dt if (pace > 0.0 and not crawling and (hunting or _surging) and is_on_wall()) else 0.0
 	if _blocked_t > stats.climb_after and _kd == 0 and not dead and lod < 3: _try_climb(goal - global_position)
 	move_and_slide()

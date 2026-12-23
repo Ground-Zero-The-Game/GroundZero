@@ -131,6 +131,98 @@ func _simplify(a: Animation) -> void:
 
 # Global pose by walking up the parents. Skeleton3D.get_bone_global_pose() returns a stale pose for
 # a skeleton that is not in the scene tree, which bakes every key as the same frozen pose.
+# A source file can animate the whole model NODE (a Sketchfab-style export puts the fall of a death clip there, not on the pelvis): the node's motion relative to
+# its first frame, so frame 0 stays as it was and the later frames add the falling over and the drop to the ground. Identity when the clip has no node tracks.
+func _node_motion(scene: Node, sk: Skeleton3D, src: Animation, t: float, t_first: float) -> Transform3D:
+	var nodes: Array = []      # [node, position track, rotation track]
+	for i in src.get_track_count():
+		var p := src.track_get_path(i)
+		if p.get_subname_count() > 0: continue
+		var nd := scene.get_node_or_null(p) as Node3D
+		if nd == null: continue
+		var found := false
+		for e: Array in nodes:
+			if e[0] == nd:
+				found = true
+				if src.track_get_type(i) == Animation.TYPE_POSITION_3D: e[1] = i
+				elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: e[2] = i
+		if not found:
+			var e2: Array = [nd, -1, -1]
+			if src.track_get_type(i) == Animation.TYPE_POSITION_3D: e2[1] = i
+			elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: e2[2] = i
+			nodes.append(e2)
+	if nodes.is_empty(): return Transform3D()
+	var rest: Array = []
+	for e: Array in nodes: rest.append((e[0] as Node3D).transform)
+	var wt := _node_world(scene, sk, nodes, src, t)
+	var w0 := _node_world(scene, sk, nodes, src, t_first)
+	for i in nodes.size(): (nodes[i][0] as Node3D).transform = rest[i] as Transform3D
+	return w0.affine_inverse() * wt      # expressed in the skeleton frame of frame 0 (the node rotation maps the rig into the world; frame 0 stays as it was)
+
+# Which way the head should point on the ground at the end of a death clip, as (x = the character's left, z = its front): a frontal hit falls BACKWARD (head behind), a hit from behind falls forward,
+# a hit from the right falls to the left. The source files' fall headings do not match their names after the frame fix, so the fall is turned about the vertical axis to the wanted heading.
+const FALL_HEAD := {"Rifle_Death_From_The_Front": Vector2(0, -1), "Rifle_Death_From_Front_Headshot": Vector2(0, -1), "Rifle_Death_Crouching_Headshot_Front": Vector2(0, -1),
+	"Rifle_Death_From_The_Back": Vector2(0, 1), "Rifle_Death_From_Back_Headshot": Vector2(0, 1), "Rifle_Death_From_Right": Vector2(1, 0)}
+
+func _turn_fall(out: Animation, cs: Skeleton3D, hp: int, tr: Dictionary, want: Vector2) -> void:
+	cs.reset_bone_poses()
+	for b: String in tr.keys(): cs.set_bone_pose_rotation(cs.find_bone(b), out.rotation_track_interpolate(tr[b] as int, out.length))
+	cs.set_bone_pose_position(cs.find_bone("Hips"), out.position_track_interpolate(hp, out.length))
+	var d := _fk(cs, cs.find_bone("Head")).origin - _fk(cs, cs.find_bone("Hips")).origin
+	if Vector2(d.x, d.z).length() < 0.1: return
+	var theta := atan2(want.x, want.y) - atan2(d.x, d.z)      # rotation about +Y moves the heading angle atan2(x, z) by theta
+	var ht := tr["Hips"] as int
+	var y0 := (out.track_get_key_value(hp, 0) as Vector3).y
+	var y1 := (out.track_get_key_value(hp, out.track_get_key_count(hp) - 1) as Vector3).y
+	for k in out.track_get_key_count(ht):
+		var kt := out.track_get_key_time(ht, k)
+		var yy := (out.position_track_interpolate(hp, kt)).y
+		var w := clampf((y0 - yy) / maxf(y0 - y1, 0.05), 0.0, 1.0)
+		w = w * w * (3.0 - 2.0 * w)
+		out.track_set_key_value(ht, k, Quaternion(Vector3.UP, theta * w) * (out.track_get_key_value(ht, k) as Quaternion))
+	print("turned fall by ", snappedf(rad_to_deg(theta), 1.0), " deg")
+
+# A death clip ends with the body ON the ground: find the lowest joint of the last frame and lower the hips so it sits at a joint's resting height (0.06 m), easing in over the second half.
+func _ground_death(out: Animation, cs: Skeleton3D, hp: int, tr: Dictionary, hips_target: float = 0.22) -> void:
+	cs.reset_bone_poses()
+	for b: String in tr.keys():
+		var tri := tr[b] as int
+		cs.set_bone_pose_rotation(cs.find_bone(b), out.rotation_track_interpolate(tri, out.length))
+	var hi := cs.find_bone("Hips")
+	cs.set_bone_pose_position(hi, out.position_track_interpolate(hp, out.length))
+	var low := 1e9
+	for i in cs.get_bone_count():
+		var n := cs.get_bone_name(i)
+		if n.begins_with("Thumb") or n.begins_with("Finger") or n.begins_with("Index") or n.begins_with("Eyes") or n.begins_with("Eyebrows") or n == "Jaw": continue
+		low = minf(low, _fk(cs, i).origin.y)
+	var hips_end := (out.track_get_key_value(hp, out.track_get_key_count(hp) - 1) as Vector3).y
+	var drop := maxf(low - 0.06, hips_end - hips_target)      # lowest joint at a joint's resting height, and the hips no higher than a lying body's (about 0.22 m)
+	if drop < 0.03: return
+	var n_keys := out.track_get_key_count(hp)
+	for k in n_keys:
+		var kt := out.track_get_key_time(hp, k)
+		var w := clampf((kt / maxf(out.length, 0.01) - 0.4) / 0.6, 0.0, 1.0)
+		w = w * w * (3.0 - 2.0 * w)
+		var v := out.track_get_key_value(hp, k) as Vector3
+		v.y -= drop * w
+		out.track_set_key_value(hp, k, v)
+	print("grounded ", out.resource_name, " by ", snappedf(drop, 0.01))
+
+# The skeleton's transform relative to the scene root with the animated model nodes set to their pose at time t.
+func _node_world(scene: Node, sk: Skeleton3D, nodes: Array, src: Animation, t: float) -> Transform3D:
+	for e: Array in nodes:
+		var nd := e[0] as Node3D
+		var tf := nd.transform
+		if (e[2] as int) >= 0: tf.basis = Basis(src.rotation_track_interpolate(e[2] as int, t)) * Basis.from_scale(nd.transform.basis.get_scale())      # keep the node's own scale
+		if (e[1] as int) >= 0: tf.origin = src.position_track_interpolate(e[1] as int, t)
+		nd.transform = tf
+	var w := Transform3D()
+	var n: Node = sk
+	while n != null and n != scene:
+		w = (n as Node3D).transform * w
+		n = n.get_parent()
+	return w
+
 func _fk(sk: Skeleton3D, bone: int) -> Transform3D:
 	var t := sk.get_bone_pose(bone)
 	var p := sk.get_bone_parent(bone)
@@ -210,6 +302,7 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 		var out := Animation.new(); out.length = t1 - t0
 		if cname in MX_LOOPS or ClipTable.is_loop(cname): out.loop_mode = Animation.LOOP_LINEAR      # new clips: by the roles their name fits (clip_table.gd)
 		var locomotion := cname in MX_LOCOMOTION or ClipTable.is_locomotion(cname)
+		var is_death := cname.contains("Death") or cname.contains("Dying")
 		var travel := Vector3.ZERO
 		var tr := {}
 		for b in bones:
@@ -229,13 +322,14 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 				if bi < 0: continue
 				if src.track_get_type(i) == Animation.TYPE_POSITION_3D: sk.set_bone_pose_position(bi, src.position_track_interpolate(i, t))
 				elif src.track_get_type(i) == Animation.TYPE_ROTATION_3D: sk.set_bone_pose_rotation(bi, src.rotation_track_interpolate(i, t))
+			var nm_xf := _node_motion(scene, sk, src, t, t0) if is_death else Transform3D()      # (death clips only: the fall lives on the model node)
 			var gc := {}
 			for b in bones:
-				var ga := fr * _fk(sk, (mp[b] as int)).basis.orthonormalized()
+				var ga := fr * (nm_xf * _fk(sk, (mp[b] as int))).basis.orthonormalized()
 				gc[b] = ga * (ga_ref[b] as Basis).inverse() * (gc_ref[b] as Basis)
 				if child_of.has(b):      # the Mixamo rest pose is not the character's (spine curve, arms, feet): point each bone the way the source's bone points, so no constant bend is left
 					var cb: String = (child_of[b] as Array)[0]
-					var src_dir := (fr * (_fk(sk, (mp[cb] as int)).origin - _fk(sk, (mp[b] as int)).origin)).normalized()
+					var src_dir := (fr * ((nm_xf * _fk(sk, (mp[cb] as int))).origin - (nm_xf * _fk(sk, (mp[b] as int))).origin)).normalized()
 					var cur_dir: Vector3 = ((gc[b] as Basis) * ((child_of[b] as Array)[1] as Vector3)).normalized()
 					if src_dir.length() > 0.5 and cur_dir.dot(src_dir) < 0.9999: gc[b] = Basis(Quaternion(cur_dir, src_dir)) * (gc[b] as Basis)
 				var pi := cs.get_bone_parent(cs.find_bone(b))
@@ -244,13 +338,19 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 					var pn := cs.get_bone_name(pi)
 					pb = gc[pn] if gc.has(pn) else cs.get_bone_global_rest(pi).basis.orthonormalized()
 				out.rotation_track_insert_key(tr[b], t - t0, (pb.inverse() * (gc[b] as Basis)).get_rotation_quaternion())
-			var hpos := (fr * _fk(sk, hips_i).origin) * hips_scale
+			var hpos := (fr * (nm_xf * _fk(sk, hips_i)).origin) * hips_scale
 			if k == 0: origin = Vector3(hpos.x, 0.0, hpos.z); hips_start = origin
 			hips_last = Vector3(hpos.x, 0.0, hpos.z)
 			var fwd := Vector3(hpos.x, 0.0, hpos.z) - origin            # distance travelled since the first frame
 			if locomotion and out.length > 0.0: fwd = fwd - (hips_end_guess - origin) * ((t - t0) / out.length)   # keep the sway, drop the drift
 			elif not locomotion: fwd = Vector3(hpos.x - origin.x, 0.0, hpos.z - origin.z)      # one-shots (shoot, death, ...): fall/act in place
 			out.position_track_insert_key(hp, t - t0, Vector3(fwd.x if locomotion else 0.0, hpos.y, fwd.z if locomotion else 0.0))
+		if is_death and cname.contains("Crouching"):      # its node motion hops up before the fall: never above the standing hips height
+			for k in out.track_get_key_count(hp):
+				var hv := out.track_get_key_value(hp, k) as Vector3
+				hv.y = minf(hv.y, 0.88); out.track_set_key_value(hp, k, hv)
+		if is_death and FALL_HEAD.has(cname): _turn_fall(out, cs, hp, tr, FALL_HEAD[cname] as Vector2)
+		if is_death: _ground_death(out, cs, hp, tr, 0.09 if cname.contains("Crouching") else 0.22)      # (the crouching fall lands flatter: 0.22 left a visible gap under the torso)
 		if locomotion and hips_last.distance_to(hips_start) / maxf(out.length, 0.01) >= 0.25: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # root motion speed; an in-place clip gets its planted-foot speed in _stamp_foot_speeds      # m/s it was captured at: the game scales the clip by speed / this
 		lib.add_animation(cname, out)
 		print("baked ", cname, " len=", snappedf(out.length, 0.01), " travel=", snappedf(hips_last.distance_to(hips_start), 0.01), " m  speed=", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01), " m/s")

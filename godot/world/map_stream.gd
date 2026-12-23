@@ -5,7 +5,7 @@ extends Node
 const Roads := preload("res://editor/roads.gd")
 const BiomeScatter := preload("res://world/biome_scatter.gd")
 const TerrainCell := preload("res://world/terrain_cell.gd")
-const SKIP := ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds", "terrain", "line_build", "landmark", "geo", "template"]
+const SKIP := ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds", "terrain", "line_build", "landmark", "geo", "template", "bookmark"]
 const LOAD := 220.0
 const UNLOAD := 300.0
 const TICK := 0.5

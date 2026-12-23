@@ -28,7 +28,9 @@ func setup(lv: Node, c: Node) -> void:
 	level = lv; city = c
 	holder = Node3D.new(); holder.name = "MapObjects"; lv.add_child(holder)
 	map = MapData.new()
-	if FileAccess.file_exists(LIVE): map.load_file(LIVE)
+	var lp := OS.get_environment("GZ_MAP_FILE")                      # tests point this at a missing file so the smoke does not depend on the launch map content
+	if lp == "": lp = LIVE
+	if FileAccess.file_exists(lp): map.load_file(lp)
 	if not map.has_legacy(): export_geography()
 	map.changed.connect(_on_changed)
 	_terrain_height_cb = Callable(self, "_terrain_height")
@@ -44,7 +46,7 @@ func bind_all() -> int:
 			var node := city.get_node_or_null(NodePath(ex["legacy"] as String)) as Node3D
 			if node == null: continue
 			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
-		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds"]) and (o["art"] as String) != "":
+		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds", "bookmark"]) and (o["art"] as String) != "":
 			if o["kind"] != "landmark" and stream.enabled: continue        # cells, props and buildings stream in by distance (map_stream.gd)
 			spawn_object(o)
 	_recover()

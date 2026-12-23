@@ -36,11 +36,30 @@ const T := {
 	"zombie_death_head_front": {"clip": "Rifle_Death_From_Front_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from the front"},
 	"zombie_death_head_back":  {"clip": "Rifle_Death_From_Back_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from behind"},
 	# barricade board-up (hammer a plank over a window or door): no hammering clip in the packs, so the axe pack's light swings at a faster pace repeat for `dur` seconds (the caller loops the clip while it works)
-	"board_up":    {"role": "hammer", "cls": "melee", "clip": "Attack_LightCombo01A", "speed": 1.5, "dur": 4.0, "hand": "mid", "note": "nail a plank over an opening: quick light blows (stand-in until a hammering clip arrives, wishlist)"},
+	"board_up":    {"clip": "Melee_Standing_Melee_Attack_Downward", "speed": 1.6, "dur": 4.0, "hand": "mid", "loop": true, "note": "nail a plank over an opening: the melee pack's overhead downward blow (hand speed peaks at its contact time, see strike_times), repeated for dur; stand-in until a hammering clip arrives"},
 	"board_up_low": {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.2, "dur": 4.0, "hand": "low", "note": "kneel and nail a low plank / sandbag line"},
 	"repair":      {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "dig / stack / pack earth (Farm_Dig_And_Plant_Seeds)"},
 	"stealth_kill": {"role": "melee", "clip": "Attack_LightCombo01A", "speed": 1.4, "dur": 1.0, "hand": "mid",  "note": "quick strike from behind"},
 }
+
+# When the blow of a repeating action lands, in seconds from the start: the clip's measured contact time (clip_meta "contact" / tuning melee_contact) divided by the speed,
+# then once per clip length. Callers spawn the nail / thud / plank-settle at these moments so the hammer hand and the board agree. [] for an action with no measured contact.
+static func strike_times(key: String) -> Array:
+	if not T.has(key): return []
+	var r: Dictionary = T[key]
+	var c := r.get("clip", "") as String
+	var ct: float = float(ClipTable.META.get(c, {}).get("contact", ClipTable.MELEE_CONTACT.get(c, -1.0)))
+	if ct < 0.0: return []
+	var spd := r.speed as float
+	var out: Array = []
+	var period := 1.0
+	var lib := load("res://core/art.gd").get("ANIMS") as String
+	var al := load(lib) as AnimationLibrary
+	if al != null and al.has_animation(c): period = al.get_animation(c).length
+	var t := ct / spd
+	while t < (r.dur as float):
+		out.append(t); t += period / spd
+	return out
 
 # Plays an action on anything with an AnimationPlayer called `anim` (Actor, squad units, NPCs). Returns the seconds it lasts, or 0 for an unknown key.
 static func play(actor: Object, key: String, wclass: String = "unarmed") -> float:

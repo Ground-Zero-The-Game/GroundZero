@@ -16,8 +16,9 @@ static func carve(ed: Node, path: Array, pf: Dictionary) -> Array:
 		if id > 0 and not done.has(id): done[id] = true
 	for id: int in done:
 		var o: Dictionary = ed.map.objects[id]; var ex: Dictionary = o["extra"]; var old := ex.duplicate(true)
+		if not old.has("heights"): old["heights"] = TBrush.to_array(TBrush.heights_of(ex))
 		var sz := float(ex.get("size", 128.0)); var res := float(ex.get("res", 1.0)); var n := TBrush.grid_n(sz, res)
-		var h := TBrush.from_array(ex["heights"] as Array); var cp: Vector3 = ed.map.pos_of(id); var ox := cp.x - sz * 0.5; var oz := cp.z - sz * 0.5
+		var h := TBrush.heights_of(ex); var cp: Vector3 = ed.map.pos_of(id); var ox := cp.x - sz * 0.5; var oz := cp.z - sz * 0.5
 		var changed := false
 		for k in path.size() - 1:
 			var a: Vector2 = path[k]; var b: Vector2 = path[k + 1]
@@ -43,4 +44,4 @@ static func ground_fn(ed: Node, near_y: float) -> Callable:
 		var id: int = ed.terrain_cell_at(x, z)
 		if id == 0: return fb.call(x, z)
 		var ex: Dictionary = ed.map.objects[id]["extra"]; var cp: Vector3 = ed.map.pos_of(id); var sz := float(ex.get("size", 128.0))
-		return cp.y + TBrush.height_at(TBrush.from_array(ex["heights"] as Array), sz, float(ex.get("res", 1.0)), x - (cp.x - sz * 0.5), z - (cp.z - sz * 0.5))
+		return cp.y + TBrush.height_at(TBrush.heights_of(ex), sz, float(ex.get("res", 1.0)), x - (cp.x - sz * 0.5), z - (cp.z - sz * 0.5))
