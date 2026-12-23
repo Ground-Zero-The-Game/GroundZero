@@ -340,6 +340,10 @@ func _bosses(m: Node) -> void:
 	for row: Array in [["F", "zombie_hit_gut"], ["L", "zombie_hit_left"], ["R", "zombie_hit_right"]]:
 		if hz.call("_heavy_clip", "torso", row[0]) != row[1]: fails.append("no %s reaction for a heavy hit from side %s" % [row[1], row[0]])
 	if hz.call("_heavy_clip", "arm", "F") != "": fails.append("an arm hit played a torso reaction")
+	hz.call("zombify", 0, 0.8)                                                # the zombify layer: patchy-blood shader overlay on meshes that carry their rest positions
+	for mi: MeshInstance3D in hz.get("_meshes"):
+		if not (mi.material_overlay is ShaderMaterial) or not mi.mesh.has_meta("has_rest"): fails.append("zombify did not give %s the blood overlay" % mi.name); break
+	for mi: MeshInstance3D in hz.get("_meshes"): mi.material_overlay = null
 	var hst := load("res://enemies/zombie.tres") as Resource                  # a heavy hit from any side holds it no longer than hit_stagger_max, then it moves and hunches again
 	for dirn: Vector3 in [Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(-1, 0, 0)]:
 		hz.set("hp", 100.0); hz.set("_stagger", 0.0); hz.set("_burst", 0.0); hz.set("zone_dmg", {})

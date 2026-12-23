@@ -5,6 +5,7 @@ const Actions := preload("res://animation/actions.gd")
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
 const Zombie := preload("res://enemies/zombie.gd")
+const ZombifyMat := preload("res://enemies/zombify_mat.gd")
 const Horde := preload("res://enemies/horde.gd")
 const Infection := preload("res://enemies/infection.gd")
 const Voice := preload("res://enemies/zombie_voice.gd")
@@ -176,17 +177,13 @@ func ignite(secs: float) -> void:
 	_burn = maxf(_burn, secs); _panic = maxf(_panic, secs)
 
 # Zombify layer: a shared tint material per level over every mesh (pallor/rot/burnt), plus blood. level -1 = none.
-static var _zmats := {}
 func zombify(level: int, blood: float) -> void:
-	var key := "%d_%d" % [level, int(blood * 4.0)]
-	if not _zmats.has(key):
-		var c := stats.zombify_tints[clampi(level, 0, stats.zombify_tints.size() - 1)]
-		var b := stats.zombify_blood; var k := clampf(blood, 0.0, 1.0)
-		var mat := StandardMaterial3D.new(); k = 0.0 if level >= 2 else k                                     # a burnt body is charred, not bloody
-		mat.albedo_color = c.lerp(b, k * 0.4); mat.albedo_color.a = lerpf(c.a, c.a + 0.1, k)      # a uniform wash: a light red cast (patchy blood needs a mask texture, later)
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_zmats[key] = mat
-	for mi in _meshes: mi.material_overlay = _zmats[key] as Material
+	var tint := stats.zombify_tints[clampi(level, 0, stats.zombify_tints.size() - 1)]
+	var k := 0.0 if level >= 2 else clampf(blood, 0.0, 1.0)              # a burnt body is charred, not bloody
+	var mat := ZombifyMat.material(tint, stats.zombify_blood, k)
+	var seed_v := randf() * 50.0
+	for mi: MeshInstance3D in _meshes:
+		ZombifyMat.prepare(mi); mi.material_overlay = mat; mi.set_instance_shader_parameter("seed", seed_v)
 	set_meta("zombified", level)
 
 # Genes change the body: size scales the model and the hit capsule; a mutant gets a placeholder tint.
