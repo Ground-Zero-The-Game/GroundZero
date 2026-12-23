@@ -264,6 +264,14 @@ func _bosses(m: Node) -> void:
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
 	(Inf.get("entries") as Dictionary).clear()
+	var rst := load("res://enemies/zombie.tres") as Resource                    # dead people rise by cause of death: a head shot never, a certain cause always (chance forced to 1)
+	var rc := (rst.get("rise_chance") as Dictionary).duplicate()
+	(rst.get("rise_chance") as Dictionary)["melee"] = 1.0
+	var v2 := Node3D.new(); m.add_child(v2); var v3 := Node3D.new(); m.add_child(v3)
+	Inf.call("died", v2, "head"); Inf.call("died", v3, "melee")
+	if (Inf.get("entries") as Dictionary).has(v2.get_instance_id()): fails.append("a head-shot body was set to rise")
+	if not (Inf.get("entries") as Dictionary).has(v3.get_instance_id()): fails.append("a body with a certain rise cause was not set to rise")
+	(Inf.get("entries") as Dictionary).clear(); v2.free(); v3.free(); rst.set("rise_chance", rc)
 	var LZ := load("res://enemies/look_zones.gd") as GDScript                  # zone look pools: a zone object with look_pool "oddballs" makes zombies spawned inside it comic-looking
 	var mwo: Object = (m.get("level") as Object).get("map_world")
 	if mwo != null:                                                              # (the flat test level has no map)
