@@ -126,7 +126,8 @@
 				"order": 6,
 				"hide": [
 					"Mannequin"
-				]
+				],
+				"ev": 0.5
 			}
 		},
 		{
@@ -210,7 +211,7 @@
 			"kind": "bookmark",
 			"art": "",
 			"pos": [
-				22.0,
+				20.4,
 				2.06,
 				-12.0
 			],
@@ -219,8 +220,8 @@
 			"pinned": true,
 			"extra": {
 				"name": "diner interior",
-				"yaw": 1.18,
-				"pitch": -0.156,
+				"yaw": 1.21,
+				"pitch": -0.14,
 				"fov": 75.0,
 				"hour": 18.0,
 				"weather": "clear",

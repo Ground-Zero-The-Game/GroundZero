@@ -157,6 +157,7 @@ func _night(m: Node, p: Node3D) -> void:
 func _city_zombies() -> void:
 	var Art = load("res://core/art.gd")
 	var CZ = load("res://enemies/city_zombie.gd")
+	for c: String in CZ.SKIN_TONE_OUTFITS: if (CZ.MIX as Array).has(c): fails.append("outfit %s is in the skin-tone range (reads as nude) but is in the default look pool" % c)
 	if (CZ.MIX as Array).size() < 14: fails.append("default look pool has only %d looks" % (CZ.MIX as Array).size())
 	for c: String in CZ.ZONE_POOLS["oddballs"]: if (CZ.MIX as Array).has(c): fails.append("comic look %s is in the default pool" % c)
 	for stem: String in CZ.MIX:

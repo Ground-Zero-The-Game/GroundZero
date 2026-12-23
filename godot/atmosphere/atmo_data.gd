@@ -121,3 +121,5 @@ extends Resource
 @export var lamp_cone: float = 62.0               # degrees: half-angle of the downward cone of a real lamp light
 @export var player_fill_energy: float = 0.6        # faint cool fill light that follows the player at night (0 = off); scaled by how dark it is
 @export var player_fill_range: float = 7.0
+@export var sun_shadow_bias: float = 0.1           # sun shadow biases (Godot defaults are 0.1 / 2.0); too low = stripes on roads, too high = shadows lift off their feet
+@export var sun_shadow_normal_bias: float = 1.6

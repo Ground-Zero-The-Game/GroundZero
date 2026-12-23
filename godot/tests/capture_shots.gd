@@ -26,12 +26,25 @@ func _init() -> void:
 	# stills want the game's look: undo the editor's lite mode for particles (else no rain) and lamp lights; the environment stays lite
 	for r: Array in (ed.get("_lite_saved") as Array):
 		if is_instance_valid(r[0]) and not (r[0] is Environment): (r[0] as Object).set(r[1] as String, r[2])       # particles and lights; env stays lite (glow blows the sky out here)
+	# stills can afford sharper shadows than the game: a bigger sun atlas and a soft filter
+	RenderingServer.directional_shadow_atlas_set_size(8192, false)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	get_root().positional_shadow_atlas_size = 8192
+	for sl: Node in m.find_children("*", "DirectionalLight3D", true, false):
+		var dl := sl as DirectionalLight3D
+		if OS.has_environment("GZ_BIAS"): var kv := OS.get_environment("GZ_BIAS").split(","); dl.shadow_bias = float(kv[0]); dl.shadow_normal_bias = float(kv[1])
+		print("CAPTURE sun ", dl.name, " shadows ", dl.shadow_enabled, " bias ", dl.shadow_bias, " normal ", dl.shadow_normal_bias, " dist ", dl.directional_shadow_max_distance, " mode ", dl.directional_shadow_mode)
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
 		if only > 0 and n != only: continue
 		var zs: Array = (m.get("zombies") as Array).duplicate()
 		ed.bm_jump(id, true); ed.set_ui_hidden(true)
+		var env: Environment = ed.get_viewport().world_3d.environment if ed.get_viewport().world_3d != null else null
+		if env == null: for we in m.find_children("*", "WorldEnvironment", true, false): env = (we as WorldEnvironment).environment; break
+		var ev := float((ed.map.objects[id]["extra"] as Dictionary).get("ev", 0.0)); var adj0: bool = env.adjustment_enabled if env != null else false; var br0: float = env.adjustment_brightness if env != null else 1.0
+		if env != null and ev != 0.0: env.adjustment_enabled = true; env.adjustment_brightness = br0 * pow(2.0, ev)          # bookmark "ev": exposure compensation in stops, applied to this capture only
 		var hidden: Array = []                                                   # bookmark "hide": [name words]: street set dressing that should not be in the shot (shop mannequins standing outdoors)
 		for hw: Variant in ((ed.map.objects[id]["extra"] as Dictionary).get("hide", []) as Array):
 			for hn in m.find_children("*" + str(hw) + "*", "Node3D", true, false):
@@ -50,6 +63,7 @@ func _init() -> void:
 		var ok: bool = await ed.capture_to(path)
 		print("CAPTURE ", n, " ", nm, " ", "ok" if ok else "FAILED", " ", get_root().size)
 		for z: Node in (m.get("zombies") as Array).duplicate(): if not zs.has(z) and is_instance_valid(z): (m.get("zombies") as Array).erase(z); z.queue_free()
+		if env != null and ev != 0.0: env.adjustment_enabled = adj0; env.adjustment_brightness = br0
 		for hn2: Node3D in hidden: if is_instance_valid(hn2): hn2.visible = true
 		ed.set_ui_hidden(false)
 	print("CAPTURE DONE ", n)
