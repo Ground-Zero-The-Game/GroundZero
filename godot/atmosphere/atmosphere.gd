@@ -106,6 +106,10 @@ func _ready() -> void:
 		if _key == null or (dl.shadow_enabled and not _key.shadow_enabled): _key = dl
 	for l: Node in level.find_children("*", "DirectionalLight3D", true, false):
 		if l != _key: _fill = l as DirectionalLight3D
+	# the pack demo scene's sun has tiny shadow biases (converted from Unity, 0.045 / 0.2): at a low sun that stripes the streets (shadow acne)
+	if _key != null:
+		_key.shadow_bias = data.get("sun_shadow_bias") as float; _key.shadow_normal_bias = data.get("sun_shadow_normal_bias") as float
+		_key.directional_shadow_blend_splits = true
 	_capture_base()
 	_build_keys()
 	var city := level.get("city") as Node

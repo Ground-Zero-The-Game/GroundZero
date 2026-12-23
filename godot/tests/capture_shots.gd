@@ -26,6 +26,15 @@ func _init() -> void:
 	# stills want the game's look: undo the editor's lite mode for particles (else no rain) and lamp lights; the environment stays lite
 	for r: Array in (ed.get("_lite_saved") as Array):
 		if is_instance_valid(r[0]) and not (r[0] is Environment): (r[0] as Object).set(r[1] as String, r[2])       # particles and lights; env stays lite (glow blows the sky out here)
+	# stills can afford sharper shadows than the game: a bigger sun atlas and the softest filter
+	RenderingServer.directional_shadow_atlas_set_size(8192, false)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_ULTRA)
+	get_root().positional_shadow_atlas_size = 8192
+	for sl: Node in m.find_children("*", "DirectionalLight3D", true, false):
+		var dl := sl as DirectionalLight3D
+		if OS.has_environment("GZ_BIAS"): var kv := OS.get_environment("GZ_BIAS").split(","); dl.shadow_bias = float(kv[0]); dl.shadow_normal_bias = float(kv[1])
+		print("CAPTURE sun ", dl.name, " shadows ", dl.shadow_enabled, " bias ", dl.shadow_bias, " normal ", dl.shadow_normal_bias, " dist ", dl.directional_shadow_max_distance, " mode ", dl.directional_shadow_mode)
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
