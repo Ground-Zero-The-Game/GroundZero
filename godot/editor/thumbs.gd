@@ -1,5 +1,5 @@
 extends Node
-# Palette thumbnails: one small SubViewport renders each art key once, cached in memory and on disk (user://editor_thumbs3/).
+# Palette thumbnails: one small SubViewport renders each art key once, cached in memory and on disk (user://editor_thumbs4/).
 # Not used headless. Ask with request(key); `ready_key(key, tex)` fires when a picture exists.
 signal ready_key(key: String, tex: Texture2D)
 const Palette := preload("res://editor/palette.gd")
@@ -13,7 +13,7 @@ var _holder: Node3D
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	DirAccess.make_dir_recursive_absolute("user://editor_thumbs3")
+	DirAccess.make_dir_recursive_absolute("user://editor_thumbs4")
 	_vp = SubViewport.new(); _vp.size = Vector2i(SIZE, SIZE); _vp.own_world_3d = true; _vp.transparent_bg = true
 	_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(_vp)
 	_cam = Camera3D.new(); _vp.add_child(_cam); _holder = Node3D.new(); _vp.add_child(_holder)
@@ -25,7 +25,7 @@ func drop_queue() -> void: _queue.clear()
 func request(key: String) -> void:
 	if DisplayServer.get_name() == "headless": return
 	if cache.has(key): ready_key.emit(key, cache[key]); return
-	var f := "user://editor_thumbs3/%s.png" % key
+	var f := "user://editor_thumbs4/%s.png" % key
 	if FileAccess.file_exists(f):
 		var img := Image.load_from_file(f)
 		if img: cache[key] = ImageTexture.create_from_image(img); ready_key.emit(key, cache[key]); return
@@ -40,10 +40,10 @@ func _run() -> void:
 		var box := AABB()
 		for m in n.find_children("*", "MeshInstance3D", true, false): box = box.merge((m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()) if box.size != Vector3.ZERO else (m as MeshInstance3D).global_transform * (m as MeshInstance3D).get_aabb()
 		var r := maxf(box.size.length() * 0.5, 0.3)
-		_cam.global_position = box.get_center() + Vector3(1, 0.8, 1).normalized() * r * 1.7; _cam.look_at(box.get_center())
+		_cam.global_position = box.get_center() + (Vector3(0.45, 0.4, 1) if key.begins_with("kitbld.") else Vector3(1, 0.8, 1)).normalized() * r * 1.7; _cam.look_at(box.get_center())
 		_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await RenderingServer.frame_post_draw; await RenderingServer.frame_post_draw
 		var img := _vp.get_texture().get_image()
 		n.queue_free()
-		if img: img.save_png("user://editor_thumbs3/%s.png" % key); cache[key] = ImageTexture.create_from_image(img); ready_key.emit(key, cache[key])
+		if img: img.save_png("user://editor_thumbs4/%s.png" % key); cache[key] = ImageTexture.create_from_image(img); ready_key.emit(key, cache[key])
 	_busy = false
