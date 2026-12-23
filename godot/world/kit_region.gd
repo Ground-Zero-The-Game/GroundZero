@@ -188,6 +188,9 @@ static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: in
 	if not density.is_valid(): density = func(_x: float, _z: float) -> float: return 1.0
 	var prof: Dictionary = ForestGen.recipe(profile_name) if FileAccess.file_exists("res://world/recipes/%s.json" % profile_name) else ForestGen.PROFILES[profile_name]
 	var items: Array = ForestGen.generate(rect, density, seed, prof, height_fn)
+	if height_fn.is_valid():                                         # stand every item on the ground (terrain cells), not on y = 0
+		for it: Dictionary in items:
+			var xf0 := it["xf"] as Transform3D; xf0.origin.y = float(height_fn.call(xf0.origin.x, xf0.origin.z)); it["xf"] = xf0
 	var groups := {}; var meshes := {}
 	for it: Dictionary in items:
 		var key := it["key"] as String
@@ -203,7 +206,7 @@ static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: in
 		var g: Dictionary = groups[gk]; var m: Dictionary = meshes[g["key"]]; var xfs: Array = g["xf"]
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m["mesh"] as Mesh; mm.instance_count = xfs.size()
 		for i in xfs.size(): mm.set_instance_transform(i, xfs[i] as Transform3D)
-		var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = _mat(ctx, "nature" if (g["key"] as String).begins_with("nature:") else "atlas"); inst.visibility_range_end = 130.0; inst.visibility_range_end_margin = 10.0
+		var inst := MultiMeshInstance3D.new(); inst.multimesh = mm; inst.material_override = _rock_mat(ctx) if (g["key"] as String).contains("Rock") else _mat(ctx, "nature" if (g["key"] as String).begins_with("nature:") else "atlas"); inst.visibility_range_end = 130.0; inst.visibility_range_end_margin = 10.0
 		inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if (g["key"] as String).contains("Bush") or (g["key"] as String).contains("Branch") or (g["key"] as String).contains("Snow_Mound") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(inst)
 	var body := StaticBody3D.new(); body.name = "Trunks"; body.collision_layer = 1; body.collision_mask = 0
@@ -220,6 +223,13 @@ static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: in
 			cs.transform = Transform3D(xf.basis.orthonormalized(), xf.origin + xf.basis * (ab.position + ab.size * 0.5))
 		body.add_child(cs)
 	root.add_child(body)
+
+# Rocks come out cream-white on the pack atlas and outshine the foliage: the same atlas multiplied by a grey-brown (QA look note).
+static func _rock_mat(ctx: Dictionary) -> Material:
+	var ms: Dictionary = ctx["mats"]
+	if ms.has("rock_tint"): return ms["rock_tint"]
+	var m := (_mat(ctx, "nature") as StandardMaterial3D).duplicate() as StandardMaterial3D
+	m.albedo_color = Color(0.58, 0.55, 0.5); ms["rock_tint"] = m; return m
 
 # The first mesh of an FBX piece with its local transform and bounds (cached in ctx).
 static func _mesh_of(ctx: Dictionary, key: String) -> Dictionary:
