@@ -152,6 +152,7 @@ func _tip(k: String) -> String:
 
 func _icon(i: int, k: String) -> void:
 	if KIT_TINT.has(k): _list.set_item_icon_modulate(i, KIT_TINT[k])      # the flat roofs look alike: a tint per building type
+	elif k.begins_with("tpl."): _list.set_item_icon_modulate(i, Color.from_hsv((absi(k.hash()) % 12) / 12.0, 0.08, 1.0))
 	if thumbs != null and thumbs.cache.has(k): _list.set_item_icon(i, thumbs.cache[k])
 	elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
 

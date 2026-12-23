@@ -289,6 +289,25 @@ func _bosses(m: Node) -> void:
 			if not okk: fails.append("a zombie spawned inside an oddballs zone has a look from the default pool (%s)" % zo.get("art"))
 			zo.global_position += Vector3(0, 0, 400.0)
 		objs.erase(987654)
+	var atmo: Object = null                                              # blasts: Atmosphere.blaster.blasted burns and shoves zombies by distance (napalm: alight and panicking, explosion: shoved)
+	for c in m.get_children(): if c.get("blaster") != null: atmo = c
+	if atmo != null:
+		var bz := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(bz); bz.global_position = p.global_position + Vector3(120.0, 0.3, 80.0)
+		bz.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(bz)
+		var far := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(far); far.global_position = bz.global_position + Vector3(40.0, 0.0, 0.0)
+		far.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(far)
+		(atmo.get("blaster") as Object).emit_signal("blasted", bz.global_position + Vector3(2.0, 0.0, 0.0), 10.0, "napalm")
+		await _wait(0.3)
+		if (bz.get("_burn") as float) <= 0.0: fails.append("a napalm blast did not set a zombie 2 m from it alight")
+		if (far.get("_burn") as float) > 0.0: fails.append("a napalm blast set a zombie 40 m away alight")
+		var hp0 := bz.get("hp") as float
+		await _wait(1.0)
+		if (bz.get("hp") as float) >= hp0: fails.append("a burning zombie took no burn damage")
+		await _wait(8.0)
+		if not (bz.get("dead") as bool) and (bz.get("_burn") as float) > 0.0: fails.append("a burning zombie is still alight after the burn time")
+		(m.get("zombies") as Array).erase(bz); (m.get("zombies") as Array).erase(far); bz.free(); far.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -1561,6 +1580,29 @@ func _init() -> void:
 		if (bp_mw.get("holder") as Node).find_child("Trunks", true, false) != null and not (bp_mw.get("_biomes") == null): fails.append("removing the patch left its trees")
 		var bp_wait := 0.0
 		while not (lv.get("nav").call("settled") as bool) and bp_wait < 60.0: await _wait(1.0); bp_wait += 1.0      # the patch asked for a navmesh rebake: let it finish before the checks that walk the mesh
+	# World: slope helper (editor template rules.slope_max_deg) and a saved template's objects land at centre + off in a loaded map.
+	if lv != null and lv.get("map_world") != null:
+		var tp_mw := lv.get("map_world") as Node; var tp_map := tp_mw.get("map") as RefCounted
+		if absf(tp_mw.call("slope_deg_at", 3300.0, 0.0) as float) > 0.5: fails.append("slope_deg_at on flat ground is not 0")
+		var tp_files := DirAccess.get_files_at("res://editor/templates")
+		var tp_checked := 0
+		for tp_f in tp_files:
+			if not tp_f.ends_with(".json") or tp_checked >= 1: continue
+			var tp := JSON.parse_string(FileAccess.get_file_as_string("res://editor/templates/" + tp_f)) as Dictionary
+			if tp == null or not tp.has("objects"): continue
+			var tp_centre := Vector3(3200.0, 0.0, -400.0); var tp_ids: Array = []
+			for tp_o: Dictionary in (tp["objects"] as Array):
+				var off := tp_o.get("off", [0.0, 0.0, 0.0]) as Array
+				var rec := tp_o.duplicate(true); rec.erase("off"); rec.erase("id")
+				rec["pos"] = [tp_centre.x + float(off[0]), tp_centre.y + float(off[1]), tp_centre.z + float(off[2])]
+				tp_ids.append(tp_map.call("add", rec))
+			for tp_i in tp_ids.size():
+				var tp_n := tp_mw.call("node_of", tp_ids[tp_i]) as Node3D
+				if tp_n == null: continue
+				var tp_off := ((tp["objects"] as Array)[tp_i] as Dictionary).get("off", [0.0, 0.0, 0.0]) as Array
+				if tp_n.global_position.distance_to(tp_centre + Vector3(float(tp_off[0]), float(tp_off[1]), float(tp_off[2]))) > 0.05: fails.append("template %s object %d is not at centre + off" % [tp_f, tp_i])
+			for tp_id in tp_ids: tp_map.call("remove", tp_id)
+			tp_checked += 1
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
