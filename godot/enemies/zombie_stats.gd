@@ -68,6 +68,7 @@ extends "res://core/character_stats.gd"
 @export var panic_pace: float = 1.5
 @export var big_hit_clips: bool = false      # heavy torso hits use the Actions zombie_hit_* clips; off until QA approves them (docs/shots/review/zombie-hit-reactions.png: barely visible)
 @export var surge_speed: float = 3.0         # m/s a zombie runs while its horde is surging at the player (runner_speed is 3.6)
+@export var keep_off: float = 1.0            # a zombie never stands closer (centre to centre, m) to its prey
 @export var attack_windup: float = 0.45  # arms go back this long before the hit lands (time to step away)
 @export var runner_chance: float = 0.08
 @export var runner_speed: float = 3.6         # Run_F's planted-foot speed is 2.6 m/s: 3.6 plays it at 1.4x (4.4 was 1.7x, a frantic cadence)
