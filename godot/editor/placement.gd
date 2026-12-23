@@ -152,16 +152,26 @@ func template_names() -> Array:
 	out.sort(); return out
 
 # Places a template as one unit (one undo step): offsets rotate with yaw. Returns the new ids.
-func place_template(t: Dictionary, pos: Vector3, yaw: float = 0.0) -> Array[int]:
+func place_template(t: Dictionary, pos: Vector3, yaw: float = 0.0, rng: RandomNumberGenerator = null) -> Array[int]:
 	var out: Array[int] = []
-	var grp := template_cmds(t, pos, yaw, out)
+	var grp := template_cmds(t, pos, yaw, out, rng)
 	if not grp.is_empty(): cmds.group(grp)
 	return out
 
 # Adds the template's objects to the map and returns the undo entries (the caller pushes them, alone or inside a bigger group); ids go to `out`.
-func template_cmds(t: Dictionary, pos: Vector3, yaw: float, out: Array[int]) -> Array:
+# Variant slots: objects whose extra.variant names a group are alternatives; exactly one object per group is placed (seeded by `rng`, else random).
+func template_cmds(t: Dictionary, pos: Vector3, yaw: float, out: Array[int], rng: RandomNumberGenerator = null) -> Array:
 	var grp: Array = []
-	for src: Dictionary in (t.get("objects", []) as Array):
+	if rng == null: rng = RandomNumberGenerator.new(); rng.randomize()
+	var groups := {}
+	for i in (t.get("objects", []) as Array).size():
+		var vg := str((((t["objects"] as Array)[i] as Dictionary).get("extra", {}) as Dictionary).get("variant", ""))
+		if vg != "": if not groups.has(vg): groups[vg] = []; (groups[vg] as Array).append(i)
+	var keep := {}
+	for vg: String in groups: keep[(groups[vg] as Array)[rng.randi_range(0, (groups[vg] as Array).size() - 1)]] = true
+	for i in (t.get("objects", []) as Array).size():
+		var src: Dictionary = (t["objects"] as Array)[i]
+		if str((src.get("extra", {}) as Dictionary).get("variant", "")) != "" and not keep.has(i): continue
 		var o := src.duplicate(true); var off := o["off"] as Array; o.erase("off")
 		var r := Vector3(off[0], off[1], off[2]).rotated(Vector3.UP, yaw) + pos
 		o["pos"] = [r.x, r.y, r.z]; o["yaw"] = float(o.get("yaw", 0.0)) + yaw; o["pinned"] = true

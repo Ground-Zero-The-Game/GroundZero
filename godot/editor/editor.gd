@@ -972,6 +972,9 @@ func _build_ui() -> void:
 	for c: String in pl.CATEGORIES: _tpl_cat.add_item(c if c != "" else "category: none")
 	rv.add_child(_tpl_cat)
 	_tpl_tags = LineEdit.new(); _tpl_tags.placeholder_text = "tags (comma separated)"; rv.add_child(_tpl_tags)
+	var vg := LineEdit.new(); vg.placeholder_text = "variant group of selection (one is picked per placement)"; vg.tooltip_text = "Objects sharing a variant group name are alternatives: a template placement (or the random map) keeps exactly one of them. Empty clears."
+	vg.text_submitted.connect(func(t: String) -> void: set_variant(selected, t.strip_edges()))
+	rv.add_child(vg)
 	var _rl := Widgets.label("Placement rules (random map)", UITheme.FS_SMALL, UITheme.C_MUTED); rv.add_child(_rl)
 	_tpl_rules = {}
 	for rr: Array in [["count min", "cmin", 0, 20, 0], ["count max", "cmax", 0, 20, 1], ["min road dist m", "road", 0, 300, 0], ["min other POI m", "poi", 0, 500, 60], ["slope max deg", "slope", 0, 60, 25]]:
@@ -1376,3 +1379,11 @@ func new_random_map(seed: int) -> Dictionary:
 	if _bb_prev_on: set_biome_preview(true)
 	return st
 const RMap := preload("res://editor/random_map.gd")
+
+func set_variant(ids: Array, group: String) -> void:
+	var grp: Array = []
+	for id: int in ids:
+		var o: Dictionary = map.call("get_obj", id); var ex := (o["extra"] as Dictionary).duplicate(true)
+		if group == "": ex.erase("variant")
+		else: ex["variant"] = group
+		cmds.set_field(id, "extra", ex)

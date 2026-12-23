@@ -111,6 +111,18 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var poi_st: Dictionary = ed.new_random_map(11)
 	if int(poi_st.get("pois", 0)) != 3: f.append("editor: random map placed %s POIs of a template with count 3 (templates %s, rules %s)" % [str(poi_st.get("pois")), str(ed.pl.template_names()), str(ed.pl.load_template("check_poi").get("rules"))])
 	ed.cmds.undo(); ed.cmds.undo(); DirAccess.remove_absolute(ProjectSettings.globalize_path(ed.pl.TPL_DIR + "check_poi.json"))
+	var vstack0: int = ed.cmds.undo_stack.size()
+	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
+	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))
+	ed.set_variant([vsel[1], vsel[2]], "boxes")
+	var vt: Dictionary = ed.pl.template_of(vsel, "check_var")
+	var vcount: Array = []
+	for vs in [1, 2, 3, 4, 5, 6]:
+		var vr := RandomNumberGenerator.new(); vr.seed = vs; var vo: Array[int] = []
+		var vg := ed.pl.template_cmds(vt, Vector3(0, 0, 0), 0.0, vo, vr); vcount.append(vo.size())
+		for vc: Array in vg: ed.map.call("remove", int((vc[1] as Dictionary)["id"]))
+	if vcount.any(func(c: int) -> bool: return c != 2): f.append("editor: a template with a 2-way variant group should place 2 objects, got %s" % str(vcount))
+	while ed.cmds.undo_stack.size() > vstack0: ed.cmds.undo()
 	var txt0: String = _layout(ed.map)                               # random map: seeded (same seed, same layout), one undo step restores the map
 	var rst: Dictionary = ed.new_random_map(7); var txt1: String = _layout(ed.map)
 	if int(rst["regions"]) < 2 or int(rst["roads"]) < 1 or int(rst["patches"]) < 10: f.append("editor: random map is too empty: %s" % str(rst))

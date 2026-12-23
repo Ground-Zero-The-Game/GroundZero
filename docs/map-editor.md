@@ -155,3 +155,6 @@ Right panel: category dropdown + tags box next to "Save selection as template". 
 Right panel "Placement rules": count min/max per map, min distance from roads, min distance between POIs, slope limit, and "only inside regions" (art keys such as `wr.town`). Saved in the template as
 `rules: {biomes:["temperate"], regions:[...], min_road_dist:m, count:[min,max], slope_max_deg:deg, min_poi_dist:m}`.
 "New random map" (`editor/random_map.gd`) places every template that has rules, `count` times (seeded, random 90° yaw), outside regions unless `regions` lists one, away from roads and other POIs. `slope_max_deg` is for the game/World's own placement (the generator has no terrain). Format for World · Regions: read `editor/templates/<name>.json`, objects carry `off` offsets from the template centre, `footprint` is [w,d] metres.
+
+## Variant slots (Dec 23)
+Type a group name into "variant group" (right panel, Enter) with objects selected: they get `extra.variant = "<group>"`. Objects sharing a group are alternatives; each template placement (and each POI in the random map) keeps exactly ONE per group, picked by the map seed. Objects without a group are always placed. The choice is made in `Placement.template_cmds(t, pos, yaw, out, rng)`; World reading template files should do the same (group by `extra.variant`, pick one).
