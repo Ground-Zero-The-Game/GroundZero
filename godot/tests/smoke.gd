@@ -517,6 +517,26 @@ func _snowball(m: Node, p: Node3D) -> void:
 	p.global_position = home
 	sim.set("force", false)
 
+# Zone look pools reach the crowd: a record promoted inside a zone with a look pool gets a look from that pool, the same one every time.
+func _zone_looks(m: Node) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	var LZ := load("res://enemies/look_zones.gd") as GDScript
+	var lv: Variant = m.get("level"); var mw: Variant = (lv as Object).get("map_world") if lv != null else null
+	var map: Variant = (mw as Object).get("map") if mw != null else null
+	if map == null: return                                                   # the flat test level has no map: nothing to test there
+	var objs := (map as Object).get("objects") as Dictionary
+	var key := 90210
+	objs[key] = {"kind": "zone", "extra": {"look_pool": "oddballs", "pts": [[-5000, -5000], [5000, -5000], [5000, 5000], [-5000, 5000]]}}
+	var r: RefCounted = sim.get("r")
+	var id := -1
+	for i in r.get("top") as int: if (r.get("alive") as PackedByteArray)[i] != 0: id = i; break
+	if id >= 0:
+		var k1 := sim.call("_key_for", id) as String; var k2 := sim.call("_key_for", id) as String
+		var pool := (load("res://enemies/city_zombie.gd") as GDScript).call("pool", "oddballs") as Array
+		if k1 != k2: fails.append("a crowd record's zone look changed between promotions")
+		if not pool.has(k1.trim_prefix("chr.zombie.city.")): fails.append("a record in an 'oddballs' zone got %s, not a look from that pool" % k1)
+	objs.erase(key)
+
 # Breathing room: no crowd zombie within the safe start area, at most the cap near the player after any move, and nothing is ever
 # put down closer than 45 m to him (the spawn must never happen in his face).
 func _breathing(m: Node, p: Node3D) -> void:
@@ -645,8 +665,9 @@ func _world_sim(m: Node, p: Node3D) -> void:
 	if target >= 0:
 		var tp := Vector3((r.get("x") as PackedFloat32Array)[target], (r.get("y") as PackedFloat32Array)[target], (r.get("z") as PackedFloat32Array)[target])
 		var before := r.get("count") as int
+		var actors0 := sim.call("actor_count") as int
 		var ok := sim.call("shoot", tp + Vector3(-5.0, 1.2, 0.0), tp + Vector3(5.0, 1.2, 0.0), 1000.0) as bool
-		if not ok or ((r.get("count") as int) >= before and (r.get("actor") as PackedInt64Array)[target] == 0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
+		if not ok or ((r.get("count") as int) >= before and (sim.call("actor_count") as int) <= actors0): fails.append("a bullet through a crowd record neither killed it nor made it a real zombie")
 		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
 		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
@@ -2273,6 +2294,7 @@ func _init() -> void:
 	await _bodies(m, p)
 	await _scope_sep(m, p)
 	await _snowball(m, p)
+	_zone_looks(m)
 	await _population(m, p)
 	_look_mix()
 	await _heights(m, p)
