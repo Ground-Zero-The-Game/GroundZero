@@ -32,7 +32,14 @@ func _init() -> void:
 		if only > 0 and n != only: continue
 		var zs: Array = (m.get("zombies") as Array).duplicate()
 		ed.bm_jump(id, true); ed.set_ui_hidden(true)
-		await create_timer(4.0).timeout; for i in 6: await process_frame
+		await create_timer(10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0).timeout; for i in 6: await process_frame
+		var lb := 0
+		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
+		for lid2: int in ed.map.objects:
+			if ed.map.objects[lid2]["kind"] == "line_build" and ed.nodes.has(lid2):
+				var ln: Node3D = ed.nodes[lid2]; var kids := ln.find_children("*", "MultiMeshInstance3D", true, false)
+				print("CAPTURE line ", lid2, " pos ", ln.global_position, " visible ", ln.is_visible_in_tree(), " multimeshes ", kids.size(), " instances ", (kids[0] as MultiMeshInstance3D).multimesh.instance_count if kids.size() > 0 else 0, " first ", (kids[0] as MultiMeshInstance3D).multimesh.get_instance_transform(0).origin if kids.size() > 0 and (kids[0] as MultiMeshInstance3D).multimesh.instance_count > 0 else "-")
+		print("CAPTURE line_build nodes ", lb, " of ", ed.map.objects.values().filter(func(o: Dictionary) -> bool: return o["kind"] == "line_build").size())
 		var nm: String = str((ed.map.objects[id]["extra"] as Dictionary).get("name", "shot")).to_lower().replace(" ", "_").replace("/", "_")
 		var path := "%s/%02d_%s.png" % [out, n, nm]
 		var ok: bool = await ed.capture_to(path)

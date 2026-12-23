@@ -147,6 +147,10 @@ func set_active(on: bool) -> void:
 		_clear_ghost(); pts.clear(); _draw_lines()
 	_ui.visible = on; _gizmo.visible = on; _lines.visible = on; _cursor_layer.visible = on
 	if _path_mi: _path_mi.visible = on
+	var at := _atmo()                                           # the sky dome, light shafts and rain follow the camera in Atmosphere's _process: keep it running under the paused editor
+	if at != null:
+		if on: _atmo_mode = at.process_mode; at.process_mode = Node.PROCESS_MODE_ALWAYS
+		elif _atmo_mode >= 0: at.process_mode = _atmo_mode as Node.ProcessMode
 	mode_changed.emit(on)
 
 # Lag fix: while editing, the game world is frozen but still drawn with everything the game has on. Turn off the expensive parts
@@ -1089,6 +1093,7 @@ func save_template() -> void:
 var _ui_hidden: bool = false
 var _hidden_nodes: Array[Node] = []
 var _god_label_was: bool = false
+var _atmo_mode: int = -1
 func set_ui_hidden(on: bool) -> void:
 	var _ui_hidden_before := _ui_hidden
 	_ui_hidden = on
@@ -1096,6 +1101,9 @@ func set_ui_hidden(on: bool) -> void:
 	if _god_label != null:                                                                              # the "GOD MODE" tag is not part of a capture
 		if on and not _ui_hidden_before: _god_label_was = _god_label.visible
 		_god_label.visible = false if on else _god_label_was
+	if active:
+		_gizmo.visible = not on; _lines.visible = not on                                          # no editor lines, paths or handles in a capture
+		if _path_mi: _path_mi.visible = not on
 	var al := _atmo()
 	if al != null and al.get("_label") != null: (al.get("_label") as Control).modulate.a = 1.0 if not on else 0.0        # nor is the "Time 18:00" tag
 	if on:
