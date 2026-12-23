@@ -7,7 +7,7 @@ extends CanvasLayer
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const Portrait := preload("res://ui/portrait.gd")
-const W := 680
+const W := 580
 var _open := false
 var _panel: PanelContainer
 var _head: HBoxContainer
@@ -43,7 +43,7 @@ func _ready() -> void:
 
 func _place() -> void:
 	var vs := Vector2(get_viewport().get_visible_rect().size)
-	_panel.position = Vector2((vs.x - _panel.size.x) * 0.5, vs.y - _panel.size.y - 90.0).round()
+	_panel.position = Vector2(40.0, vs.y - _panel.size.y - 100.0).round()      # bottom-left: the speaker stays visible in the middle of the screen
 
 func open(spec: Dictionary, on_choice: Callable) -> void:
 	_cb = on_choice; _open = true
@@ -66,7 +66,7 @@ func update(spec: Dictionary) -> void:
 	for ch: Dictionary in (spec.get("choices", []) as Array):
 		i += 1
 		var id := ch.get("id", "") as String; var on := bool(ch.get("enabled", true))
-		var b := Widgets.button("%d   %s" % [i, ch.get("label", "")], func() -> void: _pick(id), ch.get("tip", "") as String)
+		var b := Widgets.button("%d   %s%s" % [i, ch.get("label", ""), ch.get("reason", "")], func() -> void: _pick(id), ch.get("tip", "") as String)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.disabled = not on; _row.add_child(b)
 		_ids.append(id); _enabled.append(on)
 	_panel.reset_size(); _place.call_deferred()
@@ -100,7 +100,7 @@ func _survivor_spec(s: Node3D, line: String) -> Dictionary:
 	return {"name": s.get("survivor_name"), "who": s, "text": line, "trust": s.get("trust"), "trust_max": rules.get("trust_to_join"),
 		"choices": [
 			{"id": "join", "label": "Join me. It's safer together.", "tip": "A talk: trust goes up, then they need time before the next one"},
-			{"id": "trade", "label": ("Here, take %s." % need) if not gifted else "(They already have what they need from you)", "enabled": have and not gifted, "tip": "A gift earns a lot of trust" + ("" if have else "; you don't have %s" % need)},
+			{"id": "trade", "label": ("Here, take %s." % need) if not gifted else "(They already have what they need from you)", "enabled": have and not gifted, "reason": "" if (have or gifted) else "  (you need %s)" % need, "tip": "A gift earns a lot of trust" + ("" if have else "; you don't have %s" % need)},
 			{"id": "leave", "label": "Leave them be."}]}
 
 func _survivor_choice(id: String) -> void:

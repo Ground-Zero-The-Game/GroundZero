@@ -101,6 +101,11 @@ func _ready() -> void:
 	# controls hint (bottom-centre)
 	_hint = Widgets.label(HINT, UITheme.FS_SMALL, UITheme.C_MUTED); _hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint.custom_minimum_size = Vector2(900, 0); _hint.position = Vector2(-450, -26); root.add_child(_hint)
+	_hint_box = PanelContainer.new(); _hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _hint_box.visible = false
+	_hint_box.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.05, 0.09, 0.88), UITheme.C_ACCENT, 0, 14))      # dark pill: readable on any sky
+	_hint_label = Widgets.label("", UITheme.FS, UITheme.C_TEXT); _hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint_box.add_child(_hint_label); root.add_child(_hint_box)
+	_hint_box.resized.connect(func() -> void: _hint_box.position = Vector2((root.size.x - _hint_box.size.x) * 0.5, root.size.y - 150.0 - _hint_box.size.y).round())
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_help = Widgets.panel(Vector2(260, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.position = Vector2(-130, -190); _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help.add_child(Widgets.label(HELP, UITheme.FS)); root.add_child(_help)
 	# compass strip (top centre): the pack's bar with N/E/S/W marks sliding past a centre notch; redrawn only when the heading changes
@@ -200,10 +205,15 @@ func search_end() -> void: _search_box.visible = false
 
 # First-minute onboarding: each hint shows once ever (remembered in user://settings.cfg [hints]), only one at a time, no permanent bar.
 const ONBOARD_GAP := 8.0
+const HINTS := {"move": "WASD to move, mouse to look, Shift to sprint", "interact": "E interacts: open doors, take items, search. Hold E on a survivor to talk",
+	"reload": "Press R to reload", "health": "Hurt: use food or meds from the Gear screen (I)", "rts": "Tab opens the RTS view, F1 lists every control"}
 var _seen: Dictionary = {}
 var _seen_loaded: bool = false
 var _play_t: float = 0.0
 var _hint_gap: float = 0.0
+var _hint_box: PanelContainer
+var _hint_label: Label
+var _hint_t: float = 0.0
 func hint_once(id: String, text: String, secs: float = 6.0) -> bool:      # true when it was shown now
 	if not _seen_loaded:
 		_seen_loaded = true; var cf := ConfigFile.new(); cf.load("user://settings.cfg")
@@ -211,16 +221,19 @@ func hint_once(id: String, text: String, secs: float = 6.0) -> bool:      # true
 	if _seen.has(id) or _hint_gap > 0.0 or GameMode.creative: return false
 	_seen[id] = true; _hint_gap = ONBOARD_GAP
 	var cf2 := ConfigFile.new(); cf2.load("user://settings.cfg"); cf2.set_value("hints", id, true); cf2.save("user://settings.cfg")
-	toast(text, secs, UITheme.C_ACCENT); return true
+	_hint_label.text = text; _hint_box.visible = true; _hint_t = secs; _log.append(text); return true
 
 func _onboard(dt: float, hp: float, maxhp: float) -> void:
+	if _hint_t > 0.0:
+		_hint_t -= dt
+		if _hint_t <= 0.0: _hint_box.visible = false
 	if not root.visible or get_tree().paused: return
 	_play_t += dt; _hint_gap = maxf(0.0, _hint_gap - dt)
-	if _play_t > 2.0: hint_once("move", "WASD to move, mouse to look, Shift to sprint")
-	elif _prompt.text.begins_with("[E]"): hint_once("interact", "E interacts: open doors, take items, search. Hold E on a survivor to talk")
-	if _ammo_label.text.begins_with("EMPTY"): hint_once("reload", "Press R to reload")
-	if hp < maxhp * 0.5: hint_once("health", "Hurt: use food or meds from the Gear screen (I)")
-	if _play_t > 40.0: hint_once("rts", "Tab opens the RTS view, F1 lists every control")
+	if _play_t > 2.0: hint_once("move", HINTS["move"] as String)
+	elif _prompt.text.begins_with("[E]"): hint_once("interact", HINTS["interact"] as String)
+	if _ammo_label.text.begins_with("EMPTY"): hint_once("reload", HINTS["reload"] as String)
+	if hp < maxhp * 0.5: hint_once("health", HINTS["health"] as String)
+	if _play_t > 40.0: hint_once("rts", HINTS["rts"] as String)
 
 func prompt(text: String) -> void:
 	if _prompt.text != text: _prompt.text = text
