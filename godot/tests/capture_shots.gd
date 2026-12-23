@@ -32,6 +32,11 @@ func _init() -> void:
 		if only > 0 and n != only: continue
 		var zs: Array = (m.get("zombies") as Array).duplicate()
 		ed.bm_jump(id, true); ed.set_ui_hidden(true)
+		var hidden: Array = []                                                   # bookmark "hide": [name words]: street set dressing that should not be in the shot (shop mannequins standing outdoors)
+		for hw: Variant in ((ed.map.objects[id]["extra"] as Dictionary).get("hide", []) as Array):
+			for hn in m.find_children("*" + str(hw) + "*", "Node3D", true, false):
+				if "Interiors" in str(hn.get_path()) or not (hn as Node3D).visible: continue
+				if (hn as Node3D).global_position.distance_to(ed.cam.global_position) < 100.0: (hn as Node3D).visible = false; hidden.append(hn)
 		await create_timer(10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0).timeout; for i in 6: await process_frame
 		var lb := 0
 		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
@@ -45,6 +50,7 @@ func _init() -> void:
 		var ok: bool = await ed.capture_to(path)
 		print("CAPTURE ", n, " ", nm, " ", "ok" if ok else "FAILED", " ", get_root().size)
 		for z: Node in (m.get("zombies") as Array).duplicate(): if not zs.has(z) and is_instance_valid(z): (m.get("zombies") as Array).erase(z); z.queue_free()
+		for hn2: Node3D in hidden: if is_instance_valid(hn2): hn2.visible = true
 		ed.set_ui_hidden(false)
 	print("CAPTURE DONE ", n)
 	quit(0)

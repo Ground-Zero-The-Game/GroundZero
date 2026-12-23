@@ -22,7 +22,10 @@
 				"hour": 18.0,
 				"weather": "clear",
 				"horde": 0,
-				"order": 1
+				"order": 1,
+				"hide": [
+					"Mannequin"
+				]
 			}
 		},
 		{
@@ -68,7 +71,10 @@
 				"hour": 17.5,
 				"weather": "overcast",
 				"horde": 45,
-				"order": 3
+				"order": 3,
+				"hide": [
+					"Mannequin"
+				]
 			}
 		},
 		{
@@ -91,7 +97,10 @@
 				"hour": 18.0,
 				"weather": "clear",
 				"horde": 0,
-				"order": 4
+				"order": 4,
+				"hide": [
+					"Mannequin"
+				]
 			}
 		},
 		{
@@ -114,7 +123,10 @@
 				"hour": 19.2,
 				"weather": "light_rain",
 				"horde": 0,
-				"order": 6
+				"order": 6,
+				"hide": [
+					"Mannequin"
+				]
 			}
 		},
 		{
