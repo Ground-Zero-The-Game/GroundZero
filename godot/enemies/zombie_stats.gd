@@ -66,7 +66,7 @@ extends "res://core/character_stats.gd"
 @export var burn_secs: float = 7.0
 @export var burn_dps: float = 0.6      # max_hp is 3: a burning zombie lasts about 5 s
 @export var panic_pace: float = 1.5
-@export var big_hit_clips: bool = false      # heavy torso hits use the Actions zombie_hit_* clips; off until QA approves them (docs/shots/review/zombie-hit-reactions.png: barely visible)
+@export var big_hit_clips: bool = true       # heavy torso hits use the Actions zombie_hit_* clips (QA OK, docs/shots/review/zombie-hit-reactions.png); the stagger is the clip length / 1.4
 @export var surge_speed: float = 3.0         # m/s a zombie runs while its horde is surging at the player (runner_speed is 3.6)
 @export var keep_off: float = 1.0            # a zombie never stands closer (centre to centre, m) to its prey
 @export var hit_pose_share: float = 0.3      # share of the zombie hunch kept while a big hit reaction plays
