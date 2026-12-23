@@ -99,6 +99,7 @@ static func generate(rect: Rect2, density: Callable, seed: int, profile: Diction
 			var d: float = base * clampf(1.0 + noise.get_noise_2d(x, z) * namt * 2.0, 0.0, 2.0) * float(density.call(x, z))
 			if _hash(seed, ix, iz, 3) > d: continue
 			var p2 := Vector2(x, z); var blocked := false
+			if height_fn.is_valid() and is_nan(float(height_fn.call(x, z))): continue          # NAN = not placeable here (under water)
 			if height_fn.is_valid() and profile.has("slope_max_deg"):          # too steep for this recipe: no trees on cliffs
 				var dh := absf(float(height_fn.call(x + 1.0, z)) - float(height_fn.call(x - 1.0, z))) + absf(float(height_fn.call(x, z + 1.0)) - float(height_fn.call(x, z - 1.0)))
 				if rad_to_deg(atan(dh * 0.5)) > float(profile["slope_max_deg"]): continue

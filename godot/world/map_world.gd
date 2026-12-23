@@ -198,7 +198,28 @@ func _schedule_biomes() -> void:
 	get_tree().create_timer(0.5).timeout.connect(rebuild_biomes)
 
 var _hcache := {}
+# Ground height under (x, z) from the terrain cells (0 elsewhere), NAN where the cell is under its water level (nothing is scattered in water).
 func _terrain_height(x: float, z: float) -> float:
+	for tid: int in _hcache:
+		var hv := TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array)
+		if is_nan(hv): continue
+		var water := float((map.objects[tid]["extra"] as Dictionary).get("water", TerrainCell.NO_WATER))
+		return NAN if water > TerrainCell.NO_WATER + 1.0 and hv < water + 0.15 else hv
+	return 0.0
+
+# Slope in degrees at a world point from the terrain cells (0 on the flat city and outside cells): the editor's template/POI placement uses it for rules.slope_max_deg.
+func slope_deg_at(x: float, z: float) -> float:
+	_refresh_hcache()
+	var d := 1.0
+	var dx := _terrain_height_raw(x + d, z) - _terrain_height_raw(x - d, z); var dz := _terrain_height_raw(x, z + d) - _terrain_height_raw(x, z - d)
+	return rad_to_deg(atan(sqrt(dx * dx + dz * dz) / (2.0 * d)))
+
+func _refresh_hcache() -> void:
+	if not _hcache.is_empty(): return
+	for tid: int in map.objects:
+		if map.objects[tid]["kind"] == "terrain": _hcache[tid] = TerrainCell.heights_of(map.objects[tid])
+
+func _terrain_height_raw(x: float, z: float) -> float:
 	for tid: int in _hcache:
 		var hv := TerrainCell.height_at(map.objects[tid], x, z, _hcache[tid] as PackedFloat32Array)
 		if not is_nan(hv): return hv
