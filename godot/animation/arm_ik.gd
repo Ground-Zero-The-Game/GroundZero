@@ -10,6 +10,8 @@ var spine_pitch: float = 0.0
 var prone: float = 0.0                # 0..1: lying on the belly (the hips tip forward to horizontal and drop to the ground, the neck lifts the head; RTS ghosts set it too)
 const PROBE_ANGLE := 1.5708
 const PRONE_DROP := 0.8
+const LEAN_COUNTER_YAW := 0.6
+const LEAN_COUNTER_YAW_R := 1.1       # a right peek starts from the rifle side of the bladed stance and needs more correcting
 const LEAN_SIDE := 1.0                # sign of the sideways shift in skeleton space (+x = the character's left here)
 var lean: float = 0.0                 # radians, + = lean / peek to the LEFT: the spine rolls round the forward axis (corner peek; RTS ghosts set it too)
 var spine_yaw: float = 0.0        # bladed stance: negative turns the left shoulder forward
@@ -76,6 +78,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		hg.basis = Basis(Vector3.LEFT, -prone * PROBE_ANGLE) * hg.basis
 		hg.origin.y -= prone * PRONE_DROP
 		sk.set_bone_global_pose(hi, hg)
+		for lb: String in ["UpperLeg_L", "UpperLeg_R", "LowerLeg_L", "LowerLeg_R", "Ankle_L", "Ankle_R"]:      # straight legs (the idle's bent knee left a boot floating apart from the shin when lying)
+			var lbi := _id(sk, lb)
+			sk.set_bone_pose_rotation(lbi, sk.get_bone_pose_rotation(lbi).slerp(sk.get_bone_rest(lbi).basis.get_rotation_quaternion(), clampf(prone, 0.0, 1.0)))
 		var nk := _id(sk, "Neck")
 		var nkg := sk.get_bone_global_pose(nk)
 		nkg.basis = Basis(Vector3.LEFT, prone * PROBE_ANGLE * 0.8) * nkg.basis      # the head comes back up to look forward
@@ -91,9 +96,19 @@ func _process_modification_with_delta(_delta: float) -> void:
 		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
 			var li := _id(sk, b)
 			var lg := sk.get_bone_global_pose(li)
-			lg.basis = Basis(Vector3.BACK, -lean / 3.0) * lg.basis
+			lg.basis = Basis(Vector3.BACK, -lean * 0.7 / 3.0) * lg.basis
 			if first: lg.origin += Vector3(LEAN_SIDE * lean * 0.5, 0.0, 0.0); first = false      # 0.5 rad of lean = 0.25 m out
 			sk.set_bone_global_pose(li, lg)
+		var cw := clampf(absf(lean) / 0.36, 0.0, 1.0) * (LEAN_COUNTER_YAW if lean > 0.0 else LEAN_COUNTER_YAW_R)      # the aim clips are bladed (torso yawed to the right): square the torso up so a left and a right peek mirror
+		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
+			var yi := _id(sk, b)
+			var yg := sk.get_bone_global_pose(yi)
+			yg.basis = Basis(Vector3.UP, cw / 3.0) * yg.basis
+			sk.set_bone_global_pose(yi, yg)
+		var yn := _id(sk, "Neck")
+		var yng := sk.get_bone_global_pose(yn)
+		yng.basis = Basis(Vector3.UP, -cw * 0.7) * yng.basis
+		sk.set_bone_global_pose(yn, yng)
 	if absf(spine_yaw) > 0.001:
 		for b: String in ["Spine_01", "Spine_02", "Spine_03"]:
 			var i := _id(sk, b)

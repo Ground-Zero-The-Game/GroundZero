@@ -62,12 +62,19 @@ func _flat(a: Vector3, b: Vector3) -> float:
 
 # Zombie senses: far away and unprovoked it does not hunt; an unsuppressed shot brings it to look.
 func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
-	z.global_position = p.global_position + Vector3(50.0, 0.5, 0.0)
+	var spot := p.global_position + Vector3(50.0, 0.5, 0.0)
+	for k in 12:                                           # a quiet spot: another zombie near it that sees somebody would stir this one up (that is correct behaviour, not what this checks)
+		var cand := p.global_position + Vector3(50.0, 0.5, 0.0).rotated(Vector3.UP, k * TAU / 12.0)
+		var quiet := true
+		for o in (z.get_parent().get("zombies") as Array): if o != z and is_instance_valid(o) and (o as Node3D).global_position.distance_to(cand) < 30.0: quiet = false
+		for sq in (z.get_parent().get("squad") as Array): if is_instance_valid(sq) and (sq as Node3D).global_position.distance_to(cand) < 40.0: quiet = false
+		if quiet: spot = cand; break
+	z.global_position = spot
 	z.set("state", &"idle"); z.set("tgt", null)
 	await _wait(1.2)
 	if z.get("dead") as bool: return
 	var st := z.get("state") as StringName
-	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s)" % st); return
+	if st == &"chase" or st == &"attack" or st == &"search": fails.append("a zombie 50 m away hunts with no reason (%s; tgt %s, last_known age %.1f, last_known %s, near zombies %d, noises %s)" % [st, z.get("tgt"), z.get("last_known_age"), z.get("last_known"), (z.get_parent().get("zombies") as Array).filter(func(o: Variant) -> bool: return is_instance_valid(o) and (o as Node3D) != z and (o as Node3D).global_position.distance_to(z.global_position) < 15.0).size(), (load("res://enemies/horde.gd") as GDScript).call("of", z.get_parent()).get("_recent")]); return
 	(z.get("genes") as Dictionary)["hearing"] = 1.0; (z.get("genes") as Dictionary)["sight"] = 1.0         # genes vary the radius: test with the average
 	w.emit_signal("fired", p.global_position, p.global_position, {})
 	await _wait(0.7)                                  # the horde manager picks the shot up on its next tick
@@ -1527,6 +1534,18 @@ func _init() -> void:
 		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
 		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
 		kb_node.free()
+	# World: a painted biome patch (editor biome brush) becomes trees with colliders in the real game; removing it clears them.
+	if lv != null and lv.get("map_world") != null and DirAccess.open("res://Assets/PolygonNature/FBX") != null:
+		var bp_mw := lv.get("map_world") as Node; var bp_map := bp_mw.get("map") as RefCounted
+		var bp_id := bp_map.call("add", {"kind": "biome", "art": "biome.woodland", "pos": [3600.0, 0.0, 600.0], "yaw": 0.0, "scale": 1.0, "extra": {"recipe": "woodland", "r": 60.0, "density": 1.0, "seed": 7}}) as int
+		bp_mw.call("rebuild_biomes")
+		var bp_trunks := (bp_mw.get("holder") as Node).find_child("Trunks", true, false)
+		if bp_trunks == null or bp_trunks.get_child_count() < 20: fails.append("a painted woodland patch spawned no trees: %s" % [bp_trunks.get_child_count() if bp_trunks else -1])
+		bp_map.call("remove", bp_id); bp_mw.call("rebuild_biomes")
+		await _wait(0.2)
+		if (bp_mw.get("holder") as Node).find_child("Trunks", true, false) != null and not (bp_mw.get("_biomes") == null): fails.append("removing the patch left its trees")
+		var bp_wait := 0.0
+		while not (lv.get("nav").call("settled") as bool) and bp_wait < 60.0: await _wait(1.0); bp_wait += 1.0      # the patch asked for a navmesh rebake: let it finish before the checks that walk the mesh
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
@@ -2117,6 +2136,19 @@ func _init() -> void:
 	if AudioServer.get_bus_index("UI") < 0: fails.append("no UI audio bus")
 	if not (sfx_s.call("has", "ui_click") as bool): fails.append("Sfx has no ui_click row")
 	sfx_s.call("register", "smoke_key", {"bus": "SFX", "tone": [500.0, 0.03]}); sfx_s.call("play", "smoke_key"); sfx_s.call("play", "ui_click"); sfx_s.call("play", "no_such_key")
+	var dlg := m.get("dialogue_ui") as Node                    # dialogue box: opens, a choice calls back, update swaps the text, close hides it
+	var dpick := []
+	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
+	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
+	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	dlg.call("close")
+	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
+	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time
+	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
+		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
+		if not h1 or h2: fails.append("onboarding hint should show exactly once (first %s, second %s)" % [h1, h2])
+		var cfh := ConfigFile.new(); cfh.load("user://settings.cfg"); cfh.erase_section_key("hints", "smoke_once"); cfh.save("user://settings.cfg")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
 	ust.set("v", (ust.get("v") as Dictionary).merged({"fov": 85.0, "invert_y": true}, true)); pm.call("_apply_all")

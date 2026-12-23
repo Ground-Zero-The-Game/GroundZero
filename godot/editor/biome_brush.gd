@@ -6,7 +6,9 @@ extends RefCounted
 const KitRegion := preload("res://world/kit_region.gd")
 const EDGE := 0.3                      # outer 30% of the radius fades out
 
-static func recipes() -> Array:
+static func recipes(biome: String = "temperate") -> Array:          # one biome per map (docs/design-biome-brush.md): only the map biome's recipes
+	var bj: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://world/biomes/%s.json" % biome))
+	if bj is Dictionary and (bj as Dictionary).get("recipes") is Array and not ((bj as Dictionary)["recipes"] as Array).is_empty(): return ((bj as Dictionary)["recipes"] as Array).duplicate()
 	var out: Array = []
 	var d := DirAccess.open("res://world/recipes")
 	if d == null: return ["woodland"]
