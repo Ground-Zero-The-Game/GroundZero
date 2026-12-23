@@ -261,7 +261,7 @@ func _hordes_tick(dt: float, pl: Node3D) -> void:
 			for rid in mem:
 				r.mode[rid] = Records.HORDE; r.tx[rid] = (h["x"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.tz[rid] = (h["z"] as float) + (r.rnd(rid) - 0.5) * 12.0; r.t_next[rid] = now + 60.0
 				_znext[r.zone[rid]] = minf(_znext[r.zone[rid]], now + 0.5)
-			if not dead and not is_calm() and dp < sense and Vector2(cx - _start.x, cz - _start.z).length() > (_st.get("sim_safe_start") as float): lock_horde(id, pl)
+			if not dead and (_st.get("horde_lock_enabled") as bool) and not is_calm() and dp < sense and Vector2(cx - _start.x, cz - _start.z).length() > (_st.get("sim_safe_start") as float): lock_horde(id, pl)
 		else:
 			h["x"] = cx; h["z"] = cz
 			for rid in mem:
