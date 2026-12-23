@@ -381,6 +381,7 @@ func _sync_node(id: int) -> void:
 		if nodes.has(id): (nodes[id] as Node).queue_free(); nodes.erase(id)
 		return
 	var k := o["kind"] as String
+	if k == "bookmark": return                                  # a camera record, nothing to draw
 	if k in PATH_KINDS:
 		if k == "road": _build_road(id, o)
 		elif k == "line_build": _build_line(id, o)
@@ -586,6 +587,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif k.keycode == KEY_T: set_topdown(not topdown)
 		elif k.keycode == KEY_H: set_heat(not heat)
 		elif k.keycode == KEY_P: toggle_pin()
+		elif k.alt_pressed and k.keycode >= KEY_1 and k.keycode <= KEY_9: bm_jump_index(k.keycode - KEY_1)
 		elif k.keycode == KEY_1: set_tool("select")
 		elif k.keycode == KEY_2: set_tool("place")
 		elif k.keycode == KEY_3: set_tool("road")
@@ -896,6 +898,7 @@ func _build_ui() -> void:
 		var tb: Button = Widgets.button(t[0], func() -> void: set_tool(t[1]), "Tool: " + t[0]); tb.toggle_mode = true; tb.focus_mode = Control.FOCUS_NONE; top.add_child(tb); _tool_btns[t[1]] = tb
 	top.add_child(Widgets.button("Snap (G)", func() -> void: pl.cycle_snap(); _refresh()))
 	top.add_child(Widgets.button("Notes", func() -> void: set_ask_shown(not _ask_panel.visible), "Note text and the (not yet connected) Ask Claude box"))
+	top.add_child(Widgets.button("Shots", func() -> void: set_bm_shown(not _bm_panel.visible), "Camera bookmarks (position, angle, FOV, time, weather): Alt+1..9 jumps; the capture run renders each to a 4K PNG"))
 	top.add_child(Widgets.button("Legend", func() -> void: set_legend_shown(not _legend.visible), "Colours of zone types and what is on the map"))
 	top.add_child(Widgets.button("Heat (H)", func() -> void: set_heat(not heat), "Difficulty overlay: regions and zones green (easy) to red (hard)"))
 	top.add_child(Widgets.button("Top-down (T)", func() -> void: set_topdown(not topdown)))
@@ -950,6 +953,16 @@ func _build_ui() -> void:
 	bb.add_child(Widgets.button("Drop note here", func() -> void: art = "note.pin"; set_tool("place"), "Click the ground to leave a note marker (saved with the map)"))
 	bb.add_child(Widgets.button("Reload map", func() -> void: if map.path != "" and confirm_discard(): load_map(map.path)))
 	_legend = Widgets.panel(Vector2(250, 0)); _legend.anchor_left = 0.0; _legend.anchor_right = 0.0; _legend.anchor_top = 1.0; _legend.anchor_bottom = 1.0; _legend.grow_vertical = Control.GROW_DIRECTION_BEGIN; _legend.offset_left = 345; _legend.offset_right = 595; _legend.offset_top = -230; _legend.offset_bottom = -40; _legend.visible = false; rootc.add_child(_legend)
+	_bm_panel = Widgets.panel(Vector2(250, 0)); _bm_panel.anchor_left = 0.0; _bm_panel.anchor_right = 0.0; _bm_panel.anchor_top = 1.0; _bm_panel.anchor_bottom = 1.0; _bm_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_bm_panel.offset_left = 345; _bm_panel.offset_right = 645; _bm_panel.offset_top = -330; _bm_panel.offset_bottom = -40; _bm_panel.visible = false; rootc.add_child(_bm_panel)
+	var bmv := VBoxContainer.new(); _bm_panel.add_child(bmv)
+	bmv.add_child(Widgets.label("Shot bookmarks (Alt+1..9 jumps)", UITheme.FS_SMALL, UITheme.C_MUTED))
+	_bm_name = LineEdit.new(); _bm_name.placeholder_text = "name, e.g. city street golden hour"; bmv.add_child(_bm_name)
+	var bmb := HBoxContainer.new(); bmv.add_child(bmb)
+	bmb.add_child(Widgets.button("Add from view", func() -> void: bm_add(_bm_name.text.strip_edges()), "Saves the camera, FOV, time of day and weather"))
+	bmb.add_child(Widgets.button("Update", func() -> void: bm_update(), "Overwrites the selected bookmark with the current view"))
+	bmb.add_child(Widgets.button("Delete", func() -> void: bm_delete(), "Removes the selected bookmark"))
+	_bm_list = ItemList.new(); _bm_list.custom_minimum_size = Vector2(0, 130); _bm_list.item_selected.connect(func(i: int) -> void: bm_jump_index(i)); bmv.add_child(_bm_list)
 	var right := Widgets.panel(Vector2(260, 0)); right.set_anchors_preset(Control.PRESET_RIGHT_WIDE); right.offset_top = 46; right.offset_bottom = -34; right.offset_left = -290; right.offset_right = 0; right.grow_horizontal = Control.GROW_DIRECTION_BEGIN; rootc.add_child(right)
 	var rsc := ScrollContainer.new(); rsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(rsc)
 	var rv := VBoxContainer.new(); rv.size_flags_horizontal = Control.SIZE_EXPAND_FILL; rsc.add_child(rv)
@@ -1075,9 +1088,16 @@ func save_template() -> void:
 # Works in the game and in edit mode; in edit mode the free camera (and T for top-down) frames the shot.
 var _ui_hidden: bool = false
 var _hidden_nodes: Array[Node] = []
+var _god_label_was: bool = false
 func set_ui_hidden(on: bool) -> void:
+	var _ui_hidden_before := _ui_hidden
 	_ui_hidden = on
 	if _cursor_layer: _cursor_layer.visible = active and not on                    # no cursor in captures
+	if _god_label != null:                                                                              # the "GOD MODE" tag is not part of a capture
+		if on and not _ui_hidden_before: _god_label_was = _god_label.visible
+		_god_label.visible = false if on else _god_label_was
+	var al := _atmo()
+	if al != null and al.get("_label") != null: (al.get("_label") as Control).modulate.a = 1.0 if not on else 0.0        # nor is the "Time 18:00" tag
 	if on:
 		_hidden_nodes.clear()
 		for c in (main if main else get_parent()).get_children():
@@ -1441,3 +1461,78 @@ func set_legend_shown(on: bool) -> void:
 	var pools: Array = [""] + ((load("res://enemies/city_zombie.gd") as GDScript).get("ZONE_POOLS") as Dictionary).keys()
 	v.add_child(Widgets.label("look pools: " + ", ".join(pools.map(func(p: String) -> String: return p if p != "" else "default")), UITheme.FS_SMALL, UITheme.C_MUTED))
 	v.add_child(Widgets.label("heat key: green easy, red hard (H)", UITheme.FS_SMALL, UITheme.C_MUTED))
+
+# ---------- shot bookmarks (Steam page prep): kind "bookmark", extra {name, yaw, pitch, fov, hour, weather, horde, order} ----------
+var _bm_panel: Control
+var _bm_name: LineEdit
+var _bm_list: ItemList
+
+func set_bm_shown(on: bool) -> void:
+	_bm_panel.visible = on
+	if on: bm_refresh()
+
+func bookmarks() -> Array:                                           # ids in order
+	var l: Array = []
+	for id: int in map.objects: if map.objects[id]["kind"] == "bookmark": l.append(id)
+	l.sort_custom(func(a: int, b: int) -> bool: return int((map.objects[a]["extra"] as Dictionary).get("order", a)) < int((map.objects[b]["extra"] as Dictionary).get("order", b)))
+	return l
+
+func bm_refresh() -> void:
+	if _bm_list == null: return
+	_bm_list.clear()
+	var n := 0
+	for id: int in bookmarks():
+		n += 1; var ex: Dictionary = map.objects[id]["extra"]
+		_bm_list.add_item("%d  %s   %02d:%02d %s%s" % [n, str(ex.get("name", "")), int(float(ex.get("hour", 18.0))), int(fposmod(float(ex.get("hour", 18.0)), 1.0) * 60.0), str(ex.get("weather", "")), ("  horde %d" % int(ex["horde"])) if int(ex.get("horde", 0)) > 0 else ""])
+
+func _atmo() -> Node:
+	if main == null: return null
+	for c in main.get_children(): if c.get_script() != null and str((c.get_script() as Script).resource_path).ends_with("atmosphere/atmosphere.gd"): return c
+	return null
+
+func bm_state() -> Dictionary:                                       # the current view as bookmark fields
+	var a := _atmo(); var w := ""
+	if a != null and a.get("weather") != null: w = str((a.get("weather") as Node).get("target"))
+	return {"yaw": _yaw, "pitch": _pitch, "fov": cam.fov, "hour": float(a.get("hour")) if a != null else 18.0, "weather": w}
+
+func bm_add(bname: String, horde: int = 0) -> int:
+	if bname == "": bname = "shot %d" % (bookmarks().size() + 1)
+	var ex := bm_state(); ex["name"] = bname; ex["horde"] = horde; ex["order"] = bookmarks().size() + 1
+	var p := cam.global_position
+	var id := cmds.add({"kind": "bookmark", "art": "", "pos": [p.x, p.y, p.z], "pinned": true, "extra": ex})
+	bm_refresh(); return id
+
+func bm_update() -> void:
+	var sel := _bm_list.get_selected_items() if _bm_list else PackedInt32Array()
+	if sel.is_empty(): return
+	var id: int = bookmarks()[sel[0]]; var ex := (map.objects[id]["extra"] as Dictionary).duplicate(true)
+	for k: String in bm_state(): ex[k] = bm_state()[k]
+	cmds.set_field(id, "extra", ex); var p := cam.global_position; cmds.set_field(id, "pos", [p.x, p.y, p.z]); bm_refresh()
+
+func bm_delete() -> void:
+	var sel := _bm_list.get_selected_items() if _bm_list else PackedInt32Array()
+	if sel.is_empty(): return
+	cmds.remove(bookmarks()[sel[0]]); bm_refresh()
+
+func bm_jump_index(i: int) -> bool:
+	var l := bookmarks()
+	if i < 0 or i >= l.size(): return false
+	bm_jump(l[i]); return true
+
+# Moves the camera to a bookmark and sets its time of day and weather. `scene` also spawns its horde (the capture run does; the editor does not).
+func bm_jump(id: int, scene: bool = false) -> void:
+	var o: Dictionary = map.objects[id]; var ex: Dictionary = o["extra"]
+	cam.global_position = map.pos_of(id); _yaw = float(ex.get("yaw", 0.0)); _pitch = float(ex.get("pitch", 0.0)); cam.fov = float(ex.get("fov", 70.0)); _apply_cam()
+	var a := _atmo()
+	if a != null:
+		if ex.has("hour"): a.call("set_hour", float(ex["hour"]))
+		if str(ex.get("weather", "")) != "" and a.get("weather") != null: (a.get("weather") as Node).call("set_weather", str(ex["weather"]))
+	if scene and int(ex.get("horde", 0)) > 0 and main != null and main.has_method("spawn_zombies"):
+		main.call("spawn_zombies", int(ex["horde"]), Vector3(cam.global_position.x, 0, cam.global_position.z) + cam.global_basis * Vector3(0, 0, -30.0), 6.0, 28.0)
+
+# Saves the frame to `path` (full viewport size). Used by the capture run.
+func capture_to(path: String) -> bool:
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	if img == null: return false
+	return img.save_png(path) == OK

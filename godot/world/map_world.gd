@@ -41,7 +41,7 @@ func bind_all() -> int:
 			var node := city.get_node_or_null(NodePath(ex["legacy"] as String)) as Node3D
 			if node == null: continue
 			node.set_meta("geo", true); node.set_meta("map_id", id); _nodes[id] = node; _apply(id); n += 1
-		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds"]) and (o["art"] as String) != "":
+		elif not (o["kind"] in ["zone", "route", "spawn", "loot", "road", "region", "world_region", "biome", "world_bounds", "bookmark"]) and (o["art"] as String) != "":
 			spawn_object(o)
 	_recover()
 	_apply_bounds()

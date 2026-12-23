@@ -1,0 +1,40 @@
+extends SceneTree
+# Capture run: renders every camera bookmark of a map file to a numbered PNG (software renderer is fine, slow is ok).
+#   xvfb-run -a -s "-screen 0 3840x2160x24" godot --rendering-driver opengl3 --rendering-method gl_compatibility --fixed-fps 30 --resolution 3840x2160 \
+#     --path godot -s res://tests/capture_shots.gd -- <out_dir> [map_file=res://editor/maps/steam_shots.json] [only=3]
+# Needs a display driver (not --headless). The game is paused (edit mode); hordes are spawned frozen mid-street. No UI, no cursor.
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	var out: String = args[0] if args.size() > 0 else "/tmp/steam_shots"
+	var file: String = args[1] if args.size() > 1 and not args[1].begins_with("only=") else "res://editor/maps/steam_shots.json"
+	var only := 0
+	for a: String in args: if a.begins_with("only="): only = int(a.trim_prefix("only="))
+	DirAccess.make_dir_recursive_absolute(out)
+	var m: Node = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(m)
+	while m.get("player") == null: await create_timer(0.5).timeout
+	await create_timer(6.0).timeout
+	var mu: Node = m.get("menu_ui")
+	if mu != null and mu.has_method("_start"): mu.call("_start", false); await create_timer(1.0).timeout
+	var ed: Node = m.get("map_editor"); ed.main = m
+	var src: RefCounted = (load("res://world/map_data.gd") as GDScript).new()
+	if not src.call("load_file", file): print("CAPTURE no bookmarks file ", file); quit(1); return
+	var ids: Array = []
+	for oid: int in (src.get("objects") as Dictionary):
+		var o: Dictionary = (src.get("objects") as Dictionary)[oid]
+		ids.append(ed.map.call("add", o.duplicate(true)))                       # the bookmarks and the set dressing the file carries (sandbag lines...)
+	ed.set_active(true); await process_frame
+	var l: Array = ed.bookmarks(); var n := 0
+	for id: int in l:
+		n += 1
+		if only > 0 and n != only: continue
+		var zs: Array = (m.get("zombies") as Array).duplicate()
+		ed.bm_jump(id, true); ed.set_ui_hidden(true)
+		await create_timer(4.0).timeout; for i in 6: await process_frame
+		var nm: String = str((ed.map.objects[id]["extra"] as Dictionary).get("name", "shot")).to_lower().replace(" ", "_").replace("/", "_")
+		var path := "%s/%02d_%s.png" % [out, n, nm]
+		var ok: bool = await ed.capture_to(path)
+		print("CAPTURE ", n, " ", nm, " ", "ok" if ok else "FAILED", " ", get_root().size)
+		for z: Node in (m.get("zombies") as Array).duplicate(): if not zs.has(z) and is_instance_valid(z): (m.get("zombies") as Array).erase(z); z.queue_free()
+		ed.set_ui_hidden(false)
+	print("CAPTURE DONE ", n)
+	quit(0)
