@@ -669,7 +669,16 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if not OS.has_environment("GZ_NOCITY") and (m.get("level").get("nav").get("ready_to_use") as bool):
 		var rn: Node = m.get("level").get("nav")
 		var rsp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
+		var door_rids: Array[RID] = []                                                # the navmesh goes through doorways on purpose: a unit opens a closed door
+		var conts: Object = m.get("level").get("containers")
+		if conts != null:
+			for dr_: Dictionary in conts.get("doors"):
+				for dn: Variant in [dr_.get("node"), dr_.get("pivot")]:
+					if dn is Node:
+						if dn is CollisionObject3D: door_rids.append((dn as CollisionObject3D).get_rid())
+						for cb: Node in (dn as Node).find_children("*", "CollisionObject3D", true, false): door_rids.append((cb as CollisionObject3D).get_rid())
 		var tested := false
+		seed(20261223)                                                                # the same street spots every run
 		var spots_r: Array = m.get("level").call("spawn_spots", (units[0] as Node3D).global_position, 40, 6.0, 45.0, 1.5, 4.0)
 		for ia in mini(spots_r.size(), 20):
 			for ib in range(ia + 1, mini(spots_r.size(), 20)):
@@ -679,12 +688,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 				var rp: PackedVector3Array = rn.call("path", pa, pb)
 				if rp.size() < 3: continue
 				tested = true
-				var bad := 0
+				var bad := 0; var hit_name := ""
 				for q in range(1, rp.size()):
-					if not rsp.intersect_ray(PhysicsRayQueryParameters3D.create(rp[q - 1] + Vector3(0, 1.2, 0), rp[q] + Vector3(0, 1.2, 0), 1)).is_empty(): bad += 1
-				if bad > 0: fails.append("rts: a navmesh route between two spots crosses a solid obstacle in %d of %d segments" % [bad, rp.size() - 1])
+					var hq := PhysicsRayQueryParameters3D.create(rp[q - 1] + Vector3(0, 1.2, 0), rp[q] + Vector3(0, 1.2, 0), 1); hq.exclude = door_rids
+					var hr_ := rsp.intersect_ray(hq)
+					if not hr_.is_empty(): bad += 1; hit_name = "%s at %s" % [str((hr_.collider as Node).get_path()), hr_.position]
+				if bad > 0: fails.append("rts: a navmesh route from %s to %s crosses a solid obstacle in %d of %d segments (%s)" % [pa, pb, bad, rp.size() - 1, hit_name])
 				break
 			if tested: break
+		if not tested: fails.append("rts: the route check found no pair of street spots with something between them (seed or map changed)")
 	# selection and order feedback: a newly selected unit's ring pops (starts bigger than normal) and the interface sounds play
 	var snd: Node = ctl.get("sounds")
 	ctl.call("select", [])

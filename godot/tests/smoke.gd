@@ -264,6 +264,14 @@ func _bosses(m: Node) -> void:
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
 	(Inf.get("entries") as Dictionary).clear()
+	var rst := load("res://enemies/zombie.tres") as Resource                    # dead people rise by cause of death: a head shot never, a certain cause always (chance forced to 1)
+	var rc := (rst.get("rise_chance") as Dictionary).duplicate()
+	(rst.get("rise_chance") as Dictionary)["melee"] = 1.0
+	var v2 := Node3D.new(); m.add_child(v2); var v3 := Node3D.new(); m.add_child(v3)
+	Inf.call("died", v2, "head"); Inf.call("died", v3, "melee")
+	if (Inf.get("entries") as Dictionary).has(v2.get_instance_id()): fails.append("a head-shot body was set to rise")
+	if not (Inf.get("entries") as Dictionary).has(v3.get_instance_id()): fails.append("a body with a certain rise cause was not set to rise")
+	(Inf.get("entries") as Dictionary).clear(); v2.free(); v3.free(); rst.set("rise_chance", rc)
 	var LZ := load("res://enemies/look_zones.gd") as GDScript                  # zone look pools: a zone object with look_pool "oddballs" makes zombies spawned inside it comic-looking
 	var mwo: Object = (m.get("level") as Object).get("map_world")
 	if mwo != null:                                                              # (the flat test level has no map)
@@ -2147,8 +2155,12 @@ func _init() -> void:
 	var dpick := []
 	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
 	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
-	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	dlg.call("_pick", "a")
 	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	var d3 := {"name": "Test", "text": "Again", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B"}, {"id": "c", "label": "C"}]}
+	dlg.call("update", d3); await _wait(0.1); var dh0 := ((dlg.get("_panel") as Control).size.y)
+	for dk in 3: dlg.call("update", d3); await _wait(0.1)
+	if absf(((dlg.get("_panel") as Control).size.y) - dh0) > 1.0: fails.append("dialogue box grows with each choice (%.0f -> %.0f)" % [dh0, (dlg.get("_panel") as Control).size.y])
 	dlg.call("close")
 	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
 	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time

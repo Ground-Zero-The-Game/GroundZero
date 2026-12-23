@@ -60,7 +60,7 @@ func update(spec: Dictionary) -> void:
 	var tmax := float(spec.get("trust_max", 0.0))
 	_trust.get_parent().visible = tmax > 0.0
 	if tmax > 0.0: _trust.max_value = tmax; _trust.value = float(spec.get("trust", 0.0)); _trust_l.text = "%d / %d" % [int(float(spec.get("trust", 0.0))), int(tmax)]
-	for c in _row.get_children(): c.queue_free()
+	for c in _row.get_children(): _row.remove_child(c); c.queue_free()      # remove now (not just queue_free): otherwise old and new buttons both count and the box grows each time
 	_ids.clear(); _enabled.clear()
 	var i := 0
 	for ch: Dictionary in (spec.get("choices", []) as Array):

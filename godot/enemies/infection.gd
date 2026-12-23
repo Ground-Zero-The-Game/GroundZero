@@ -30,8 +30,8 @@ func _process(dt: float) -> void:
 	var step := _acc; _acc = 0.0
 	for k: int in entries.keys():
 		var e := entries[k] as Dictionary
+		if not is_instance_valid(e["node"]): entries.erase(k); continue        # (checked before the cast: casting a freed object is an error)
 		var n := e["node"] as Node3D
-		if not is_instance_valid(n): entries.erase(k); continue
 		e["t"] = (e["t"] as float) - step
 		if (e["t"] as float) <= 0.0: entries.erase(k); _turn(n)
 	for r: Array in _rise.duplicate():
@@ -47,3 +47,13 @@ func _turn(n: Node3D) -> void:
 	n.visible = false; n.collision_layer = 0                                  # the body is replaced by the zombie that rises where it lay
 	var key := n.get_meta("art_key", "") as String
 	_rise.append([st.get("rise_delay") as float, n.global_position, key, 0])
+
+# A person died of `cause` (see rise_chance): maybe they rise later. A zombie kill (bite) goes through the infection timer instead (they are infected already).
+func died(n: Node3D, cause: String) -> void:
+	if n == null or not is_instance_valid(n) or n.has_meta("rise_rolled"): return
+	n.set_meta("rise_rolled", true)
+	var st := load("res://enemies/zombie.tres") as Resource
+	if infected(n): return                                                    # the infection timer decides
+	if randf() >= float((st.get("rise_chance") as Dictionary).get(cause, 0.0)): return
+	var d := st.get("rise_delay_range") as Vector2
+	entries[n.get_instance_id()] = {"t": randf_range(d.x, d.y), "node": n}
