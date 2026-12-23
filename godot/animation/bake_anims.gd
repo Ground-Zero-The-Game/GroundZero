@@ -279,7 +279,7 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 		var out := Animation.new(); out.length = t1 - t0
 		if cname in MX_LOOPS or ClipTable.is_loop(cname): out.loop_mode = Animation.LOOP_LINEAR      # new clips: by the roles their name fits (clip_table.gd)
 		var locomotion := cname in MX_LOCOMOTION or ClipTable.is_locomotion(cname)
-		var is_death := (cname.contains("Death") or cname.contains("Dying")) and not cname.contains("Crouching")      # (the crouching one keeps its old in-place bake: its node motion is a hop)
+		var is_death := cname.contains("Death") or cname.contains("Dying")
 		var travel := Vector3.ZERO
 		var tr := {}
 		for b in bones:
@@ -322,6 +322,10 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 			if locomotion and out.length > 0.0: fwd = fwd - (hips_end_guess - origin) * ((t - t0) / out.length)   # keep the sway, drop the drift
 			elif not locomotion: fwd = Vector3(hpos.x - origin.x, 0.0, hpos.z - origin.z)      # one-shots (shoot, death, ...): fall/act in place
 			out.position_track_insert_key(hp, t - t0, Vector3(fwd.x if locomotion else 0.0, hpos.y, fwd.z if locomotion else 0.0))
+		if is_death and cname.contains("Crouching"):      # its node motion hops up before the fall: never above the standing hips height
+			for k in out.track_get_key_count(hp):
+				var hv := out.track_get_key_value(hp, k) as Vector3
+				hv.y = minf(hv.y, 0.88); out.track_set_key_value(hp, k, hv)
 		if is_death: _ground_death(out, cs, hp, tr)
 		if locomotion and hips_last.distance_to(hips_start) / maxf(out.length, 0.01) >= 0.25: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # root motion speed; an in-place clip gets its planted-foot speed in _stamp_foot_speeds      # m/s it was captured at: the game scales the clip by speed / this
 		lib.add_animation(cname, out)
