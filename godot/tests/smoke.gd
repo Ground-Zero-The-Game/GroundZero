@@ -2096,6 +2096,14 @@ func _init() -> void:
 	if AudioServer.get_bus_index("UI") < 0: fails.append("no UI audio bus")
 	if not (sfx_s.call("has", "ui_click") as bool): fails.append("Sfx has no ui_click row")
 	sfx_s.call("register", "smoke_key", {"bus": "SFX", "tone": [500.0, 0.03]}); sfx_s.call("play", "smoke_key"); sfx_s.call("play", "ui_click"); sfx_s.call("play", "no_such_key")
+	var dlg := m.get("dialogue_ui") as Node                    # dialogue box: opens, a choice calls back, update swaps the text, close hides it
+	var dpick := []
+	dlg.call("open", {"name": "Test", "text": "Hi", "trust": 10.0, "trust_max": 60.0, "choices": [{"id": "a", "label": "A"}, {"id": "b", "label": "B", "enabled": false}]}, func(id: String) -> void: dpick.append(id))
+	if not (dlg.call("is_open") as bool): fails.append("dialogue did not open")
+	dlg.call("_pick", "a"); dlg.call("update", {"name": "Test", "text": "Again", "choices": []})
+	if dpick != ["a"]: fails.append("dialogue choice did not call back")
+	dlg.call("close")
+	if dlg.call("is_open") as bool: fails.append("dialogue did not close")
 	var hh := m.get("hud_ui") as Node                         # onboarding hints show once and only one at a time
 	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
 		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
