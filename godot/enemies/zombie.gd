@@ -4,6 +4,7 @@ extends "res://core/actor.gd"
 const Actions := preload("res://animation/actions.gd")
 const ZombieStats := preload("res://enemies/zombie_stats.gd")
 const HitBody := preload("res://enemies/zombie_hitbody.gd")
+const Zombie := preload("res://enemies/zombie.gd")
 const Horde := preload("res://enemies/horde.gd")
 const Infection := preload("res://enemies/infection.gd")
 const Voice := preload("res://enemies/zombie_voice.gd")
@@ -51,6 +52,8 @@ var _heard_loud: float = 0.0           # loudness (m) of the noise it is going t
 var _wind: float = 0.0                 # attack: time until the hit lands
 var _struck: bool = false
 var _screamed: bool = false
+var _burn: float = 0.0                    # seconds still alight (burn_dps a second); a burning zombie panics
+var _panic: float = 0.0
 var _stagger: float = 0.0
 var _sway: float = 0.0
 
@@ -67,6 +70,7 @@ func setup(m: Node, s: ZombieStats, art_key: String) -> void:
 	_slim_library()
 	_make_hitbody(); _setup_lod(); _apply_genes(); Horde.of(m); _voice_t = randf_range(2.0, 10.0)                        # zombies block each other: no stacking
 	if stats.zombify_default > 0.0 and randf() < stats.zombify_default: zombify(randi() % 2, randf())
+	_hook_blasts()
 	_make_zones(); _neck = skeleton.find_bone("Neck"); skeleton.skeleton_updated.connect(_cache_zones)
 	pose = Pose.new(); skeleton.add_child(pose)                           # zombie posture on top of the human clips
 	pose.hunch = randf_range(s.hunch.x, s.hunch.y); pose.lean = randf_range(-s.lean, s.lean)
@@ -143,6 +147,31 @@ func native_height() -> float:
 	if h < 0.5: h = 1.8
 	_native[art] = h
 	return h
+
+# Blasts: Atmosphere's blaster emits blasted(pos, radius, kind); one hook for all zombies, found once. Cost per blast: one pass over the zombies list.
+static var _blaster_id: int = 0                                     # the blaster node already connected (a new game builds a new one)
+func _hook_blasts() -> void:
+	for c in main.get_children():
+		var b: Variant = c.get("blaster")
+		if b != null and (b as Object).get_instance_id() != _blaster_id:
+			_blaster_id = (b as Object).get_instance_id()
+			(b as Node).connect("blasted", Zombie._blast_sig.bind(main)); return      # a static callable: a lambda would die with the zombie that made it
+static func _blast_sig(pos: Vector3, radius: float, kind: String, host: Node) -> void: _blast(host, pos, radius, kind)
+static func _blast(main: Node, pos: Vector3, radius: float, kind: String) -> void:
+	for z: Variant in (main.get("zombies") as Array).duplicate():
+		if not is_instance_valid(z) or (z as Object).get("dead") as bool: continue
+		var zz := z as Node3D
+		var d := zz.global_position - pos; d.y = 0.0
+		var f := 1.0 - d.length() / maxf(radius, 0.1)
+		if f <= 0.0: continue
+		var cfg := ((zz.get("stats") as Resource).get("blast_kinds") as Dictionary).get(kind, {}) as Dictionary
+		if cfg.is_empty(): continue
+		zz.call("take_hit", (cfg["dmg"] as float) * f, d.normalized() if d.length() > 0.05 else Vector3.FORWARD, (cfg["knock"] as float) * f * 1.0)
+		if (cfg.get("burn", false) as bool) and not (zz.get("dead") as bool): zz.call("ignite", (zz.get("stats") as Resource).get("burn_secs") as float)
+func ignite(secs: float) -> void:
+	if dead: return
+	if _burn <= 0.0: zombify(2, 0.0)                                     # the burnt look from the first moment
+	_burn = maxf(_burn, secs); _panic = maxf(_panic, secs)
 
 # Zombify layer: a shared tint material per level over every mesh (pallor/rot/burnt), plus blood. level -1 = none.
 static var _zmats := {}
@@ -604,6 +633,10 @@ func _physics_process(dt: float) -> void:
 		velocity.x = 0.0; velocity.z = 0.0; move_and_slide(); return
 	_sway += dt
 	last_known_age += dt
+	if _burn > 0.0:                                                       # alight: it takes burn damage and runs about in a panic
+		_burn -= dt; hp -= stats.burn_dps * dt; _panic -= dt
+		if hp <= 0.0 and not dead: last_zone = &"torso"; die(); return
+		if _burn <= 0.0: _panic = 0.0
 	var pull := sin(_sway * 3.0)                                          # crawl stroke: right arm, then left
 	var hunting := state == &"chase" or state == &"attack"
 	_voice_t -= dt                                                        # groans now and then; more often while hunting
@@ -641,6 +674,7 @@ func _physics_process(dt: float) -> void:
 	if _stagger > 0.0:
 		_stagger -= dt
 	else:
+		if _panic > 0.0 and (state != &"wander" or _timer <= 0.0 or is_on_wall()): _wander(); _timer = 1.0; tgt = null     # panic: a new random dash every second
 		_think -= dt
 		if _think <= 0.0:
 			_think = (0.3 + randf() * 0.2) * (1.0 if lod < 2 else (2.0 if lod == 2 else 3.0))
@@ -664,7 +698,7 @@ func _physics_process(dt: float) -> void:
 				_timer -= dt
 				if _timer <= 0.0: _wander()
 			&"wander":
-				_timer -= dt; pace = top * stats.wander_pace
+				_timer -= dt; pace = top * (stats.wander_pace if _panic <= 0.0 else stats.panic_pace)
 				if dist < 0.5 or _timer <= 0.0 or (is_on_wall() and _timer < 7.0): _rest()
 			&"search":
 				if dist > 0.8:                                                  # walking to the spot

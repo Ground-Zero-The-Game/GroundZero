@@ -289,6 +289,25 @@ func _bosses(m: Node) -> void:
 			if not okk: fails.append("a zombie spawned inside an oddballs zone has a look from the default pool (%s)" % zo.get("art"))
 			zo.global_position += Vector3(0, 0, 400.0)
 		objs.erase(987654)
+	var atmo: Object = null                                              # blasts: Atmosphere.blaster.blasted burns and shoves zombies by distance (napalm: alight and panicking, explosion: shoved)
+	for c in m.get_children(): if c.get("blaster") != null: atmo = c
+	if atmo != null:
+		var bz := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(bz); bz.global_position = p.global_position + Vector3(120.0, 0.3, 80.0)
+		bz.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(bz)
+		var far := (load("res://enemies/zombie.gd") as GDScript).new() as CharacterBody3D
+		m.add_child(far); far.global_position = bz.global_position + Vector3(40.0, 0.0, 0.0)
+		far.call("setup", m, load("res://enemies/zombie.tres"), "chr.zombie.0"); (m.get("zombies") as Array).append(far)
+		(atmo.get("blaster") as Object).emit_signal("blasted", bz.global_position + Vector3(2.0, 0.0, 0.0), 10.0, "napalm")
+		await _wait(0.3)
+		if (bz.get("_burn") as float) <= 0.0: fails.append("a napalm blast did not set a zombie 2 m from it alight")
+		if (far.get("_burn") as float) > 0.0: fails.append("a napalm blast set a zombie 40 m away alight")
+		var hp0 := bz.get("hp") as float
+		await _wait(1.0)
+		if (bz.get("hp") as float) >= hp0: fails.append("a burning zombie took no burn damage")
+		await _wait(8.0)
+		if not (bz.get("dead") as bool) and (bz.get("_burn") as float) > 0.0: fails.append("a burning zombie is still alight after the burn time")
+		(m.get("zombies") as Array).erase(bz); (m.get("zombies") as Array).erase(far); bz.free(); far.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
