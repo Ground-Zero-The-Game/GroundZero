@@ -20,7 +20,7 @@ const UITheme := preload("res://ui/theme.gd")
 const MAPS := "res://editor/maps/"
 const LIVE := "res://editor/maps/live.json"      # THE map the game loads at launch / New Game (world/map_world.gd reads it); Ctrl+S writes it; hot-reloadable (DataReload watches editor/maps)
 const OLD_LIVE := "res://editor/maps/launch_map.json"
-var launch_path: String = LIVE
+var launch_path: String = LIVE if OS.get_environment("GZ_MAP_FILE") == "" else OS.get_environment("GZ_MAP_FILE")
 var use_world_map: bool = true         # share the game's own map (level.map_world.map) when the game has one; tests turn it off
 var world_map: Node                    # world/map_world.gd: makes the map live nodes (geography, hand-placed objects)
 signal mode_changed(on: bool)
@@ -283,7 +283,7 @@ func snapv(v: Vector3) -> Vector3:
 
 func save_map(name: String = "") -> bool:
 	if name != "": map.path = MAPS + name + ".json"
-	if map.path == "": map.path = LIVE
+	if map.path == "": map.path = launch_path
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(map.path.get_base_dir()))
 	_self_saved = Time.get_ticks_msec()
 	var ok := map.save(); if ok: _dirty = false; DirAccess.remove_absolute(AUTOSAVE)
@@ -308,7 +308,7 @@ func _resync_world() -> void:
 var _self_saved: int = 0
 func _on_data_reloaded(paths: Array) -> void:
 	if map.path != "" and paths.has(map.path) and Time.get_ticks_msec() - _self_saved > 3000: load_map(map.path)
-	elif map.path == "" and paths.has(LIVE): load_map(LIVE)
+	elif map.path == "" and paths.has(launch_path): load_map(launch_path)
 
 func reload_if_changed() -> void:        # HQ item: auto-reload when the file changes on disk
 	if map.path != "" and FileAccess.file_exists(map.path):

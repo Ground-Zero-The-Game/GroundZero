@@ -25,7 +25,9 @@ func setup(lv: Node, c: Node) -> void:
 	level = lv; city = c
 	holder = Node3D.new(); holder.name = "MapObjects"; lv.add_child(holder)
 	map = MapData.new()
-	if FileAccess.file_exists(LIVE): map.load_file(LIVE)
+	var lp := OS.get_environment("GZ_MAP_FILE")                      # tests point this at a missing file so the smoke does not depend on the launch map content
+	if lp == "": lp = LIVE
+	if FileAccess.file_exists(lp): map.load_file(lp)
 	if not map.has_legacy(): export_geography()
 	map.changed.connect(_on_changed)
 

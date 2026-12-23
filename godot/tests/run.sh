@@ -5,6 +5,8 @@
 cd "$(dirname "$0")/.."
 G=${GODOT:-$HOME/godot462/Godot_v4.6.2-stable_linux.x86_64}
 if [ "$1" = "fast" ]; then export GZ_NOCITY=1; fi
+# the smoke runs on an EMPTY launch map (editor/maps/live.json is content, not a test fixture); `tests/run.sh launch` loads the real one
+if [ "$1" = "launch" ]; then unset GZ_MAP_FILE; else export GZ_MAP_FILE="user://no_launch_map.json"; fi
 # fresh container: the pack slices (Town, Military) are copies made by setup.sh; make them here too so the region checks do not fail on a machine that never ran it
 [ -e Assets/PolygonTown ] || { [ -d ../synty/town-godot ] && ./tools/slice_town.sh >/dev/null 2>&1; } || true
 ./tools/slice_kits.sh >/dev/null 2>&1
