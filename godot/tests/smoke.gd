@@ -70,6 +70,7 @@ func _senses(z: Node3D, p: Node3D, w: Node3D) -> void:
 		for sq in (z.get_parent().get("squad") as Array): if is_instance_valid(sq) and (sq as Node3D).global_position.distance_to(cand) < 40.0: quiet = false
 		if quiet: spot = cand; break
 	z.global_position = spot
+	(z.get("genes") as Dictionary)["sight"] = 0.8                       # genes vary sight 0.6-1.6 (x the player's visibility): at 1.6 a zombie really sees 45+ m, which is not "no reason"
 	z.set("state", &"idle"); z.set("tgt", null)
 	await _wait(1.2)
 	if z.get("dead") as bool: return
@@ -848,7 +849,7 @@ func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 	z.set("state", &"chase"); z.set("tgt", p); z.set("last_known", p.global_position); z.set("last_known_age", 0.0)
 	await _wait(1.0)
 	if z.get("dead") as bool: return
-	if (z.get("_way") as Vector3) == Vector3.ZERO: fails.append("a chasing zombie never asked the level for a path")
+	if (z.get("_way") as Vector3) == Vector3.ZERO: fails.append("a chasing zombie never asked the level for a path (state %s, asleep %s, stagger %s, kd %s, lod %s, climb %s, dist %.1f, hp %s, crawling %s, pos %s)" % [z.get("state"), z.get("_asleep"), z.get("_stagger"), z.get("_kd"), z.get("lod"), z.get("_climb_t"), z.global_position.distance_to(p.global_position), z.get("hp"), z.get("crawling"), z.global_position])
 
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
