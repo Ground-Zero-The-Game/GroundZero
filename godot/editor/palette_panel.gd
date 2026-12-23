@@ -9,6 +9,7 @@ const PREFS := "user://editor_prefs.json"
 const CATALOG := "res://editor/catalog.json"
 const FAV := "★ Favourites"
 const REC := "Recent"
+const KIT_TINT := {"kitbld.police_station_small": Color(0.65, 0.8, 1.25), "kitbld.police_station_large": Color(0.55, 0.65, 1.3), "kitbld.police_cell_block": Color(1.3, 1.05, 0.6), "kitbld.police_garage": Color(0.8, 1.2, 0.8), "kitbld.prison_block": Color(1.35, 0.7, 0.6)}
 const CATS := ["Buildings", "Building kit", "Roads and ground", "Nature", "Props", "Vehicles", "Barriers", "Loot", "Characters"]
 var _loaded := false
 var thumbs: Node                       # editor/thumbs.gd
@@ -45,7 +46,7 @@ func _ready() -> void:
 	_search.text_changed.connect(func(_t: String) -> void: fill()); add_child(_search)
 	_sub = OptionButton.new(); _sub.tooltip_text = "Narrow to one sub-folder"; _sub.item_selected.connect(func(_i: int) -> void: fill()); add_child(_sub)
 	_count = Label.new(); _count.add_theme_font_size_override("font_size", UITheme.FS_SMALL); _count.add_theme_color_override("font_color", UITheme.C_MUTED); add_child(_count)
-	_list = ItemList.new(); _list.icon_mode = ItemList.ICON_MODE_TOP; _list.fixed_icon_size = Vector2i(72, 72); _list.max_columns = 0; _list.same_column_width = true; _list.fixed_column_width = 92
+	_list = ItemList.new(); _list.icon_mode = ItemList.ICON_MODE_TOP; _list.fixed_icon_size = Vector2i(72, 72); _list.max_columns = 0; _list.same_column_width = true; _list.fixed_column_width = 112; _list.add_theme_font_size_override("font_size", UITheme.FS_SMALL)
 	_list.max_text_lines = 2; _list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS; _list.size_flags_vertical = Control.SIZE_EXPAND_FILL; _list.custom_minimum_size = Vector2(0, 180)
 	_list.allow_rmb_select = true; _list.item_selected.connect(func(i: int) -> void: _pick(_keys[i]))
 	_list.item_clicked.connect(_on_click); _list.get_v_scroll_bar().value_changed.connect(func(_v: float) -> void: _lazy.start())
@@ -58,6 +59,8 @@ func _load_catalog() -> void:
 	if not FileAccess.file_exists(CATALOG): return
 	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
 	if d is Dictionary: entries = d.get("entries", {}); cats = d.get("cats", [])
+	for k: Dictionary in Palette.KitBuildings.list():      # World's generated buildings, live: Buildings > Police / Prison
+		entries[k["id"]] = {"cat": "Buildings", "sub": String(k["category"]).get_slice("/", 1), "tags": (k["tags"] as Array) + ["kit"], "pack": "Kit", "title": k["title"], "size": k["footprint"]}
 
 func _load_prefs() -> void:
 	if not FileAccess.file_exists(PREFS): return
@@ -91,7 +94,10 @@ func _source() -> Array:
 	var out2: Array = []
 	for k: String in entries:
 		if entries[k]["cat"] == cat and Palette.exists(k): out2.append(k)
-	out2.sort(); return out2
+	out2.sort()
+	var kit: Array = []                                              # the generated buildings first, stations before the rest (World's list order)
+	for k: Dictionary in Palette.KitBuildings.list(): if out2.has(k["id"]): kit.append(k["id"]); out2.erase(k["id"])
+	return kit + out2
 
 func _matches(k: String, q: String) -> bool:
 	for w in q.split(" ", false):
@@ -119,6 +125,8 @@ func fill() -> void:
 	_lazy.start()
 
 func _label(k: String) -> String:
+	if entries.has(k) and entries[k].has("title"): return ("★ " if favs.has(k) else "") + String(entries[k]["title"]).replace(" (", "\n").trim_suffix(")")
+	if k.begins_with("wr."): return ("★ " if favs.has(k) else "") + k.trim_prefix("wr.").replace("_", " ").capitalize() + " (region)"
 	var s := k.trim_prefix("SM_").trim_prefix("tpl.").trim_prefix("wr.")
 	for p in ["Prop_", "Bld_", "Veh_", "Env_", "Item_"]: s = s.trim_prefix(p)
 	return ("★ " if favs.has(k) else "") + s.replace("_", " ")
@@ -126,9 +134,11 @@ func _label(k: String) -> String:
 func _tip(k: String) -> String:
 	var e: Dictionary = entries.get(k, {})
 	if e.is_empty(): return k
-	return "%s\n%s > %s  (%s)\ntags: %s\nright-click: favourite / show similar" % [k, e["cat"], e["sub"], e["pack"], ", ".join(e["tags"])]
+	var size := "\nfootprint %d x %d m" % [(e["size"] as Vector2).x, (e["size"] as Vector2).y] if e.has("size") else ""
+	return "%s\n%s > %s  (%s)%s\ntags: %s\nright-click: favourite / show similar" % [e.get("title", k), e["cat"], e["sub"], e["pack"], size, ", ".join(e["tags"])]
 
 func _icon(i: int, k: String) -> void:
+	if KIT_TINT.has(k): _list.set_item_icon_modulate(i, KIT_TINT[k])      # the flat roofs look alike: a tint per building type
 	if thumbs != null and thumbs.cache.has(k): _list.set_item_icon(i, thumbs.cache[k])
 	elif Palette.swatch_color(k).a > 0.0: _list.set_item_icon(i, Palette.swatch(k))
 
