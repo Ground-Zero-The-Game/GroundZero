@@ -291,7 +291,53 @@ func region_zones(h: int) -> Array: return _regions().zones_of(h)
 func region_node(h: int) -> Node3D: return _regions().region_node(h)
 func region_at(p: Vector3) -> int: return _regions().region_at(p)
 
+# Is (x,z) dry land of the Synty city? The invisible safety floor lies at y=0 under the whole world, so physics cannot tell street from sea.
+# Land is whatever the city's ground and terrain meshes cover above water level (sea is at y=-2.2). Outside the city's footprint the answer is
+# true (regions and terrain cells bring their own ground). Lazy: a 16 m grid index of the ground meshes, triangle tests only on a cell's meshes.
+const LAND_CELL := 16.0
+const LAND_MIN_Y := -1.0
+var _land_idx := {}                 # Vector2i -> Array of [MeshInstance3D, TriangleMesh, Transform3D inverse]
+var _land_rect := Rect2()
+var _land_built := false
+func _build_land() -> void:
+	_land_built = true
+	if city == null: return
+	var tri := {}                   # mesh resource -> TriangleMesh
+	var rect := Rect2(); var first := true
+	for gname in ["Terrain", "Ground"]:
+		var g := city.find_child(gname, true, false)
+		if g == null: continue
+		for c in g.get_children():
+			var mi := c as MeshInstance3D
+			if mi == null or mi.mesh == null: continue
+			var nm := String(mi.name)
+			if nm.contains("Mountains") or nm.contains("SemiCircle") or nm.contains("Bridge") or nm.contains("Motorway_Edge_Des"): continue
+			var b := mi.global_transform * mi.get_aabb()
+			if b.end.y < LAND_MIN_Y or b.size.x > 200.0: continue
+			if not tri.has(mi.mesh): tri[mi.mesh] = mi.mesh.generate_triangle_mesh()
+			var e := [mi, tri[mi.mesh], mi.global_transform.affine_inverse(), b]
+			for cx in range(int(floor(b.position.x / LAND_CELL)), int(floor(b.end.x / LAND_CELL)) + 1):
+				for cz in range(int(floor(b.position.z / LAND_CELL)), int(floor(b.end.z / LAND_CELL)) + 1):
+					var k := Vector2i(cx, cz)
+					if not _land_idx.has(k): _land_idx[k] = []
+					(_land_idx[k] as Array).append(e)
+			var r2 := Rect2(b.position.x, b.position.z, b.size.x, b.size.z)
+			rect = r2 if first else rect.merge(r2); first = false
+	_land_rect = rect.grow(60.0)
+func is_land(x: float, z: float) -> bool:
+	if not _land_built: _build_land()
+	if _land_idx.is_empty() or not _land_rect.has_point(Vector2(x, z)): return true
+	var cell: Array = _land_idx.get(Vector2i(int(floor(x / LAND_CELL)), int(floor(z / LAND_CELL))), [])
+	for e: Array in cell:
+		var b: AABB = e[3]
+		if x < b.position.x or x > b.end.x or z < b.position.z or z > b.end.z: continue
+		var inv: Transform3D = e[2]
+		var h: Dictionary = (e[1] as TriangleMesh).intersect_ray(inv * Vector3(x, 60.0, z), inv.basis * Vector3(0, -1, 0))
+		if not h.is_empty() and ((e[0] as MeshInstance3D).global_transform * (h["position"] as Vector3)).y > LAND_MIN_Y: return true
+	return false
+
 func ground_at(x: float, z: float) -> Variant:
+	if not is_land(x, z): return null
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 60, z), Vector3(x, -5, z), 1)
 	var r := _space().intersect_ray(q)
 	if r.is_empty() or (r.normal as Vector3).y < 0.9 or (r.position as Vector3).y > 1.0: return null
