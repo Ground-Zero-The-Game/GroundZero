@@ -78,6 +78,9 @@ func _process_modification_with_delta(_delta: float) -> void:
 		hg.basis = Basis(Vector3.LEFT, -prone * PROBE_ANGLE) * hg.basis
 		hg.origin.y -= prone * PRONE_DROP
 		sk.set_bone_global_pose(hi, hg)
+		for lb: String in ["UpperLeg_L", "UpperLeg_R", "LowerLeg_L", "LowerLeg_R", "Ankle_L", "Ankle_R"]:      # straight legs (the idle's bent knee left a boot floating apart from the shin when lying)
+			var lbi := _id(sk, lb)
+			sk.set_bone_pose_rotation(lbi, sk.get_bone_pose_rotation(lbi).slerp(sk.get_bone_rest(lbi).basis.get_rotation_quaternion(), clampf(prone, 0.0, 1.0)))
 		var nk := _id(sk, "Neck")
 		var nkg := sk.get_bone_global_pose(nk)
 		nkg.basis = Basis(Vector3.LEFT, prone * PROBE_ANGLE * 0.8) * nkg.basis      # the head comes back up to look forward

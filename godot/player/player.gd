@@ -400,7 +400,7 @@ func _animate(v: Vector3, sp: float, sprint: bool) -> void:
 	var still := v.length() < 0.1
 	if prone:      # lying down: the plain idle pose (straight legs); ArmIK tips the whole body flat
 		_os_t = 0.0; _was_still = true
-		play((_roles("idle", ClipTable.T.idle.clips as Array)[0]) as String); return
+		play((ClipTable.T.idle.clips as Array)[0] as String); return      # the plain idle for every class (a pistol idle's bladed stance rolled the torso onto its side)
 	if _os_t > 0.0 and _os_clip == "fidget" and (aiming or weapon.is_reloading() or _hot > 0.0 or weapon.is_firing()): _os_t = 0.0      # aiming, shooting or reloading cuts the idle fidget at once
 	if _os_t > 0.0:        # a one-shot is playing: it ends when its time is up, or at once if we start moving (except the start-run)
 		_os_t -= dt
