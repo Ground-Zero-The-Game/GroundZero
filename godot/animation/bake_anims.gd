@@ -160,7 +160,7 @@ func _node_motion(scene: Node, sk: Skeleton3D, src: Animation, t: float, t_first
 	return w0.affine_inverse() * wt      # expressed in the skeleton frame of frame 0 (the node rotation maps the rig into the world; frame 0 stays as it was)
 
 # A death clip ends with the body ON the ground: find the lowest joint of the last frame and lower the hips so it sits at a joint's resting height (0.06 m), easing in over the second half.
-func _ground_death(out: Animation, cs: Skeleton3D, hp: int, tr: Dictionary) -> void:
+func _ground_death(out: Animation, cs: Skeleton3D, hp: int, tr: Dictionary, hips_target: float = 0.22) -> void:
 	cs.reset_bone_poses()
 	for b: String in tr.keys():
 		var tri := tr[b] as int
@@ -173,7 +173,7 @@ func _ground_death(out: Animation, cs: Skeleton3D, hp: int, tr: Dictionary) -> v
 		if n.begins_with("Thumb") or n.begins_with("Finger") or n.begins_with("Index") or n.begins_with("Eyes") or n.begins_with("Eyebrows") or n == "Jaw": continue
 		low = minf(low, cs.get_bone_global_pose(i).origin.y)
 	var hips_end := (out.track_get_key_value(hp, out.track_get_key_count(hp) - 1) as Vector3).y
-	var drop := maxf(low - 0.06, hips_end - 0.22)      # lowest joint at a joint's resting height, and the hips no higher than a lying body's (about 0.22 m)
+	var drop := maxf(low - 0.06, hips_end - hips_target)      # lowest joint at a joint's resting height, and the hips no higher than a lying body's (about 0.22 m)
 	if drop < 0.03: return
 	var n_keys := out.track_get_key_count(hp)
 	for k in n_keys:
@@ -326,7 +326,7 @@ func _bake_mixamo(lib: AnimationLibrary, cs: Skeleton3D) -> void:
 			for k in out.track_get_key_count(hp):
 				var hv := out.track_get_key_value(hp, k) as Vector3
 				hv.y = minf(hv.y, 0.88); out.track_set_key_value(hp, k, hv)
-		if is_death: _ground_death(out, cs, hp, tr)
+		if is_death: _ground_death(out, cs, hp, tr, 0.09 if cname.contains("Crouching") else 0.22)      # (the crouching fall lands flatter: 0.22 left a visible gap under the torso)
 		if locomotion and hips_last.distance_to(hips_start) / maxf(out.length, 0.01) >= 0.25: out.set_meta("speed", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01))      # root motion speed; an in-place clip gets its planted-foot speed in _stamp_foot_speeds      # m/s it was captured at: the game scales the clip by speed / this
 		lib.add_animation(cname, out)
 		print("baked ", cname, " len=", snappedf(out.length, 0.01), " travel=", snappedf(hips_last.distance_to(hips_start), 0.01), " m  speed=", snappedf(hips_last.distance_to(hips_start) / maxf(out.length, 0.01), 0.01), " m/s")
