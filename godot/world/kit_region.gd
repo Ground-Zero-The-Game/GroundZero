@@ -188,6 +188,9 @@ static func scatter(ctx: Dictionary, rect: Rect2, profile_name: String, seed: in
 	if not density.is_valid(): density = func(_x: float, _z: float) -> float: return 1.0
 	var prof: Dictionary = ForestGen.recipe(profile_name) if FileAccess.file_exists("res://world/recipes/%s.json" % profile_name) else ForestGen.PROFILES[profile_name]
 	var items: Array = ForestGen.generate(rect, density, seed, prof, height_fn)
+	if height_fn.is_valid():                                         # stand every item on the ground (terrain cells), not on y = 0
+		for it: Dictionary in items:
+			var xf0 := it["xf"] as Transform3D; xf0.origin.y = float(height_fn.call(xf0.origin.x, xf0.origin.z)); it["xf"] = xf0
 	var groups := {}; var meshes := {}
 	for it: Dictionary in items:
 		var key := it["key"] as String

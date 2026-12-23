@@ -1489,6 +1489,18 @@ func _init() -> void:
 		var kb_bodies := kb_node.find_children("*", "StaticBody3D", true, false).size()
 		if kb_bodies < 20 or (kb_node.get_meta("loot_spots") as Array).size() < 3 or (kb_node.get_meta("doors") as Array).is_empty(): fails.append("kit building %s is thin: %d bodies, %d loot spots, %d doors" % [kb_id, kb_bodies, (kb_node.get_meta("loot_spots") as Array).size(), (kb_node.get_meta("doors") as Array).size()])
 		kb_node.free()
+	# World: a painted biome patch (editor biome brush) becomes trees with colliders in the real game; removing it clears them.
+	if lv != null and lv.get("map_world") != null and DirAccess.open("res://Assets/PolygonNature/FBX") != null:
+		var bp_mw := lv.get("map_world") as Node; var bp_map := bp_mw.get("map") as RefCounted
+		var bp_id := bp_map.call("add", {"kind": "biome", "art": "biome.woodland", "pos": [3600.0, 0.0, 600.0], "yaw": 0.0, "scale": 1.0, "extra": {"recipe": "woodland", "r": 60.0, "density": 1.0, "seed": 7}}) as int
+		bp_mw.call("rebuild_biomes")
+		var bp_trunks := (bp_mw.get("holder") as Node).find_child("Trunks", true, false)
+		if bp_trunks == null or bp_trunks.get_child_count() < 20: fails.append("a painted woodland patch spawned no trees: %s" % [bp_trunks.get_child_count() if bp_trunks else -1])
+		bp_map.call("remove", bp_id); bp_mw.call("rebuild_biomes")
+		await _wait(0.2)
+		if (bp_mw.get("holder") as Node).find_child("Trunks", true, false) != null and not (bp_mw.get("_biomes") == null): fails.append("removing the patch left its trees")
+		var bp_wait := 0.0
+		while not (lv.get("nav").call("settled") as bool) and bp_wait < 60.0: await _wait(1.0); bp_wait += 1.0      # the patch asked for a navmesh rebake: let it finish before the checks that walk the mesh
 	# World (I4): rooms in sweep order with entry spots, container stand spots.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var sw := lv.get("sweep") as RefCounted
