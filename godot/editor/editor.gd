@@ -972,6 +972,12 @@ func _build_ui() -> void:
 	for c: String in pl.CATEGORIES: _tpl_cat.add_item(c if c != "" else "category: none")
 	rv.add_child(_tpl_cat)
 	_tpl_tags = LineEdit.new(); _tpl_tags.placeholder_text = "tags (comma separated)"; rv.add_child(_tpl_tags)
+	var _rl := Widgets.label("Placement rules (random map)", UITheme.FS_SMALL, UITheme.C_MUTED); rv.add_child(_rl)
+	_tpl_rules = {}
+	for rr: Array in [["count min", "cmin", 0, 20, 0], ["count max", "cmax", 0, 20, 1], ["min road dist m", "road", 0, 300, 0], ["min other POI m", "poi", 0, 500, 60], ["slope max deg", "slope", 0, 60, 25]]:
+		var sb := SpinBox.new(); sb.min_value = rr[2]; sb.max_value = rr[3]; sb.value = rr[4]; sb.prefix = (rr[0] as String) + " "; sb.tooltip_text = "Template rule: " + (rr[0] as String)
+		var rk: String = rr[1]; _tpl_rules[rk] = float(rr[4]); sb.value_changed.connect(func(v: float) -> void: _tpl_rules[rk] = v); rv.add_child(sb)
+	_tpl_regions = LineEdit.new(); _tpl_regions.placeholder_text = "only inside regions (wr.town, wr.prison...)"; rv.add_child(_tpl_regions)
 	rv.add_child(Widgets.button("Save selection as template", func() -> void: save_template(), "Saves the selection under the file name above, with the category and tags; shows a picture in the Templates palette"))
 	_stage = HSlider.new(); _stage.min_value = 0; _stage.max_value = 3; _stage.step = 1; _stage.value = 2; _stage.tooltip_text = "Slot stage: empty, half, full, broken"
 	_stage.value_changed.connect(func(v: float) -> void: pl.set_stage(selected, int(v)))
@@ -1018,7 +1024,11 @@ func save_template() -> void:
 	var cat: String = pl.CATEGORIES[maxi(_tpl_cat.selected, 0)] if _tpl_cat else ""
 	var tags: Array = []
 	if _tpl_tags: for t: String in _tpl_tags.text.split(","): if t.strip_edges() != "": tags.append(t.strip_edges().to_lower())
-	var ok: bool = pl.save_template(selected, n, cat, tags)
+	var regs: Array = []
+	if _tpl_regions: for t: String in _tpl_regions.text.split(","): if t.strip_edges() != "": regs.append(t.strip_edges())
+	var rules := {"biomes": ["temperate"], "regions": regs, "min_road_dist": float(_tpl_rules.get("road", 0.0)), "count": [int(_tpl_rules.get("cmin", 0)), maxi(int(_tpl_rules.get("cmax", 1)), int(_tpl_rules.get("cmin", 0)))],
+		"slope_max_deg": float(_tpl_rules.get("slope", 25.0)), "min_poi_dist": float(_tpl_rules.get("poi", 60.0))}
+	var ok: bool = pl.save_template(selected, n, cat, tags, rules)
 	if ok: _thumbs.forget("tpl." + n)                                  # the picture is redrawn from the new contents
 	_toast("Template saved: " + n if ok else "Select objects first"); _fill_list()
 
@@ -1355,11 +1365,13 @@ func set_biome_preview(on: bool) -> void:
 	BBrush.preview(_bb_prev, map)
 
 var rm_seed: int = 1
+var _tpl_rules: Dictionary = {}
+var _tpl_regions: LineEdit
 var _tpl_cat: OptionButton
 var _tpl_tags: LineEdit
 
 func new_random_map(seed: int) -> Dictionary:
-	var st: Dictionary = RMap.generate(map, cmds, seed, 1024.0, bb_recipe)
+	var st: Dictionary = RMap.generate(map, cmds, seed, 1024.0, bb_recipe, pl)
 	selected.clear(); _refresh()
 	if _bb_prev_on: set_biome_preview(true)
 	return st
