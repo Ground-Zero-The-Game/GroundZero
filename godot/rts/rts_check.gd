@@ -213,7 +213,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	t = 0.0
 	while t < 10.0 and not (z0.get("dead") as bool):
 		await tree.create_timer(0.5).timeout; t += 0.5
-	if not (z0.get("dead") as bool): fails.append("rts: attack order did not kill the zombie in 10 s")
+	if not (z0.get("dead") as bool):
+		var who := ""
+		for u: Node3D in units: who += " %s:%.1fm,tgt=%s,hold=%s,moving=%s,ammo=%s" % [u.get("unit_name"), u.global_position.distance_to(z0.global_position), u.get("tgt") == z0, u.get("hold_fire"), u.get("moving"), u.get("weapon").get("ammo")]
+		fails.append("rts: attack order did not kill the zombie in 10 s (zombie %s hp %.0f shots %d |%s)" % [z0.global_position, z0.get("hp"), shots[0], who])
 	# stealth: slower and quiet, ranged units hold fire, a takedown order kills a zombie with no shot fired
 	ctl.call("select", ctl.call("live_units"))
 	ctl.call("set_stance", &"stealth")
