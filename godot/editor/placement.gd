@@ -114,7 +114,7 @@ const TPL_DIR := "res://editor/templates/"
 # Template file (docs/design-templates-pois.md): {name, category, tags, footprint:[w,d] m, objects, rules:{}, effects:[]}.
 # rules (POI placement rules) and effects (gameplay link) are open dictionaries/lists for later; only category, tags and footprint are filled today.
 const CATEGORIES := ["", "Hospital", "Forge", "Outpost", "Watchpost", "Farm", "Camp", "Checkpoint", "Shop", "Workshop", "Church", "Other"]
-# rules (all optional): {biomes:[], regions:[art keys, empty = anywhere], min_road_dist:m, count:[min,max] per map, slope_max_deg, min_poi_dist:m}
+# rules (all optional): {biomes:[], regions:[art keys, empty = anywhere], min_road_dist:m, max_road_dist:m (0 = anywhere), count:[min,max] per map, slope_max_deg, min_poi_dist:m}
 const RULE_DEFAULTS := {"biomes": [], "regions": [], "min_road_dist": 0.0, "count": [0, 1], "slope_max_deg": 25.0, "min_poi_dist": 60.0}
 func template_of(ids: Array, tname: String, category: String = "", tags: Array = [], rules: Dictionary = {}) -> Dictionary:
 	if ids.is_empty(): return {}
