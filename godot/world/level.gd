@@ -282,7 +282,7 @@ func fix_mirrored(n: Node) -> int: return _fix_mirrored_colliders(n)
 func _regions() -> Regions:
 	if regions == null: regions = Regions.new(); regions.name = "Regions"; add_child(regions); regions.setup(self)
 	return regions
-func spawn_region(art: String, xform: Transform3D) -> int: return _regions().spawn_region(art, xform)
+func spawn_region(art: String, xform: Transform3D, opts: Dictionary = {}) -> int: return _regions().spawn_region(art, xform, opts)
 func world_rect() -> Rect2: return bounds
 func move_region(h: int, xform: Transform3D) -> void: _regions().move_region(h, xform)
 func free_region(h: int) -> void: _regions().free_region(h)
