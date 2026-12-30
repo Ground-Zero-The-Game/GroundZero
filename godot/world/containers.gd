@@ -9,7 +9,6 @@ const Inventory := preload("res://ui/inventory.gd")
 const Items := preload("res://ui/items.gd")
 const Actions := preload("res://animation/actions.gd")
 const REACH := 2.1            # metres (flat) the player may stand from a container to search it
-const ROLLER_WIDTH := 1.6      # a door leaf wider than this rolls up
 const MAX_DY := 1.6           # and at most this far above/below (another floor does not count)
 # Furniture name fragment -> the loot action's hand height (Actions.T). First match wins; no match = not a container.
 const KINDS := [
@@ -78,10 +77,11 @@ func build(interiors: Node, city: Node, main_node: Node) -> int:
 			if n is Node3D: list.append({"id": list.size(), "kind": "body", "name": "body", "pos": (n as Node3D).global_position, "building": "", "tag": "body", "tier": "mid", "hand": "search_body", "searched": false})
 	return list.size()
 
-# A door leaf in the city model, by node name (not its glass, frame or opening, not vehicles' or furniture's doors).
+# A door leaf in the city model, by node name (not its glass, frame or opening, not vehicles' or furniture's doors, not warehouse
+# doors: the model already stands their two leaves apart, so the doorway is open).
 static func is_door(n: String) -> bool:
 	if not n.begins_with("SM_Bld_") or not n.contains("_Door"): return false
-	for part in ["Glass", "Opening", "Frame", "ContainerBridge", "Bunker"]:
+	for part in ["Glass", "Opening", "Frame", "ContainerBridge", "Bunker", "Warehouse"]:
 		if n.contains(part): return false
 	return true
 
@@ -222,7 +222,6 @@ func _make_hinge(d: Dictionary) -> void:
 		else: box = box.merge(b)
 	if first: return
 	var along_x := box.size.x >= box.size.z                       # the wide direction of the leaf
-	if maxf(box.size.x, box.size.z) > ROLLER_WIDTH: d["rise"] = box.size.y * 0.92      # warehouse and garage doors roll up instead of swinging
 	var hinge := Vector3(box.position.x if along_x else box.get_center().x, box.position.y, box.get_center().z if along_x else box.position.z)
 	var pv := Node3D.new(); pv.name = "Hinge_" + String(n.name)
 	n.get_parent().add_child(pv); pv.global_position = hinge
@@ -245,15 +244,7 @@ func nearest_door(from: Vector3, r: float = REACH + 0.4) -> int:
 func _swing(d: Dictionary, target: float, instant: bool) -> void:
 	var pv := d["pivot"] as Node3D
 	if pv == null: return
-	if d.has("rise"):
-		var y := (d["hinge"] as Vector3).y + (0.0 if target == 0.0 else d["rise"] as float)
-		var up := target != 0.0      # once up it is hidden: a rolled door is not seen, and the slab would poke out above low buildings
-		if instant: pv.global_position.y = y; pv.visible = not up
-		else:
-			pv.visible = true
-			var tw := create_tween(); tw.tween_property(pv, "global_position:y", y, 0.8)
-			if up: tw.tween_callback(func() -> void: pv.visible = false)
-	elif instant: pv.rotation.y = target
+	if instant: pv.rotation.y = target
 	else: create_tween().tween_property(pv, "rotation:y", target, 0.35)
 	var nav: Node = main.get("level").get("nav") if main != null and main.get("level") != null else null
 	if nav != null: nav.call("mark_dirty")
