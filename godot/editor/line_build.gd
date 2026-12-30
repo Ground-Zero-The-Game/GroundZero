@@ -24,10 +24,16 @@ const PROFILES := {
 		"piece": "SM_Prop_Barrier_Concrete_01", "along": "z", "bag": Vector3(1.99, 0.9, 0.54), "step": 0.9, "rows": [1], "bond": 0.0,
 		"yaw_jit": 0.01, "pos_jit": 0.01, "scale_jit": 0.0, "squash": 0.0, "tints": [Color(1, 1, 1)], "cover": "high", "cost_per_bag": {"concrete": 1},
 	},
+	# Road block: a thick sandbag barricade (3 bags at the base, about 1.2 m), for roads where it must read from a driving distance.
+	"roadblock": {
+		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [3, 2, 2, 1], "bond": 0.5,
+		"yaw_jit": 0.08, "pos_jit": 0.03, "scale_jit": 0.06, "squash": 0.08, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
+		"cover": "low", "cost_per_bag": {"sandbags": 1},
+	},
 	# Trench: a sandbag lining on both sides of the line, standing on the trench floor (the path centre's ground, which editor/trench.gd lowers).
 	# Where the ground was not carved it is a raised parapet either side of a flat floor.
 	"trench": {
-		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965, 0.6], "side_courses": [8, 8, 2], "box_sides": 2, "end_caps": 2, "duckboard": 0.9, "center_ground": true,
+		"piece": "SM_Prop_Sandbag_01", "bag": Vector3(0.64, 0.22, 0.43), "step": 0.2, "rows": [1, 1, 1, 1, 1, 1, 1, 1], "bond": 0.5, "sides": [-0.965, 0.965, 0.6], "side_courses": [8, 8, 2], "box_sides": 2, "end_caps": 2, "duckboard": 0.9, "lip": [1.18, 1.35, 1.5, 1.7, 1.85, 2.0, 2.15], "center_ground": true,
 		"depth": 1.2, "floor_half": 0.75, "bank": 1.0,
 		"yaw_jit": 0.07, "pos_jit": 0.025, "scale_jit": 0.05, "squash": 0.1, "tints": [Color(1, 1, 1), Color(0.9, 0.88, 0.82), Color(0.82, 0.8, 0.72)],
 		"cover": "high", "cost_per_bag": {"sandbags": 1},
@@ -158,8 +164,26 @@ static func build(raw: Array, name: String = "sandbag", seed: int = 1, ground: C
 						"scale": Vector3(1.0, 1.0 - rng.randf() * 0.1, 1.0), "tint": rng.randi() % (pf["tints"] as Array).size()})
 	if float(pf.get("duckboard", 0.0)) > 0.0:                    # floor boards: a ribbon along the path centre, just above the floor
 		var fl := PackedVector3Array()
-		for pt: Vector2 in p: fl.append(Vector3(pt.x, float(gy.call(pt.x, pt.y)) + 0.03, pt.y))
+		var hw2 := float(pf["duckboard"]) * 0.5
+		for pt: Vector2 in p:                                    # highest ground across the board's width, so the terrain never pokes through
+			var fy := float(gy.call(pt.x, pt.y))
+			for o3: Vector2 in [Vector2(hw2, 0), Vector2(-hw2, 0), Vector2(0, hw2), Vector2(0, -hw2)]: fy = maxf(fy, float(gy.call(pt.x + o3.x, pt.y + o3.y)))
+			fl.append(Vector3(pt.x, fy + 0.04, pt.y))
 		out["floor"] = fl; out["floor_w"] = float(pf["duckboard"])
+	if pf.has("lip"):                                            # bare spoil along the outer side of each wall, hugging the carved bank: the dark edge is what makes the cut read as dug
+		var lip: Array = []
+		for sgn: float in [-1.0, 1.0]:
+			var rows_p: Array = []
+			for i in p.size():
+				var t2: Vector2 = ((p[mini(i + 1, p.size() - 1)] as Vector2) - (p[maxi(i - 1, 0)] as Vector2)).normalized(); var n2 := Vector2(-t2.y, t2.x) * sgn
+				var row := PackedVector3Array()
+				for d: float in pf["lip"]:
+					var v: Vector2 = (p[i] as Vector2) + n2 * d; var hy := float(gy.call(v.x, v.y))                      # the mesh is triangles, the sample bilinear: take the highest nearby so it never pokes through
+					for o2: Vector2 in [Vector2(0.3, 0), Vector2(-0.3, 0), Vector2(0, 0.3), Vector2(0, -0.3)]: hy = maxf(hy, float(gy.call(v.x + o2.x, v.y + o2.y)))
+					row.append(Vector3(v.x, hy + 0.05, v.y))
+				rows_p.append(row)
+			lip.append(rows_p)
+		out["lip"] = lip
 	out["bags"] = bags; out["count"] = bags.size()
 	var cost := {}
 	for k: String in (pf["cost_per_bag"] as Dictionary): cost[k] = int(ceil(bags.size() * float((pf["cost_per_bag"] as Dictionary)[k])))
@@ -245,6 +269,15 @@ static func node(data: Dictionary, with_art: bool = true) -> Node3D:
 			for v: Vector3 in [a - sd, b - sd, b + sd, a - sd, b + sd, a + sd]: st.add_vertex(v)
 		st.generate_normals(); var fm := StandardMaterial3D.new(); fm.albedo_color = Color(0.45, 0.33, 0.2); fm.cull_mode = BaseMaterial3D.CULL_DISABLED
 		var fmi := MeshInstance3D.new(); fmi.mesh = st.commit(); fmi.material_override = fm; fmi.name = "Duckboards"; root.add_child(fmi)
+	if with_art and data.has("lip"):
+		var st2 := SurfaceTool.new(); st2.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for side_rows: Array in data["lip"]:
+			for i in side_rows.size() - 1:
+				var r0: PackedVector3Array = side_rows[i]; var r1: PackedVector3Array = side_rows[i + 1]
+				for j in r0.size() - 1:
+					for v: Vector3 in [r0[j], r1[j], r1[j + 1], r0[j], r1[j + 1], r0[j + 1]]: st2.add_vertex(v)
+		st2.generate_normals(); var lm := StandardMaterial3D.new(); lm.albedo_color = Color(0.2, 0.14, 0.08); lm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var lmi := MeshInstance3D.new(); lmi.mesh = st2.commit(); lmi.material_override = lm; lmi.name = "Spoil"; root.add_child(lmi)
 	var body := StaticBody3D.new(); body.name = "Collision"; body.collision_layer = 1; body.collision_mask = 0; root.add_child(body)
 	for bx: Dictionary in data["boxes"]:
 		var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = bx["size"]; cs.shape = sh
