@@ -1149,6 +1149,9 @@ func set_ui_hidden(on: bool) -> void:
 	if active:
 		_gizmo.visible = not on; _lines.visible = not on                                          # no editor lines, paths or handles in a capture
 		if _path_mi: _path_mi.visible = not on
+	for nid: int in nodes:                                                                      # editor-only drawings of the map objects: biome discs and region plates/outlines are not part of a capture
+		var nk := str(map.objects[nid]["kind"]) if map.objects.has(nid) else ""
+		if nk == "biome" or nk == "world_region": (nodes[nid] as Node3D).visible = not on
 	var al := _atmo()
 	if al != null and al.get("_label") != null: (al.get("_label") as Control).modulate.a = 1.0 if not on else 0.0        # nor is the "Time 18:00" tag
 	if on:
