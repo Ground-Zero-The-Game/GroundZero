@@ -25,6 +25,8 @@ const T := {
 	"zombie_crawl_run": {"role": "crawl_run", "cls": "zombie", "clip": "Idle_Standing", "speed": 1.0, "dur": 1.0, "hand": "low", "note": "a fast crawl (Zombie_Running_Crawl, loops)"},
 	# zombies going over obstacles: the packs have no zombie vault/climb clip, so they reuse the human one (role vault/climb; Jump_Idle stand-in until real clips arrive). dur matches player/vault.gd CLASSES.
 	"zombie_vault": {"role": "vault", "clip": "Jump_Idle", "speed": 1.0, "dur": 0.75, "hand": "mid", "note": "hop a low barrier (same clip as the human vault)"},
+	# PLACEHOLDER (docs/missing-assets.md): a zombie hop with tucked legs does not exist in the packs; the human jump clip at a snappier pace stands in until a real clip arrives.
+	"zombie_hop":   {"role": "jump", "clip": "Jump_Idle", "speed": 1.3, "dur": 0.6, "hand": "mid", "placeholder": true, "note": "hop over a low obstacle (stand-in: the human jump, straight legs)"},
 	"zombie_climb": {"role": "climb", "clip": "Jump_Idle", "speed": 0.7, "dur": 1.5, "hand": "high", "note": "pull up and over a tall one (same clip as the human climb)"},
 	# zombie hit / death variety from the human packs (zombie.gd keeps them in its slim library). "from" = the side the blow comes from. Zombies decide when to use them.
 	"zombie_hit_gut":   {"clip": "Melee_Standing_React_Large_Gut", "speed": 1.0, "dur": 1.2, "hand": "mid", "note": "doubles over from a heavy body blow"},
