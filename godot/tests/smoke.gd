@@ -1402,6 +1402,10 @@ func _init() -> void:
 		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
 		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
 	gpz.call("apply", p, "stand", "rifle")
+	var sl_w := p.get("weapon") as Node      # the guns not in hand hang on the body from the start (rifle on the back, pistol on the thigh), not only after the first weapon switch
+	var sl_seen := {}
+	for sl_k: Variant in (sl_w.get("_slung") as Dictionary).keys(): sl_seen[String(sl_k.get("display_name"))] = true
+	if not sl_seen.has("Pistol") or not sl_seen.has("Rifle"): fails.append("the rifle and the pistol are not both slung on the body (%s)" % [sl_seen.keys()])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -1518,6 +1522,7 @@ func _init() -> void:
 		await process_frame; await process_frame
 		var bl2 := atmo.get("blaster") as Node
 		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
+		if atmo.get("wind_sway") == null: fails.append("no foliage wind node")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
