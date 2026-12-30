@@ -509,7 +509,9 @@ func _process(dt: float) -> void:
 	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * _fly_mult * (cam.global_position.y / 14.0 if topdown else 1.0)
 	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var right := cam.global_basis.x
-	cam.global_position += (fwd * f.y + right * f.x + Vector3.UP * up) * spd * dt
+	_vel = _vel.lerp((fwd * f.y + right * f.x + Vector3.UP * up) * spd, 1.0 - exp(-dt * 12.0))      # eases in and out (about a quarter of a second)
+	if _vel.length_squared() < 0.01: _vel = Vector3.ZERO
+	cam.global_position += _vel * dt
 	var mp := get_viewport().get_mouse_position()
 	if tool != "select" and (mp != _last_mouse or cam.global_transform != _last_cam):      # the cursor ray hits the whole city: only when needed and only when something moved
 		_last_mouse = mp; _last_cam = cam.global_transform
@@ -566,8 +568,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_turn((1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * deg_to_rad(1.0 if b.shift_pressed else 15.0), "yaw")
 		elif (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):      # RMB held + wheel: fly speed
 			_fly_mult = clampf(_fly_mult * (1.25 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 0.1, 10.0); _toast("Fly speed x%.2f" % _fly_mult)
-		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
-		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
+		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: zoom(b.position, 1.0)
+		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom(b.position, -1.0)
 		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
 		elif b.button_index == MOUSE_BUTTON_RIGHT and lt.drawing(): lt.cancel()
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -669,6 +671,15 @@ func _box_select(to: Vector2) -> void:
 	_refresh(); _toast("Selected %d object(s)" % selected.size())
 
 var _tool_ctl: Dictionary = {}
+var _vel: Vector3 = Vector3.ZERO           # camera velocity, eased toward what the keys ask
+
+# Wheel: in and out along the ray under the mouse (the point you look at stays put), bigger steps the higher you are, never through the ground.
+func zoom(sp: Vector2, dir: float) -> void:
+	var ray := cam.project_ray_normal(sp)
+	var step := clampf(absf(cam.global_position.y) * 0.12, 1.5, 80.0)
+	if dir > 0.0: step = minf(step, maxf(0.0, cam.global_position.distance_to(_ground_hit(sp)) - 2.0) * 0.5)      # stops 2 m short
+	cam.global_position += ray * step * dir
+
 var _fly_mult: float = 1.0                # RMB held + wheel changes it
 func _apply_tool_ctl() -> void:
 	for t: String in _tool_ctl: for c: Variant in (_tool_ctl[t] as Array): if c is Control: (c as Control).visible = (t == tool)
@@ -1075,7 +1086,7 @@ func _build_ui() -> void:
 	_box_rect = Panel.new(); _box_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box_rect.visible = false
 	var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(1, 0.8, 0.2, 0.15); bsb.border_color = Color(1, 0.8, 0.2, 0.9); bsb.set_border_width_all(1); _box_rect.add_theme_stylebox_override("panel", bsb); rootc.add_child(_box_rect)
 	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom (RMB held: fly speed), T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
+	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zooms to the cursor, RMB+wheel speed (RMB held: fly speed), T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
 	rootc.add_child(_help)
 	for pn: Control in [right, _bm_panel, _legend]:                                # a long single-line label used to widen the panel (the right one drew 550 px wide): wrap them
 		for lb in pn.find_children("*", "Label", true, false): (lb as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; (lb as Label).custom_minimum_size.x = 10.0

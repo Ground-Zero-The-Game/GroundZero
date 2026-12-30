@@ -33,6 +33,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.confirm_discard(): f.append("editor: unsaved edits were discarded without a confirm")
 	if not ed.confirm_discard(): f.append("editor: second press did not confirm discarding")
 	ed._dirty = false
+	ed.cam.global_position = Vector3(0, 40, 40); ed.cam.look_at(Vector3.ZERO)
+	var zsp := ed.cam.unproject_position(Vector3(5, 0, 0))
+	var d0 := ed.cam.global_position.distance_to(Vector3(5, 0, 0))
+	ed.zoom(zsp, 1.0)
+	if ed.cam.global_position.distance_to(Vector3(5, 0, 0)) >= d0: f.append("editor: wheel zoom did not move toward the point under the mouse")
+	for i in 60: ed.zoom(zsp, 1.0)
+	if ed.cam.global_position.distance_to(ed._ground_hit(zsp)) < 1.5: f.append("editor: wheel zoom ran into what is under the mouse")
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
