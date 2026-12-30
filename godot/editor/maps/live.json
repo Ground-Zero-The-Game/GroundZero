@@ -1,5 +1,5 @@
 {
-	"next_id": 241,
+	"next_id": 242,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -4589,7 +4589,7 @@
 				"deleted": false,
 				"euler": [
 					0.00029679687577299,
-					-0.00000000000000737,
+					-7.37e-15,
 					0.00600409647449851
 				],
 				"geo": "land",
@@ -4610,7 +4610,7 @@
 				-130.339996337891
 			],
 			"scale": 2.32332452138265,
-			"yaw": -0.00000000000000737
+			"yaw": -7.37e-15
 		},
 		{
 			"art": "SM_Generic_Ground_02",
@@ -5139,7 +5139,7 @@
 			"extra": {
 				"deleted": false,
 				"euler": [
-					0.00000000372529029,
+					3.72529029e-09,
 					-0.850022256374359,
 					-0.0885907560586929
 				],
@@ -5168,7 +5168,7 @@
 			"extra": {
 				"deleted": false,
 				"euler": [
-					-0.00000000367135899,
+					-3.67135899e-09,
 					2.09169912338257,
 					0.0274476185441017
 				],
@@ -5427,6 +5427,14 @@
 		{
 			"art": "wr.town",
 			"extra": {
+				"clear": [
+					[
+						2.0,
+						-95.6,
+						16.0,
+						3.0
+					]
+				],
 				"cut": [
 					[
 						-140.0,
@@ -5473,9 +5481,7 @@
 		},
 		{
 			"art": "wr.police",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 210,
 			"kind": "world_region",
 			"pinned": true,
@@ -5489,9 +5495,7 @@
 		},
 		{
 			"art": "wr.prison",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 211,
 			"kind": "world_region",
 			"pinned": true,
@@ -5567,9 +5571,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 214,
 			"kind": "prop",
 			"pinned": true,
@@ -5583,9 +5585,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 215,
 			"kind": "prop",
 			"pinned": true,
@@ -5599,9 +5599,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 216,
 			"kind": "prop",
 			"pinned": true,
@@ -5615,9 +5613,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 217,
 			"kind": "prop",
 			"pinned": true,
@@ -5631,9 +5627,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 218,
 			"kind": "prop",
 			"pinned": true,
@@ -5647,9 +5641,7 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 219,
 			"kind": "prop",
 			"pinned": true,
@@ -5663,9 +5655,7 @@
 		},
 		{
 			"art": "SM_Prop_Barrier_Concrete_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 220,
 			"kind": "prop",
 			"pinned": true,
@@ -5679,9 +5669,7 @@
 		},
 		{
 			"art": "SM_Prop_Barrier_Concrete_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 221,
 			"kind": "prop",
 			"pinned": true,
@@ -5695,9 +5683,7 @@
 		},
 		{
 			"art": "SM_Prop_Cone_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 222,
 			"kind": "prop",
 			"pinned": true,
@@ -5711,9 +5697,7 @@
 		},
 		{
 			"art": "SM_Prop_Cone_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 223,
 			"kind": "prop",
 			"pinned": true,
@@ -5727,9 +5711,7 @@
 		},
 		{
 			"art": "SM_Veh_Car_Medium_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 224,
 			"kind": "prop",
 			"pinned": true,
@@ -5743,9 +5725,7 @@
 		},
 		{
 			"art": "SM_Veh_Truck_01",
-			"extra": {
-
-			},
+			"extra": {},
 			"id": 225,
 			"kind": "prop",
 			"pinned": true,
@@ -5763,7 +5743,7 @@
 				"lanes": 2.0,
 				"pts": [
 					[
-						330.0,
+						278.0,
 						0.0
 					],
 					[
@@ -6211,6 +6191,35 @@
 			],
 			"scale": 1.0,
 			"yaw": 0.0
+		},
+		{
+			"art": "SM_Env_Bridge_01",
+			"extra": {
+				"deleted": true,
+				"euler": [
+					0.0,
+					-1.570793,
+					0.0
+				],
+				"geo": "landmark",
+				"legacy": "Ground/SM_Env_Bridge_01 (1)",
+				"scale0": 1.0,
+				"scale3": [
+					1.0,
+					1.0,
+					1.0
+				]
+			},
+			"id": 241,
+			"kind": "landmark",
+			"pinned": false,
+			"pos": [
+				509.2,
+				9.5,
+				1.0
+			],
+			"scale": 1.0,
+			"yaw": -1.570793
 		}
 	],
 	"version": 1

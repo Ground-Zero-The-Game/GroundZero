@@ -66,7 +66,7 @@ func tick() -> void:
 			var rr := _region_rect(o); var d2 := dist_to_rect(f, rr)
 			if not _regions.has(id) and d2 < LOAD and region_left > 0:
 				var p := o["pos"] as Array
-				_regions[id] = {"h": (mw.get("level") as Node).call("spawn_region", str(o["art"]), Transform3D(Basis(Vector3.UP, float(o["yaw"])), Vector3(float(p[0]), float(p[1]), float(p[2]))), {"cut": (o["extra"] as Dictionary).get("cut", [])})}
+				_regions[id] = {"h": (mw.get("level") as Node).call("spawn_region", str(o["art"]), Transform3D(Basis(Vector3.UP, float(o["yaw"])), Vector3(float(p[0]), float(p[1]), float(p[2]))), {"cut": (o["extra"] as Dictionary).get("cut", []), "clear": (o["extra"] as Dictionary).get("clear", [])})}
 				region_left -= 1
 			elif _regions.has(id) and d2 > UNLOAD:
 				(mw.get("level") as Node).call("free_region", (_regions[id] as Dictionary)["h"]); _regions.erase(id)
@@ -144,5 +144,5 @@ func _load_road(id: int, o: Dictionary) -> void:
 		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(a.distance_to(b) + w * 0.5, 0.4, w); cs.shape = bx
 		var mid := (a + b) * 0.5; var ang := atan2(b.y - a.y, b.x - a.x)
 		cs.transform = Transform3D(Basis(Vector3.UP, -ang), Vector3(mid.x, -0.2, mid.y)); body.add_child(cs)
-	root.add_child(body); (mw.get("holder") as Node).add_child(root); _roads[id] = root
+	root.add_child(body); root.add_to_group(&"gz_nav"); (mw.get("holder") as Node).add_child(root); _roads[id] = root
 	if (mw.get("level") as Node).get("nav") != null: ((mw.get("level") as Node).get("nav") as Node).call("mark_dirty")
