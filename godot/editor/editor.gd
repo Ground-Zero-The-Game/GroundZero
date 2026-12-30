@@ -249,7 +249,8 @@ func play_at(at: Vector3) -> void:
 	set_active(false)
 	if main and test_zombies > 0 and main.has_method("spawn_zombies"):
 		var before: Array = (main.get("zombies") as Array).duplicate()
-		main.call("spawn_zombies", test_zombies, cursor, 50.0, 90.0)          # the safe-start rule holds here too: nothing within 45 m of a fresh spawn (they walk in from out of sight)
+		for ring: Array in [[50.0, 90.0], [50.0, 150.0], [50.0, 250.0]]:      # nothing within 45 m of the player (safe-start rule); where the first ring has no open ground the search widens
+			if (main.call("spawn_zombies", test_zombies, cursor, ring[0] as float, ring[1] as float) as int) > 0: break
 		for z: Node3D in (main.get("zombies") as Array):
 			if not before.has(z): _test_zs.append(z)
 
