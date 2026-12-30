@@ -264,6 +264,10 @@ func _bosses(m: Node) -> void:
 	if (zw.get("_climb_t") as float) <= 0.0: fails.append("a zombie against a 1 m wall did not start to hop over it")
 	await _wait(2.0)
 	if zw.global_position.x < wall.global_position.x + 0.3: fails.append("a zombie hopped a 1 m wall but did not land on the far side (x %.2f, wall %.2f)" % [zw.global_position.x, wall.global_position.x])
+	zw.global_position = wall.global_position + Vector3(-1.0, -0.4, 0.0); zw.call("_try_climb", Vector3(1, 0, 0))      # moved by something else mid-hop: the hop is dropped, not finished
+	zw.global_position += Vector3(0, 0, 3.0); var moved_to := zw.global_position
+	await _wait(0.3)
+	if (zw.get("_climb_t") as float) > 0.0 or zw.global_position.distance_to(moved_to) > 1.5: fails.append("a zombie moved mid-hop was carried back (%.1f m)" % zw.global_position.distance_to(moved_to))
 	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
 	zw.call("_try_climb", Vector3(1, 0, 0))
 	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
