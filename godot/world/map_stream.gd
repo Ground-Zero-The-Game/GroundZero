@@ -66,7 +66,7 @@ func tick() -> void:
 			var rr := _region_rect(o); var d2 := dist_to_rect(f, rr)
 			if not _regions.has(id) and d2 < LOAD and region_left > 0:
 				var p := o["pos"] as Array
-				_regions[id] = {"h": (mw.get("level") as Node).call("spawn_region", str(o["art"]), Transform3D(Basis(Vector3.UP, float(o["yaw"])), Vector3(float(p[0]), float(p[1]), float(p[2]))))}
+				_regions[id] = {"h": (mw.get("level") as Node).call("spawn_region", str(o["art"]), Transform3D(Basis(Vector3.UP, float(o["yaw"])), Vector3(float(p[0]), float(p[1]), float(p[2]))), {"cut": (o["extra"] as Dictionary).get("cut", [])})}
 				region_left -= 1
 			elif _regions.has(id) and d2 > UNLOAD:
 				(mw.get("level") as Node).call("free_region", (_regions[id] as Dictionary)["h"]); _regions.erase(id)

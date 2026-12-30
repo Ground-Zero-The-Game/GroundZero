@@ -79,8 +79,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if tmeta.get("category", "") != "Outpost" or (tmeta.get("tags", []) as Array) != ["sandbags", "watch"] or (tmeta.get("footprint", []) as Array).size() != 2 or not tmeta.has("rules"): f.append("editor: template lost its category, tags or footprint: %s" % str(tmeta.keys()))
 	var ids := ed.pl.place_template(ed.pl.load_template("check_tpl"), Vector3(50, 0, 50), 1.0)
 	if ids.size() != 2 or ed.map.count() != n0 + 2: f.append("editor: template did not place as a group")
-	ed.cmds.undo()
+	var tpos := []
+	for tid: int in ids: tpos.append(ed.map.pos_of(tid))
+	ed._undo()
 	if ed.map.count() != n0: f.append("editor: template placement is not one undo step")
+	ed._redo()
+	for tk in ids.size():
+		if not ed.map.objects.has(ids[tk]) or ed.map.pos_of(ids[tk]).distance_to(tpos[tk]) > 0.01 or not ed.nodes.has(ids[tk]): f.append("editor: redo of a template placement did not bring the same objects back"); break
+	ed._undo()
+	if ed.map.count() != n0: f.append("editor: undo after redo of a template placement failed")
 	var sl := ed.place("slot.sandbag_line", Vector3(1, 0, 1)); ed.pl.set_stage([sl], 3)
 	if int((ed.map.get_obj(sl)["extra"] as Dictionary)["stage"]) != 3: f.append("editor: slot stage not set")
 	ed.cmds.undo(); ed.cmds.undo()
@@ -111,8 +118,17 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	var bio_after := 0
 	for bid: int in ed.map.objects: if ed.map.objects[bid]["kind"] == "biome": bio_after += 1
 	if bio_after != 2: f.append("editor: biome erase left %d patches, wanted 2 (patches 30 m apart, radius 10)" % bio_after)
-	ed.cmds.undo(); ed.cmds.undo()
+	ed.set_biome_preview(true); var prev0: Node = ed._bb_prev
+	ed._undo()
+	if ed._bb_prev == prev0: f.append("editor: undo did not refresh the trees preview")
+	ed._undo()
 	if ed.map.objects.size() != bb0: f.append("editor: undoing the biome erase and stroke did not restore the map")
+	ed._redo(); ed._redo()
+	var bio_redo := 0; var bio_nodes := 0
+	for bid: int in ed.map.objects: if ed.map.objects[bid]["kind"] == "biome": bio_redo += 1; bio_nodes += int(ed.nodes.has(bid))
+	if bio_redo != 2 or bio_nodes != 2: f.append("editor: redo of biome stroke and erase left %d patches, %d discs (wanted 2, 2)" % [bio_redo, bio_nodes])
+	ed._undo(); ed._undo(); ed.set_biome_preview(false)
+	if ed.map.objects.size() != bb0: f.append("editor: biome undo after redo did not restore the map")
 	var poi_sel: Array[int] = []                                       # a template with rules becomes POIs in the random map
 	poi_sel.append(ed.pl.place("prop.crate", "prop", Vector3(900, 0, 900)))
 	ed.pl.save_template(poi_sel, "check_poi", "Camp", ["t"], {"regions": [], "min_road_dist": 40.0, "count": [3, 3], "min_poi_dist": 50.0, "slope_max_deg": 20.0})
