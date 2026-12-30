@@ -667,6 +667,27 @@ func _snowball(m: Node, p: Node3D) -> void:
 	var hm := ((sim.get("hordes") as Dictionary)[hid]["members"]) as PackedInt32Array if (sim.get("hordes") as Dictionary).has(hid) else PackedInt32Array()
 	for rid in hm: if Vector2((r.get("tx") as PackedFloat32Array)[rid] - home.x, (r.get("tz") as PackedFloat32Array)[rid] - home.z).length() < 15.0: on_target += 1
 	if hm.size() > 0 and on_target < hm.size() * 8 / 10: fails.append("only %d of %d horde members took the player as their target" % [on_target, hm.size()])
+	# a roaming horde is drawn by the loudest recent noise: its next lane is the linked street node nearest to it
+	var SG := load("res://enemies/signal_grid.gd") as GDScript
+	var hid2 := sim.call("make_horde", spot + Vector3(0, 0, 60.0), 8) as int
+	if hid2 != 0:
+		var h2: Dictionary = (sim.get("hordes") as Dictionary)[hid2]
+		var nid2 := h2["node"] as int
+		var links2: PackedInt32Array = (sim.get("_node_links") as Array)[nid2] as PackedInt32Array
+		if links2.size() >= 2:
+			var npos: PackedVector3Array = sim.get("_node_pos")
+			var target := npos[links2[links2.size() - 1]]
+			SG.call("clear"); SG.call("deposit", target + (target - npos[nid2]).normalized() * 40.0, 200.0, 60.0)
+			h2["tx"] = h2["x"]; h2["tz"] = h2["z"]                       # "arrived": it picks its next lane on the next horde tick
+			sim.call("_hordes_tick", 0.5, p)
+			var want := links2[0]; var bd := 1e18
+			var loud: Vector3 = SG.call("strongest", Vector3(h2["x"] as float, 0.0, h2["z"] as float), 200.0, st.get("signal_min"), st.get("signal_halflife"))
+			for ln in links2:
+				var dd := Vector2(npos[ln].x - loud.x, npos[ln].z - loud.z).length_squared()
+				if dd < bd: bd = dd; want = ln
+			if (h2["node"] as int) != want: fails.append("a roaming horde did not turn toward the loudest noise (node %d, wanted %d)" % [h2["node"], want])
+		SG.call("clear")
+		sim.call("disband_horde", hid2)
 	var lose0 := st.get("horde_lose_s") as float
 	st.set("horde_lose_s", 1.0)
 	p.global_position = home + Vector3(-600.0, 0.0, 0.0)             # lost him
@@ -2414,6 +2435,10 @@ func _init() -> void:
 	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
 		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
 		if not h1 or h2: fails.append("onboarding hint should show exactly once (first %s, second %s)" % [h1, h2])
+		var hb := hh.get("_hint_box") as Control; var hroot := hh.get("root") as Control      # the pill stays on screen at a large UI scale
+		var sc0 := root.content_scale_factor; root.content_scale_factor = 1.6; await _wait(0.2)
+		if hb.visible and not Rect2(Vector2.ZERO, hroot.size).encloses(Rect2(hb.position, hb.size)): fails.append("onboarding hint is off screen at 160%% UI scale (%s in %s)" % [Rect2(hb.position, hb.size), hroot.size])
+		root.content_scale_factor = sc0; await _wait(0.2)
 		var cfh := ConfigFile.new(); cfh.load("user://settings.cfg"); cfh.erase_section_key("hints", "smoke_once"); cfh.save("user://settings.cfg")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
