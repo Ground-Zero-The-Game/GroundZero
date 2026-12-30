@@ -76,6 +76,21 @@ func _init() -> void:
 	var hl := float(lim.get("horde150_add_ms_max", 1.0e9)); var hover := add_ms > hl
 	if hover: bad += 1
 	print("LAUNCH PERF                    %-22s %10.1f %10.1f  %s   (150 awake zombies, scripts on minus off, worst frame %.0f ms, separation %.2f ms)" % ["horde150_add_ms", add_ms, hl, "OVER" if hover else "ok", hw, hh.get("sep_ms")])
+	# dynamic extras on top of the static map: the same counts with the 150 horde awake, and again right after a napalm blast (fire, smoke, light)
+	for z in (m.get("zombies") as Array): if is_instance_valid(z): (z as Node).set_process(true); (z as Node).set_physics_process(true)
+	await create_timer(1.0).timeout
+	var c_h := _counts()
+	var atmo: Node = null
+	for ch in m.get_children(): if ch.get("blaster") != null: atmo = ch; break
+	var c_b := c_h
+	if atmo != null:
+		(atmo.get("blaster") as Node).call("blast", hp.global_position + Vector3(0, 0, 12), "napalm")
+		await create_timer(0.8).timeout
+		c_b = _counts()
+	for key: String in ["multimesh_instances", "visible_meshes", "nodes", "physics_bodies"]:
+		var lm2 := int(lim.get(key + "_max", 1 << 30)); var over2: bool = int(c_h[key]) > lm2 or int(c_b[key]) > lm2
+		if over2: bad += 1
+		print("LAUNCH PERF   dynamic   %-22s start %6d  horde %6d  blast %6d  limit %6d  %s" % [key, int(got.get(key, 0)), int(c_h[key]), int(c_b[key]), lm2, "OVER" if over2 else "ok (headroom %.1f%% at its worst)" % (100.0 * (1.0 - float(maxi(int(c_h[key]), int(c_b[key]))) / float(lm2)))])
 	print("LAUNCH PERF RESULT ", "FAIL (%d over budget)" % bad if bad > 0 else "OK")
 	quit(1 if bad > 0 else 0)
 
@@ -100,3 +115,15 @@ func _outside_disc() -> Array:
 		for q: Variant in pts:
 			if not Geometry2D.is_point_in_polygon(q as Vector2, hull): out.append("%s %s at (%d, %d)" % [k, str(o["art"]), int((q as Vector2).x), int((q as Vector2).y)]); break
 	return out
+
+func _counts() -> Dictionary:
+	var r := {"multimesh_instances": 0, "visible_meshes": 0, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), "physics_bodies": 0}
+	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
+		var vi := n as VisualInstance3D
+		if not vi.is_visible_in_tree(): continue
+		if vi is MultiMeshInstance3D:
+			var mm := (vi as MultiMeshInstance3D).multimesh
+			if mm: r["multimesh_instances"] += mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		elif vi is MeshInstance3D: r["visible_meshes"] += 1
+	for n: Node in root.find_children("*", "CollisionObject3D", true, false): r["physics_bodies"] += 1
+	return r

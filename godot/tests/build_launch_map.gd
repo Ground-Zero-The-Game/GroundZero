@@ -74,9 +74,7 @@ func _init() -> void:
 		ed.tool = "zone"; ed.art = z[0]; ed._zone_value = z[2]; ed._zone_pool = z[3]; ed._zone_surface = z[4]; ed._zone_faction = z[5]
 		ed.pts = z[1]; ed.finish_path()
 	ed._zone_pool = ""; ed._zone_surface = ""; ed._zone_faction = ""
-	# 5. sandbag lines at the chokepoints: the road east of the town, and the police yard gate
-	for ln: Array in [[[340.0, -14.0], [340.0, -4.0]], [[340.0, 4.0], [340.0, 14.0]], [[500.0, -130.0], [510.0, -130.0]], [[530.0, -130.0], [540.0, -130.0]]]:
-		ed.lt.commit(ed, ln, 0, 0.0, "sandbag")
+	# 5. (sandbag lines: no longer drawn here; the Sandbags thread owns the launch defences, tests/build_launch_defences.gd, and each of my four lines cost 63 instances that are never streamed out)
 	# 6. bounds follow the land and regions; save
 	ed.set_bounds_mode("auto")
 	ed.map.path = OS.get_environment("LAUNCH_OUT") if OS.get_environment("LAUNCH_OUT") != "" else "res://editor/maps/launch_draft.json"      # live.json only once World can stream it inside the perf budget
