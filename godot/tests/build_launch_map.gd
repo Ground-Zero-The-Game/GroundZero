@@ -57,12 +57,15 @@ func _init() -> void:
 		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
 			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180]]; ed.cmds.set_field(rid, "extra", rex)
 	var cw_grp: Array = []
-	for cx in [320, 448]:
+	for cx in [320]:                                                          # one column of cells under the causeway: the Town region brings its own ground from x 326 on
 		for cz in [-64, 64]:
-			var cid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cx), 0.0, float(cz)], "pinned": true, "extra": {"size": 128.0, "surface": "dirt"}})
+			var cid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cx), 0.0, float(cz)], "pinned": true, "extra": {"size": 128.0, "surface": "grass"}})
 			cw_grp.append(["add", (ed.map.call("get_obj", cid) as Dictionary).duplicate(true)])
 	ed.cmds.group(cw_grp)
 	print("LAUNCH mountains hidden ", hid, " causeway cells ", cw_grp.size())
+	# 2d. the Gas station by hand: on the causeway, beside the road from the city, a few metres off it (no random spot: the strip is all regions)
+	var gst: Dictionary = ed.pl.load_template("Gas station")
+	if not gst.is_empty(): ed.pl.place_template(gst, Vector3(352.0, 0.0, -26.0), 0.0, null)
 	# 3. the road from the city to the town
 	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
 	# 4. zones: look pool, surface, value
