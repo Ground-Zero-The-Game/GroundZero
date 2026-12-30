@@ -39,7 +39,13 @@ func _init() -> void:
 			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160], [-106, -205, 130, 60], [166, 46, 110, 110], [270, -65, 110, 110]]       # west and north-west ridges, and the east ridges that stood alone on the water; ed.cmds.set_field(rid, "extra", rex)
 	for rid: int in ed.map.objects.keys():                                        # the Town pack map's own ridge pieces stand where the flat area and the water should be: cut them (World's extra.cut, region-local centre + size)
 		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
-			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160], [-106, -205, 130, 60], [166, 46, 110, 110], [270, -65, 110, 110]]; ed.cmds.set_field(rid, "extra", rex)
+			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160], [-106, -205, 130, 60], [166, 46, 110, 110], [270, -65, 110, 110]]; rex["clear"] = [[2.0, -95.6, 16.0, 3.0]]; ed.cmds.set_field(rid, "extra", rex)         # clear: the pack's fence line across the Town road (World, Dec 30)
+	var bridge_done := false                                                      # the original east bridge span stands over the causeway and its abutment blocks the road: hide it (World, Dec 30)
+	for lid: int in ed.map.objects.keys():
+		var lo2: Dictionary = ed.map.objects[lid]
+		if lo2["kind"] == "landmark" and str((lo2["extra"] as Dictionary).get("legacy", "")) == "Ground/SM_Env_Bridge_01 (1)":
+			var bex := (lo2["extra"] as Dictionary).duplicate(true); bex["deleted"] = true; ed.cmds.set_field(lid, "extra", bex); bridge_done = true
+	if not bridge_done: ed.cmds.add({"kind": "landmark", "art": "SM_Env_Bridge_01", "pos": [509.2, 9.5, 1.0], "yaw": -1.570793, "scale": 1.0, "pinned": false, "extra": {"deleted": true, "euler": [0.0, -1.570793, 0.0], "geo": "landmark", "legacy": "Ground/SM_Env_Bridge_01 (1)", "scale0": 1.0, "scale3": [1.0, 1.0, 1.0]}})
 	# the causeway is the road only (road tiles bring their own deck), with lamps, barriers and two wrecks along it
 	var cwp := [["SM_Prop_Streetlamp_01", 345.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 345.0, 11.5, PI], ["SM_Prop_Streetlamp_01", 385.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 385.0, 11.5, PI], ["SM_Prop_Streetlamp_01", 425.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 425.0, 11.5, PI],
 		["SM_Prop_Barrier_Concrete_01", 362.0, 4.0, PI / 2], ["SM_Prop_Barrier_Concrete_01", 366.0, -6.0, PI / 2.3], ["SM_Prop_Cone_01", 360.0, 1.0, 0.0], ["SM_Prop_Cone_01", 360.5, -3.0, 0.0], ["SM_Veh_Car_Medium_01", 398.0, 5.0, 0.3], ["SM_Veh_Truck_01", 412.0, -5.0, -0.2]]
@@ -50,7 +56,7 @@ func _init() -> void:
 	ed.cmds.group(cw_grp)
 	print("LAUNCH mountains hidden ", hid, " causeway props ", cw_grp.size())
 	# 3. the road from the city to the town
-	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
+	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [278.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[278.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
 	# 4. zones: look pool, surface, value
 	for z: Array in [["zone.density_high", [[340, -60], [710, -60], [710, 310], [340, 310]], 0.8, "oddballs", "", ""], ["zone.density_low", [[560, -330], [640, -330], [660, -250], [560, -250]], 0.3, "", "grass", ""],
 			["zone.turf", [[320, 340], [570, 340], [570, 590], [320, 590]], 0.7, "", "dirt", "prisoners"], ["zone.safe", [[456, -264], [584, -264], [584, -136], [456, -136]], 0.1, "", "", ""]]:

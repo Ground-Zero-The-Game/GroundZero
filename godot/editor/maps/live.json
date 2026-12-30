@@ -1,5 +1,5 @@
 {
-	"next_id": 242,
+	"next_id": 285,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -4589,7 +4589,7 @@
 				"deleted": false,
 				"euler": [
 					0.00029679687577299,
-					-7.37e-15,
+					-0.00000000000000737,
 					0.00600409647449851
 				],
 				"geo": "land",
@@ -4610,7 +4610,7 @@
 				-130.339996337891
 			],
 			"scale": 2.32332452138265,
-			"yaw": -7.37e-15
+			"yaw": -0.00000000000000737
 		},
 		{
 			"art": "SM_Generic_Ground_02",
@@ -5139,7 +5139,7 @@
 			"extra": {
 				"deleted": false,
 				"euler": [
-					3.72529029e-09,
+					0.00000000372529029,
 					-0.850022256374359,
 					-0.0885907560586929
 				],
@@ -5168,7 +5168,7 @@
 			"extra": {
 				"deleted": false,
 				"euler": [
-					-3.67135899e-09,
+					-0.00000000367135899,
 					2.09169912338257,
 					0.0274476185441017
 				],
@@ -5425,153 +5425,10 @@
 			"yaw": 1.88371920585632
 		},
 		{
-			"art": "wr.town",
-			"extra": {
-				"clear": [
-					[
-						2.0,
-						-95.6,
-						16.0,
-						3.0
-					]
-				],
-				"cut": [
-					[
-						-140.0,
-						-10.0,
-						110.0,
-						180.0
-					],
-					[
-						-106.0,
-						-113.0,
-						163.0,
-						160.0
-					],
-					[
-						-106.0,
-						-205.0,
-						130.0,
-						60.0
-					],
-					[
-						166.0,
-						46.0,
-						110.0,
-						110.0
-					],
-					[
-						270.0,
-						-65.0,
-						110.0,
-						110.0
-					]
-				]
-			},
-			"id": 209,
-			"kind": "world_region",
-			"pinned": true,
-			"pos": [
-				518.0,
-				0.0,
-				112.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "wr.police",
-			"extra": {},
-			"id": 210,
-			"kind": "world_region",
-			"pinned": true,
-			"pos": [
-				520.0,
-				0.0,
-				-200.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "wr.prison",
-			"extra": {},
-			"id": 211,
-			"kind": "world_region",
-			"pinned": true,
-			"pos": [
-				440.0,
-				0.0,
-				470.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "road.road",
-			"extra": {
-				"lanes": 2.0,
-				"pts": [
-					[
-						518.0,
-						112.0
-					],
-					[
-						520.0,
-						112.0
-					],
-					[
-						520.0,
-						-200.0
-					]
-				],
-				"width": 20.0
-			},
-			"id": 212,
-			"kind": "road",
-			"pinned": true,
-			"pos": [
-				518.0,
-				0.0,
-				112.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "road.road",
-			"extra": {
-				"lanes": 2.0,
-				"pts": [
-					[
-						520.0,
-						-200.0
-					],
-					[
-						440.0,
-						-200.0
-					],
-					[
-						440.0,
-						470.0
-					]
-				],
-				"width": 20.0
-			},
-			"id": 213,
-			"kind": "road",
-			"pinned": true,
-			"pos": [
-				520.0,
-				0.0,
-				-200.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 214,
 			"kind": "prop",
 			"pinned": true,
@@ -5585,7 +5442,9 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 215,
 			"kind": "prop",
 			"pinned": true,
@@ -5599,7 +5458,9 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 216,
 			"kind": "prop",
 			"pinned": true,
@@ -5613,7 +5474,9 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 217,
 			"kind": "prop",
 			"pinned": true,
@@ -5627,7 +5490,9 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 218,
 			"kind": "prop",
 			"pinned": true,
@@ -5641,7 +5506,9 @@
 		},
 		{
 			"art": "SM_Prop_Streetlamp_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 219,
 			"kind": "prop",
 			"pinned": true,
@@ -5655,7 +5522,9 @@
 		},
 		{
 			"art": "SM_Prop_Barrier_Concrete_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 220,
 			"kind": "prop",
 			"pinned": true,
@@ -5669,7 +5538,9 @@
 		},
 		{
 			"art": "SM_Prop_Barrier_Concrete_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 221,
 			"kind": "prop",
 			"pinned": true,
@@ -5683,7 +5554,9 @@
 		},
 		{
 			"art": "SM_Prop_Cone_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 222,
 			"kind": "prop",
 			"pinned": true,
@@ -5697,7 +5570,9 @@
 		},
 		{
 			"art": "SM_Prop_Cone_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 223,
 			"kind": "prop",
 			"pinned": true,
@@ -5711,7 +5586,9 @@
 		},
 		{
 			"art": "SM_Veh_Car_Medium_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 224,
 			"kind": "prop",
 			"pinned": true,
@@ -5725,7 +5602,9 @@
 		},
 		{
 			"art": "SM_Veh_Truck_01",
-			"extra": {},
+			"extra": {
+
+			},
 			"id": 225,
 			"kind": "prop",
 			"pinned": true,
@@ -5736,33 +5615,6 @@
 			],
 			"scale": 1.0,
 			"yaw": -0.2
-		},
-		{
-			"art": "road.road",
-			"extra": {
-				"lanes": 2.0,
-				"pts": [
-					[
-						278.0,
-						0.0
-					],
-					[
-						448.0,
-						0.0
-					]
-				],
-				"width": 20.0
-			},
-			"id": 226,
-			"kind": "road",
-			"pinned": true,
-			"pos": [
-				330.0,
-				0.0,
-				0.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
 		},
 		{
 			"art": "zone.density_high",
@@ -5937,7 +5789,7 @@
 		{
 			"art": "line.fence",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "fence",
 				"pts": [
 					[
@@ -5949,7 +5801,7 @@
 						-240.0
 					]
 				],
-				"seed": 2721221205
+				"seed": 2721221205.0
 			},
 			"id": 232,
 			"kind": "line_build",
@@ -5965,7 +5817,7 @@
 		{
 			"art": "line.fence",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"gaps": [
 					[
 						51.25,
@@ -5983,7 +5835,7 @@
 						-240.0
 					]
 				],
-				"seed": 2161336451
+				"seed": 2161336451.0
 			},
 			"id": 233,
 			"kind": "line_build",
@@ -5999,7 +5851,7 @@
 		{
 			"art": "line.fence",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "fence",
 				"pts": [
 					[
@@ -6011,7 +5863,7 @@
 						-213.0
 					]
 				],
-				"seed": 361451160
+				"seed": 361451160.0
 			},
 			"id": 234,
 			"kind": "line_build",
@@ -6027,7 +5879,7 @@
 		{
 			"art": "line.barbed",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "barbed",
 				"pts": [
 					[
@@ -6039,7 +5891,7 @@
 						-242.5
 					]
 				],
-				"seed": 3655294079
+				"seed": 3655294079.0
 			},
 			"id": 235,
 			"kind": "line_build",
@@ -6055,7 +5907,7 @@
 		{
 			"art": "line.barbed",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "barbed",
 				"pts": [
 					[
@@ -6067,7 +5919,7 @@
 						-242.5
 					]
 				],
-				"seed": 502342706
+				"seed": 502342706.0
 			},
 			"id": 236,
 			"kind": "line_build",
@@ -6083,7 +5935,7 @@
 		{
 			"art": "line.roadblock",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "roadblock",
 				"pts": [
 					[
@@ -6095,7 +5947,7 @@
 						-168.0
 					]
 				],
-				"seed": 3878926211
+				"seed": 3878926211.0
 			},
 			"id": 237,
 			"kind": "line_build",
@@ -6111,7 +5963,7 @@
 		{
 			"art": "line.roadblock",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "roadblock",
 				"pts": [
 					[
@@ -6123,7 +5975,7 @@
 						-162.0
 					]
 				],
-				"seed": 2384497650
+				"seed": 2384497650.0
 			},
 			"id": 238,
 			"kind": "line_build",
@@ -6139,7 +5991,7 @@
 		{
 			"art": "line.jersey",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "jersey",
 				"pts": [
 					[
@@ -6151,7 +6003,7 @@
 						-200.0
 					]
 				],
-				"seed": 2203530921
+				"seed": 2203530921.0
 			},
 			"id": 239,
 			"kind": "line_build",
@@ -6167,7 +6019,7 @@
 		{
 			"art": "line.jersey",
 			"extra": {
-				"courses": 0,
+				"courses": 0.0,
 				"profile": "jersey",
 				"pts": [
 					[
@@ -6179,7 +6031,7 @@
 						-190.0
 					]
 				],
-				"seed": 1251700771
+				"seed": 1251700771.0
 			},
 			"id": 240,
 			"kind": "line_build",
@@ -6220,6 +6072,522 @@
 			],
 			"scale": 1.0,
 			"yaw": -1.570793
+		},
+		{
+			"art": "wr.town",
+			"extra": {
+				"clear": [
+					[
+						2.0,
+						-95.6,
+						16.0,
+						3.0
+					]
+				],
+				"cut": [
+					[
+						-140,
+						-10,
+						110,
+						180
+					],
+					[
+						-106,
+						-113,
+						163,
+						160
+					],
+					[
+						-106,
+						-205,
+						130,
+						60
+					],
+					[
+						166,
+						46,
+						110,
+						110
+					],
+					[
+						270,
+						-65,
+						110,
+						110
+					]
+				]
+			},
+			"id": 263,
+			"kind": "world_region",
+			"pinned": true,
+			"pos": [
+				518.0,
+				0.0,
+				112.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "wr.police",
+			"extra": {
+
+			},
+			"id": 264,
+			"kind": "world_region",
+			"pinned": true,
+			"pos": [
+				520.0,
+				0.0,
+				-200.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "wr.prison",
+			"extra": {
+
+			},
+			"id": 265,
+			"kind": "world_region",
+			"pinned": true,
+			"pos": [
+				440.0,
+				0.0,
+				470.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "road.road",
+			"extra": {
+				"lanes": 2.0,
+				"pts": [
+					[
+						518.0,
+						112.0
+					],
+					[
+						520.0,
+						112.0
+					],
+					[
+						520.0,
+						-200.0
+					]
+				],
+				"width": 20.0
+			},
+			"id": 266,
+			"kind": "road",
+			"pinned": true,
+			"pos": [
+				518.0,
+				0.0,
+				112.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "road.road",
+			"extra": {
+				"lanes": 2.0,
+				"pts": [
+					[
+						520.0,
+						-200.0
+					],
+					[
+						440.0,
+						-200.0
+					],
+					[
+						440.0,
+						470.0
+					]
+				],
+				"width": 20.0
+			},
+			"id": 267,
+			"kind": "road",
+			"pinned": true,
+			"pos": [
+				520.0,
+				0.0,
+				-200.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 268,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				345.0,
+				0.0,
+				-11.5
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 269,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				345.0,
+				0.0,
+				11.5
+			],
+			"scale": 1.0,
+			"yaw": 3.14159265358979
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 270,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				385.0,
+				0.0,
+				-11.5
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 271,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				385.0,
+				0.0,
+				11.5
+			],
+			"scale": 1.0,
+			"yaw": 3.14159265358979
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 272,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				425.0,
+				0.0,
+				-11.5
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Streetlamp_01",
+			"extra": {
+
+			},
+			"id": 273,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				425.0,
+				0.0,
+				11.5
+			],
+			"scale": 1.0,
+			"yaw": 3.14159265358979
+		},
+		{
+			"art": "SM_Prop_Barrier_Concrete_01",
+			"extra": {
+
+			},
+			"id": 274,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				362.0,
+				0.0,
+				4.0
+			],
+			"scale": 1.0,
+			"yaw": 1.5707963267949
+		},
+		{
+			"art": "SM_Prop_Barrier_Concrete_01",
+			"extra": {
+
+			},
+			"id": 275,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				366.0,
+				0.0,
+				-6.0
+			],
+			"scale": 1.0,
+			"yaw": 1.36590984938687
+		},
+		{
+			"art": "SM_Prop_Cone_01",
+			"extra": {
+
+			},
+			"id": 276,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				360.0,
+				0.0,
+				1.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Cone_01",
+			"extra": {
+
+			},
+			"id": 277,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				360.5,
+				0.0,
+				-3.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Veh_Car_Medium_01",
+			"extra": {
+
+			},
+			"id": 278,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				398.0,
+				0.0,
+				5.0
+			],
+			"scale": 1.0,
+			"yaw": 0.3
+		},
+		{
+			"art": "SM_Veh_Truck_01",
+			"extra": {
+
+			},
+			"id": 279,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				412.0,
+				0.0,
+				-5.0
+			],
+			"scale": 1.0,
+			"yaw": -0.2
+		},
+		{
+			"art": "road.road",
+			"extra": {
+				"lanes": 2.0,
+				"pts": [
+					[
+						278.0,
+						0.0
+					],
+					[
+						448.0,
+						0.0
+					]
+				],
+				"width": 20.0
+			},
+			"id": 280,
+			"kind": "road",
+			"pinned": true,
+			"pos": [
+				278.0,
+				0.0,
+				0.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "zone.density_high",
+			"extra": {
+				"faction": "",
+				"look_pool": "oddballs",
+				"pts": [
+					[
+						340,
+						-60
+					],
+					[
+						710,
+						-60
+					],
+					[
+						710,
+						310
+					],
+					[
+						340,
+						310
+					]
+				],
+				"surface": "",
+				"value": 0.8
+			},
+			"id": 281,
+			"kind": "zone",
+			"pinned": true,
+			"pos": [
+				340,
+				0.0,
+				-60
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "zone.density_low",
+			"extra": {
+				"faction": "",
+				"look_pool": "",
+				"pts": [
+					[
+						560,
+						-330
+					],
+					[
+						640,
+						-330
+					],
+					[
+						660,
+						-250
+					],
+					[
+						560,
+						-250
+					]
+				],
+				"surface": "grass",
+				"value": 0.3
+			},
+			"id": 282,
+			"kind": "zone",
+			"pinned": true,
+			"pos": [
+				560,
+				0.0,
+				-330
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "zone.turf",
+			"extra": {
+				"faction": "prisoners",
+				"look_pool": "",
+				"pts": [
+					[
+						320,
+						340
+					],
+					[
+						570,
+						340
+					],
+					[
+						570,
+						590
+					],
+					[
+						320,
+						590
+					]
+				],
+				"surface": "dirt",
+				"value": 0.7
+			},
+			"id": 283,
+			"kind": "zone",
+			"pinned": true,
+			"pos": [
+				320,
+				0.0,
+				340
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "zone.safe",
+			"extra": {
+				"faction": "",
+				"look_pool": "",
+				"pts": [
+					[
+						456,
+						-264
+					],
+					[
+						584,
+						-264
+					],
+					[
+						584,
+						-136
+					],
+					[
+						456,
+						-136
+					]
+				],
+				"surface": "",
+				"value": 0.1
+			},
+			"id": 284,
+			"kind": "zone",
+			"pinned": true,
+			"pos": [
+				456,
+				0.0,
+				-264
+			],
+			"scale": 1.0,
+			"yaw": 0.0
 		}
 	],
 	"version": 1
