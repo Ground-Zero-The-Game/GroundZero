@@ -17,7 +17,7 @@ const DEDUP := 0.7                    # near-duplicate points merge
 const MAX_FACES := 30000              # concave shapes with more triangles than this are skipped
 
 static var cells: Dictionary = {}     # Vector2i -> Array[Dictionary]
-static var _seen: Dictionary = {}     # Vector3i (DEDUP grid) -> true
+static var _seen: Dictionary = {}     # Vector4i (DEDUP grid + facing quadrant) -> instance id of the body that put the point there
 static var count: int = 0
 static var shapes_used: int = 0
 static var baked: bool = false
@@ -36,7 +36,7 @@ static func bake(root: Node) -> int:
 
 # A body added later (a built wall, a spawned vehicle): its shapes join the map.
 static func add_body(body: Node) -> void:
-	for n: Node in body.find_children("*", "CollisionShape3D", true, false): add_shape(n as CollisionShape3D)
+	for n: Node in body.find_children("*", "CollisionShape3D", true, false): add_shape(n as CollisionShape3D, true)
 
 static func _local_aabb(sh: Shape3D) -> AABB:
 	if sh is BoxShape3D: var s := (sh as BoxShape3D).size; return AABB(-s * 0.5, s)
@@ -58,7 +58,7 @@ static func _local_aabb(sh: Shape3D) -> AABB:
 		return AABB(lo2, hi2 - lo2)
 	return AABB()
 
-static func add_shape(cs: CollisionShape3D) -> void:
+static func add_shape(cs: CollisionShape3D, runtime: bool = false) -> void:
 	if cs == null or cs.disabled or cs.shape == null or not cs.is_inside_tree(): return
 	var body := cs.get_parent()
 	if not (body is StaticBody3D): return                       # units, bullets, zombies move: only fixed things are cover
@@ -98,15 +98,18 @@ static func add_shape(cs: CollisionShape3D) -> void:
 			var t := k / float(n)
 			var pw := gt * a.lerp(b, t)
 			var end := -1 if k == 0 else (1 if k == n else 0)               # which end of the face (a corner), for the lean-out
-			_put(Vector3(pw.x, lo_y, pw.z) + wn * (HUG_LOW if kind == &"low" else HUG), wn, kind, id, edge_w, end)
+			_put(Vector3(pw.x, lo_y, pw.z) + wn * (HUG_LOW if kind == &"low" else HUG), wn, kind, id, edge_w, end, runtime)
 
-static func _put(pos: Vector3, n: Vector3, kind: StringName, id: int, edge: Vector3, end: int) -> void:
-	var dk := Vector3i(int(floorf(pos.x / DEDUP)), int(roundf(pos.y)), int(floorf(pos.z / DEDUP)))
-	if _seen.has(dk): return
+# A point is a duplicate only of one that faces the same way and whose body still exists (a freed wall must not block its replacement).
+# Bodies added while playing are never refused by the per-cell budget (crowded streets fill it, and a wall you just built must give cover).
+static func _put(pos: Vector3, n: Vector3, kind: StringName, id: int, edge: Vector3, end: int, runtime: bool = false) -> void:
+	var quad := posmod(int(roundf(atan2(n.z, n.x) / (PI * 0.5))), 4)
+	var dk := Vector4i(int(floorf(pos.x / DEDUP)), int(roundf(pos.y)), int(floorf(pos.z / DEDUP)), quad)
+	if _seen.has(dk) and is_instance_id_valid(_seen[dk] as int): return
 	var ck := Vector2i(int(floorf(pos.x / CELL)), int(floorf(pos.z / CELL)))
 	var arr: Array = cells.get(ck, [])
-	if arr.size() >= MAX_PER_CELL: return
-	_seen[dk] = true
+	if not runtime and arr.size() >= MAX_PER_CELL: return
+	_seen[dk] = id
 	arr.append({"pos": pos, "n": n, "kind": kind, "id": id, "edge": edge, "end": end})
 	cells[ck] = arr; count += 1
 

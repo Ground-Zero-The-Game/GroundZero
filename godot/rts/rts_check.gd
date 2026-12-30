@@ -681,8 +681,9 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 		var south: Array = cm.call("query", mid_car, Vector3(0, 0, -1), 7.0)
 		if north.size() < 3 or south.size() < 3: fails.append("rts: cars produced too few cover points (threat +z: %d, -z: %d)" % [north.size(), south.size()])
 		var near_n := false; var near_s := false
-		for r: Dictionary in north: if absf((r.pos as Vector3).z - (mid_car.z - 0.95 - 0.55)) < 0.35 and r.kind == &"low": near_n = true
-		for r: Dictionary in south: if absf((r.pos as Vector3).z - (mid_car.z + 0.95 + 0.55)) < 0.35 and r.kind == &"low": near_s = true
+		var HL: float = cm.get_script_constant_map()["HUG_LOW"]                    # where the map puts crouch points off a face
+		for r: Dictionary in north: if absf((r.pos as Vector3).z - (mid_car.z - 0.95 - HL)) < 0.35 and r.kind == &"low": near_n = true
+		for r: Dictionary in south: if absf((r.pos as Vector3).z - (mid_car.z + 0.95 + HL)) < 0.35 and r.kind == &"low": near_s = true
 		if not near_n or not near_s: fails.append("rts: a car has no crouch-cover point right behind each long side (north %s south %s)" % [near_n, near_s])
 		print("RTS cover: %d points in the level (cars included)" % before_pts)
 		for car in cars: car.queue_free()
