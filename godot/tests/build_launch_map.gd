@@ -18,7 +18,7 @@ func _init() -> void:
 		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [3, 3], "min_road_dist": 40.0, "min_poi_dist": 120.0, "slope_max_deg": 10.0})
 	_template(ed, "Gas station", "Shop", ["fuel", "road"], [["SM_Bld_Shop_Small_01", Vector3(0, 0, 0)], ["SM_Prop_Gaspump_01", Vector3(-7, 0, 9)], ["SM_Prop_Gaspump_02", Vector3(-3, 0, 9)], ["SM_Prop_Gaspump_Burnt_01", Vector3(1, 0, 9)], ["SM_Prop_Gaspump_Cover_01", Vector3(-3, 0, 9)], ["SM_Prop_GasCan_01", Vector3(5, 0, 6)], ["SM_Prop_Barrel_01", Vector3(8, 0, -3)]], {"count": [2, 2], "min_road_dist": 8.0, "max_road_dist": 40.0, "min_poi_dist": 150.0, "slope_max_deg": 6.0})
 	# 2. regions, roads, patches, POIs: fixed regions, seeded patches and POIs
-	var fixed := [["wr.town", 640.0, 0.0], ["wr.police", 640.0, -384.0], ["wr.prison", 1152.0, 256.0], ["wr.woodland", 1280.0, -384.0]]
+	var fixed := [["wr.town", 640.0, 0.0], ["wr.police", 768.0, -384.0], ["wr.prison", 1152.0, 256.0], ["wr.woodland", 1280.0, -384.0]]
 	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 1536.0, "woodland", pl, Vector2(900, 0), fixed, [Rect2(-360, -360, 720, 720)], 100.0)
 	print("LAUNCH generated ", st)
 	# 2b. flat ground under the patches and POIs (compact cells: no heights; regions bring their own ground), outside the regions and the city
@@ -41,16 +41,32 @@ func _init() -> void:
 		cell_grp.append(["add", (ed.map.call("get_obj", nid) as Dictionary).duplicate(true)])
 	if not cell_grp.is_empty(): ed.cmds.group(cell_grp)
 	print("LAUNCH ground cells ", cells.size())
+	# 2c. make the east buildable (option A, HQ Dec 30): hide the mountain landmarks that stand in the content area (x 440..1500, |z| <= 520; the far ridge stays),
+	#     and lay a causeway of flat cells across the bay (x 256..512) under the road from the city edge to the town
+	var hid := 0
+	for id: int in ed.map.objects.keys():
+		var lo: Dictionary = ed.map.objects[id]
+		if lo["kind"] != "landmark" or str((lo["extra"] as Dictionary).get("geo", "")) != "mountain": continue
+		var lp: Vector3 = ed.map.pos_of(id)
+		if lp.x >= 440.0 and lp.x <= 1500.0 and absf(lp.z) <= 520.0:
+			var lex := (lo["extra"] as Dictionary).duplicate(true); lex["deleted"] = true; ed.cmds.set_field(id, "extra", lex); hid += 1
+	var cw_grp: Array = []
+	for cx in [320, 448]:
+		for cz in [-64, 64]:
+			var cid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cx), 0.0, float(cz)], "pinned": true, "extra": {"size": 128.0, "surface": "dirt"}})
+			cw_grp.append(["add", (ed.map.call("get_obj", cid) as Dictionary).duplicate(true)])
+	ed.cmds.group(cw_grp)
+	print("LAUNCH mountains hidden ", hid, " causeway cells ", cw_grp.size())
 	# 3. the road from the city to the town
 	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
 	# 4. zones: look pool, surface, value
 	for z: Array in [["zone.density_high", [[460, -170], [820, -170], [820, 170], [460, 170]], 0.8, "oddballs", "", ""], ["zone.density_low", [[900, -620], [1540, -620], [1540, -150], [900, -150]], 0.3, "", "grass", ""],
-			["zone.turf", [[1030, 130], [1280, 130], [1280, 390], [1030, 390]], 0.7, "", "dirt", "prisoners"], ["zone.safe", [[590, -445], [690, -445], [690, -325], [590, -325]], 0.1, "", "", ""]]:
+			["zone.turf", [[1030, 130], [1280, 130], [1280, 390], [1030, 390]], 0.7, "", "dirt", "prisoners"], ["zone.safe", [[718, -445], [818, -445], [818, -325], [718, -325]], 0.1, "", "", ""]]:
 		ed.tool = "zone"; ed.art = z[0]; ed._zone_value = z[2]; ed._zone_pool = z[3]; ed._zone_surface = z[4]; ed._zone_faction = z[5]
 		ed.pts = z[1]; ed.finish_path()
 	ed._zone_pool = ""; ed._zone_surface = ""; ed._zone_faction = ""
 	# 5. sandbag lines at the chokepoints: the road east of the town, and the police yard gate
-	for ln: Array in [[[838.0, -14.0], [838.0, -4.0]], [[838.0, 4.0], [838.0, 14.0]], [[622.0, -330.0], [632.0, -330.0]], [[648.0, -330.0], [658.0, -330.0]]]:
+	for ln: Array in [[[838.0, -14.0], [838.0, -4.0]], [[838.0, 4.0], [838.0, 14.0]], [[750.0, -330.0], [760.0, -330.0]], [[776.0, -330.0], [786.0, -330.0]]]:
 		ed.lt.commit(ed, ln, 0, 0.0, "sandbag")
 	# 6. bounds follow the land and regions; save
 	ed.set_bounds_mode("auto")
