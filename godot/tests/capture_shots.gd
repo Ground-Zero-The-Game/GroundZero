@@ -33,6 +33,7 @@ func _init() -> void:
 	get_root().positional_shadow_atlas_size = 8192
 	for sl: Node in m.find_children("*", "DirectionalLight3D", true, false):
 		var dl := sl as DirectionalLight3D
+		dl.shadow_bias = 0.2; dl.shadow_normal_bias = 4.0       # stills: low sun still ribbed the road at the game bias (4K); the game keeps its own
 		if OS.has_environment("GZ_BIAS"): var kv := OS.get_environment("GZ_BIAS").split(","); dl.shadow_bias = float(kv[0]); dl.shadow_normal_bias = float(kv[1])
 		print("CAPTURE sun ", dl.name, " shadows ", dl.shadow_enabled, " bias ", dl.shadow_bias, " normal ", dl.shadow_normal_bias, " dist ", dl.directional_shadow_max_distance, " mode ", dl.directional_shadow_mode)
 	var l: Array = ed.bookmarks(); var n := 0
@@ -50,7 +51,7 @@ func _init() -> void:
 			for hn in m.find_children("*" + str(hw) + "*", "Node3D", true, false):
 				if "Interiors" in str(hn.get_path()) or not (hn as Node3D).visible: continue
 				if (hn as Node3D).global_position.distance_to(ed.cam.global_position) < 100.0: (hn as Node3D).visible = false; hidden.append(hn)
-		await create_timer(10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0).timeout; for i in 6: await process_frame
+		await create_timer(float((ed.map.objects[id]["extra"] as Dictionary).get("wait", 10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0))).timeout       # bookmark "wait": seconds to let regions and weather settle; for i in 6: await process_frame
 		var lb := 0
 		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
 		for lid2: int in ed.map.objects:

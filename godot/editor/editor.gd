@@ -272,11 +272,15 @@ func build_menu(box: VBoxContainer) -> void:      # sibling hook for Pause > Deb
 func place(a: String, pos: Vector3, yaw: float = 0.0, scl: float = 1.0) -> int: return pl.place(a, Palette.kind_of(a), pos, yaw, scl)
 func _undo() -> void:
 	if cmds.undo_stack.is_empty(): _toast("Nothing to undo"); return
-	cmds.undo(); _refresh()
+	cmds.undo(); _after_history()
 
 func _redo() -> void:
 	if cmds.redo_stack.is_empty(): _toast("Nothing to redo"); return
-	cmds.redo(); _refresh()
+	cmds.redo(); _after_history()
+
+func _after_history() -> void:               # undo / redo: the status, gizmo and (if "Show trees" is on) the scattered preview follow the map
+	if _bb_prev_on: set_biome_preview(true)
+	_refresh()
 
 func delete_selected() -> void:
 	if selected.is_empty(): _toast("Nothing selected to delete"); return
