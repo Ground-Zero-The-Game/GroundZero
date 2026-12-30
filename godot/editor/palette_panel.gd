@@ -20,6 +20,8 @@ var favs: Array = []
 var recent: Array = []
 var cat: String = "Buildings"
 var _tabs: HFlowContainer
+var _cat_drop: OptionButton
+const COMPACT_H := 680.0              # logical pixels: 1600x900 at 135% UI scale and up
 var _sub: OptionButton
 var _search: LineEdit
 var _list: ItemList
@@ -42,6 +44,10 @@ func _ready() -> void:
 			if sb != null: sb = sb.duplicate(); sb.content_margin_top = 1; sb.content_margin_bottom = 1; sb.content_margin_left = 6; sb.content_margin_right = 6; b.add_theme_stylebox_override(sn, sb)
 		b.custom_minimum_size = Vector2(0, 22)
 	_tab_btns[cat].button_pressed = true
+	_cat_drop = OptionButton.new(); _cat_drop.tooltip_text = "Category (tabs return at smaller UI scale)"; _cat_drop.visible = false; add_child(_cat_drop)
+	for c: String in _tab_btns: _cat_drop.add_item(c)
+	_cat_drop.item_selected.connect(func(i: int) -> void: var b := _tab_btns[_cat_drop.get_item_text(i)] as Button; b.button_pressed = true; b.pressed.emit())
+	get_viewport().size_changed.connect(_fit_tabs); _fit_tabs.call_deferred()
 	_search = LineEdit.new(); _search.placeholder_text = "search everything (name or tag)"; _search.clear_button_enabled = true; _search.tooltip_text = "Searches every category. Tags work too: 'police', 'wall'."
 	_search.text_changed.connect(func(_t: String) -> void: fill()); add_child(_search)
 	_sub = OptionButton.new(); _sub.tooltip_text = "Narrow to one sub-folder"; _sub.item_selected.connect(func(_i: int) -> void: fill()); add_child(_sub)
@@ -54,6 +60,12 @@ func _ready() -> void:
 	_menu = PopupMenu.new(); _menu.id_pressed.connect(_on_menu); add_child(_menu)
 	_lazy.one_shot = true; _lazy.wait_time = 0.12; _lazy.timeout.connect(_load_visible); add_child(_lazy)
 	visibility_changed.connect(func() -> void: if is_visible_in_tree() and not _loaded: fill())      # lazy: nothing is read or indexed until the editor first opens
+
+# Large UI scale or a short window: one dropdown instead of the rows of tabs, so items show without scrolling the panel first.
+func _fit_tabs() -> void:
+	var short := get_viewport().get_visible_rect().size.y < COMPACT_H
+	_tabs.visible = not short; _cat_drop.visible = short
+	for i in _cat_drop.item_count: if _cat_drop.get_item_text(i) == cat: _cat_drop.selected = i
 
 func _load_catalog() -> void:
 	if not FileAccess.file_exists(CATALOG): return
