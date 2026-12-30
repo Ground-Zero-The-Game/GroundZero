@@ -16,7 +16,7 @@ func _init() -> void:
 	var doors: Array[Node3D] = []; var stairs: Array[Node3D] = []
 	for n in lv.city.get_node("Buildings").get_children():
 		var nm := String(n.name)
-		if nm.begins_with("SM_Bld_Door") or nm.contains("Diner_Door"): doors.append(n as Node3D)
+		if nm.begins_with("SM_Bld_Door") or nm.contains("Diner_Door") or (load("res://world/containers.gd") as GDScript).call("is_door", nm): doors.append(n as Node3D)
 		if nm.contains("Stair"): stairs.append(n as Node3D)
 	var tot := {"buildings": 0, "enterable": 0, "no_room_reachable": 0, "multi_floor": 0, "no_door": 0, "no_containers": 0}
 	for b: Dictionary in lv.interiors.buildings:
