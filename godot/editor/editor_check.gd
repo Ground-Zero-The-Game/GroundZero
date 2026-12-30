@@ -123,6 +123,18 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.bookmarks().size() != bm_n + 1 or int((ed.map.objects[bm_id]["extra"] as Dictionary)["horde"]) != 5: f.append("editor: bookmark was not stored")
 	ed.cmds.undo()
 	if ed.bookmarks().size() != bm_n: f.append("editor: undo of a bookmark failed")
+	var hill_c: int = ed.new_terrain_cell(Vector3(6000, 0, 6000), "grass"); var hill_p: Vector3 = ed.map.pos_of(hill_c)      # templates stand on slopes: a hill under the saved spot, a different slope where it is placed
+	ed.tb_mode = "raise"; ed.tb_radius = 30.0; ed.tb_strength = 3.0
+	ed._stroke_begin(Vector3(hill_p.x - 20.0, 0, hill_p.z)); for hk in 8: ed._stroke_dab(Vector3(hill_p.x - 20.0 + hk, 0, hill_p.z), false)
+	ed._stroke_end()
+	var tg1 := ed.terrain_height(hill_p.x - 20.0, hill_p.z); var tg2 := ed.terrain_height(hill_p.x + 25.0, hill_p.z)
+	var ts_ids: Array[int] = [ed.pl.place("prop.crate", "prop", Vector3(hill_p.x - 20.0, tg1, hill_p.z)), ed.pl.place("prop.crate", "prop", Vector3(hill_p.x - 14.0, ed.terrain_height(hill_p.x - 14.0, hill_p.z) + 0.5, hill_p.z))]
+	var ts_t: Dictionary = ed.pl.template_of(ts_ids, "check_slope")
+	var ts_new: Array[int] = ed.pl.place_template(ts_t, Vector3(hill_p.x + 25.0, 0, hill_p.z), 0.0)
+	for tsi in ts_new.size():
+		var tp := ed.map.pos_of(ts_new[tsi]); var want := ed.terrain_height(tp.x, tp.z) + (0.0 if tsi == 0 else 0.5)
+		if absf(tp.y - want) > 0.05: f.append("editor: a placed template object %d is at y %.2f, the ground there needs %.2f (tg1 %.2f tg2 %.2f)" % [tsi, tp.y, want, tg1, tg2])
+	if absf(tg1 - tg2) < 0.3: f.append("editor: the slope test hill is flat (%.2f vs %.2f): the check proves nothing" % [tg1, tg2])
 	var vstack0: int = ed.cmds.undo_stack.size()
 	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
 	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))

@@ -96,6 +96,7 @@ func _ready() -> void:
 	var lv: Node = main.get("level") if main else null
 	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
 		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
+	pl.ground = terrain_height
 	map.changed.connect(_on_changed)                                          # after the map is chosen (shared or own)
 	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false); regions.state_changed.connect(_on_region_state)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
@@ -1153,6 +1154,12 @@ var _tb_extra: Dictionary
 var _tb_target: float = 0.0
 var _tb_last_prev: int = 0
 var _tb_meshes: Dictionary = {}        # id -> MeshInstance3D (fallback view while World has no terrain node)
+
+func terrain_height(x: float, z: float) -> float:          # the editable terrain under (x, z); 0 where there is none (the city is flat at 0)
+	var id := terrain_cell_at(x, z)
+	if id == 0: return 0.0
+	var ex: Dictionary = map.objects[id]["extra"]; var p := map.pos_of(id); var sz := float(ex.get("size", 128.0))
+	return p.y + TBrush.height_at(TBrush.heights_of(ex), sz, float(ex.get("res", 1.0)), x - (p.x - sz * 0.5), z - (p.z - sz * 0.5))
 
 func terrain_cell_at(x: float, z: float) -> int:
 	for id: int in map.objects:
