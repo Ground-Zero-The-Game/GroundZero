@@ -103,7 +103,7 @@ delay = 0
 far = false
 
 [resource]
-; PLACEHOLDER reload animation: no bolt-cycle clip yet, the rifle swings across the shoulder (docs/missing-assets.md, docs/animation-wishlist.md)
+; PLACEHOLDER reload: coded bolt stand-in (reload_style), no authored bolt-cycle clip yet (docs/missing-assets.md, docs/animation-wishlist.md)
 script = ExtResource("1")
 display_name = "Bolt rifle"
 ammo_type = "ammo_762"
