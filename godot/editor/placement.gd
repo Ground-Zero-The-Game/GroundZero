@@ -6,6 +6,7 @@ var map: RefCounted
 var cmds: RefCounted
 var snap_i: int = 3
 
+var ground: Callable = Callable()          # (x, z) -> terrain height; templates store each object's height above it and stand on it again when placed
 func _init(m: RefCounted, c: RefCounted) -> void: map = m; cmds = c
 
 func is_region(id: int) -> bool: return (map.call("get_obj", id) as Dictionary).get("kind", "") == "world_region"
@@ -113,7 +114,7 @@ const TPL_DIR := "res://editor/templates/"
 # Template file (docs/design-templates-pois.md): {name, category, tags, footprint:[w,d] m, objects, rules:{}, effects:[]}.
 # rules (POI placement rules) and effects (gameplay link) are open dictionaries/lists for later; only category, tags and footprint are filled today.
 const CATEGORIES := ["", "Hospital", "Forge", "Outpost", "Watchpost", "Farm", "Camp", "Checkpoint", "Shop", "Workshop", "Church", "Other"]
-# rules (all optional): {biomes:[], regions:[art keys, empty = anywhere], min_road_dist:m, count:[min,max] per map, slope_max_deg, min_poi_dist:m}
+# rules (all optional): {biomes:[], regions:[art keys, empty = anywhere], min_road_dist:m, max_road_dist:m (0 = anywhere), count:[min,max] per map, slope_max_deg, min_poi_dist:m}
 const RULE_DEFAULTS := {"biomes": [], "regions": [], "min_road_dist": 0.0, "count": [0, 1], "slope_max_deg": 25.0, "min_poi_dist": 60.0}
 func template_of(ids: Array, tname: String, category: String = "", tags: Array = [], rules: Dictionary = {}) -> Dictionary:
 	if ids.is_empty(): return {}
@@ -124,7 +125,9 @@ func template_of(ids: Array, tname: String, category: String = "", tags: Array =
 	for id: int in ids:
 		var o: Dictionary = (map.call("get_obj", id) as Dictionary).duplicate(true); var p: Vector3 = (map.call("pos_of", id) as Vector3) - c
 		for k: String in ["id", "pos"]: o.erase(k)
-		o["off"] = [p.x, p.y, p.z]; objs.append(o)
+		o["off"] = [p.x, p.y, p.z]
+		if ground.is_valid(): o["gy"] = snappedf(((map.call("pos_of", id) as Vector3).y) - float(ground.call((map.call("pos_of", id) as Vector3).x, (map.call("pos_of", id) as Vector3).z)), 0.01)   # height above the ground it stood on
+		objs.append(o)
 	var x0 := INF; var z0 := INF; var x1 := -INF; var z1 := -INF
 	for o: Dictionary in objs:
 		var of := o["off"] as Array; x0 = minf(x0, float(of[0])); x1 = maxf(x1, float(of[0])); z0 = minf(z0, float(of[2])); z1 = maxf(z1, float(of[2]))
@@ -174,7 +177,8 @@ func template_cmds(t: Dictionary, pos: Vector3, yaw: float, out: Array[int], rng
 		if str((src.get("extra", {}) as Dictionary).get("variant", "")) != "" and not keep.has(i): continue
 		var o := src.duplicate(true); var off := o["off"] as Array; o.erase("off")
 		var r := Vector3(off[0], off[1], off[2]).rotated(Vector3.UP, yaw) + pos
-		o["pos"] = [r.x, r.y, r.z]; o["yaw"] = float(o.get("yaw", 0.0)) + yaw; o["pinned"] = true
+		if ground.is_valid() and o.has("gy"): r.y = float(ground.call(r.x, r.z)) + float(o["gy"])       # stands on the terrain where it lands (slopes), at the same height above it as when saved
+		o["pos"] = [r.x, r.y, r.z]; o["yaw"] = float(o.get("yaw", 0.0)) + yaw; o["pinned"] = true; o.erase("gy")
 		var nid: int = map.call("add", o); out.append(nid); grp.append(["add", (map.call("get_obj", nid) as Dictionary).duplicate(true)])
 	return grp
 

@@ -1,0 +1,141 @@
+{
+	"category": "Shop",
+	"effects": [],
+	"footprint": [
+		15.0,
+		12.0
+	],
+	"name": "Gas station",
+	"objects": [
+		{
+			"art": "SM_Bld_Shop_Small_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "building",
+			"off": [
+				-0.142857149243355,
+				0.0,
+				-5.571533203125
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				-7.14285707473755,
+				0.0,
+				3.428466796875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_02",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				-3.14285707473755,
+				0.0,
+				3.428466796875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_Burnt_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				0.857142865657806,
+				0.0,
+				3.428466796875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_Cover_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				-3.14285707473755,
+				0.0,
+				3.428466796875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_GasCan_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				4.85714292526245,
+				0.0,
+				0.428466796875
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Barrel_01",
+			"extra": {
+
+			},
+			"gy": 0.0,
+			"kind": "prop",
+			"off": [
+				7.85714292526245,
+				0.0,
+				-8.571533203125
+			],
+			"pinned": true,
+			"scale": 1.0,
+			"yaw": 0.0
+		}
+	],
+	"rules": {
+		"biomes": [
+			"temperate"
+		],
+		"count": [
+			2,
+			2
+		],
+		"max_road_dist": 40.0,
+		"min_poi_dist": 150.0,
+		"min_road_dist": 8.0,
+		"regions": [],
+		"slope_max_deg": 6.0
+	},
+	"tags": [
+		"fuel",
+		"road"
+	]
+}

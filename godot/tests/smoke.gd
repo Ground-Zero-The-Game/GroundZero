@@ -349,6 +349,9 @@ func _bosses(m: Node) -> void:
 	hz.call("_wander")
 	if (hz.get("goal") as Vector3).x - hp0.x < 3.0: fails.append("an idle zombie did not stroll toward the loud cell (goal %s from %s)" % [hz.get("goal"), hp0])
 	if (SG.call("value", SG.call("key", hp0 + Vector3(90.0, 0.0, 0.0)), 60.0, Time.get_ticks_msec() * 0.001 + 120.0) as float) > 35.0: fails.append("the signal did not fade with time")
+	SG.call("clear"); SG.call("deposit", Vector3(10.0, 0.0, 10.0), 100.0, 60.0)
+	var near_v := SG.call("value", Vector2i(1, 0), 60.0) as float
+	if near_v < 25.0 or near_v > 40.0 or (SG.call("value", Vector2i(2, 0), 60.0) as float) > 0.0: fails.append("a noise did not spill into the next cell only (%.1f)" % near_v)
 	SG.call("clear"); SG.call("deposit", hp0 + Vector3(90.0, 0.0, 0.0), 10.0, 60.0)
 	if SG.call("strongest", hp0, 150.0, 20.0, 60.0) != Vector3.INF: fails.append("a quiet noise drew the zombies")
 	zst.set("signal_pull", pull0); SG.call("clear"); hz.call("_rest")
@@ -380,6 +383,19 @@ func _bosses(m: Node) -> void:
 		hd.erase(99999); hz2.call("_check_surge")
 		if hz2.get("_surging") as bool: fails.append("a zombie kept surging after its horde disbanded")
 		rh[0] = was; (sim.get("r") as Object).set("horde", rh); hz2.free()
+	var Dog := load("res://enemies/dogs/dog.gd") as GDScript                      # zombie dog / wolf prototype: builds at dog size, has its clips, sees and chases the player, a shot kills it
+	for kk: String in ["zombie_dog", "wolf"]:
+		var dg := Dog.new() as CharacterBody3D
+		m.add_child(dg); dg.global_position = p.global_position + Vector3(8.0, 0.4, 0.0); dg.rotation.y = PI / 2.0
+		dg.call("setup", m, kk)
+		for c: String in ["Idle", "Walk", "Gallop", "Attack", "Death"]:
+			if not (dg.get("anim") as AnimationPlayer).has_animation(c): fails.append("%s model has no %s clip" % [kk, c])
+		var d0 := dg.global_position.distance_to(p.global_position)
+		await _wait(0.8)
+		if not ((dg.get("state") as StringName) in [&"chase", &"attack"]) or dg.global_position.distance_to(p.global_position) > d0 - 1.0: fails.append("a %s did not run at the player (state %s, %.1f -> %.1f m)" % [kk, dg.get("state"), d0, dg.global_position.distance_to(p.global_position)])
+		(dg.get("_hitbody") as Object).call("hit", 10.0)
+		if not (dg.get("dead") as bool): fails.append("a shot %s did not die" % kk)
+		dg.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -1399,6 +1415,18 @@ func _init() -> void:
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
+	var gpz := load("res://animation/ghost_poses.gd") as GDScript      # RTS ghost poses: every pose resolves to a clip and sets the lean / prone amounts
+	for gp_k: String in gpz.call("keys"):
+		var gp_clip := gpz.call("apply", p, gp_k, "rifle") as String
+		var gp_arms := p.get("arms") as Object
+		if gp_clip == "": fails.append("ghost pose %s found no clip" % gp_k)
+		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
+		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
+	gpz.call("apply", p, "stand", "rifle")
+	var sl_w := p.get("weapon") as Node      # the guns not in hand hang on the body from the start (rifle on the back, pistol on the thigh), not only after the first weapon switch
+	var sl_seen := {}
+	for sl_k: Variant in (sl_w.get("_slung") as Dictionary).keys(): sl_seen[String(sl_k.get("display_name"))] = true
+	if not sl_seen.has("Pistol") or not sl_seen.has("Rifle"): fails.append("the rifle and the pistol are not both slung on the body (%s)" % [sl_seen.keys()])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -1515,6 +1543,7 @@ func _init() -> void:
 		await process_frame; await process_frame
 		var bl2 := atmo.get("blaster") as Node
 		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
+		if atmo.get("wind_sway") == null: fails.append("no foliage wind node")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:

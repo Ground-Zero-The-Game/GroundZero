@@ -15,9 +15,18 @@ static func value(k: Vector2i, halflife: float, now: float = -1.0) -> float:
 	var t := now if now >= 0.0 else _now()
 	return (c[0] as float) * pow(0.5, (t - (c[1] as float)) / maxf(halflife, 0.1))
 
-static func deposit(p: Vector3, loud: float, halflife: float) -> void:
+# A noise also spills `spread` of its loudness into the four cells round its own (brain doc: a signal spreads and fades), each still pointing at
+# where it really happened, so a shot by a cell's edge is known on both sides.
+static func deposit(p: Vector3, loud: float, halflife: float, spread: float = 0.35) -> void:
 	var k := key(p)
-	_cells[k] = [minf(value(k, halflife) + loud, 400.0), _now(), p]
+	_add(k, loud, p, halflife)
+	if spread > 0.0:
+		for o: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: _add(k + o, loud * spread, p, halflife)
+
+static func _add(k: Vector2i, loud: float, p: Vector3, halflife: float) -> void:
+	var was := value(k, halflife)
+	var at := p if loud >= was or not _cells.has(k) else _cells[k][2] as Vector3        # the cell points at its louder source
+	_cells[k] = [minf(was + loud, 400.0), _now(), at]
 
 # The loudest spot within `reach` metres of `from` that still counts `least`, or Vector3.INF.
 static func strongest(from: Vector3, reach: float, least: float, halflife: float) -> Vector3:
