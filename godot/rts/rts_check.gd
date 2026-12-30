@@ -29,13 +29,15 @@ func _open_walk(m: Node, around: Vector3, length: float = 8.0) -> Array[Vector3]
 	return []
 
 func _job_dbg(job: Object) -> String:
+	var why := " | job done %s units left %d dropped %s" % [job.get("done"), (job.get("units") as Array).size(), str(job.get("dropped"))]
 	var w: Variant = job.get("_worker")
-	if w == null or not is_instance_valid(w): return " | no worker"
+	if w == null or not is_instance_valid(w): return why + " | no worker"
 	var u := w as Node3D
 	var work: Array = job.get("_work")
 	var nx: String = "none" if work.is_empty() else "%s at %s (%.1f m from worker, y %.2f)" % [work[0].kind, work[0].pos, Vector2(work[0].pos.x - u.global_position.x, work[0].pos.z - u.global_position.z).length(), work[0].pos.y - u.global_position.y]
 	var wk: Object = u.get("_walk")
-	return " | worker %s pos %s cmd %s moving %s blocked %.1f path %s pi %s done %s stuck %.1f _t %.1f queue %d next %s" % [u.get("unit_name"), u.global_position, (u.get("cmd") as Dictionary).get("type", "-"), u.get("moving"), u.get("_blocked"), wk.get("path").size() if wk.get("path") != null else "?", wk.get("i"), wk.get("done"), wk.get("stuck"), job.get("_t"), work.size(), nx]
+	var path: Variant = wk.get("path")
+	return why + " | worker %s pos %s cmd %s moving %s blocked %s path %s pi %s done %s stuck %s job_t %s queue %d next %s" % [u.get("unit_name"), u.global_position, (u.get("cmd") as Dictionary).get("type", "-"), u.get("moving"), str(u.get("_blocked")), str(path.size()) if path != null else "?", str(wk.get("pi")), str(wk.get("done")), str(wk.get("_stuck")), str(job.get("_t")), work.size(), nx]
 
 func _pt_hits(sp: PhysicsDirectSpaceState3D, p: Vector3) -> int:
 	var q := PhysicsPointQueryParameters3D.new(); q.position = p; q.collision_mask = 1

@@ -22,6 +22,8 @@ var room_order: Array[Vector3] = [] # rooms cleared so far, in the order they we
 var searched: Array[Vector3] = []   # containers opened and searched
 var slot_stage: Dictionary = {}     # window/door slot spot -> 0 empty, 1 half planked, 2 fully planked
 var done: bool = false
+var dropped: Array[String] = []     # why a unit left the job (the smoke check prints this when a job ends early)
+var _clock: float = 0.0
 var _i: int = 0                     # which room
 var _phase: StringName = &"stage"
 var _t: float = 0.0
@@ -73,11 +75,12 @@ func _enemy_in_sight() -> bool:
 # Called every frame; returns true when the job has ended.
 func tick(dt: float) -> bool:
 	if done: return true
+	_clock += dt
 	var alive: Array[Node3D] = []
 	for u in units:
-		if not _alive(u): continue
+		if not _alive(u): dropped.append("%s dead at %.1f s" % [u.get("unit_name") if is_instance_valid(u) else "freed", _clock]); continue
 		var c := u.get("cmd") as Dictionary
-		if not c.is_empty() and c.get("job", -1) != id: continue          # given another order: out of the job
+		if not c.is_empty() and c.get("job", -1) != id: dropped.append("%s ordered %s at %.1f s" % [u.get("unit_name"), c.get("type", "?"), _clock]); continue          # given another order: out of the job
 		alive.append(u)
 	units = alive
 	if units.is_empty(): done = true; return true
