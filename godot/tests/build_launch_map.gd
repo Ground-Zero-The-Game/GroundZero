@@ -13,9 +13,10 @@ func _init() -> void:
 	var pl: RefCounted = ed.pl
 	# 1. the two POI templates (props only: the Apocalypse pack has no farm pieces, see docs/missing-assets.md)
 	_template(ed, "Garage camp", "Camp", ["garage", "vehicles"], [["SM_Bld_AutoRepair_01", Vector3(0, 0, 0)], ["SM_Prop_Barrel_01", Vector3(11, 0, 3)], ["SM_Prop_Crate_01", Vector3(-9, 0, 5)],
-		["SM_Prop_Generator_01", Vector3(-9, 0, -5)], ["SM_Prop_Sandbag_Wall_01", Vector3(0, 0, 12)], ["SM_Prop_Barrel_Water_01", Vector3(12, 0, -4)]], {"count": [2, 3], "min_road_dist": 30.0, "min_poi_dist": 120.0, "slope_max_deg": 12.0})
+		["SM_Prop_Generator_01", Vector3(-9, 0, -5)], ["SM_Prop_Sandbag_Wall_01", Vector3(0, 0, 12)], ["SM_Prop_Barrel_Water_01", Vector3(12, 0, -4)]], {"count": [3, 4], "min_road_dist": 30.0, "min_poi_dist": 120.0, "slope_max_deg": 12.0})
 	_template(ed, "Farm yard", "Farm", ["farm", "water"], [["SM_Bld_WaterTank_01", Vector3(0, 0, 0)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-8, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-3, 0, 10)],
-		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [2, 2], "min_road_dist": 40.0, "min_poi_dist": 120.0, "slope_max_deg": 10.0})
+		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [3, 3], "min_road_dist": 40.0, "min_poi_dist": 120.0, "slope_max_deg": 10.0})
+	_template(ed, "Gas station", "Shop", ["fuel", "road"], [["SM_Bld_Shop_Small_01", Vector3(0, 0, 0)], ["SM_Prop_Gaspump_01", Vector3(-7, 0, 9)], ["SM_Prop_Gaspump_02", Vector3(-3, 0, 9)], ["SM_Prop_Gaspump_Burnt_01", Vector3(1, 0, 9)], ["SM_Prop_Gaspump_Cover_01", Vector3(-3, 0, 9)], ["SM_Prop_GasCan_01", Vector3(5, 0, 6)], ["SM_Prop_Barrel_01", Vector3(8, 0, -3)]], {"count": [2, 2], "min_road_dist": 8.0, "max_road_dist": 40.0, "min_poi_dist": 150.0, "slope_max_deg": 6.0})
 	# 2. regions, roads, patches, POIs: fixed regions, seeded patches and POIs
 	var fixed := [["wr.town", 640.0, 0.0], ["wr.police", 640.0, -384.0], ["wr.prison", 1152.0, 256.0], ["wr.woodland", 1280.0, -384.0]]
 	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 1536.0, "woodland", pl, Vector2(900, 0), fixed, [Rect2(-360, -360, 720, 720)], 100.0)

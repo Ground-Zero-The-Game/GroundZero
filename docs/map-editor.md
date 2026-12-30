@@ -186,3 +186,6 @@ The draft also tiles 101 compact flat ground cells (`{size:128, surface:"grass"}
 
 ## Templates stand on slopes (Dec 30)
 A template now stores each object's height above the ground it stood on (`gy`, from `Editor.terrain_height`: the editable terrain cells, 0 elsewhere). Placing it puts every object at the ground height of its new spot plus `gy`, so a group saved on flat land or a hill stands correctly on another slope. Smoke: a hill, a two-crate template saved at one spot and placed at another with a different slope; both crates must sit at the new ground height (and the hill must not be flat). In-game placement by World should do the same with its own height function.
+
+## Launch draft content, round 2 (Dec 30)
+`launch_draft.json` now has: Garage camp x3-4, Farm yard x3, one Gas station on the road (new `max_road_dist` template rule: "within N m of a road"; panel field "max road dist m"; template `Gas station`: small shop, pumps, can, barrel). 8 POIs, 102 ground cells, 94 patches. `tests/run.sh launch`: every budget row ok at the start view (nodes 36.7k/45k, multimeshes 1073/1250, instances 5770/6500, meshes 1545/1700, bodies 9680/14000, horde150 ok). Not live yet: waiting for main's CI to be green and World·Regions to confirm the east spot is land.

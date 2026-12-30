@@ -12,6 +12,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "building",
 			"off": [
 				-0.875,
@@ -27,6 +28,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				-8.875,
@@ -42,6 +44,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				-3.875,
@@ -57,6 +60,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				1.125,
@@ -72,6 +76,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				6.125,
@@ -87,6 +92,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				8.125,
@@ -102,6 +108,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				-6.875,
@@ -117,6 +124,7 @@
 			"extra": {
 
 			},
+			"gy": 0.0,
 			"kind": "prop",
 			"off": [
 				5.125,
@@ -133,8 +141,8 @@
 			"temperate"
 		],
 		"count": [
-			2,
-			2
+			3,
+			3
 		],
 		"min_poi_dist": 120.0,
 		"min_road_dist": 40.0,
