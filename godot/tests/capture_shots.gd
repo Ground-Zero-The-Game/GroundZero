@@ -53,6 +53,16 @@ func _init() -> void:
 				if "Interiors" in str(hn.get_path()) or not (hn as Node3D).visible: continue
 				if (hn as Node3D).global_position.distance_to(ed.cam.global_position) < 100.0: (hn as Node3D).visible = false; hidden.append(hn)
 		await create_timer(float((ed.map.objects[id]["extra"] as Dictionary).get("wait", 10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0))).timeout       # bookmark "wait": seconds to let regions and weather settle; for i in 6: await process_frame
+		for rid2: int in ed.map.objects:
+			if ed.map.objects[rid2]["kind"] != "world_region": continue
+			var hn3: Variant = ed.regions.holders.get(rid2)
+			if hn3 is Node3D and is_instance_valid(hn3):
+				var bb := AABB(); var first := true
+				for mi3 in (hn3 as Node3D).find_children("*", "MeshInstance3D", true, false):
+					var ab: AABB = (mi3 as MeshInstance3D).global_transform * (mi3 as MeshInstance3D).get_aabb()
+					bb = ab if first else bb.merge(ab); first = false
+				print("CAPTURE holder ", ed.map.objects[rid2]["art"], " at ", (hn3 as Node3D).global_position, " meshes bbox centre ", bb.get_center(), " size ", bb.size)
+			else: print("CAPTURE holder ", ed.map.objects[rid2]["art"], " none (state ", ed.regions.state.get(rid2, "?"), ")")
 		var lb := 0
 		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
 		for lid2: int in ed.map.objects:
