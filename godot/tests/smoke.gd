@@ -667,6 +667,27 @@ func _snowball(m: Node, p: Node3D) -> void:
 	var hm := ((sim.get("hordes") as Dictionary)[hid]["members"]) as PackedInt32Array if (sim.get("hordes") as Dictionary).has(hid) else PackedInt32Array()
 	for rid in hm: if Vector2((r.get("tx") as PackedFloat32Array)[rid] - home.x, (r.get("tz") as PackedFloat32Array)[rid] - home.z).length() < 15.0: on_target += 1
 	if hm.size() > 0 and on_target < hm.size() * 8 / 10: fails.append("only %d of %d horde members took the player as their target" % [on_target, hm.size()])
+	# a roaming horde is drawn by the loudest recent noise: its next lane is the linked street node nearest to it
+	var SG := load("res://enemies/signal_grid.gd") as GDScript
+	var hid2 := sim.call("make_horde", spot + Vector3(0, 0, 60.0), 8) as int
+	if hid2 != 0:
+		var h2: Dictionary = (sim.get("hordes") as Dictionary)[hid2]
+		var nid2 := h2["node"] as int
+		var links2: PackedInt32Array = (sim.get("_node_links") as Array)[nid2] as PackedInt32Array
+		if links2.size() >= 2:
+			var npos: PackedVector3Array = sim.get("_node_pos")
+			var target := npos[links2[links2.size() - 1]]
+			SG.call("clear"); SG.call("deposit", target + (target - npos[nid2]).normalized() * 40.0, 200.0, 60.0)
+			h2["tx"] = h2["x"]; h2["tz"] = h2["z"]                       # "arrived": it picks its next lane on the next horde tick
+			sim.call("_hordes_tick", 0.5, p)
+			var want := links2[0]; var bd := 1e18
+			var loud: Vector3 = SG.call("strongest", Vector3(h2["x"] as float, 0.0, h2["z"] as float), 200.0, st.get("signal_min"), st.get("signal_halflife"))
+			for ln in links2:
+				var dd := Vector2(npos[ln].x - loud.x, npos[ln].z - loud.z).length_squared()
+				if dd < bd: bd = dd; want = ln
+			if (h2["node"] as int) != want: fails.append("a roaming horde did not turn toward the loudest noise (node %d, wanted %d)" % [h2["node"], want])
+		SG.call("clear")
+		sim.call("disband_horde", hid2)
 	var lose0 := st.get("horde_lose_s") as float
 	st.set("horde_lose_s", 1.0)
 	p.global_position = home + Vector3(-600.0, 0.0, 0.0)             # lost him
