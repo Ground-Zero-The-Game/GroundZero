@@ -8,5 +8,6 @@
 	"nodes_max": 45000,
 	"physics_bodies_max": 14000,
 	"draw_calls_max": 5500,
-	"triangles_k_max": 12000
+	"triangles_k_max": 12000,
+  "horde150_add_ms_max": 20
 }

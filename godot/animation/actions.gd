@@ -36,7 +36,7 @@ const T := {
 	"zombie_death_head_front": {"clip": "Rifle_Death_From_Front_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from the front"},
 	"zombie_death_head_back":  {"clip": "Rifle_Death_From_Back_Headshot", "speed": 1.0, "dur": 2.5, "hand": "low", "note": "headshot from behind"},
 	# barricade board-up (hammer a plank over a window or door): no hammering clip in the packs, so the axe pack's light swings at a faster pace repeat for `dur` seconds (the caller loops the clip while it works)
-	"board_up":    {"clip": "Melee_Standing_Melee_Attack_Downward", "speed": 1.6, "dur": 4.0, "hand": "mid", "loop": true, "note": "nail a plank over an opening: the melee pack's overhead downward blow (hand speed peaks at its contact time, see strike_times), repeated for dur; stand-in until a hammering clip arrives"},
+	"board_up":    {"clip": "Melee_Standing_Melee_Attack_Downward", "speed": 1.6, "dur": 4.0, "hand": "mid", "span": [0.45, 1.25], "reach": 1.0, "note": "nail a plank over an opening: the overhead downward blow, only its raise-strike-recover part (the clip's own start and end are a long ready stance and a step back), looped by calling Actions.loop_tick while working; stand `reach` metres from the board; stand-in until a hammering clip arrives"},
 	"board_up_low": {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.2, "dur": 4.0, "hand": "low", "note": "kneel and nail a low plank / sandbag line"},
 	"repair":      {"role": "repair", "cls": "farm", "clip": "Idle_Crouching", "speed": 1.0, "dur": 4.0, "hand": "low", "note": "dig / stack / pack earth (Farm_Dig_And_Plant_Seeds)"},
 	"stealth_kill": {"role": "melee", "clip": "Attack_LightCombo01A", "speed": 1.4, "dur": 1.0, "hand": "mid",  "note": "quick strike from behind"},
@@ -52,14 +52,25 @@ static func strike_times(key: String) -> Array:
 	if ct < 0.0: return []
 	var spd := r.speed as float
 	var out: Array = []
+	var start := 0.0
 	var period := 1.0
 	var lib := load("res://core/art.gd").get("ANIMS") as String
 	var al := load(lib) as AnimationLibrary
 	if al != null and al.has_animation(c): period = al.get_animation(c).length
-	var t := ct / spd
+	if r.has("span"): start = (r.span as Array)[0] as float; period = ((r.span as Array)[1] as float) - start
+	var t := (ct - start) / spd
 	while t < (r.dur as float):
-		out.append(t); t += period / spd
+		if t >= 0.0: out.append(t)
+		t += period / spd
 	return out
+
+# For an action with a "span": call this every frame while it is running; when the clip passes the end of the span it jumps back to the start, so a short blow repeats.
+static func loop_tick(actor: Object, key: String) -> void:
+	if not T.has(key) or not (T[key] as Dictionary).has("span"): return
+	var a := actor.get("anim") as AnimationPlayer
+	if a == null or a.current_animation != (T[key] as Dictionary).clip: return
+	var sp: Array = (T[key] as Dictionary).span
+	if a.current_animation_position >= (sp[1] as float) or a.current_animation_position < (sp[0] as float) - 0.05: a.seek(sp[0] as float, true)
 
 # Plays an action on anything with an AnimationPlayer called `anim` (Actor, squad units, NPCs). Returns the seconds it lasts, or 0 for an unknown key.
 static func play(actor: Object, key: String, wclass: String = "unarmed") -> float:
@@ -79,4 +90,5 @@ static func play(actor: Object, key: String, wclass: String = "unarmed") -> floa
 	var own := clip != "" and (ClipTable.clip_class(clip) == wclass or ClipTable.clip_class(clip) == "unarmed")      # not another class's clip by fallback (a rifle fidget is not a body search)
 	a.play(clip if own else r.clip as String, 0.15)
 	a.speed_scale = r.speed as float
+	if r.has("span"): a.seek((r.span as Array)[0] as float, true)
 	return r.dur as float

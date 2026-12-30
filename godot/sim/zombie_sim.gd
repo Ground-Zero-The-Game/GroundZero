@@ -10,6 +10,7 @@ extends Node
 # Off in headless runs (tests, CI) unless `force` is set; flat levels without a zone table get a synthetic street lattice.
 const Records := preload("res://sim/zombie_records.gd")
 const Render := preload("res://sim/crowd_render.gd")
+const SignalGrid := preload("res://enemies/signal_grid.gd")
 const Art := preload("res://core/art.gd")
 const MIN := Vector2(-320.0, -320.0)
 const ZONE := 64.0
@@ -166,7 +167,7 @@ func _generate() -> void:
 	_make_roaming_hordes()
 
 # ---- hordes (the snowball) -----------------------------------------------------------------------------------------------------
-# One record per horde: {id, members: PackedInt32Array, x, z, node, tx, tz, state "roam"|"chase", lost: seconds without the player in range}.
+# One record per horde: {id, kind ("zombie"; a pack of dogs would set its own), members: PackedInt32Array, x, z, node, tx, tz, state "roam"|"chase", lost: seconds without the player in range}.
 # Updated every 0.5 s (never per zombie per frame): the members just get a target (the horde's wander point, or the player).
 var hordes := {}
 var _horde_id: int = 0
@@ -178,7 +179,7 @@ func horde_count() -> int: return hordes.size()
 func horde_size(id: int) -> int: return (hordes[id]["members"] as PackedInt32Array).size() if hordes.has(id) else 0
 
 # Gathers up to n loose records within 40 m of `center` into a new roaming horde. Returns its id (0 if nobody was near).
-func make_horde(center: Vector3, n: int) -> int:
+func make_horde(center: Vector3, n: int, kind: String = "zombie") -> int:
 	var picks: Array = []
 	for zid in N * N:
 		var c := _zcenter[zid]
@@ -193,7 +194,7 @@ func make_horde(center: Vector3, n: int) -> int:
 	var mem := PackedInt32Array()
 	for e: Array in picks.slice(0, n): mem.append(e[1] as int); r.horde[e[1] as int] = _horde_id
 	var nid := _nearest_node(center.x, center.z, zone_of(center.x, center.z))
-	hordes[_horde_id] = {"id": _horde_id, "members": mem, "x": center.x, "z": center.z, "node": nid, "tx": center.x, "tz": center.z, "state": "roam", "lost": 0.0}
+	hordes[_horde_id] = {"id": _horde_id, "members": mem, "x": center.x, "z": center.z, "node": nid, "tx": center.x, "tz": center.z, "state": "roam", "lost": 0.0, "kind": kind}
 	return _horde_id
 
 func _make_roaming_hordes() -> void:
@@ -252,7 +253,14 @@ func _hordes_tick(dt: float, pl: Node3D) -> void:
 				var nid := h["node"] as int
 				var links: PackedInt32Array = _node_links[nid] if nid >= 0 and nid < _node_links.size() else PackedInt32Array()
 				if not links.is_empty():
-					var nn := links[randi() % links.size()]; h["node"] = nn; h["tx"] = _node_pos[nn].x; h["tz"] = _node_pos[nn].z
+					var nn := links[randi() % links.size()]
+					var loud: Vector3 = SignalGrid.strongest(Vector3(h["x"] as float, 0.0, h["z"] as float), 200.0, _st.get("signal_min") as float, _st.get("signal_halflife") as float)
+					if loud != Vector3.INF:                                       # the loudest recent noise within 200 m draws a roaming horde: take the linked lane that ends nearest to it (no flanking)
+						var bd := 1e18
+						for ln in links:
+							var dd := Vector2(_node_pos[ln].x - loud.x, _node_pos[ln].z - loud.z).length_squared()
+							if dd < bd: bd = dd; nn = ln
+					h["node"] = nn; h["tx"] = _node_pos[nn].x; h["tz"] = _node_pos[nn].z
 			var lx := h["x"] as float; var lz := h["z"] as float
 			var ddx := (h["tx"] as float) - lx; var ddz := (h["tz"] as float) - lz
 			var dl := maxf(sqrt(ddx * ddx + ddz * ddz), 0.01)
