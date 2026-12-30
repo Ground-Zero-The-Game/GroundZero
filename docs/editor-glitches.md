@@ -6,3 +6,4 @@
 - Load / Reload map discard unsaved edits without asking: FIXED (second press confirms)
 - Buttons without tooltips; Undo/Redo/Delete/Duplicate silent when there is nothing to do: FIXED (tooltips on the top bar, plain-word messages)
 - Camera started and stopped abruptly; wheel zoomed straight ahead in fixed 2 m steps: FIXED (eases in and out; wheel zooms toward the cursor, bigger steps higher up, never through the ground)
+- Undo / redo of a biome stroke left the "Show trees" preview stale: FIXED (preview rebuilds; smoke now covers undo and redo of biome strokes and template placement)
