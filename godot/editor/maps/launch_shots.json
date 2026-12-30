@@ -23,7 +23,7 @@
 				"weather": "clear",
 				"horde": 0,
 				"order": 1,
-				"wait": 70
+				"wait": 25
 			}
 		},
 		{
@@ -47,7 +47,7 @@
 				"weather": "clear",
 				"horde": 0,
 				"order": 2,
-				"wait": 70
+				"wait": 25
 			}
 		},
 		{
@@ -71,7 +71,7 @@
 				"weather": "clear",
 				"horde": 0,
 				"order": 3,
-				"wait": 70
+				"wait": 25
 			}
 		}
 	]
