@@ -107,5 +107,5 @@ func _survivor_choice(id: String) -> void:
 	if id == "leave" or _survivor == null or not is_instance_valid(_survivor): close(); return
 	var s := _survivor
 	var msg := (_recruit.call("talk", s) if id == "join" else _recruit.call("gift", s)) as String
-	if not is_instance_valid(s) or s.is_queued_for_deletion(): update({"name": msg.get_slice(" ", 0), "text": msg, "choices": [{"id": "leave", "label": "Let's go."}]}); _survivor = null; return
+	if not is_instance_valid(s) or s.is_queued_for_deletion(): var full := float((_recruit.get("rules") as Resource).get("trust_to_join")); update({"name": msg.get_slice(" ", 0), "text": msg + " RECRUITED: now in your squad.", "trust": full, "trust_max": full, "choices": [{"id": "leave", "label": "Let's go."}]}); _survivor = null; return
 	update(_survivor_spec(s, msg))
