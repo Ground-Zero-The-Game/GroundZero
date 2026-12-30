@@ -250,7 +250,12 @@ static func bag_mesh(name: String) -> Dictionary:
 
 # One MultiMeshInstance3D (all bags) + one StaticBody3D (a box per stretch). with_art=false (tests) skips the mesh but keeps collision.
 static func node(data: Dictionary, with_art: bool = true) -> Node3D:
-	var root := Node3D.new(); root.name = "LineBuild"
+	var root: Node3D = preload("res://editor/line_lod.gd").new(); root.name = "LineBuild"
+	var pts: Array = data["pts"]
+	if not pts.is_empty():
+		var lo: Vector2 = pts[0]; var hi: Vector2 = pts[0]
+		for q: Vector2 in pts: lo = lo.min(q); hi = hi.max(q)
+		root.set("centre", Vector3((lo.x + hi.x) * 0.5, 0, (lo.y + hi.y) * 0.5)); root.set("radius", (hi - lo).length() * 0.5)
 	var bags: Array = data["bags"]
 	if with_art and not bags.is_empty():
 		var bm := bag_mesh(String(data["name"]))

@@ -1,5 +1,5 @@
 {
-	"next_id": 242,
+	"next_id": 241,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -6177,42 +6177,6 @@
 				456.0,
 				0.0,
 				-200.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "line.trench",
-			"extra": {
-				"courses": 0,
-				"profile": "trench",
-				"pts": [
-					[
-						408.0,
-						-160.0
-					],
-					[
-						414.0,
-						-157.0
-					],
-					[
-						420.0,
-						-161.0
-					],
-					[
-						423.0,
-						-159.0
-					]
-				],
-				"seed": 3711042800
-			},
-			"id": 241,
-			"kind": "line_build",
-			"pinned": true,
-			"pos": [
-				408.0,
-				0.0,
-				-160.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0

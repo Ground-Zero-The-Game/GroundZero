@@ -35,8 +35,10 @@ func _init() -> void:
 		# jersey chicane on the road that leaves the police to the west (road at local z 0)
 		made.append(lt.commit(ed, [at.call(-55.0, -10.0), at.call(-55.0, 0.0)], 0, 0.0, "jersey"))
 		made.append(lt.commit(ed, [at.call(-64.0, 0.0), at.call(-64.0, 10.0)], 0, 0.0, "jersey"))
-		# a zig-zag trench south-west of the police, west of the road to the prison, clear of the mountain and the region ground (on a terrain cell it is dug in; without one it stands as a parapet)
-		made.append(lt.commit(ed, [at.call(-112.0, 40.0), at.call(-106.0, 43.0), at.call(-100.0, 39.0), at.call(-97.0, 41.0)], 0, 0.0, "trench"))
+		# The trench is OFF the launch map (about 600 bags: with a zombie horde it broke the instance budget, and the draft has no terrain cell there).
+		if OS.has_environment("GZ_TRENCH"):
+			# a zig-zag trench south-west of the police, west of the road to the prison, clear of the mountain and the region ground (on a terrain cell it is dug in; without one it stands as a parapet)
+			made.append(lt.commit(ed, [at.call(-112.0, 40.0), at.call(-106.0, 43.0), at.call(-100.0, 39.0), at.call(-97.0, 41.0)], 0, 0.0, "trench"))
 	var cell: int = ed.terrain_cell_at(police.x - 104.0, police.z + 41.0)
 	print("DEFENCES made ", made, " objects ", before, " -> ", ed.map.count(), " police ", police, " trench cell ", cell)
 	if made.is_empty(): print("DEFENCES already built"); quit(1); return
