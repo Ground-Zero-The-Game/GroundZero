@@ -39,11 +39,13 @@ func setup(level: Node) -> void:
 	NavigationServer3D.map_set_edge_connection_margin((level as Node3D).get_world_3d().navigation_map, EDGE_MARGIN)
 	set_process(false)
 
-func spawn_region(art: String, xform: Transform3D) -> int:
+# opts: {"cut": [[x, z, w, d], ...]} (region-local metres, centre + size): backdrop mountain pieces of the pack map whose footprint overlaps a rect are removed
+# (mesh and collider), so a map can lay flat ground where the pack has hills (the launch map's Town region).
+func spawn_region(art: String, xform: Transform3D, opts: Dictionary = {}) -> int:
 	var h := _next; _next += 1
 	var holder := Node3D.new(); holder.name = "Region_%d_%s" % [h, art.trim_prefix("wr.")]
 	_level.add_child(holder); holder.global_transform = xform
-	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null}
+	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null, "cut": opts.get("cut", [])}
 	_r[h] = rec
 	var def: Dictionary = SCENES.get(art, {})
 	_grow_world(art, xform)
@@ -55,6 +57,18 @@ func spawn_region(art: String, xform: Transform3D) -> int:
 	ResourceLoader.load_threaded_request(def["scene"] as String)
 	rec["path"] = def["scene"]; set_process(true)
 	return h
+
+func _cut_mountains(rec: Dictionary, inst: Node) -> void:
+	var holder := rec["holder"] as Node3D; var inv := holder.global_transform.affine_inverse(); var gone := 0
+	for n: Node in inst.find_children("*Mountains*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null: continue
+		var b := mi.global_transform * mi.get_aabb(); var lo: Vector3 = inv * b.position; var hi: Vector3 = inv * b.end      # the region is only moved/yawed in steps of 90 deg: min/max below
+		var fx0 := minf(lo.x, hi.x); var fx1 := maxf(lo.x, hi.x); var fz0 := minf(lo.z, hi.z); var fz1 := maxf(lo.z, hi.z)
+		for r: Variant in rec["cut"] as Array:
+			var a := r as Array
+			if fx1 > float(a[0]) - float(a[2]) * 0.5 and fx0 < float(a[0]) + float(a[2]) * 0.5 and fz1 > float(a[1]) - float(a[3]) * 0.5 and fz0 < float(a[1]) + float(a[3]) * 0.5: mi.queue_free(); gone += 1; break
+	if gone > 0: print("GZ region cut: ", gone, " mountain pieces removed from ", rec["art"])
 
 # Zone cells for the far simulation (docs/world-sim.md): one per 64 m of the footprint, in world space, so the region joins the zone table the moment it is ready.
 # {id, region, center (world), size, difficulty (0 = inherit the region's), kind "region"}. Containers/interiors exist only for the start city so far.
@@ -132,6 +146,7 @@ func _process(_dt: float) -> void:
 				var inst := rec["inst"] as Node
 				if true:
 					if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
+					if not (rec["cut"] as Array).is_empty(): _cut_mountains(rec, inst)
 					rec["step"] = 2
 			2:                                                   # batch the repeated meshes like the start city, in slices (BH10: no frame longer than ~BUDGET_MS)
 				if not rec.has("job"): rec["job"] = Batch.begin(rec["inst"] as Node, rec["holder"] as Node3D)
