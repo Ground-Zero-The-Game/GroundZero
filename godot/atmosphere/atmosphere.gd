@@ -14,6 +14,7 @@ const AmbientFx := preload("res://atmosphere/fx.gd")
 const Ufo := preload("res://atmosphere/ufo.gd")
 const RtsMist := preload("res://atmosphere/rtsmist.gd")
 const WaterMist := preload("res://atmosphere/watermist.gd")
+const Wind := preload("res://atmosphere/wind.gd")
 const Blast := preload("res://atmosphere/blast.gd")
 const HALO_SHADER := preload("res://atmosphere/halo.gdshader")
 const POOL_SHADER := preload("res://atmosphere/pool.gdshader")
@@ -57,6 +58,7 @@ var fx: Node
 var ufo: Node
 var rtsmist: Node
 var watermist: Node
+var wind_sway: Node
 var blaster: Node
 var lamp_look: int = 0               # 0 blue-white (default), 1 warm sodium
 var fog_level: int = 2              # street fog: 0 off, 1 light (distances x1.8), 2 full (Pause > Graphics, F5)
@@ -120,6 +122,7 @@ func _ready() -> void:
 	var win := Windows.new(); add_child(win); win.call("setup", data, self, city)
 	fx = AmbientFx.new(); add_child(fx); fx.call("setup", data, self, city)
 	rtsmist = RtsMist.new(); add_child(rtsmist); rtsmist.call("setup", data, self)
+	wind_sway = Wind.new(); add_child(wind_sway); wind_sway.call("setup", self)
 	watermist = WaterMist.new(); add_child(watermist); watermist.call("setup", data, self)
 	blaster = Blast.new(); add_child(blaster); blaster.call("setup", data, self)
 	ufo = Ufo.new(); add_child(ufo); ufo.call("setup", data, self); ufo.set("enabled", _weird)
