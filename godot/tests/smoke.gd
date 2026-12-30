@@ -1668,7 +1668,7 @@ func _init() -> void:
 			var reg_city: int = lv.call("spawn_region", "wr.city", Transform3D(Basis.IDENTITY, Vector3(1200, 0, 0)))
 			var reg_t := 0.0
 			while (lv.call("region_state", reg_city) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)))
+			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)) + " (" + str(lv.call("region_debug", reg_city)) + ")")
 			else:
 				await _wait(6.0)
 				var reg_nav := (lv.call("region_node", reg_city) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
