@@ -13,7 +13,7 @@ const VISUALS := {
 	"gasmask": {"attach": [["Head", "GasMask_01"]]},
 	# armour: shoulder plates for now (no vest mesh in the packs)
 	"vest": {"attach": [["Shoulder_L", "Armour_Shoulder_Metal_L_01", {"in": 0.10, "down": 0.08, "scale": 0.7}], ["Shoulder_R", "Armour_Shoulder_Metal_R_01", {"in": 0.10, "down": 0.08, "scale": 0.7}]],
-		"boxes": [["Spine_03", Vector3(0.34, 0.30, 0.20), Vector3(0, 0.0, 0.06), Color(0.2, 0.24, 0.16)]]},      # placeholder chest panel until a vest mesh arrives (docs/missing-assets.md)
+		"boxes": [["Spine_03", Vector3(0.34, 0.30, 0.20), Vector3(0, 0.0, 0.06), Color(0.11, 0.14, 0.1)]]},      # placeholder chest panel until a vest mesh arrives (docs/missing-assets.md)
 	"riot_armour": {"attach": [["Shoulder_L", "Armour_Shoulder_Metal_L_02"], ["Shoulder_R", "Armour_Shoulder_Metal_R_02"], ["UpperLeg_L", "Armour_Thigh_Metal_L_01"], ["UpperLeg_R", "Armour_Thigh_Metal_R_01"]]},
 	# pack
 	"backpack": {"attach": [["Spine_03", "Backpack_01"]]},
