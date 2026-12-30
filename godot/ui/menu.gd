@@ -11,6 +11,7 @@ var _root: Control
 var _play: Button
 var _cont: Button
 var _upd: Button
+var _dev: Button                      # developer-only entry (hidden in the store build)
 var _main_box: VBoxContainer
 var _creative_box: VBoxContainer
 var _credits_box: VBoxContainer
@@ -54,7 +55,7 @@ func _ready() -> void:
 	box.add_child(_item("Quit", func() -> void: get_tree().quit()))
 	if not GameMode.store_build(): box.add_child(_gap(40))
 	var dv := _item("Developer", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true), "Map editor", 20); box.add_child(dv)      # editor/editor.gd
-	dv.visible = not GameMode.store_build()
+	dv.visible = not GameMode.store_build(); _dev = dv
 	dv.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	_creative_box = VBoxContainer.new(); _creative_box.visible = false; both.add_child(_creative_box)         # the creative-mode start screen, same plain style
 	_creative_box.add_child(_item("Creative", func() -> void: pass, "", 64)); (_creative_box.get_child(0) as Button).disabled = true
