@@ -93,6 +93,27 @@ func _make_links() -> void:
 	var cls := {}
 	for l in nav.links: cls[l["cls"]] = int(cls.get(l["cls"], 0)) + 1
 	print("GZ level: ", nav.links.size(), " vault/climb links ", cls, " in ", Time.get_ticks_msec() - t, " ms")
+	print("GZ level: ", _bridge_doorways(holder), " doorways bridged the navmesh closed up")
+
+# Some 1.1 m doorways vanish in the bake (walls rounded up to whole cells, then shrunk by the agent radius), so a whole shop has no way in.
+# Where the two sides of a door are not connected, add a walk link across it. Barricaded (locked) doors stay shut.
+func _bridge_doorways(holder: Node3D) -> int:
+	if containers == null: return 0
+	var made := 0
+	for d: Dictionary in containers.doors:
+		if d["state"] == "locked" or not d.has("leaf_dir"): continue
+		var n := (d["leaf_dir"] as Vector3).cross(Vector3.UP)
+		var p := d["pos"] as Vector3
+		var a: Vector3 = nav.snap(p + n * 0.8); var b: Vector3 = nav.snap(p - n * 0.8)
+		if Vector2(a.x - p.x - n.x * 0.8, a.z - p.z - n.z * 0.8).length() > 0.6 or Vector2(b.x - p.x + n.x * 0.8, b.z - p.z + n.z * 0.8).length() > 0.6 or absf(a.y - b.y) > 0.6: continue
+		var path: PackedVector3Array = nav.path(a, b, 1)
+		var walk := 0.0
+		for i in range(1, path.size()): walk += path[i].distance_to(path[i - 1])
+		if path.size() > 1 and path[path.size() - 1].distance_to(b) < 0.4 and walk < 8.0: continue     # already connected
+		var link := NavigationLink3D.new()
+		link.bidirectional = true; link.navigation_layers = 1; link.start_position = a; link.end_position = b
+		holder.add_child(link); made += 1
+	return made
 
 # --- fog distance ----------------------------------------------------------------------------------
 # Atmosphere publishes where fog is fully opaque (main.get_meta("fog_end"), metres; it follows the quality preset and a
