@@ -1847,6 +1847,18 @@ func _init() -> void:
 					var bag := (load("res://ui/inventory.gd") as GDScript).new() as RefCounted
 					if (ct.call("search_now", ci, bag) as int) < 1 or not ((cl[ci] as Dictionary)["searched"] as bool): fails.append("search_now moved nothing or did not mark searched")
 					if not (bag.get("slots") as Array).size() > 0: fails.append("squad inventory got nothing from a container")
+				# every lootable item is in some room table that some tier can actually drop (the building tier filters by item tier)
+				var tab: Dictionary = (load("res://ui/items.gd") as GDScript).get("TABLE")
+				var cs: Node = (m.get("level") as Node).get("containers")
+				var top := 0
+				for tk: String in cs.TIERS: top = maxi(top, int(cs.TIERS[tk]["max_item_tier"]))
+				var listed := {}
+				for room: String in cs.LOOT:
+					for k: String in cs.LOOT[room]:
+						if not tab.has(k): fails.append("loot table %s lists an unknown item %s" % [room, k])
+						elif int(tab[k]["tier"]) <= top: listed[k] = true
+				for k: String in tab:
+					if not listed.has(k) and k != "sandbag": fails.append("item %s can never be looted (no room table has it)" % k)
 	# World (A-C): war-torn clutter is scattered over the streets, and the navmesh still covers the city with it in.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var cl := lv.get("clutter") as Node
