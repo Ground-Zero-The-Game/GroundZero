@@ -349,6 +349,9 @@ func _bosses(m: Node) -> void:
 	hz.call("_wander")
 	if (hz.get("goal") as Vector3).x - hp0.x < 3.0: fails.append("an idle zombie did not stroll toward the loud cell (goal %s from %s)" % [hz.get("goal"), hp0])
 	if (SG.call("value", SG.call("key", hp0 + Vector3(90.0, 0.0, 0.0)), 60.0, Time.get_ticks_msec() * 0.001 + 120.0) as float) > 35.0: fails.append("the signal did not fade with time")
+	SG.call("clear"); SG.call("deposit", Vector3(10.0, 0.0, 10.0), 100.0, 60.0)
+	var near_v := SG.call("value", Vector2i(1, 0), 60.0) as float
+	if near_v < 25.0 or near_v > 40.0 or (SG.call("value", Vector2i(2, 0), 60.0) as float) > 0.0: fails.append("a noise did not spill into the next cell only (%.1f)" % near_v)
 	SG.call("clear"); SG.call("deposit", hp0 + Vector3(90.0, 0.0, 0.0), 10.0, 60.0)
 	if SG.call("strongest", hp0, 150.0, 20.0, 60.0) != Vector3.INF: fails.append("a quiet noise drew the zombies")
 	zst.set("signal_pull", pull0); SG.call("clear"); hz.call("_rest")
@@ -380,6 +383,19 @@ func _bosses(m: Node) -> void:
 		hd.erase(99999); hz2.call("_check_surge")
 		if hz2.get("_surging") as bool: fails.append("a zombie kept surging after its horde disbanded")
 		rh[0] = was; (sim.get("r") as Object).set("horde", rh); hz2.free()
+	var Dog := load("res://enemies/dogs/dog.gd") as GDScript                      # zombie dog / wolf prototype: builds at dog size, has its clips, sees and chases the player, a shot kills it
+	for kk: String in ["zombie_dog", "wolf"]:
+		var dg := Dog.new() as CharacterBody3D
+		m.add_child(dg); dg.global_position = p.global_position + Vector3(8.0, 0.4, 0.0); dg.rotation.y = PI / 2.0
+		dg.call("setup", m, kk)
+		for c: String in ["Idle", "Walk", "Gallop", "Attack", "Death"]:
+			if not (dg.get("anim") as AnimationPlayer).has_animation(c): fails.append("%s model has no %s clip" % [kk, c])
+		var d0 := dg.global_position.distance_to(p.global_position)
+		await _wait(0.8)
+		if not ((dg.get("state") as StringName) in [&"chase", &"attack"]) or dg.global_position.distance_to(p.global_position) > d0 - 1.0: fails.append("a %s did not run at the player (state %s, %.1f -> %.1f m)" % [kk, dg.get("state"), d0, dg.global_position.distance_to(p.global_position)])
+		(dg.get("_hitbody") as Object).call("hit", 10.0)
+		if not (dg.get("dead") as bool): fails.append("a shot %s did not die" % kk)
+		dg.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
