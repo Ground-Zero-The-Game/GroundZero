@@ -51,7 +51,7 @@ func _init() -> void:
 			for hn in m.find_children("*" + str(hw) + "*", "Node3D", true, false):
 				if "Interiors" in str(hn.get_path()) or not (hn as Node3D).visible: continue
 				if (hn as Node3D).global_position.distance_to(ed.cam.global_position) < 100.0: (hn as Node3D).visible = false; hidden.append(hn)
-		await create_timer(10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0).timeout; for i in 6: await process_frame
+		await create_timer(float((ed.map.objects[id]["extra"] as Dictionary).get("wait", 10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0))).timeout       # bookmark "wait": seconds to let regions and weather settle; for i in 6: await process_frame
 		var lb := 0
 		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
 		for lid2: int in ed.map.objects:
