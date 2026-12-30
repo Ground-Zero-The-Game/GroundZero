@@ -86,6 +86,7 @@ const Attachment := preload("res://weapons/attachment.gd")
 @export var dry_reload_delay: float = 0.4         # seconds after the dry click before the reload starts by itself
 @export var reload_sounds: Array[SoundLayer] = []
 @export var reload_sound_times: PackedFloat32Array = PackedFloat32Array()
+@export var reload_style: String = "mag"          # code reload motion (placeholder until authored clips): "mag" box magazine, "pump" shell by shell then a pump, "bolt" bolt-action cycle
 @export var reload_rack_time: float = 0.84        # when the bolt is racked (the gun jolts)
 @export var eject: Vector3 = Vector3(0.03, 0.06, -0.08)        # where casings leave the gun
 # Hold points in gun space (forward = -Z, up = +Y), metres.

@@ -11,8 +11,10 @@ var _root: Control
 var _play: Button
 var _cont: Button
 var _upd: Button
+var _dev: Button                      # developer-only entry (hidden in the store build)
 var _main_box: VBoxContainer
 var _creative_box: VBoxContainer
+var _credits_box: VBoxContainer
 var _squads: int = 1
 var _status: Label
 var _open: bool = true
@@ -46,12 +48,14 @@ func _ready() -> void:
 	box.add_child(_gap(34))
 	_cont = _item("Continue", func() -> void: _start(true), "No saved game yet"); _cont.disabled = true; box.add_child(_cont)
 	_play = _item("Play", func() -> void: globe.go_region("midwest" if globe.region_index("midwest") >= 0 else globe.facing_region()), "Go to the launch region and pick a map"); _play.disabled = true; box.add_child(_play)
-	box.add_child(_item("Creative", func() -> void: _main_box.visible = false; _creative_box.visible = true, "Sandbox: teams, every gun, unlimited ammo"))
+	box.add_child(_item("Creative", func() -> void: _show_page(_creative_box), "Sandbox: teams, every gun, unlimited ammo"))
 	_upd = _item("Update", func() -> void: (get_parent().get("updater") as Node).call("install"), "Download the latest patch and come straight back here", 40); _upd.visible = false; box.add_child(_upd)
 	box.add_child(_item("Settings", _settings))
+	box.add_child(_item("Credits", func() -> void: _show_page(_credits_box)))
 	box.add_child(_item("Quit", func() -> void: get_tree().quit()))
-	box.add_child(_gap(40))
+	if not GameMode.store_build(): box.add_child(_gap(40))
 	var dv := _item("Developer", func() -> void: _start(false); (get_parent().get("map_editor") as Node).call("set_active", true), "Map editor", 20); box.add_child(dv)      # editor/editor.gd
+	dv.visible = not GameMode.store_build(); _dev = dv
 	dv.add_theme_color_override("font_color", Color(1, 1, 1, 0.4))
 	_creative_box = VBoxContainer.new(); _creative_box.visible = false; both.add_child(_creative_box)         # the creative-mode start screen, same plain style
 	_creative_box.add_child(_item("Creative", func() -> void: pass, "", 64)); (_creative_box.get_child(0) as Button).disabled = true
@@ -60,7 +64,12 @@ func _ready() -> void:
 	var sl := Widgets.slider("Extra squads (4 each)", 0.0, 5.0, 1.0, func(v: float) -> void: _squads = int(round(v)), "%d", 1.0); sl.custom_minimum_size = Vector2(360, 0); _creative_box.add_child(sl)
 	_creative_box.add_child(_gap(18))
 	_creative_box.add_child(_item("Start", func() -> void: GameMode.creative = true; GameMode.extra_squads = _squads; _start(false), "", 48))
-	_creative_box.add_child(_item("Back", func() -> void: _creative_box.visible = false; _main_box.visible = true, "", 48))
+	_creative_box.add_child(_item("Back", func() -> void: _show_page(null), "", 48))
+	_credits_box = VBoxContainer.new(); _credits_box.add_theme_constant_override("separation", 10); _credits_box.visible = false; both.add_child(_credits_box)
+	_credits_box.add_child(Widgets.label("Credits", 48, Color.WHITE))
+	var sc := ScrollContainer.new(); sc.custom_minimum_size = Vector2(620, 420); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; _credits_box.add_child(sc)
+	var cr := Widgets.label(credits_text(), 15, Color(1, 1, 1, 0.82)); cr.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; cr.custom_minimum_size = Vector2(590, 0); sc.add_child(cr)
+	_credits_box.add_child(_item("Back", func() -> void: _show_page(null), "", 40))
 	_hud_show(false)
 	var place := func() -> void: left.position = Vector2(max(56.0, get_viewport().get_visible_rect().size.x * 0.06), max(40.0, (get_viewport().get_visible_rect().size.y - left.size.y) * 0.42)).round()
 	left.resized.connect(place); get_viewport().size_changed.connect(place); place.call()
@@ -77,6 +86,18 @@ func _process(_dt: float) -> void:
 	if globe.clean: return
 	var a := clampf(1.0 - globe.zoom * 2.2, 0.0, 1.0)
 	_left.modulate.a = a; _left.visible = a > 0.02
+
+# Placeholder credits for the store build: names and licences still to be checked before release (docs/missing-assets.md).
+static func credits_text() -> String:
+	return "\n".join(PackedStringArray(["GROUND ZERO", "Design and direction: [studio name]", "Development: [team]", "",
+		"Art: POLYGON and INTERFACE packs by Synty Studios", "Animation: [sources to be listed]", "Sound and music: [sources to be listed]",
+		"Font: Oxanium (SIL Open Font License)", "Globe map data: Natural Earth (public domain)", "",
+		"Made with Godot Engine", Engine.get_license_text()]))
+
+# The left column shows the menu words, or one page in their place (null = the words).
+func _show_page(page: Control) -> void:
+	_main_box.visible = page == null; _creative_box.visible = page == _creative_box; _credits_box.visible = page == _credits_box
+	globe.set_news_visible(page == null)
 
 func _end_backdrop() -> void:
 	get_viewport().disable_3d = false

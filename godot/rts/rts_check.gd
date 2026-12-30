@@ -506,6 +506,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					t = 0.0
 					while t < 150.0 and ctl.call("job_active"):
 						await tree.create_timer(0.5).timeout; t += 0.5
+						for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)      # the street population keeps spawning round the squad; a fight pauses the job by design and this check is about the work
 					var st: Dictionary = (ctl.get("building_state") as Dictionary).get(pick_name, {})
 					if not st.get("barricaded", false): fails.append("rts: barricade job on %s (%d rooms) did not finish in 150 s (phase %s, room %d)" % [pick_name, pick_n, job.get("_phase"), job.get("_i")])
 					var ro: Array = job.get("room_order")
@@ -687,7 +688,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 						for cb: Node in (dn as Node).find_children("*", "CollisionObject3D", true, false): door_rids.append((cb as CollisionObject3D).get_rid())
 		var tested := false
 		seed(20261223)                                                                # the same street spots every run
-		var spots_r: Array = m.get("level").call("spawn_spots", (units[0] as Node3D).global_position, 40, 6.0, 45.0, 1.5, 4.0)
+		var spots_r: Array = m.get("level").call("spawn_spots", Vector3.ZERO, 40, 6.0, 45.0, 1.5, 4.0)      # a fixed centre: the squad may be anywhere by now
 		for ia in mini(spots_r.size(), 20):
 			for ib in range(ia + 1, mini(spots_r.size(), 20)):
 				var pa: Vector3 = spots_r[ia]; var pb: Vector3 = spots_r[ib]

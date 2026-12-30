@@ -9,6 +9,10 @@ static var creative: bool = false
 static var extra_squads: int = 0
 static var survival: bool = false      # true after "Survival" from the menu: you start ALONE (rts_ctl.start_alone), recruiting is earned (rts/recruit.gd)
 
+# True in the store (Steam) build: the export preset sets the custom feature "steam" (GZ_STEAM=1 to try it). Hides developer-only items.
+static func store_build() -> bool:
+	return OS.has_feature("steam") or OS.get_environment("GZ_STEAM") == "1"
+
 static func reset() -> void:
 	creative = false; extra_squads = 0; survival = false
 

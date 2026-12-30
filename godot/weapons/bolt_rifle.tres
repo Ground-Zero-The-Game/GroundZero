@@ -103,6 +103,7 @@ delay = 0
 far = false
 
 [resource]
+; PLACEHOLDER reload animation: no bolt-cycle clip yet, the rifle swings across the shoulder (docs/missing-assets.md, docs/animation-wishlist.md)
 script = ExtResource("1")
 display_name = "Bolt rifle"
 ammo_type = "ammo_762"
@@ -126,6 +127,7 @@ dry_sound = SubResource("dry")
 draw_sound = SubResource("rack")
 reload_sounds = Array[ExtResource("2")]([SubResource("magout"), SubResource("magin"), SubResource("rack")])
 reload_sound_times = PackedFloat32Array(0.3, 0.6, 0.82)
+reload_style = "bolt"
 reload_rack_time = 0.86
 tracer_chance = 0.5
 recoil_pattern = PackedVector2Array(1.9, 0.15, 1.9, -0.15)
@@ -143,7 +145,7 @@ recoil_gun_speed = 22.0
 eject = Vector3(0.05, 0.08, -0.15)
 grip = Vector3(0.03, -0.06, 0.1)
 support = Vector3(-0.05, -0.04, -0.3)
-magazine = Vector3(-0.04, -0.1, -0.2)
+magazine = Vector3(-0.03, -0.02, -0.24)
 muzzle = Vector3(0, 0.075, -1.115)
 sight_height = 0.12
 hold_hip = Vector3(0.16, -0.29, -0.2)

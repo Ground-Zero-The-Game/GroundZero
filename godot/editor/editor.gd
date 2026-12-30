@@ -249,7 +249,8 @@ func play_at(at: Vector3) -> void:
 	set_active(false)
 	if main and test_zombies > 0 and main.has_method("spawn_zombies"):
 		var before: Array = (main.get("zombies") as Array).duplicate()
-		main.call("spawn_zombies", test_zombies, cursor, 50.0, 90.0)          # the safe-start rule holds here too: nothing within 45 m of a fresh spawn (they walk in from out of sight)
+		for ring: Array in [[50.0, 90.0], [50.0, 150.0], [50.0, 250.0]]:      # nothing within 45 m of the player (safe-start rule); where the first ring has no open ground the search widens
+			if (main.call("spawn_zombies", test_zombies, cursor, ring[0] as float, ring[1] as float) as int) > 0: break
 		for z: Node3D in (main.get("zombies") as Array):
 			if not before.has(z): _test_zs.append(z)
 
@@ -980,8 +981,9 @@ func _build_ui() -> void:
 	for bn in top.get_children():
 		if bn is Button and (bn as Button).tooltip_text == "":
 			for tk: String in tips: if (bn as Button).text.begins_with(tk): (bn as Button).tooltip_text = tips[tk]; break
-	var left := Widgets.panel(Vector2(330, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
-	var v := VBoxContainer.new(); left.add_child(v)
+	var left := Widgets.panel(Vector2(356, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
+	var lsc := ScrollContainer.new(); lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(lsc); lsc.get_v_scroll_bar().custom_minimum_size.x = 10.0      # short windows / big UI scale: the panel scrolls, nothing falls off the screen
+	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.size_flags_vertical = Control.SIZE_EXPAND_FILL; lsc.add_child(v)
 	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
 	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)
 	var fr := HBoxContainer.new(); v.add_child(fr)

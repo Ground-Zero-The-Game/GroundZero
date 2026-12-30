@@ -565,6 +565,7 @@ func _claim_slot() -> bool:
 var _climb_t: float = 0.0
 var _climb_len: float = 1.0
 var _climb_from: Vector3
+var _climb_last: Vector3                     # where the hop last put it (a move by anything else cancels the hop)
 var _climb_to: Vector3
 var _climb_arc: float = 0.0
 var _blocked_t: float = 0.0
@@ -594,7 +595,7 @@ func _try_climb(dir: Vector3) -> void:
 			land = r.position; depth = dd; break
 	if depth == 0.0: return
 	var secs := Actions.play(self, "zombie_climb" if tall else "zombie_vault")
-	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.9 + 0.15
+	_climb_len = maxf(secs, 0.5); _climb_t = _climb_len; _climb_from = base; _climb_last = global_position; _climb_to = land + Vector3(0, 0.05, 0); _climb_arc = top * 0.9 + 0.15
 	rotation.y = atan2(-dir.x, -dir.z)
 
 # Pile-up at a barrier (data: stats.pile_min / pile_steps / pile_step): zombies stuck at a barrier that is too tall register here. When pile_min of them
@@ -672,10 +673,12 @@ func _physics_process(dt: float) -> void:
 		var every := 2 if lod == 2 else 6                               # mid: 30 Hz; far or off screen: 10 Hz
 		if _ptick % every != 0: return
 		dt *= every
+	if _climb_t > 0.0 and global_position.distance_to(_climb_last) > 1.5: _climb_t = 0.0      # something else moved it mid-hop (a teleport): the hop is off, never carry it back
 	if _climb_t > 0.0:                                                    # hopping or climbing over a barrier: a hop along the line, no physics
 		_climb_t -= dt
 		var k := 1.0 - maxf(_climb_t, 0.0) / _climb_len
 		global_position = _climb_from.lerp(_climb_to, k) + Vector3(0, hop_height(k, _climb_arc), 0)
+		_climb_last = global_position
 		if _climb_t <= 0.0: velocity = Vector3.ZERO; _blocked_t = 0.0
 		return
 	apply_gravity(dt)
