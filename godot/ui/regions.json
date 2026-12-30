@@ -123,8 +123,8 @@
    "free": true,
    "locked": false,
    "pin": [
-    47.0,
-    -122.0
+    46.0,
+    -119.8
    ],
    "recipe": "wet_forest_town",
    "news": [
@@ -180,7 +180,7 @@
     }
    ],
    "territory": {
-    "radius": 3.8
+    "radius": 3.0
    }
   },
   {

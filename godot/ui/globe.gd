@@ -113,6 +113,7 @@ func _ready() -> void:
 	_cam = Camera3D.new(); _cam.fov = FOV; _cam.near = 0.1; _cam.far = 60.0; _cam.position = Vector3(0, 0, CAM_DIST); _vp.add_child(_cam)
 	_pivot = Node3D.new(); _vp.add_child(_pivot)
 	_planet = Planet.new(); _pivot.add_child(_planet)
+	if OS.has_environment("GZ_GLOBE_SUBDIV"): subdiv = OS.get_environment("GZ_GLOBE_SUBDIV").to_int()      # stills: a finer mesh than the game needs
 	_planet.build(subdiv if subdiv > 0 else [5, 6, 6][clampi(int(Settings.new().v["quality"]), 0, 2)])      # quality tier: Low keeps the 5k-face mesh
 	var shade := TextureRect.new(); var gt := GradientTexture2D.new(); var gr := Gradient.new(); gr.set_color(0, Color(0.01, 0.015, 0.03, 0.80)); gr.set_color(1, Color(0.01, 0.015, 0.03, 0.0))
 	gt.gradient = gr; gt.fill_from = Vector2(0, 0.5); gt.fill_to = Vector2(1, 0.5); gt.width = 256; gt.height = 8; shade.texture = gt; shade.stretch_mode = TextureRect.STRETCH_SCALE; shade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

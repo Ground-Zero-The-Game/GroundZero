@@ -8,7 +8,7 @@ extends Node3D
 # Draw calls: planet, sea, cloud shell, cloud shards, atmosphere, arcs (6). No per-frame CPU work except the sun uniform.
 const DATA_PATH := "res://ui/globe_data.json"
 const TERRITORY_PATH := "res://ui/globe_territory.json"
-const RELIEF := 0.055                  # tallest peak above sea level (unit radius)
+const RELIEF := 0.042                  # tallest peak above sea level (unit radius)
 const SEA_LEVEL := 1.0
 var sun_dir := Vector3(-0.45, 0.35, 0.82)
 var faces: int = 0
@@ -49,7 +49,8 @@ float storm(vec3 n, vec3 c, float t) {
 	vec3 tt = n - c * dot(n, c);
 	float th = atan(dot(tt, B), dot(tt, A));
 	float arms = 0.5 + 0.5 * sin(sign(c.y) * (th * 2.0 - log(d + 0.015) * 5.0) + t * 0.05);
-	arms = smoothstep(0.45, 0.85, arms) * (0.35 + 1.1 * fbm(n * 16.0 + vec3(t * 0.01)));                  // broken, ragged arms
+	arms = smoothstep(0.45, 0.85, arms) * (0.35 + 1.1 * fbm(n * 16.0 + vec3(t * 0.01)));
+	arms *= 0.55 + 0.9 * fbm(n * 48.0);                                                                 // fine cloud grain so a storm does not read as a soft blur                  // broken, ragged arms
 	float fall = smoothstep(0.30, 0.04, d);
 	float eye = smoothstep(0.010, 0.04, d);
 	return clamp(arms * 0.8 + 0.12, 0.0, 1.0) * fall * eye * 0.8;
@@ -99,11 +100,12 @@ void fragment() {
 	float land = step(0.02, dt.r);
 	float spread = smoothstep(0.004, 0.07, textureLod(data, uv, 4.0).a) * land;                        // blurred city density = how far the outbreak has spread
 	vec3 base = COLOR.rgb * COLOR.a;
-	if (land < 0.5) {                                                                                       // sea floor colour per pixel from the depth grid: smooth shallows, no stepped rings
+	{                                                                                                       // the sea is painted per pixel from the depth grid: smooth shelves, a clean coast line
 		float dg = dt.g;
 		vec3 sea = mix(vec3(0.10, 0.45, 0.50), vec3(0.04, 0.24, 0.45), smoothstep(0.0, 0.22, dg));
 		sea = mix(sea, vec3(0.012, 0.055, 0.19), smoothstep(0.22, 0.75, dg));
-		base = mix(base, sea, 0.9);
+		sea = mix(sea, vec3(0.45, 0.55, 0.62), smoothstep(0.965, 0.985, abs(n.y)));                      // sea ice at the poles
+		base = mix(sea, base, smoothstep(0.012, 0.045, dt.r));
 	}
 	base *= 0.86 + 0.28 * fbm(n * 70.0) + 0.08 * (vnoise(n * 220.0) - 0.5);                              // fine ground detail so the facets do not read as flat triangles up close
 	base = mix(base, base * vec3(0.50, 0.44, 0.38), spread * 0.65);                                       // scorched, ashen ground
@@ -295,10 +297,19 @@ func _s(lat: float, lon: float, ch: int) -> float:
 	var y := clampi(int((0.5 - lat / PI) * _h), 0, _h - 1)
 	return _bytes[(y * _w + x) * 4 + ch] / 255.0
 
+# Bilinear sample (same channels as _s): the mesh heights and colours must not step between grid cells.
+func _sb(lat: float, lon: float, ch: int) -> float:
+	var fx := fposmod(lon / TAU + 0.5, 1.0) * _w - 0.5; var fy := clampf((0.5 - lat / PI) * _h - 0.5, 0.0, _h - 1.0)
+	var x0 := int(floor(fx)); var y0 := int(fy); var tx := fx - x0; var ty := fy - y0
+	var x1 := posmod(x0 + 1, _w); x0 = posmod(x0, _w); var y1 := mini(y0 + 1, _h - 1)
+	var a := lerpf(float(_bytes[(y0 * _w + x0) * 4 + ch]), float(_bytes[(y0 * _w + x1) * 4 + ch]), tx)
+	var b := lerpf(float(_bytes[(y1 * _w + x0) * 4 + ch]), float(_bytes[(y1 * _w + x1) * 4 + ch]), tx)
+	return lerpf(a, b, ty) / 255.0
+
 func _radius(lat: float, lon: float) -> float:
-	var r := _s(lat, lon, 0); var g := _s(lat, lon, 1)
-	var lw := smoothstep(0.0, 0.05, r)
-	return lerpf(SEA_LEVEL - 0.006 - g * 0.03, SEA_LEVEL + 0.002 + r * RELIEF, lw)
+	var r := _sb(lat, lon, 0); var g := _sb(lat, lon, 1)
+	var lw := smoothstep(0.0, 0.22, r)                    # coasts ramp up: no sawtooth cliffs where mountains meet the sea
+	return lerpf(SEA_LEVEL - 0.002 - g * 0.008, SEA_LEVEL + 0.001 + r * RELIEF, lw)      # a shallow seafloor and a gentle shore: no spikes at coasts or the limb
 
 # Height of the surface in the direction `d` (for pins and arcs), never below the waterline.
 func surface_r(d: Vector3) -> float:
@@ -307,32 +318,22 @@ func surface_r(d: Vector3) -> float:
 # ---- planet mesh ----
 func _build_planet(subdiv: int) -> ArrayMesh:
 	var tris := _icosphere(subdiv)
-	var rad := {}                                           # unique vertex -> radius (shared, so the surface stays closed)
+	var vinfo := {}                                         # unique vertex -> [radius, colour] (shared, so the surface stays closed and colours blend)
 	var verts := PackedVector3Array(); var cols := PackedColorArray(); var norms := PackedVector3Array(); var keys: Array[Vector3i] = []
 	var acc := {}                                           # vertex -> sum of the face normals around it (smooth shading)
 	var i := 0
 	while i < tris.size():
 		var p: Array[Vector3] = [tris[i], tris[i + 1], tris[i + 2]]; i += 3
+		var vk: Array[Vector3i] = []; var vc: Array[Color] = []
 		for k in 3:
-			var key := Vector3i((p[k] * 4096.0).round())
-			if not rad.has(key): rad[key] = _radius(asin(p[k].y), atan2(p[k].x, p[k].z))
-			p[k] = p[k] * float(rad[key])
-		var cen := ((p[0] + p[1] + p[2]) / 3.0).normalized()
-		var lat := asin(cen.y); var lon := atan2(cen.x, cen.z)
-		var jit := fposmod(sin(cen.x * 91.7 + cen.y * 47.3 + cen.z * 13.1) * 43758.5453, 1.0)
-		var r := _s(lat, lon, 0); var g := _s(lat, lon, 1); var b := _s(lat, lon, 2)
-		var ao := 1.0
-		if r > 0.02:                                        # valleys sit darker than their surroundings
-			var avg := (_s(lat + 0.03, lon, 0) + _s(lat - 0.03, lon, 0) + _s(lat, lon + 0.03, 0) + _s(lat, lon - 0.03, 0)) * 0.25
-			ao = clampf(1.0 - 2.4 * maxf(0.0, avg - r) + 0.8 * maxf(0.0, r - avg), 0.62, 1.08)
-		var col := _face_color(lat, r, g, b, jit); col.a = ao
+			var key := Vector3i((p[k] * 4096.0).round()); vk.append(key)
+			if not vinfo.has(key): vinfo[key] = _vertex(p[k])
+			var info := vinfo[key] as Array
+			p[k] = p[k] * float(info[0]); vc.append(info[1] as Color)
 		var nrm := (p[1] - p[0]).cross(p[2] - p[0]).normalized()      # outward (the mesh is emitted clockwise below: Godot front faces are clockwise)
-		verts.append(p[0]); verts.append(p[2]); verts.append(p[1])
-		for k in 3:
-			norms.append(nrm); cols.append(col)
-			var vk := Vector3i((tris[i - 3 + k] * 4096.0).round())
-			acc[vk] = (acc[vk] as Vector3 if acc.has(vk) else Vector3.ZERO) + nrm
-		keys.append(Vector3i((tris[i - 3] * 4096.0).round())); keys.append(Vector3i((tris[i - 1] * 4096.0).round())); keys.append(Vector3i((tris[i - 2] * 4096.0).round()))
+		for k in [0, 2, 1]:
+			verts.append(p[k]); norms.append(nrm); cols.append(vc[k]); keys.append(vk[k])
+			acc[vk[k]] = (acc[vk[k]] as Vector3 if acc.has(vk[k]) else Vector3.ZERO) + nrm
 	faces = verts.size() / 3
 	var smooth := PackedFloat32Array(); smooth.resize(keys.size() * 3)
 	for k in keys.size():
@@ -341,20 +342,26 @@ func _build_planet(subdiv: int) -> ArrayMesh:
 	arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_CUSTOM0] = smooth
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); return m
 
-func _face_color(lat: float, r: float, g: float, b: float, jit: float) -> Color:
+# Radius and colour of one mesh vertex. The colour is always a land colour: the shader paints sea pixels itself, so coasts stay sharp.
+func _vertex(d: Vector3) -> Array:
+	var lat := asin(d.y); var lon := atan2(d.x, d.z)
+	var jit := fposmod(sin(d.x * 91.7 + d.y * 47.3 + d.z * 13.1) * 43758.5453, 1.0) * 0.6 + 0.2
+	var r := _sb(lat, lon, 0); var b := _sb(lat, lon, 2)
+	var avg := (_sb(lat + 0.03, lon, 0) + _sb(lat - 0.03, lon, 0) + _sb(lat, lon + 0.03, 0) + _sb(lat, lon - 0.03, 0)) * 0.25
+	var col := _face_color(lat, maxf(r, 0.1), b, jit)
+	col.a = clampf(1.0 - 1.6 * maxf(0.0, avg - r) + 0.5 * maxf(0.0, r - avg), 0.72, 1.06)          # valleys sit a little darker
+	return [_radius(lat, lon), col]
+
+func _face_color(lat: float, r: float, b: float, jit: float) -> Color:
 	var al := absf(lat)
-	if r > 0.02:
-		if b > 0.9: return Color(0.50, 0.54, 0.57).lerp(Color(0.45, 0.50, 0.54), jit)
-		if b > 0.3: return Color(0.62, 0.55, 0.40).lerp(Color(0.54, 0.47, 0.34), jit)
-		var low := Color(0.20, 0.34, 0.17).lerp(Color(0.27, 0.40, 0.20), jit)
-		low = low.lerp(Color(0.36, 0.46, 0.38), clampf((al - deg_to_rad(50.0)) / deg_to_rad(22.0), 0.0, 1.0))      # taiga / tundra toward the poles
-		var mid := Color(0.36, 0.35, 0.24).lerp(Color(0.31, 0.36, 0.22), jit)
-		var high := Color(0.42, 0.40, 0.36).lerp(Color(0.50, 0.50, 0.52), jit)
-		var c := low.lerp(mid, smoothstep(0.10, 0.30, r)).lerp(high, smoothstep(0.30, 0.52, r))
-		return c.lerp(Color(0.96, 0.98, 1.0), smoothstep(0.70, 0.82, r) * (0.5 + 0.5 * jit))                                             # snow caps
-	var c2 := Color(0.10, 0.45, 0.50).lerp(Color(0.04, 0.24, 0.45), smoothstep(0.0, 0.22, g)).lerp(Color(0.012, 0.055, 0.19), smoothstep(0.22, 0.75, g))
-	if al > deg_to_rad(76.0): c2 = c2.lerp(Color(0.80, 0.88, 0.95), 0.7)                                              # sea ice
-	return c2 * (0.94 + 0.12 * jit)
+	if b > 0.9: return Color(0.50, 0.54, 0.57).lerp(Color(0.45, 0.50, 0.54), jit)
+	if b > 0.3: return Color(0.62, 0.55, 0.40).lerp(Color(0.54, 0.47, 0.34), jit)
+	var low := Color(0.20, 0.34, 0.17).lerp(Color(0.27, 0.40, 0.20), jit)
+	low = low.lerp(Color(0.36, 0.46, 0.38), clampf((al - deg_to_rad(50.0)) / deg_to_rad(22.0), 0.0, 1.0))      # taiga / tundra toward the poles
+	var mid := Color(0.36, 0.35, 0.24).lerp(Color(0.31, 0.36, 0.22), jit)
+	var high := Color(0.42, 0.40, 0.36).lerp(Color(0.50, 0.50, 0.52), jit)
+	var c := low.lerp(mid, smoothstep(0.10, 0.30, r)).lerp(high, smoothstep(0.30, 0.52, r))
+	return c.lerp(Color(0.56, 0.60, 0.64), smoothstep(0.72, 0.90, r) * (0.3 + 0.3 * jit))                                               # snow caps, grey-white
 
 # Triangles (3 Vector3 per face, on the unit sphere) of an icosphere with `subdiv` subdivisions.
 func _icosphere(subdiv: int) -> PackedVector3Array:
