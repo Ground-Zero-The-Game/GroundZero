@@ -14,13 +14,18 @@ func _init() -> void:
 		if pend == 0 and waited >= 20.0: break
 	await create_timer(5.0).timeout
 	var lim := JSON.parse_string(FileAccess.get_file_as_string("res://tests/perf_budget.json")) as Dictionary
+	var by := {}
 	var got := {"visible_meshes": 0, "multimeshes": 0, "multimesh_instances": 0, "lights": 0, "shadow_lights": 0}
 	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
 		var vi := n as VisualInstance3D
 		if not vi.is_visible_in_tree(): continue
 		if vi is MultiMeshInstance3D:
 			got["multimeshes"] += 1; var mm := (vi as MultiMeshInstance3D).multimesh
-			if mm: got["multimesh_instances"] += mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+			if mm:
+				var cnt: int = mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+				got["multimesh_instances"] += cnt
+				var pp := str(vi.get_path()).split("/"); var key := "/".join(pp.slice(2, mini(pp.size() - 1, 7)))
+				by[key] = int(by.get(key, 0)) + cnt
 		elif vi is MeshInstance3D: got["visible_meshes"] += 1
 		elif vi is Light3D:
 			got["lights"] += 1
@@ -30,10 +35,33 @@ func _init() -> void:
 	for n: Node in root.find_children("*", "CollisionObject3D", true, false): bodies += 1
 	got["physics_bodies"] = bodies
 	var bad := 0
+	var ks := by.keys(); ks.sort_custom(func(a: Variant, b: Variant) -> bool: return by[a] > by[b])
+	for k in ks.slice(0, 12):
+		var nd := root.get_node_or_null("/root/" + str(k)); var info := ""
+		if nd != null: info = str(nd.get_meta("id", -1)) + " " + (str(((m.get("map_editor") as Object).get("map") as Object).call("get_obj", int(nd.get_meta("id", -1)))) if nd.has_meta("id") and ((m.get("map_editor") as Object).get("map") as Object).has_method("get_obj") else "") + " pos " + str((nd as Node3D).global_position if nd is Node3D else "") + " kids " + str(nd.get_children().slice(0, 3).map(func(c: Node) -> String: return str(c.name)))
+		print("LAUNCH PERF   instances ", by[k], "  ", k, " ", info)
 	print("LAUNCH PERF (waited %.0f s)   %-22s %10s %10s  %s" % [waited, "metric", "measured", "limit", ""])
 	for k: String in ["nodes", "multimeshes", "multimesh_instances", "visible_meshes", "lights", "shadow_lights", "physics_bodies"]:
 		var lm := int(lim.get(k + "_max", 1 << 30)); var over: bool = int(got[k]) > lm
 		if over: bad += 1
 		print("LAUNCH PERF                    %-22s %10d %10d  %s" % [k, int(got[k]), lm, "OVER x%.1f" % (float(got[k]) / float(lm)) if over else "ok"])
+	# a big horde on this map (Zombies · Spawning): 150 zombies spawned the debug way, measured headless (CPU only): the frame cost they add and the worst frame
+	var hp := m.get("player") as Node3D
+	var hh := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var sim := root.get_tree().get_first_node_in_group("zombie_sim")
+	if sim != null: sim.set("force", true)
+	var base_t := 0.0
+	for k in 120:
+		var a := Time.get_ticks_usec(); await process_frame; base_t += (Time.get_ticks_usec() - a) / 1000.0
+	m.call("spawn_zombies", 150, hp.global_position, 60.0, 120.0)
+	while (hh.call("spawning") as int) > 0: await process_frame
+	await create_timer(3.0).timeout
+	var ht := 0.0; var hw := 0.0
+	for k in 240:
+		var a2 := Time.get_ticks_usec(); await process_frame; var d := (Time.get_ticks_usec() - a2) / 1000.0; ht += d; hw = maxf(hw, d)
+	var add_ms := ht / 240.0 - base_t / 120.0
+	var hl := float(lim.get("horde150_add_ms_max", 1.0e9)); var hover := add_ms > hl
+	if hover: bad += 1
+	print("LAUNCH PERF                    %-22s %10.1f %10.1f  %s   (150 zombies, worst frame %.0f ms, separation %.2f ms)" % ["horde150_add_ms", add_ms, hl, "OVER" if hover else "ok", hw, hh.get("sep_ms")])
 	print("LAUNCH PERF RESULT ", "FAIL (%d over budget)" % bad if bad > 0 else "OK")
 	quit(1 if bad > 0 else 0)

@@ -96,6 +96,7 @@ func _ready() -> void:
 	var lv: Node = main.get("level") if main else null
 	if use_world_map and lv != null and lv.get("map_world") != null:          # the editor and the game share ONE map
 		world_map = lv.get("map_world") as Node; map = world_map.get("map"); cmds = Commands.new(map); pl = Placement.new(map, cmds)
+	pl.ground = terrain_height
 	map.changed.connect(_on_changed)                                          # after the map is chosen (shared or own)
 	regions = RegionLoader.new(); regions.name = "Regions"; add_child(regions); regions.set_process(false); regions.state_changed.connect(_on_region_state)
 	if main and main.get("data_reload"): (main.get("data_reload") as Node).connect("reloaded", _on_data_reloaded)
@@ -117,9 +118,19 @@ static func _flat(c: Color, nodepth: bool = false, vcol: bool = false) -> Standa
 # ---------- mode ----------
 func toggle() -> void: set_active(not active)
 
+func _streams_roads() -> bool:
+	return not active and world_map != null and world_map.get("stream") != null and bool((world_map.get("stream") as Node).get("enabled"))
+
+func _sync_roads(on: bool) -> void:       # entering the editor builds every road; leaving frees them again (the game streams its own)
+	for rid: int in map.objects.keys():
+		if map.objects[rid]["kind"] != "road": continue
+		if on and not nodes.has(rid): _build_road(rid, map.objects[rid])
+		elif not on and nodes.has(rid): (nodes[rid] as Node).queue_free(); nodes.erase(rid)
+
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	_sync_roads(on)
 	if world_map != null: world_map.call("set_streaming", not on)      # World: the game streams cells/regions/roads/patches by distance; while editing everything is loaded
 	if not on: regions.release_all()                                    # the editor's own region loads go; the game's streaming takes over again
 	if on:
@@ -389,7 +400,9 @@ func _sync_node(id: int) -> void:
 	var k := o["kind"] as String
 	if k == "bookmark": return                                  # a camera record, nothing to draw
 	if k in PATH_KINDS:
-		if k == "road": _build_road(id, o)
+		if k == "road":
+			if _streams_roads(): return                              # in the game World's map_stream builds roads by distance: the editor's copy would load every road of the map
+			_build_road(id, o)
 		elif k == "line_build": _build_line(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
@@ -496,7 +509,9 @@ func _process(dt: float) -> void:
 	var spd := (60.0 if Input.is_key_pressed(KEY_SHIFT) else 15.0) * _fly_mult * (cam.global_position.y / 14.0 if topdown else 1.0)
 	var fwd := -cam.global_basis.z; fwd.y = 0.0; fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var right := cam.global_basis.x
-	cam.global_position += (fwd * f.y + right * f.x + Vector3.UP * up) * spd * dt
+	_vel = _vel.lerp((fwd * f.y + right * f.x + Vector3.UP * up) * spd, 1.0 - exp(-dt * 12.0))      # eases in and out (about a quarter of a second)
+	if _vel.length_squared() < 0.01: _vel = Vector3.ZERO
+	cam.global_position += _vel * dt
 	var mp := get_viewport().get_mouse_position()
 	if tool != "select" and (mp != _last_mouse or cam.global_transform != _last_cam):      # the cursor ray hits the whole city: only when needed and only when something moved
 		_last_mouse = mp; _last_cam = cam.global_transform
@@ -553,8 +568,8 @@ func _unhandled_input(e: InputEvent) -> void:
 			_turn((1.0 if b.button_index == MOUSE_BUTTON_WHEEL_UP else -1.0) * deg_to_rad(1.0 if b.shift_pressed else 15.0), "yaw")
 		elif (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN) and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT):      # RMB held + wheel: fly speed
 			_fly_mult = clampf(_fly_mult * (1.25 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 0.8), 0.1, 10.0); _toast("Fly speed x%.2f" % _fly_mult)
-		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: cam.global_position += -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
-		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: cam.global_position -= -cam.global_basis.z * (2.0 if not topdown else cam.global_position.y * 0.1)
+		elif b.button_index == MOUSE_BUTTON_WHEEL_UP: zoom(b.position, 1.0)
+		elif b.button_index == MOUSE_BUTTON_WHEEL_DOWN: zoom(b.position, -1.0)
 		elif b.button_index == MOUSE_BUTTON_LEFT: _click(b.position, b.shift_pressed)
 		elif b.button_index == MOUSE_BUTTON_RIGHT and lt.drawing(): lt.cancel()
 	elif e is InputEventMouseButton and (e as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
@@ -656,6 +671,15 @@ func _box_select(to: Vector2) -> void:
 	_refresh(); _toast("Selected %d object(s)" % selected.size())
 
 var _tool_ctl: Dictionary = {}
+var _vel: Vector3 = Vector3.ZERO           # camera velocity, eased toward what the keys ask
+
+# Wheel: in and out along the ray under the mouse (the point you look at stays put), bigger steps the higher you are, never through the ground.
+func zoom(sp: Vector2, dir: float) -> void:
+	var ray := cam.project_ray_normal(sp)
+	var step := clampf(absf(cam.global_position.y) * 0.12, 1.5, 80.0)
+	if dir > 0.0: step = minf(step, maxf(0.0, cam.global_position.distance_to(_ground_hit(sp)) - 2.0) * 0.5)      # stops 2 m short
+	cam.global_position += ray * step * dir
+
 var _fly_mult: float = 1.0                # RMB held + wheel changes it
 func _apply_tool_ctl() -> void:
 	for t: String in _tool_ctl: for c: Variant in (_tool_ctl[t] as Array): if c is Control: (c as Control).visible = (t == tool)
@@ -1062,7 +1086,7 @@ func _build_ui() -> void:
 	_box_rect = Panel.new(); _box_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE; _box_rect.visible = false
 	var bsb := StyleBoxFlat.new(); bsb.bg_color = Color(1, 0.8, 0.2, 0.15); bsb.border_color = Color(1, 0.8, 0.2, 0.9); bsb.set_border_width_all(1); _box_rect.add_theme_stylebox_override("panel", bsb); rootc.add_child(_box_rect)
 	_help = Widgets.panel(Vector2(560, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.grow_horizontal = Control.GROW_DIRECTION_BOTH; _help.grow_vertical = Control.GROW_DIRECTION_BOTH; _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zoom (RMB held: fly speed), T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
+	_help.add_child(Widgets.label("MAP EDITOR KEYS  (F1 closes)\n\nTools: 1 Select  2 Place  3 Road  4 Region  5 Zone  6 Route  7 Terrain  8 Line   Esc = back to Select\nSelect: click, drag a box on empty ground (Shift adds), Shift+click adds, Ctrl+A all, Delete removes, Ctrl+D duplicate, Ctrl+C / Ctrl+V copy / paste\nMove: drag arrows, arrow keys nudge by the grid, PgUp / PgDn height, Q/E turn, Z/X lean, C/V roll, +/- scale, Home reset\nView: RMB look, WASD fly, Space up, F down, Shift fast, wheel zooms to the cursor, RMB+wheel speed (RMB held: fly speed), T top-down, . (period) focus selection\nSnap: G cycles the grid.  P pin / unpin.  H difficulty overlay\nFile: Ctrl+S save (autosaves every minute while you have unsaved edits), Ctrl+Z undo, Ctrl+Y redo\nPlay: F9 play from the cursor, F10 close the editor, F11 god mode\n\nPalette: tabs on the left, search spans every category, right-click an item for favourite or similar."))
 	rootc.add_child(_help)
 	for pn: Control in [right, _bm_panel, _legend]:                                # a long single-line label used to widen the panel (the right one drew 550 px wide): wrap them
 		for lb in pn.find_children("*", "Label", true, false): (lb as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; (lb as Label).custom_minimum_size.x = 10.0
@@ -1153,6 +1177,12 @@ var _tb_extra: Dictionary
 var _tb_target: float = 0.0
 var _tb_last_prev: int = 0
 var _tb_meshes: Dictionary = {}        # id -> MeshInstance3D (fallback view while World has no terrain node)
+
+func terrain_height(x: float, z: float) -> float:          # the editable terrain under (x, z); 0 where there is none (the city is flat at 0)
+	var id := terrain_cell_at(x, z)
+	if id == 0: return 0.0
+	var ex: Dictionary = map.objects[id]["extra"]; var p := map.pos_of(id); var sz := float(ex.get("size", 128.0))
+	return p.y + TBrush.height_at(TBrush.heights_of(ex), sz, float(ex.get("res", 1.0)), x - (p.x - sz * 0.5), z - (p.z - sz * 0.5))
 
 func terrain_cell_at(x: float, z: float) -> int:
 	for id: int in map.objects:
