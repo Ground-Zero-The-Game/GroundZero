@@ -484,7 +484,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.main = m
 	ed.set_active(true); await tree.process_frame
 	var zn0: int = (m.get("zombies") as Array).size(); ed.test_zombies = 3; ed.play_from_cursor(); await tree.process_frame
-	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies")
+	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies (cursor %s, player %s, zombies %d of %d before, nav ready %s)" % [str(ed.cursor), str((m.get("player") as Node3D).global_position), (m.get("zombies") as Array).size(), zn0, str((m.get("level") as Node).get("nav") != null and ((m.get("level") as Node).get("nav") as Object).get("ready_to_use"))])
 	for tz in (m.get("zombies") as Array).slice(zn0):
 		if is_instance_valid(tz) and Vector2((tz as Node3D).global_position.x - (m.get("player") as Node3D).global_position.x, (tz as Node3D).global_position.z - (m.get("player") as Node3D).global_position.z).length() < 45.0: f.append("editor: a play-test zombie was dropped within 45 m of the player (safe-start rule)")
 	ed.set_active(true); await tree.process_frame
