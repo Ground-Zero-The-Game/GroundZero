@@ -156,6 +156,8 @@ func _prewarm_targets() -> Array:
 		out.append(godrays.get("rays")); out.append_array(godrays.get("_shafts") as Array)
 	if skyfx != null: out.append(skyfx.get("_sphere"))
 	if ufo != null: out.append(ufo.get("_quad"))
+	if rtsmist != null: out.append(rtsmist.get("_sheet"))        # first RTS view / water plane
+	if weather != null: out.append(weather.get("_bolt"))        # first lightning strike
 	return out.filter(func(n: Variant) -> bool: return n != null)
 
 func _prewarm_on() -> void:
