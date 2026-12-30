@@ -522,6 +522,18 @@ func _big_spawn(m: Node, p: Node3D) -> void:
 	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
 	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
 
+# Visible meshes of a region whose centre lies more than `limit` metres from the holder (merged or multimesh nodes written in the wrong frame land at twice its offset).
+func _region_strays(holder: Node3D, limit: float) -> int:
+	var inv := holder.global_transform.affine_inverse(); var bad := 0
+	for n: Node in holder.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		if not gi.is_visible_in_tree() or str(gi.name).contains("Mountains") or str(gi.get_parent().name).contains("Mountains"): continue
+		var b := gi.global_transform * gi.get_aabb()
+		if b.size.x > 600.0 or b.size.z > 600.0: continue
+		var c: Vector3 = inv * b.get_center()
+		if absf(c.x) > limit or absf(c.z) > limit: bad += 1
+	return bad
+
 # Palette check (QA, Steam shot 1: tan outfits read as nude): for every look in the default pool, the share of torso/leg vertices whose palette
 # colour is beige/tan (hue 15-48 deg, sat 0.12-0.55) must stay under 60%. Measured from the outfit mesh UVs against the palette texture;
 # in the data the grime on every look is about 25-50%, the skin-tone outfits were 62-69%.
@@ -1834,6 +1846,8 @@ func _init() -> void:
 					var kit_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 + kit_at.x, 20.0, kit_at.z), Vector3(3000.0 + kit_at.x, -2.0, kit_at.z), 1))
 					if kit_ray.is_empty() or (kit_ray.position as Vector3).y < 2.5: fails.append("%s: its fence/wall is not solid: %s" % [kit_art, kit_ray.get("position")])
 				if ((lv.call("region_node", kit_h) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("%s has no navmesh" % kit_art)
+				var kit_far := _region_strays(lv.call("region_node", kit_h) as Node3D, 160.0 if kit_art != "wr.woodland" else 330.0)      # batched visuals must sit with their colliders (the double-offset bug)
+				if kit_far > 0: fails.append("%s: %d meshes drawn outside the region (batched visuals offset from the region holder)" % [kit_art, kit_far])
 			lv.call("free_region", kit_h)
 	# World: bounds are data. A region far outside the old 1500 m floor grows the world rectangle (and the safety floor with it).
 	if lv != null:
