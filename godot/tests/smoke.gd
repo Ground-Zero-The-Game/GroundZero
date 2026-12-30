@@ -1717,7 +1717,7 @@ func _init() -> void:
 			var reg_city: int = lv.call("spawn_region", "wr.city", Transform3D(Basis.IDENTITY, Vector3(1200, 0, 0)))
 			var reg_t := 0.0
 			while (lv.call("region_state", reg_city) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)))
+			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)) + " (" + str(lv.call("region_debug", reg_city)) + ")")
 			else:
 				await _wait(6.0)
 				var reg_nav := (lv.call("region_node", reg_city) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
@@ -2484,6 +2484,10 @@ func _init() -> void:
 	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
 		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
 		if not h1 or h2: fails.append("onboarding hint should show exactly once (first %s, second %s)" % [h1, h2])
+		var hb := hh.get("_hint_box") as Control; var hroot := hh.get("root") as Control      # the pill stays on screen at a large UI scale
+		var sc0 := root.content_scale_factor; root.content_scale_factor = 1.6; await _wait(0.2)
+		if hb.visible and not Rect2(Vector2.ZERO, hroot.size).encloses(Rect2(hb.position, hb.size)): fails.append("onboarding hint is off screen at 160%% UI scale (%s in %s)" % [Rect2(hb.position, hb.size), hroot.size])
+		root.content_scale_factor = sc0; await _wait(0.2)
 		var cfh := ConfigFile.new(); cfh.load("user://settings.cfg"); cfh.erase_section_key("hints", "smoke_once"); cfh.save("user://settings.cfg")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")

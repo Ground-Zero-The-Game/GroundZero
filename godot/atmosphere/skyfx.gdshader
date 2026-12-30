@@ -24,8 +24,8 @@ void fragment() {
 	vec3 m = normalize(moon_dir);
 	float dm = dot(d, m);
 	float mdisc = smoothstep(0.9990, 0.9993, dm);
-	float bite = smoothstep(0.9990, 0.9993, dot(d, normalize(m + vec3(0.012, 0.004, 0.0))));   // a crescent: a second disc cut out
-	col += vec3(0.85, 0.92, 1.0) * (mdisc - bite * 0.8) * 1.6 * moon_amount + vec3(0.5, 0.65, 1.0) * pow(max(dm, 0.0), 120.0) * 0.4 * moon_amount;
+	float bite = smoothstep(0.9990, 0.9993, dot(d, normalize(m + vec3(0.012, 0.004, 0.0))));   // a shaded side: a second disc taken partly off (a deep bite read as an eclipse)
+	col += vec3(0.85, 0.92, 1.0) * max(mdisc - bite * 0.3, 0.0) * 1.2 * moon_amount + vec3(0.5, 0.65, 1.0) * pow(max(dm, 0.0), 420.0) * 0.18 * moon_amount;
 	vec3 p = d * 90.0; vec3 cell = floor(p); vec3 f = fract(p) - 0.5;
 	float h = hash(cell);
 	vec3 jit = vec3(hash(cell + 1.7), hash(cell + 5.3), hash(cell + 9.1)) - 0.5;

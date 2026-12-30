@@ -104,8 +104,7 @@ func _ready() -> void:
 	_hint_box = PanelContainer.new(); _hint_box.mouse_filter = Control.MOUSE_FILTER_IGNORE; _hint_box.visible = false
 	_hint_box.add_theme_stylebox_override("panel", UITheme.box(Color(0.03, 0.05, 0.09, 0.88), UITheme.C_ACCENT, 0, 14))      # dark pill: readable on any sky
 	_hint_label = Widgets.label("", UITheme.FS, UITheme.C_TEXT); _hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; _hint_box.add_child(_hint_label); root.add_child(_hint_box)
-	_hint_box.resized.connect(func() -> void: _hint_box.position = Vector2((root.size.x - _hint_box.size.x) * 0.5, root.size.y - 150.0 - _hint_box.size.y).round())
-	_hint_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_hint_box.resized.connect(_place_hint); root.resized.connect(_place_hint)      # also on window / UI-scale changes
 	_help = Widgets.panel(Vector2(260, 0)); _help.set_anchors_preset(Control.PRESET_CENTER); _help.position = Vector2(-130, -190); _help.visible = false; _help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help.add_child(Widgets.label(HELP, UITheme.FS)); root.add_child(_help)
 	# compass strip (top centre): the pack's bar with N/E/S/W marks sliding past a centre notch; redrawn only when the heading changes
@@ -221,7 +220,13 @@ func hint_once(id: String, text: String, secs: float = 6.0) -> bool:      # true
 	if _seen.has(id) or _hint_gap > 0.0 or GameMode.creative: return false
 	_seen[id] = true; _hint_gap = ONBOARD_GAP
 	var cf2 := ConfigFile.new(); cf2.load("user://settings.cfg"); cf2.set_value("hints", id, true); cf2.save("user://settings.cfg")
-	_hint_label.text = text; _hint_box.visible = true; _hint_t = secs; _log.append(text); return true
+	var fit := minf(_hint_label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, UITheme.FS).x + 2.0, root.size.x - 80.0)      # one line; wraps only when the screen is too narrow
+	_hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; _hint_label.custom_minimum_size.x = fit
+	_hint_label.text = text; _hint_box.visible = true; _hint_box.reset_size(); _place_hint.call_deferred(); _hint_t = secs; _log.append(text); return true
+
+func _place_hint() -> void:
+	var up := 150.0 if (root.size.x + _hint_box.size.x) * 0.5 < root.size.x - 280.0 else 200.0      # a wide pill (large UI scale) clears the ammo box
+	_hint_box.position = Vector2((root.size.x - _hint_box.size.x) * 0.5, root.size.y - up - _hint_box.size.y).round()
 
 func _onboard(dt: float, hp: float, maxhp: float) -> void:
 	if _hint_t > 0.0:

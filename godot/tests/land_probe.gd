@@ -3,16 +3,17 @@ extends SceneTree
 # c = city. Prints rows of z (north first). Usage: -s res://tests/land_probe.gd -- <half_extent_m> <step_m>
 func _init() -> void:
 	var a := OS.get_cmdline_user_args(); var half := float(a[0]) if a.size() > 0 else 1600.0; var step := float(a[1]) if a.size() > 1 else 64.0
+	var cx0 := float(a[2]) if a.size() > 2 else 0.0; var cz0 := float(a[3]) if a.size() > 3 else 0.0       # centre of the map window
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate(); root.add_child(m)
 	while m.get("player") == null: await create_timer(0.5).timeout
-	await create_timer(10.0).timeout
+	await create_timer(25.0).timeout
 	var space: PhysicsDirectSpaceState3D = (m.get("level") as Node).get_world_3d().direct_space_state
-	var z := -half
-	print("LANDMAP x from ", -half, " to ", half, " step ", step)
-	while z <= half:
+	var z := cz0 - half
+	print("LANDMAP x from ", cx0 - half, " to ", cx0 + half, " step ", step)
+	while z <= cz0 + half:
 		var row := ""
-		var x := -half
-		while x <= half:
+		var x := cx0 - half
+		while x <= cx0 + half:
 			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400, z), Vector3(x, -30, z), 1)
 			var h := space.intersect_ray(q)
 			var ch := "."
