@@ -1,0 +1,25 @@
+{
+	"_note": "World loot. rooms: item id -> weight per room tag. tiers: the building tier sets the best item tier that can appear, how often a container is empty and how many picks it gets. Ammo weights are also multiplied by weapons/ammo.tres.",
+	"tiers": {
+		"low": {"max_item_tier": 1, "empty": 0.28, "rolls": [1, 2]},
+		"mid": {"max_item_tier": 2, "empty": 0.2, "rolls": [1, 3]},
+		"high": {"max_item_tier": 3, "empty": 0.14, "rolls": [2, 4]}
+	},
+	"rooms": {
+		"kitchen": {"water": 5, "beans": 6, "scrap": 1, "cleaver": 0.5, "knife": 0.3},
+		"dining": {"water": 4, "beans": 3, "cleaver": 0.15},
+		"bedroom": {"bandage": 3, "painkillers": 2, "backpack": 0.4, "bat": 0.4, "scrap": 1, "jacket": 0.5, "cargo_pants": 0.4, "boots": 0.25, "wanderer_coat": 0.15, "big_backpack": 0.1, "flashlight": 0.4, "key": 0.3, "ammo_pistol": 0.3, "revolver": 0.1},
+		"living": {"radio": 0.5, "scrap": 2, "bandage": 1, "flashlight": 0.6, "bat": 0.3, "key": 0.3, "ammo_shotgun": 0.2, "biker_outfit": 0.1},
+		"bathroom": {"bandage": 5, "painkillers": 4},
+		"medical": {"bandage": 6, "painkillers": 5, "water": 1, "gasmask": 0.4},
+		"shop": {"water": 4, "beans": 4, "scrap": 2, "bandage": 1, "flashlight": 0.5, "hammer": 0.3, "crowbar": 0.3, "nails": 0.6, "cargo_pants": 0.3, "jacket": 0.3, "boots": 0.2},
+		"office": {"radio": 0.6, "scrap": 3, "bandage": 1, "water": 1, "key": 0.7, "flashlight": 0.3, "baton": 0.15, "revolver": 0.1},
+		"workshop": {"scrap": 6, "bat": 0.4, "nails": 3, "hammer": 1.2, "wrench": 1, "crowbar": 0.8, "bar": 0.8, "axe": 0.4, "machete": 0.3, "flashlight": 0.4, "gasmask": 0.2, "ammo_762": 0.5},
+		"warehouse": {"scrap": 5, "ammo_762": 2, "beans": 2, "water": 2, "helmet": 0.5, "nails": 1.5, "crowbar": 0.4, "axe": 0.3, "machete": 0.3, "boots": 0.3, "big_backpack": 0.25, "gasmask": 0.3},
+		"storage": {"scrap": 3, "beans": 2, "water": 2, "bandage": 1, "nails": 1, "hammer": 0.3, "flashlight": 0.3, "ammo_shotgun": 0.3},
+		"church": {"bandage": 2, "water": 1, "beans": 0.5},
+		"armory": {"ammo_762": 6, "ammo_pistol": 5, "ammo_shotgun": 4, "pistol": 1, "revolver": 0.5, "rifle": 0.6, "shotgun": 0.6, "smg": 0.4, "bolt_rifle": 0.25, "vest": 0.5, "helmet": 0.6, "riot_helmet": 0.25, "riot_armour": 0.25, "baton": 0.5, "sheriff_outfit": 0.3, "bandage": 1, "radio": 0.4},
+		"misc": {"scrap": 3, "beans": 1, "water": 1, "nails": 0.3},
+		"body": {"bandage": 2, "ammo_762": 1.5, "ammo_pistol": 0.8, "scrap": 2, "water": 1, "painkillers": 1, "key": 0.3, "knife": 0.2}
+	}
+}

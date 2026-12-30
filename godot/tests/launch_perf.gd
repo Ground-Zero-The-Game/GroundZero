@@ -45,5 +45,23 @@ func _init() -> void:
 		var lm := int(lim.get(k + "_max", 1 << 30)); var over: bool = int(got[k]) > lm
 		if over: bad += 1
 		print("LAUNCH PERF                    %-22s %10d %10d  %s" % [k, int(got[k]), lm, "OVER x%.1f" % (float(got[k]) / float(lm)) if over else "ok"])
+	# a big horde on this map (Zombies · Spawning): 150 zombies spawned the debug way, measured headless (CPU only): the frame cost they add and the worst frame
+	var hp := m.get("player") as Node3D
+	var hh := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
+	var sim := root.get_tree().get_first_node_in_group("zombie_sim")
+	if sim != null: sim.set("force", true)
+	var base_t := 0.0
+	for k in 120:
+		var a := Time.get_ticks_usec(); await process_frame; base_t += (Time.get_ticks_usec() - a) / 1000.0
+	m.call("spawn_zombies", 150, hp.global_position, 60.0, 120.0)
+	while (hh.call("spawning") as int) > 0: await process_frame
+	await create_timer(3.0).timeout
+	var ht := 0.0; var hw := 0.0
+	for k in 240:
+		var a2 := Time.get_ticks_usec(); await process_frame; var d := (Time.get_ticks_usec() - a2) / 1000.0; ht += d; hw = maxf(hw, d)
+	var add_ms := ht / 240.0 - base_t / 120.0
+	var hl := float(lim.get("horde150_add_ms_max", 1.0e9)); var hover := add_ms > hl
+	if hover: bad += 1
+	print("LAUNCH PERF                    %-22s %10.1f %10.1f  %s   (150 zombies, worst frame %.0f ms, separation %.2f ms)" % ["horde150_add_ms", add_ms, hl, "OVER" if hover else "ok", hw, hh.get("sep_ms")])
 	print("LAUNCH PERF RESULT ", "FAIL (%d over budget)" % bad if bad > 0 else "OK")
 	quit(1 if bad > 0 else 0)
