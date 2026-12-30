@@ -55,7 +55,7 @@ func _init() -> void:
 			var lex := (lo["extra"] as Dictionary).duplicate(true); lex["deleted"] = true; ed.cmds.set_field(id, "extra", lex); hid += 1
 	for rid: int in ed.map.objects.keys():                                        # the Town pack map's own west ridge pieces stand in the flat area: cut them (World's extra.cut, region-local centre + size)
 		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
-			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180]]; ed.cmds.set_field(rid, "extra", rex)
+			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160]]; ed.cmds.set_field(rid, "extra", rex)
 	var cw_grp: Array = []
 	for cx in [320]:                                                          # one column of cells under the causeway: the Town region brings its own ground from x 326 on
 		for cz in [-64, 64]:
