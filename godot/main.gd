@@ -117,6 +117,20 @@ func spawn_zombies(count: int, around: Vector3, rmin: float, rmax: float) -> int
 		spawn_zombie_at(s); made += 1
 	return made
 
+# A horde of `count` zombies in a ring around `around`: made as crowd records of one roaming horde (numbers, drawn as a MultiMesh), and only the
+# nearest turn into real zombies. Use this for big hordes (the debug horde); spawn_zombies makes exactly `count` real zombies. Returns how many.
+func spawn_horde(count: int, around: Vector3, rmin: float, rmax: float) -> int:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", self) as Node
+	if not (sim.call("active") as bool): return spawn_zombies(count, around, rmin, rmax)      # a level without the crowd sim (headless, flat test level): real zombies, as before
+	var spots := level.spawn_spots(around, count, rmin, rmax)
+	var tries := 0
+	while spots.size() < count and tries < 300:
+		tries += 1
+		var a := randf() * TAU; var r := sqrt(randf_range(rmin * rmin, rmax * rmax))
+		var o: Variant = level.open_spot(around.x + cos(a) * r, around.z + sin(a) * r, 1.0)
+		if o != null and (o as Vector3).y > -0.5: spots.append(o as Vector3)
+	return sim.call("add_horde", spots) as int
+
 # One zombie at `pos` (feet). `art_key` and `hp` restore a saved one; defaults roll a new one.
 func spawn_zombie_at(pos: Vector3, art_key: String = "", hp: float = -1.0) -> Node3D:
 	var zs: Resource = load("res://enemies/zombie.tres")

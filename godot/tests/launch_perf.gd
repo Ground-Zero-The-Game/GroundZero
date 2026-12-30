@@ -53,17 +53,28 @@ func _init() -> void:
 	await create_timer(5.0).timeout                                    # the regions' background work settles first: the base must be a quiet frame, not a loading one
 	var cpu := func() -> float: return (Performance.get_monitor(Performance.TIME_PROCESS) + Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)) * 1000.0     # engine CPU ms per frame (script + physics), updated once a second
 	m.set_meta("fog_end", maxf(m.get_meta("fog_end", 100.0) as float, 130.0))      # the horde is awake and near (inside the fog): the cost we want to know, not 150 sleepers
-	m.call("spawn_zombies", 150, hp.global_position, 20.0, 60.0)
+	m.call("spawn_horde", 150, hp.global_position, 20.0, 60.0)             # the way the game makes a horde: crowd records, only the nearest become real zombies
 	while (hh.call("spawning") as int) > 0: await process_frame
 	await create_timer(3.0).timeout
 	# the zombies' own cost = the same moment with their scripts running vs switched off (alternating windows, so loading noise cancels out)
+	var after := {"visible_meshes": 0, "multimesh_instances": 0}
+	for n: Node in root.find_children("*", "VisualInstance3D", true, false):
+		var vi2 := n as VisualInstance3D
+		if not vi2.is_visible_in_tree(): continue
+		if vi2 is MultiMeshInstance3D:
+			var mm2 := (vi2 as MultiMeshInstance3D).multimesh
+			if mm2: after["multimesh_instances"] += mm2.visible_instance_count if mm2.visible_instance_count >= 0 else mm2.instance_count
+		elif vi2 is MeshInstance3D: after["visible_meshes"] += 1
+	print("LAUNCH PERF with a 150 horde:  visible_meshes %d (was %d, limit %d)   multimesh_instances %d (was %d, limit %d)   actors %d, crowd records %d" % [after["visible_meshes"], got["visible_meshes"], int(lim.get("visible_meshes_max", 0)), after["multimesh_instances"], got["multimesh_instances"], int(lim.get("multimesh_instances_max", 0)), (m.get("zombies") as Array).size(), sim.call("records_alive") if sim != null else 0])
 	var on_s: Array = []; var off_s: Array = []
 	for round in 3:
 		for z in (m.get("zombies") as Array): if is_instance_valid(z): (z as Node).set_process(true); (z as Node).set_physics_process(true)
+		if sim != null: sim.set_process(true)
 		await create_timer(0.5).timeout
 		for k in 120:
 			var a1 := Time.get_ticks_usec(); await process_frame; on_s.append((Time.get_ticks_usec() - a1) / 1000.0)
 		for z in (m.get("zombies") as Array): if is_instance_valid(z): (z as Node).set_process(false); (z as Node).set_physics_process(false)
+		if sim != null: sim.set_process(false)
 		await create_timer(0.5).timeout
 		for k in 120:
 			var a2 := Time.get_ticks_usec(); await process_frame; off_s.append((Time.get_ticks_usec() - a2) / 1000.0)

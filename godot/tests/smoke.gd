@@ -511,6 +511,20 @@ func _look_mix() -> void:
 		for j in range(maxi(0, i - 5), i):
 			if picks[i] == picks[j]: fails.append("look %s repeated within 6 picks" % picks[i]); return
 
+# A horde made the game's way is numbers: 60 requested make 60 crowd records of one new horde and only a few real zombie nodes.
+func _horde_records(m: Node, p: Node3D) -> void:
+	var sim := (load("res://sim/zombie_sim.gd") as GDScript).call("of", m) as Node
+	sim.set("force", true)
+	var rec0 := sim.call("records_alive") as int; var hc0 := sim.call("horde_count") as int; var z0 := (m.get("zombies") as Array).size()
+	var made := m.call("spawn_horde", 60, p.global_position, 60.0, 110.0) as int
+	if made < 20: fails.append("spawn_horde made only %d of 60 (no open ground?)" % made)
+	else:
+		if (sim.call("records_alive") as int) - rec0 < made - 1: fails.append("spawn_horde did not add its zombies as crowd records")
+		if (sim.call("horde_count") as int) != hc0 + 1: fails.append("spawn_horde did not make one new horde")
+		if (m.get("zombies") as Array).size() - z0 > 8: fails.append("spawn_horde made %d real zombie nodes at once (should be numbers)" % ((m.get("zombies") as Array).size() - z0))
+	sim.call("disband_horde", sim.get("_horde_id"))
+	sim.set("force", false)
+
 # Every regular zombie variant stands between 1.70 and 1.91 m (the design range is 1.73-1.88); packs that import bigger or smaller are normalised.
 func _heights(m: Node, p: Node3D) -> void:
 	var keys: Array[String] = []
@@ -851,7 +865,8 @@ func _world_sim(m: Node, p: Node3D) -> void:
 		var dead_actor := instance_from_id((r.get("actor") as PackedInt64Array)[target]) if (r.get("actor") as PackedInt64Array)[target] != 0 else null
 		if dead_actor != null and not (dead_actor.get("dead") as bool) and (dead_actor.get("hp") as float) > 0.0: fails.append("a killed crowd zombie did not go to the death state")
 		var H := (load("res://enemies/horde.gd") as GDScript).call("of", m) as Node
-		if (H.call("positions") as Array).size() < (m.get("zombies") as Array).size() + 100: fails.append("Horde.positions() (the RTS dots) does not include the crowd records")
+		var rp := (sim.call("record_points", sim.get("_focus"), 260.0) as Array).size()          # the crowd records around the view: positions() must list them all (the focus follows the camera and may stand at the map edge)
+		if rp > 0 and (H.call("positions") as Array).size() < (m.get("zombies") as Array).size() + rp - 2: fails.append("Horde.positions() (the RTS dots) does not include the crowd records (%d points, %d zombies, %d records, focus %s)" % [(H.call("positions") as Array).size(), (m.get("zombies") as Array).size(), sim.call("records_alive"), str(sim.get("_focus"))])
 		if ((sim.get("render") as Node).get("meshes") as Array).size() < 4: fails.append("the crowd has fewer than 4 body variants")
 	sim.set("force", false)
 
@@ -2623,6 +2638,7 @@ func _init() -> void:
 	_palette()
 	await _heights(m, p)
 	await _big_spawn(m, p)
+	await _horde_records(m, p)
 	await _world_sim(m, p)
 	await _idle_variation(m, p)
 	_genes(m)

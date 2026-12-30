@@ -197,6 +197,25 @@ func make_horde(center: Vector3, n: int, kind: String = "zombie") -> int:
 	hordes[_horde_id] = {"id": _horde_id, "members": mem, "x": center.x, "z": center.z, "node": nid, "tx": center.x, "tz": center.z, "state": "roam", "lost": 0.0, "kind": kind}
 	return _horde_id
 
+# A horde made on demand (the debug horde, a scripted event): one record per spot, all members of one roaming horde. Only the nearest become real
+# zombies (promotion, the actor cap), the rest are numbers drawn from the crowd MultiMesh: 150 of them cost the same as 40. Returns how many were made.
+func add_horde(spots: Array) -> int:
+	if spots.size() < 3: return 0
+	var rng := RandomNumberGenerator.new(); rng.randomize()
+	var hp := _st.get("max_hp") as float
+	_horde_id += 1
+	var mem := PackedInt32Array(); var cx := 0.0; var cz := 0.0
+	for sp: Vector3 in spots:
+		var zid := zone_of(sp.x, sp.z)
+		var nid := _nearest_node(sp.x, sp.z, zid)
+		var id := r.add(sp.x, sp.y, sp.z, zid, nid, rng.randi() % _keys.size(), hp, rng.randi() | 1)
+		r.height[id] = rng.randf_range(_st.get("height_min") as float, _st.get("height_max") as float)
+		r.mode[id] = Records.HORDE; r.horde[id] = _horde_id; r.t_next[id] = now + 60.0
+		_zlist[zid].append(id); _zdirty[zid] = 1; mem.append(id); cx += sp.x; cz += sp.z
+	var center := Vector3(cx / spots.size(), 0.0, cz / spots.size())
+	hordes[_horde_id] = {"id": _horde_id, "members": mem, "x": center.x, "z": center.z, "node": _nearest_node(center.x, center.z, zone_of(center.x, center.z)), "tx": center.x, "tz": center.z, "state": "roam", "lost": 0.0, "kind": "zombie"}
+	return mem.size()
+
 func _make_roaming_hordes() -> void:
 	hordes.clear(); _horde_id = 0
 	var rng := RandomNumberGenerator.new(); rng.seed = seed_world ^ 0x484f
@@ -411,6 +430,7 @@ func _focus_update() -> void:
 func _draw_set() -> void:
 	var rng := minf(fog_end(), fog_vis() * 1.5) * (_st.get("sim_draw_share") as float) + ZONE * 0.7      # silhouettes fade by 0.6x the visibility: nothing past 1.5x is seen
 	render.draw_range = rng
+	render.focus = _focus; render.cull_range = minf(fog_end() * 1.1 + 8.0, rng)       # per record: nothing is written beyond the fog (a whole 64 m zone used to be drawn)
 	for zid in N * N:
 		var c := _zcenter[zid]
 		var near := Vector2(c.x - _focus.x, c.z - _focus.z).length() < rng

@@ -42,6 +42,8 @@ var mesh: Mesh
 var material: ShaderMaterial
 var _chunks := {}                       # zone id -> MultiMeshInstance3D
 var draw_range: float = 200.0
+var focus := Vector3.ZERO                      # where the view is: records farther than cull_range from it are not written at all (fog hides them; zones are 64 m, so a whole zone would otherwise be drawn)
+var cull_range: float = 1e9
 var drawn: int = 0                      # instances written in the last update (for F3 and tests)
 
 func _init() -> void:
@@ -103,7 +105,10 @@ func chunk_count() -> int: return _chunks.size()
 func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, center: Vector3) -> void:
 	var acts := r.get("actor") as PackedInt64Array; var vars := r.get("variant") as PackedByteArray
 	var counts := PackedInt32Array(); counts.resize(VARIANTS)
-	for id in ids: if acts[id] == 0: counts[vars[id] % VARIANTS] += 1
+	var cr2 := cull_range * cull_range
+	var xs0 := r.get("x") as PackedFloat32Array; var zs0 := r.get("z") as PackedFloat32Array
+	for id in ids:
+		if acts[id] == 0 and (xs0[id] - focus.x) * (xs0[id] - focus.x) + (zs0[id] - focus.z) * (zs0[id] - focus.z) <= cr2: counts[vars[id] % VARIANTS] += 1
 	var xs := r.get("x") as PackedFloat32Array; var ys := r.get("y") as PackedFloat32Array; var zs := r.get("z") as PackedFloat32Array
 	var vxs := r.get("vx") as PackedFloat32Array; var vzs := r.get("vz") as PackedFloat32Array; var yaws := r.get("yaw") as PackedFloat32Array
 	var hts := r.get("height") as PackedFloat32Array
@@ -131,6 +136,7 @@ func update_zone(zid: int, ids: PackedInt32Array, r: RefCounted, now: float, cen
 		var i := 0
 		for id in ids:
 			if acts[id] != 0 or vars[id] % VARIANTS != slot: continue
+			if (xs[id] - focus.x) * (xs[id] - focus.x) + (zs[id] - focus.z) * (zs[id] - focus.z) > cr2: continue
 			var o := i * FLOATS
 			var sc := hts[id] / (mesh_h[slot] if slot < mesh_h.size() else 1.8)
 			buf[o] = sc; buf[o + 5] = sc; buf[o + 10] = sc                          # uniform scale = the record's own height; yaw is done in the shader
