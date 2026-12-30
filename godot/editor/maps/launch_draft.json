@@ -1,5 +1,5 @@
 {
-	"next_id": 467,
+	"next_id": 283,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -5427,15 +5427,22 @@
 		{
 			"art": "wr.town",
 			"extra": {
-
+				"cut": [
+					[
+						-140,
+						-10,
+						110,
+						180
+					]
+				]
 			},
 			"id": 209,
 			"kind": "world_region",
 			"pinned": true,
 			"pos": [
-				640.0,
+				518.0,
 				0.0,
-				0.0
+				112.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5449,9 +5456,9 @@
 			"kind": "world_region",
 			"pinned": true,
 			"pos": [
-				768.0,
+				520.0,
 				0.0,
-				-384.0
+				-200.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5465,25 +5472,9 @@
 			"kind": "world_region",
 			"pinned": true,
 			"pos": [
-				1152.0,
+				440.0,
 				0.0,
-				256.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "wr.woodland",
-			"extra": {
-
-			},
-			"id": 212,
-			"kind": "world_region",
-			"pinned": true,
-			"pos": [
-				1280.0,
-				0.0,
-				-384.0
+				470.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5494,16 +5485,47 @@
 				"lanes": 2.0,
 				"pts": [
 					[
-						640.0,
-						0.0
+						518.0,
+						112.0
 					],
 					[
-						768.0,
-						0.0
+						520.0,
+						112.0
 					],
 					[
-						768.0,
-						-384.0
+						520.0,
+						-200.0
+					]
+				],
+				"width": 20.0
+			},
+			"id": 212,
+			"kind": "road",
+			"pinned": true,
+			"pos": [
+				518.0,
+				0.0,
+				112.0
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "road.road",
+			"extra": {
+				"lanes": 2.0,
+				"pts": [
+					[
+						520.0,
+						-200.0
+					],
+					[
+						440.0,
+						-200.0
+					],
+					[
+						440.0,
+						470.0
 					]
 				],
 				"width": 20.0
@@ -5512,71 +5534,9 @@
 			"kind": "road",
 			"pinned": true,
 			"pos": [
-				640.0,
+				520.0,
 				0.0,
-				0.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "road.road",
-			"extra": {
-				"lanes": 2.0,
-				"pts": [
-					[
-						768.0,
-						-384.0
-					],
-					[
-						1280.0,
-						-384.0
-					],
-					[
-						1280.0,
-						-384.0
-					]
-				],
-				"width": 20.0
-			},
-			"id": 214,
-			"kind": "road",
-			"pinned": true,
-			"pos": [
-				768.0,
-				0.0,
-				-384.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "road.road",
-			"extra": {
-				"lanes": 2.0,
-				"pts": [
-					[
-						1280.0,
-						-384.0
-					],
-					[
-						1152.0,
-						-384.0
-					],
-					[
-						1152.0,
-						256.0
-					]
-				],
-				"width": 20.0
-			},
-			"id": 215,
-			"kind": "road",
-			"pinned": true,
-			"pos": [
-				1280.0,
-				0.0,
-				-384.0
+				-200.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5584,8 +5544,46 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.711973451822996,
-				"r": 34.2897567749023,
+				"density": 1.14448122382164,
+				"r": 22.807502746582,
+				"recipe": "woodland",
+				"seed": 2208
+			},
+			"id": 214,
+			"kind": "biome",
+			"pinned": true,
+			"pos": [
+				383.204742431641,
+				0.0,
+				-209.351409912109
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "biome.woodland",
+			"extra": {
+				"density": 0.707521679159254,
+				"r": 23.7810173034668,
+				"recipe": "woodland",
+				"seed": 2208
+			},
+			"id": 215,
+			"kind": "biome",
+			"pinned": true,
+			"pos": [
+				403.294677734375,
+				0.0,
+				-153.282730102539
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "biome.woodland",
+			"extra": {
+				"density": 0.679507062584162,
+				"r": 37.8914756774902,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5593,9 +5591,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				131.109741210938,
+				403.790924072266,
 				0.0,
-				-779.040344238281
+				-123.313972473145
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5603,8 +5601,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.999089312553406,
-				"r": 34.4517059326172,
+				"density": 1.10622213482857,
+				"r": 33.2216339111328,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5612,9 +5610,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				141.652435302734,
+				418.501190185547,
 				0.0,
-				-661.22412109375
+				-98.9715423583984
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5622,8 +5620,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.741834130883217,
-				"r": 36.173095703125,
+				"density": 0.674607450887561,
+				"r": 30.967601776123,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5631,9 +5629,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				130.346694946289,
+				438.469055175781,
 				0.0,
-				-567.248291015625
+				-158.896057128906
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5641,8 +5639,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.645381931960583,
-				"r": 23.6509342193604,
+				"density": 1.02371017336845,
+				"r": 36.4754028320312,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5650,9 +5648,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				127.561767578125,
+				492.751373291016,
 				0.0,
-				-471.560180664062
+				-116.315322875977
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5660,8 +5658,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.760147240757942,
-				"r": 29.6287574768066,
+				"density": 0.650605627149343,
+				"r": 33.2195663452148,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5669,9 +5667,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				124.975006103516,
+				520.949035644531,
 				0.0,
-				541.757446289062
+				-121.606887817383
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5679,8 +5677,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.785233278572559,
-				"r": 23.8955707550049,
+				"density": 0.98562730550766,
+				"r": 36.5385894775391,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5688,9 +5686,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				129.790069580078,
+				513.353393554688,
 				0.0,
-				622.775390625
+				-94.8843383789062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5698,8 +5696,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.726400815695524,
-				"r": 30.8883781433105,
+				"density": 0.78037032186985,
+				"r": 23.971736907959,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5707,9 +5705,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				139.026779174805,
+				557.643188476562,
 				0.0,
-				733.441711425781
+				-95.4148864746094
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5717,8 +5715,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.741217528283596,
-				"r": 35.8211288452148,
+				"density": 1.09939472079277,
+				"r": 36.0749931335449,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5726,9 +5724,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				237.227798461914,
+				602.786560058594,
 				0.0,
-				-673.601745605469
+				329.951171875
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5736,8 +5734,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.828316149115562,
-				"r": 25.8475856781006,
+				"density": 0.783675071597099,
+				"r": 34.1037368774414,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5745,9 +5743,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				239.811172485352,
+				599.426696777344,
 				0.0,
-				-562.544494628906
+				418.615234375
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5755,8 +5753,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.860243853926659,
-				"r": 28.283317565918,
+				"density": 0.862306278944015,
+				"r": 31.3682155609131,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5764,9 +5762,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				232.409301757812,
+				588.194030761719,
 				0.0,
-				-472.299438476562
+				445.947662353516
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5774,8 +5772,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.764311057329178,
-				"r": 32.4150466918945,
+				"density": 1.00752319097519,
+				"r": 34.1442947387695,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5783,9 +5781,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				224.652893066406,
+				590.552368164062,
 				0.0,
-				535.147521972656
+				487.732849121094
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5793,8 +5791,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.985298258066177,
-				"r": 23.8176002502441,
+				"density": 0.753959362208843,
+				"r": 34.9351043701172,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5802,9 +5800,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				242.172943115234,
+				635.226867675781,
 				0.0,
-				621.384399414062
+				-207.106369018555
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5812,8 +5810,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 1.15943439006805,
-				"r": 23.2807540893555,
+				"density": 0.704244989715517,
+				"r": 29.426944732666,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5821,9 +5819,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				236.427398681641,
+				637.314331054688,
 				0.0,
-				733.786193847656
+				-163.18571472168
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5831,8 +5829,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 1.2,
-				"r": 25.2663345336914,
+				"density": 0.757535074651241,
+				"r": 33.6617660522461,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5840,9 +5838,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				328.505279541016,
+				616.72314453125,
 				0.0,
-				-758.519653320312
+				-137.812423706055
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5850,8 +5848,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.89454500079155,
-				"r": 24.2110137939453,
+				"density": 0.79234818816185,
+				"r": 33.2366027832031,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5859,9 +5857,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				326.262603759766,
+				616.973388671875,
 				0.0,
-				-579.214965820312
+				331.841217041016
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5869,8 +5867,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 1.2,
-				"r": 29.4818801879883,
+				"density": 0.757318780571222,
+				"r": 27.794807434082,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5878,9 +5876,9 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				336.838165283203,
+				617.645080566406,
 				0.0,
-				-373.298858642578
+				479.037719726562
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -5888,8 +5886,8 @@
 		{
 			"art": "biome.woodland",
 			"extra": {
-				"density": 0.674334008991718,
-				"r": 24.4300785064697,
+				"density": 0.650412843376398,
+				"r": 26.4753837585449,
 				"recipe": "woodland",
 				"seed": 2208
 			},
@@ -5897,2164 +5895,393 @@
 			"kind": "biome",
 			"pinned": true,
 			"pos": [
-				330.457153320312,
+				652.449951171875,
 				0.0,
-				520.760864257812
+				330.962097167969
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Bld_WaterTank_01",
 			"extra": {
-				"density": 0.874798429012299,
-				"r": 36.9840850830078,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 233,
-			"kind": "biome",
+			"kind": "building",
 			"pinned": true,
 			"pos": [
-				320.818206787109,
+				586.418884277344,
 				0.0,
-				722.915588378906
+				454.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 1.14616869091988,
-				"r": 36.7780609130859,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 234,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				427.058715820312,
+				578.418884277344,
 				0.0,
-				-765.674682617188
+				464.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.708369879797101,
-				"r": 36.7964210510254,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 235,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				436.76220703125,
+				583.418884277344,
 				0.0,
-				-671.943786621094
+				464.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.70690822629258,
-				"r": 36.2376403808594,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 236,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				426.442993164062,
+				588.418884277344,
 				0.0,
-				-472.246520996094
+				464.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 1.13970090150833,
-				"r": 35.1064605712891,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 237,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				420.572906494141,
+				593.418884277344,
 				0.0,
-				-378.387237548828
+				464.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Pallet_01",
 			"extra": {
-				"density": 0.760584932565689,
-				"r": 37.3561859130859,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 238,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				427.098754882812,
+				595.418884277344,
 				0.0,
-				-261.731231689453
+				451.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Tractor_Tire_01",
 			"extra": {
-				"density": 0.772301767766476,
-				"r": 30.376880645752,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 239,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				424.064056396484,
+				580.418884277344,
 				0.0,
-				327.094879150391
+				450.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Barrel_02",
 			"extra": {
-				"density": 0.921919625997543,
-				"r": 25.6690826416016,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 240,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				433.756469726562,
+				592.418884277344,
 				0.0,
-				428.058959960938
+				458.261352539062
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Bld_WaterTank_01",
 			"extra": {
-				"density": 1.2,
-				"r": 27.8459815979004,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 241,
-			"kind": "biome",
+			"kind": "building",
 			"pinned": true,
 			"pos": [
-				420.275207519531,
+				635.326232910156,
 				0.0,
-				635.497741699219
+				329.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 1.2,
-				"r": 28.5570068359375,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 242,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				533.081481933594,
+				645.326232910156,
 				0.0,
-				-771.955810546875
+				337.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.856324833631515,
-				"r": 24.132740020752,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 243,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				540.140502929688,
+				645.326232910156,
 				0.0,
-				-274.386108398438
+				332.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.888974916934967,
-				"r": 33.3858413696289,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 244,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				530.065063476562,
+				645.326232910156,
 				0.0,
-				427.051055908203
+				327.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 1.18152676224709,
-				"r": 34.7424430847168,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 245,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				521.650817871094,
+				645.326232910156,
 				0.0,
-				530.145324707031
+				322.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Pallet_01",
 			"extra": {
-				"density": 0.666214034706354,
-				"r": 30.3204002380371,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 246,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				526.544189453125,
+				632.326232910156,
 				0.0,
-				628.630920410156
+				320.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Tractor_Tire_01",
 			"extra": {
-				"density": 0.664841544628143,
-				"r": 22.8592586517334,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 247,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				640.010314941406,
+				631.326232910156,
 				0.0,
-				-769.126525878906
+				335.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Barrel_02",
 			"extra": {
-				"density": 0.859063577651977,
-				"r": 36.7546768188477,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 248,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				640.625,
+				639.326232910156,
 				0.0,
-				-659.240600585938
+				323.105224609375
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 1.5707963267949
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Bld_WaterTank_01",
 			"extra": {
-				"density": 0.82741507589817,
-				"r": 23.2148284912109,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 249,
-			"kind": "biome",
+			"kind": "building",
 			"pinned": true,
 			"pos": [
-				624.322692871094,
+				624.4736328125,
 				0.0,
-				-558.335266113281
+				-115.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.784708236157894,
-				"r": 23.2359848022461,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 250,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				639.079711914062,
+				614.4736328125,
 				0.0,
-				341.706787109375
+				-123.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.767836180329323,
-				"r": 22.3841075897217,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 251,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				620.7919921875,
+				614.4736328125,
 				0.0,
-				530.972778320312
+				-118.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 0.722889947518706,
-				"r": 24.9637870788574,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 252,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				634.208801269531,
+				614.4736328125,
 				0.0,
-				622.466186523438
+				-113.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Env_Fence_Wood_Straight_01",
 			"extra": {
-				"density": 1.19915912747383,
-				"r": 37.167308807373,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 253,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				627.411010742188,
+				614.4736328125,
 				0.0,
-				737.234619140625
+				-108.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Pallet_01",
 			"extra": {
-				"density": 0.756027971208096,
-				"r": 37.7028884887695,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 254,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				726.713012695312,
+				627.4736328125,
 				0.0,
-				-776.061889648438
+				-106.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Tractor_Tire_01",
 			"extra": {
-				"density": 0.7463622584939,
-				"r": 33.4602508544922,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 255,
-			"kind": "biome",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				734.938842773438,
+				628.4736328125,
 				0.0,
-				-676.346374511719
+				-121.165069580078
 			],
 			"scale": 1.0,
-			"yaw": 0.0
+			"yaw": 4.71238898038469
 		},
 		{
-			"art": "biome.woodland",
+			"art": "SM_Prop_Barrel_02",
 			"extra": {
-				"density": 0.890059632062912,
-				"r": 25.5250377655029,
-				"recipe": "woodland",
-				"seed": 2208
+
 			},
 			"id": 256,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				720.161193847656,
-				0.0,
-				-572.527648925781
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.646368385106325,
-				"r": 33.1727714538574,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 257,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				722.416809082031,
-				0.0,
-				325.221984863281
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.763623420894146,
-				"r": 29.4434509277344,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 258,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				737.167541503906,
-				0.0,
-				442.505462646484
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.778081354498863,
-				"r": 22.0291347503662,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 259,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				820.621765136719,
-				0.0,
-				-658.137023925781
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.732093219459057,
-				"r": 34.0469856262207,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 260,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				826.719848632812,
-				0.0,
-				-571.586303710938
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.809833225607872,
-				"r": 35.0506401062012,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 261,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				821.170654296875,
-				0.0,
-				334.627807617188
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.15790004730225,
-				"r": 25.1682910919189,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 262,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				831.80419921875,
-				0.0,
-				429.896240234375
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.09213985204697,
-				"r": 26.1608810424805,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 263,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				822.894653320312,
-				0.0,
-				630.522033691406
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.839420226216316,
-				"r": 24.9298362731934,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 264,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				836.207824707031,
-				0.0,
-				740.872009277344
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.818967346847057,
-				"r": 28.9341087341309,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 265,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				930.843994140625,
-				0.0,
-				-669.897216796875
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.857443836331367,
-				"r": 27.5884056091309,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 266,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				930.741821289062,
-				0.0,
-				-467.178649902344
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 23.7810173034668,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 267,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				923.294677734375,
-				0.0,
-				142.717269897461
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.04878087043762,
-				"r": 25.3523063659668,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 268,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				943.837219238281,
-				0.0,
-				338.501190185547
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.823992636799812,
-				"r": 26.7674217224121,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 269,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				925.603454589844,
-				0.0,
-				533.596862792969
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.81349806189537,
-				"r": 31.8607025146484,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 270,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				942.520263671875,
-				0.0,
-				638.902099609375
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 27.9678936004639,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 271,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1029.16906738281,
-				0.0,
-				-761.124633789062
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.957493376731873,
-				"r": 26.7855491638184,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 272,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1024.84729003906,
-				0.0,
-				-56.9194259643555
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.681660056859255,
-				"r": 29.4502048492432,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 273,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1036.20788574219,
-				0.0,
-				24.3377799987793
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 23.6460437774658,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 274,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1037.70141601562,
-				0.0,
-				521.588745117188
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.695066443458199,
-				"r": 30.0758533477783,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 275,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1037.10388183594,
-				0.0,
-				633.451416015625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.873409983515739,
-				"r": 36.1757049560547,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 276,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1023.40234375,
-				0.0,
-				743.174743652344
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.952368956804275,
-				"r": 32.6186294555664,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 277,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1132.52075195312,
-				0.0,
-				-756.499633789062
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.976805013418198,
-				"r": 27.5666732788086,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 278,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1124.28271484375,
-				0.0,
-				23.8342323303223
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.921228018403053,
-				"r": 36.8787269592285,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 279,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1135.74865722656,
-				0.0,
-				627.974670410156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 23.7068576812744,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 280,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1234.17456054688,
-				0.0,
-				-773.414855957031
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 31.1313705444336,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 281,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1243.1650390625,
-				0.0,
-				20.165096282959
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.16173566579819,
-				"r": 36.5671691894531,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 282,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1226.01232910156,
-				0.0,
-				530.091979980469
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.756589230895042,
-				"r": 30.6203308105469,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 283,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1221.96350097656,
-				0.0,
-				738.338684082031
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.728153987601399,
-				"r": 31.1569347381592,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 284,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1335.43579101562,
-				0.0,
-				535.045166015625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.03874624967575,
-				"r": 24.2993793487549,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 285,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1336.84033203125,
-				0.0,
-				737.180236816406
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.796620388329029,
-				"r": 22.1184139251709,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 286,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1421.09045410156,
-				0.0,
-				-758.115905761719
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.954393219947815,
-				"r": 24.5061283111572,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 287,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1432.38330078125,
-				0.0,
-				-66.7526245117188
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.89441083073616,
-				"r": 26.540355682373,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 288,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1439.40234375,
-				0.0,
-				124.529632568359
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.04089186787605,
-				"r": 26.1942253112793,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 289,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1432.57739257812,
-				0.0,
-				221.721282958984
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.00194741487503,
-				"r": 31.7997360229492,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 290,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1439.46740722656,
-				0.0,
-				331.229736328125
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.80754769295454,
-				"r": 36.0664863586426,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 291,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1440.69213867188,
-				0.0,
-				438.327453613281
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.796364319324493,
-				"r": 31.0954475402832,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 292,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1426.66735839844,
-				0.0,
-				521.237731933594
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.829829540848732,
-				"r": 35.8216094970703,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 293,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1428.58508300781,
-				0.0,
-				622.957580566406
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 26.5312576293945,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 294,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1543.77124023438,
-				0.0,
-				340.743713378906
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 27.8904094696045,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 295,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1532.26147460938,
-				0.0,
-				520.53369140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 25.0391540527344,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 296,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1643.94543457031,
-				0.0,
-				-358.582183837891
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.677285889908671,
-				"r": 23.4572315216064,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 297,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1623.10559082031,
-				0.0,
-				-263.329345703125
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.827075508236885,
-				"r": 31.4414558410645,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 298,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1638.29345703125,
-				0.0,
-				-77.0211563110352
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.892993506789207,
-				"r": 35.5475845336914,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 299,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1622.32495117188,
-				0.0,
-				21.2923774719238
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 1.2,
-				"r": 35.145824432373,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 300,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1627.92102050781,
-				0.0,
-				121.30200958252
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.616623875498772,
-				"r": 29.443058013916,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 301,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1642.80737304688,
-				0.0,
-				225.682769775391
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.870451417565346,
-				"r": 25.1683368682861,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 302,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1632.45458984375,
-				0.0,
-				342.465484619141
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.773738038539886,
-				"r": 32.977855682373,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 303,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1641.11254882812,
-				0.0,
-				527.140075683594
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.897229579091072,
-				"r": 34.1037368774414,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 304,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1639.4267578125,
-				0.0,
-				638.615234375
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "biome.woodland",
-			"extra": {
-				"density": 0.891078722476959,
-				"r": 31.3682155609131,
-				"recipe": "woodland",
-				"seed": 2208
-			},
-			"id": 305,
-			"kind": "biome",
-			"pinned": true,
-			"pos": [
-				1628.19396972656,
-				0.0,
-				729.947692871094
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Bld_WaterTank_01",
-			"extra": {
-
-			},
-			"id": 306,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				398.846282958984,
-				0.0,
-				-119.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 307,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				390.846282958984,
+				620.4736328125,
 				0.0,
-				-109.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 308,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				395.846282958984,
-				0.0,
-				-109.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 309,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				400.846282958984,
-				0.0,
-				-109.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 310,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				405.846282958984,
-				0.0,
-				-109.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Pallet_01",
-			"extra": {
-
-			},
-			"id": 311,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				407.846282958984,
-				0.0,
-				-122.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Tractor_Tire_01",
-			"extra": {
-
-			},
-			"id": 312,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				392.846282958984,
-				0.0,
-				-123.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Barrel_02",
-			"extra": {
-
-			},
-			"id": 313,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				404.846282958984,
-				0.0,
-				-115.966857910156
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Bld_WaterTank_01",
-			"extra": {
-
-			},
-			"id": 314,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				1204.0634765625,
-				0.0,
-				686.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 315,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1196.0634765625,
-				0.0,
-				696.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 316,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1201.0634765625,
-				0.0,
-				696.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 317,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1206.0634765625,
-				0.0,
-				696.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 318,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1211.0634765625,
-				0.0,
-				696.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Pallet_01",
-			"extra": {
-
-			},
-			"id": 319,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1213.0634765625,
-				0.0,
-				683.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Tractor_Tire_01",
-			"extra": {
-
-			},
-			"id": 320,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1198.0634765625,
-				0.0,
-				682.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Prop_Barrel_02",
-			"extra": {
-
-			},
-			"id": 321,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1210.0634765625,
-				0.0,
-				690.562744140625
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "SM_Bld_WaterTank_01",
-			"extra": {
-
-			},
-			"id": 322,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				952.412475585938,
-				0.0,
-				-49.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 323,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				960.412475585938,
-				0.0,
-				-59.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 324,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				955.412475585938,
-				0.0,
-				-59.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 325,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				950.412475585938,
-				0.0,
-				-59.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Env_Fence_Wood_Straight_01",
-			"extra": {
-
-			},
-			"id": 326,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				945.412475585938,
-				0.0,
-				-59.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Pallet_01",
-			"extra": {
-
-			},
-			"id": 327,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				943.412475585938,
-				0.0,
-				-46.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Tractor_Tire_01",
-			"extra": {
-
-			},
-			"id": 328,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				958.412475585938,
-				0.0,
-				-45.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Barrel_02",
-			"extra": {
-
-			},
-			"id": 329,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				946.412475585938,
-				0.0,
-				-53.779541015625
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Bld_AutoRepair_01",
-			"extra": {
-
-			},
-			"id": 330,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				148.61994934082,
-				0.0,
-				618.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Barrel_01",
-			"extra": {
-
-			},
-			"id": 331,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				137.61994934082,
-				0.0,
-				615.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Crate_01",
-			"extra": {
-
-			},
-			"id": 332,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				157.61994934082,
-				0.0,
-				613.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Generator_01",
-			"extra": {
-
-			},
-			"id": 333,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				157.61994934082,
-				0.0,
-				623.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Sandbag_Wall_01",
-			"extra": {
-
-			},
-			"id": 334,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				148.61994934082,
-				0.0,
-				606.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Barrel_Water_01",
-			"extra": {
-
-			},
-			"id": 335,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				136.61994934082,
-				0.0,
-				622.765502929688
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Bld_AutoRepair_01",
-			"extra": {
-
-			},
-			"id": 336,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				471.048797607422,
-				0.0,
-				547.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Barrel_01",
-			"extra": {
-
-			},
-			"id": 337,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				460.048797607422,
-				0.0,
-				544.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Crate_01",
-			"extra": {
-
-			},
-			"id": 338,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				480.048797607422,
-				0.0,
-				542.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Generator_01",
-			"extra": {
-
-			},
-			"id": 339,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				480.048797607422,
-				0.0,
-				552.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Sandbag_Wall_01",
-			"extra": {
-
-			},
-			"id": 340,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				471.048797607422,
-				0.0,
-				535.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Prop_Barrel_Water_01",
-			"extra": {
-
-			},
-			"id": 341,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				459.048797607422,
-				0.0,
-				551.741943359375
-			],
-			"scale": 1.0,
-			"yaw": 3.14159265358979
-		},
-		{
-			"art": "SM_Bld_AutoRepair_01",
-			"extra": {
-
-			},
-			"id": 342,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				1598.27868652344,
-				0.0,
-				167.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Prop_Barrel_01",
-			"extra": {
-
-			},
-			"id": 343,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1601.27868652344,
-				0.0,
-				156.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Prop_Crate_01",
-			"extra": {
-
-			},
-			"id": 344,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1603.27868652344,
-				0.0,
-				176.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Prop_Generator_01",
-			"extra": {
-
-			},
-			"id": 345,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1593.27868652344,
-				0.0,
-				176.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Prop_Sandbag_Wall_01",
-			"extra": {
-
-			},
-			"id": 346,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1610.27868652344,
-				0.0,
-				167.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Prop_Barrel_Water_01",
-			"extra": {
-
-			},
-			"id": 347,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1594.27868652344,
-				0.0,
-				155.855545043945
-			],
-			"scale": 1.0,
-			"yaw": 1.5707963267949
-		},
-		{
-			"art": "SM_Bld_AutoRepair_01",
-			"extra": {
-
-			},
-			"id": 348,
-			"kind": "building",
-			"pinned": true,
-			"pos": [
-				1246.98986816406,
-				0.0,
-				8.93345165252686
-			],
-			"scale": 1.0,
-			"yaw": 4.71238898038469
-		},
-		{
-			"art": "SM_Prop_Barrel_01",
-			"extra": {
-
-			},
-			"id": 349,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1243.98986816406,
-				0.0,
-				19.9334526062012
-			],
-			"scale": 1.0,
-			"yaw": 4.71238898038469
-		},
-		{
-			"art": "SM_Prop_Crate_01",
-			"extra": {
-
-			},
-			"id": 350,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1241.98986816406,
-				0.0,
-				-0.0665483474731445
-			],
-			"scale": 1.0,
-			"yaw": 4.71238898038469
-		},
-		{
-			"art": "SM_Prop_Generator_01",
-			"extra": {
-
-			},
-			"id": 351,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1251.98986816406,
-				0.0,
-				-0.0665483474731445
-			],
-			"scale": 1.0,
-			"yaw": 4.71238898038469
-		},
-		{
-			"art": "SM_Prop_Sandbag_Wall_01",
-			"extra": {
-
-			},
-			"id": 352,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1234.98986816406,
-				0.0,
-				8.93345165252686
-			],
-			"scale": 1.0,
-			"yaw": 4.71238898038469
-		},
-		{
-			"art": "SM_Prop_Barrel_Water_01",
-			"extra": {
-
-			},
-			"id": 353,
-			"kind": "prop",
-			"pinned": true,
-			"pos": [
-				1250.98986816406,
-				0.0,
-				20.9334526062012
+				-109.165069580078
 			],
 			"scale": 1.0,
 			"yaw": 4.71238898038469
@@ -8064,112 +6291,112 @@
 			"extra": {
 
 			},
-			"id": 354,
+			"id": 257,
 			"kind": "building",
 			"pinned": true,
 			"pos": [
-				942.389526367188,
+				418.265289306641,
 				0.0,
-				-343.1044921875
+				-175.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_Gaspump_01",
 			"extra": {
 
 			},
-			"id": 355,
+			"id": 258,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				949.389526367188,
+				427.265289306641,
 				0.0,
-				-352.1044921875
+				-168.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_Gaspump_02",
 			"extra": {
 
 			},
-			"id": 356,
+			"id": 259,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				945.389526367188,
+				427.265289306641,
 				0.0,
-				-352.1044921875
+				-172.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_Gaspump_Burnt_01",
 			"extra": {
 
 			},
-			"id": 357,
+			"id": 260,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				941.389526367188,
+				427.265289306641,
 				0.0,
-				-352.1044921875
+				-176.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_Gaspump_Cover_01",
 			"extra": {
 
 			},
-			"id": 358,
+			"id": 261,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				945.389526367188,
+				427.265289306641,
 				0.0,
-				-352.1044921875
+				-172.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_GasCan_01",
 			"extra": {
 
 			},
-			"id": 359,
+			"id": 262,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				937.389526367188,
+				424.265289306641,
 				0.0,
-				-349.1044921875
+				-180.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "SM_Prop_Barrel_01",
 			"extra": {
 
 			},
-			"id": 360,
+			"id": 263,
 			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				934.389526367188,
+				415.265289306641,
 				0.0,
-				-340.1044921875
+				-183.793609619141
 			],
 			"scale": 1.0,
-			"yaw": 3.14159265358979
+			"yaw": 1.5707963267949
 		},
 		{
 			"art": "terrain.cell",
@@ -8177,1388 +6404,11 @@
 				"size": 128.0,
 				"surface": "grass"
 			},
-			"id": 361,
+			"id": 264,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
 				448.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 362,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 363,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				-576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 364,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				-448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 365,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				-320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 366,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 367,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 368,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 369,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				448.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 370,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 371,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 372,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				-320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 373,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 374,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 375,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 376,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 377,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 378,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				-576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 379,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				-576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 380,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 381,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 382,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 383,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 384,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 385,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				576.0,
-				0.0,
-				832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 386,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				704.0,
-				0.0,
-				832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 387,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 388,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				-576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 389,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 390,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 391,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 392,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				832.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 393,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 394,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				-448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 395,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 396,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				192.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 397,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 398,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 399,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 400,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 401,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 402,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 403,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 404,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 405,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 406,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 407,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 408,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 409,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 410,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 411,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1088.0,
-				0.0,
-				832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 412,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 413,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 414,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 415,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 416,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 417,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 418,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 419,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1216.0,
-				0.0,
-				832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 420,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 421,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 422,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 423,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 424,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 425,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				-832.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 426,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				-704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 427,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 428,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 429,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 430,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				192.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 431,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				192.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 432,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1344.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 433,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 434,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 435,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 436,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1472.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 437,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 438,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				448.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 439,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				576.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 440,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				-320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 441,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1728.0,
-				0.0,
-				-320.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 442,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
 				0.0,
 				-192.0
 			],
@@ -9571,13 +6421,13 @@
 				"size": 128.0,
 				"surface": "grass"
 			},
-			"id": 443,
+			"id": 265,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
-				1600.0,
+				576.0,
 				0.0,
-				-64.0
+				320.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9588,79 +6438,11 @@
 				"size": 128.0,
 				"surface": "grass"
 			},
-			"id": 444,
+			"id": 266,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
-				1728.0,
-				0.0,
-				-64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 445,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				64.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 446,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1600.0,
-				0.0,
-				192.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 447,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1728.0,
-				0.0,
-				192.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 448,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1728.0,
+				576.0,
 				0.0,
 				448.0
 			],
@@ -9673,11 +6455,11 @@
 				"size": 128.0,
 				"surface": "grass"
 			},
-			"id": 449,
+			"id": 267,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
-				1728.0,
+				576.0,
 				0.0,
 				576.0
 			],
@@ -9690,47 +6472,13 @@
 				"size": 128.0,
 				"surface": "grass"
 			},
-			"id": 450,
+			"id": 268,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
-				1600.0,
+				704.0,
 				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 451,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				1728.0,
-				0.0,
-				704.0
-			],
-			"scale": 1.0,
-			"yaw": 0.0
-		},
-		{
-			"art": "terrain.cell",
-			"extra": {
-				"size": 128.0,
-				"surface": "grass"
-			},
-			"id": 452,
-			"kind": "terrain",
-			"pinned": true,
-			"pos": [
-				960.0,
-				0.0,
-				-320.0
+				320.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9741,7 +6489,7 @@
 				"size": 128.0,
 				"surface": "dirt"
 			},
-			"id": 453,
+			"id": 269,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
@@ -9758,7 +6506,7 @@
 				"size": 128.0,
 				"surface": "dirt"
 			},
-			"id": 454,
+			"id": 270,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
@@ -9775,7 +6523,7 @@
 				"size": 128.0,
 				"surface": "dirt"
 			},
-			"id": 455,
+			"id": 271,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
@@ -9792,7 +6540,7 @@
 				"size": 128.0,
 				"surface": "dirt"
 			},
-			"id": 456,
+			"id": 272,
 			"kind": "terrain",
 			"pinned": true,
 			"pos": [
@@ -9819,7 +6567,7 @@
 				],
 				"width": 20.0
 			},
-			"id": 457,
+			"id": 273,
 			"kind": "road",
 			"pinned": true,
 			"pos": [
@@ -9837,32 +6585,32 @@
 				"look_pool": "oddballs",
 				"pts": [
 					[
-						460,
-						-170
+						340,
+						-60
 					],
 					[
-						820,
-						-170
+						710,
+						-60
 					],
 					[
-						820,
-						170
+						710,
+						310
 					],
 					[
-						460,
-						170
+						340,
+						310
 					]
 				],
 				"surface": "",
 				"value": 0.8
 			},
-			"id": 458,
+			"id": 274,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
-				460,
+				340,
 				0.0,
-				-170
+				-60
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9874,32 +6622,32 @@
 				"look_pool": "",
 				"pts": [
 					[
-						900,
-						-620
+						560,
+						-330
 					],
 					[
-						1540,
-						-620
+						640,
+						-330
 					],
 					[
-						1540,
-						-150
+						660,
+						-250
 					],
 					[
-						900,
-						-150
+						560,
+						-250
 					]
 				],
 				"surface": "grass",
 				"value": 0.3
 			},
-			"id": 459,
+			"id": 275,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
-				900,
+				560,
 				0.0,
-				-620
+				-330
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9911,32 +6659,32 @@
 				"look_pool": "",
 				"pts": [
 					[
-						1030,
-						130
+						320,
+						340
 					],
 					[
-						1280,
-						130
+						570,
+						340
 					],
 					[
-						1280,
-						390
+						570,
+						590
 					],
 					[
-						1030,
-						390
+						320,
+						590
 					]
 				],
 				"surface": "dirt",
 				"value": 0.7
 			},
-			"id": 460,
+			"id": 276,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
-				1030,
+				320,
 				0.0,
-				130
+				340
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9948,32 +6696,32 @@
 				"look_pool": "",
 				"pts": [
 					[
-						718,
-						-445
+						456,
+						-264
 					],
 					[
-						818,
-						-445
+						584,
+						-264
 					],
 					[
-						818,
-						-325
+						584,
+						-136
 					],
 					[
-						718,
-						-325
+						456,
+						-136
 					]
 				],
 				"surface": "",
 				"value": 0.1
 			},
-			"id": 461,
+			"id": 277,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
-				718,
+				456,
 				0.0,
-				-445
+				-264
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -9985,21 +6733,21 @@
 				"profile": "sandbag",
 				"pts": [
 					[
-						838.0,
+						340.0,
 						-14.0
 					],
 					[
-						838.0,
+						340.0,
 						-4.0
 					]
 				],
-				"seed": 2258206081
+				"seed": 299617346
 			},
-			"id": 462,
+			"id": 278,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
-				838.0,
+				340.0,
 				0.0,
 				-14.0
 			],
@@ -10013,21 +6761,21 @@
 				"profile": "sandbag",
 				"pts": [
 					[
-						838.0,
+						340.0,
 						4.0
 					],
 					[
-						838.0,
+						340.0,
 						14.0
 					]
 				],
-				"seed": 3719612893
+				"seed": 807638712
 			},
-			"id": 463,
+			"id": 279,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
-				838.0,
+				340.0,
 				0.0,
 				4.0
 			],
@@ -10041,23 +6789,23 @@
 				"profile": "sandbag",
 				"pts": [
 					[
-						750.0,
-						-330.0
+						500.0,
+						-130.0
 					],
 					[
-						760.0,
-						-330.0
+						510.0,
+						-130.0
 					]
 				],
-				"seed": 3766964033
+				"seed": 1533204560
 			},
-			"id": 464,
+			"id": 280,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
-				750.0,
+				500.0,
 				0.0,
-				-330.0
+				-130.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -10069,23 +6817,23 @@
 				"profile": "sandbag",
 				"pts": [
 					[
-						776.0,
-						-330.0
+						530.0,
+						-130.0
 					],
 					[
-						786.0,
-						-330.0
+						540.0,
+						-130.0
 					]
 				],
-				"seed": 3002643959
+				"seed": 2646453216
 			},
-			"id": 465,
+			"id": 281,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
-				776.0,
+				530.0,
 				0.0,
-				-330.0
+				-130.0
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -10097,11 +6845,11 @@
 				"rect": [
 					-970.235229492188,
 					-994.28759765625,
-					1792.00012207031,
-					896.0
+					839.68359375,
+					642.036376953125
 				]
 			},
-			"id": 466,
+			"id": 282,
 			"kind": "world_bounds",
 			"pinned": true,
 			"pos": [

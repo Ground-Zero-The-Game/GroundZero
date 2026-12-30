@@ -40,6 +40,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.cam.global_position.distance_to(Vector3(5, 0, 0)) >= d0: f.append("editor: wheel zoom did not move toward the point under the mouse")
 	for i in 60: ed.zoom(zsp, 1.0)
 	if ed.cam.global_position.distance_to(ed._ground_hit(zsp)) < 1.5: f.append("editor: wheel zoom ran into what is under the mouse")
+	var pal: Node = ed._pal
+	var vp_scale: float = tree.root.content_scale_factor
+	tree.root.content_scale_factor = 1.6; pal._fit_tabs()
+	if pal._tabs.visible or not pal._cat_drop.visible: f.append("editor: palette tabs did not turn into a dropdown at 160% UI scale")
+	tree.root.content_scale_factor = 1.0; pal._fit_tabs()
+	if not pal._tabs.visible or pal._cat_drop.visible: f.append("editor: palette tabs did not come back at 100%")
+	tree.root.content_scale_factor = vp_scale; pal._fit_tabs()
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
@@ -499,7 +506,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	DirAccess.remove_absolute(rq + "/request.json"); DirAccess.remove_absolute(rq)
 	ed.main = m
 	ed.set_active(true); await tree.process_frame
-	var zn0: int = (m.get("zombies") as Array).size(); ed.test_zombies = 3; ed.play_from_cursor(); await tree.process_frame
+	var zn0: int = (m.get("zombies") as Array).size(); ed.test_zombies = 3
+	var ps0: Vector3 = (m.get("level") as Node).call("player_start")      # the cursor used to be wherever the camera and the headless mouse happened to point (a hillside, the bay): aim at the start street so the check does not depend on the run
+	ed.cam.global_position = ps0 + Vector3(0, 40, 0); ed.cam.look_at(ps0 + Vector3(0.0, 0.0, 0.01), Vector3(0, 0, -1)); await tree.process_frame
+	ed.play_from_camera(); await tree.process_frame
 	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies (cursor %s, player %s, zombies %d of %d before, nav ready %s)" % [str(ed.cursor), str((m.get("player") as Node3D).global_position), (m.get("zombies") as Array).size(), zn0, str((m.get("level") as Node).get("nav") != null and ((m.get("level") as Node).get("nav") as Object).get("ready_to_use"))])
 	for tz in (m.get("zombies") as Array).slice(zn0):
 		if is_instance_valid(tz) and Vector2((tz as Node3D).global_position.x - (m.get("player") as Node3D).global_position.x, (tz as Node3D).global_position.z - (m.get("player") as Node3D).global_position.z).length() < 45.0: f.append("editor: a play-test zombie was dropped within 45 m of the player (safe-start rule)")
