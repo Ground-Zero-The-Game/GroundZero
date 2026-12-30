@@ -1,5 +1,5 @@
 {
-	"next_id": 310,
+	"next_id": 315,
 	"objects": [
 		{
 			"art": "SM_Generic_Ground_01",
@@ -7001,7 +7001,7 @@
 			"art": "terrain.cell",
 			"extra": {
 				"size": 128.0,
-				"surface": "dirt"
+				"surface": "grass"
 			},
 			"id": 296,
 			"kind": "terrain",
@@ -7018,7 +7018,7 @@
 			"art": "terrain.cell",
 			"extra": {
 				"size": 128.0,
-				"surface": "dirt"
+				"surface": "grass"
 			},
 			"id": 297,
 			"kind": "terrain",
@@ -7032,35 +7032,113 @@
 			"yaw": 0.0
 		},
 		{
-			"art": "terrain.cell",
+			"art": "SM_Bld_Shop_Small_01",
 			"extra": {
-				"size": 128.0,
-				"surface": "dirt"
+
 			},
 			"id": 298,
-			"kind": "terrain",
+			"kind": "building",
 			"pinned": true,
 			"pos": [
-				448.0,
+				351.857147216797,
 				0.0,
-				-64.0
+				-31.571533203125
 			],
 			"scale": 1.0,
 			"yaw": 0.0
 		},
 		{
-			"art": "terrain.cell",
+			"art": "SM_Prop_Gaspump_01",
 			"extra": {
-				"size": 128.0,
-				"surface": "dirt"
+
 			},
 			"id": 299,
-			"kind": "terrain",
+			"kind": "prop",
 			"pinned": true,
 			"pos": [
-				448.0,
+				344.857147216797,
 				0.0,
-				64.0
+				-22.571533203125
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_02",
+			"extra": {
+
+			},
+			"id": 300,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				348.857147216797,
+				0.0,
+				-22.571533203125
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_Burnt_01",
+			"extra": {
+
+			},
+			"id": 301,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				352.857147216797,
+				0.0,
+				-22.571533203125
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Gaspump_Cover_01",
+			"extra": {
+
+			},
+			"id": 302,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				348.857147216797,
+				0.0,
+				-22.571533203125
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_GasCan_01",
+			"extra": {
+
+			},
+			"id": 303,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				356.857147216797,
+				0.0,
+				-25.571533203125
+			],
+			"scale": 1.0,
+			"yaw": 0.0
+		},
+		{
+			"art": "SM_Prop_Barrel_01",
+			"extra": {
+
+			},
+			"id": 304,
+			"kind": "prop",
+			"pinned": true,
+			"pos": [
+				359.857147216797,
+				0.0,
+				-34.571533203125
 			],
 			"scale": 1.0,
 			"yaw": 0.0
@@ -7081,7 +7159,7 @@
 				],
 				"width": 20.0
 			},
-			"id": 300,
+			"id": 305,
 			"kind": "road",
 			"pinned": true,
 			"pos": [
@@ -7118,7 +7196,7 @@
 				"surface": "",
 				"value": 0.8
 			},
-			"id": 301,
+			"id": 306,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -7155,7 +7233,7 @@
 				"surface": "grass",
 				"value": 0.3
 			},
-			"id": 302,
+			"id": 307,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -7192,7 +7270,7 @@
 				"surface": "dirt",
 				"value": 0.7
 			},
-			"id": 303,
+			"id": 308,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -7229,7 +7307,7 @@
 				"surface": "",
 				"value": 0.1
 			},
-			"id": 304,
+			"id": 309,
 			"kind": "zone",
 			"pinned": true,
 			"pos": [
@@ -7257,7 +7335,7 @@
 				],
 				"seed": 299617346
 			},
-			"id": 305,
+			"id": 310,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -7285,7 +7363,7 @@
 				],
 				"seed": 807638712
 			},
-			"id": 306,
+			"id": 311,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -7313,7 +7391,7 @@
 				],
 				"seed": 1533204560
 			},
-			"id": 307,
+			"id": 312,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -7341,7 +7419,7 @@
 				],
 				"seed": 2646453216
 			},
-			"id": 308,
+			"id": 313,
 			"kind": "line_build",
 			"pinned": true,
 			"pos": [
@@ -7363,7 +7441,7 @@
 					642.036376953125
 				]
 			},
-			"id": 309,
+			"id": 314,
 			"kind": "world_bounds",
 			"pinned": true,
 			"pos": [
