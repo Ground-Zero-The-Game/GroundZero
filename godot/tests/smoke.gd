@@ -1341,6 +1341,14 @@ func _init() -> void:
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
+	var gpz := load("res://animation/ghost_poses.gd") as GDScript      # RTS ghost poses: every pose resolves to a clip and sets the lean / prone amounts
+	for gp_k: String in gpz.call("keys"):
+		var gp_clip := gpz.call("apply", p, gp_k, "rifle") as String
+		var gp_arms := p.get("arms") as Object
+		if gp_clip == "": fails.append("ghost pose %s found no clip" % gp_k)
+		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
+		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
+	gpz.call("apply", p, "stand", "rifle")
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
