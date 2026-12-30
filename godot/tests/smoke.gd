@@ -439,7 +439,7 @@ func _bosses(m: Node) -> void:
 			var sq0: Variant = (m.get("squad") as Array)[0] if not (m.get("squad") as Array).is_empty() else null
 			if sq0 != null and not (sq0 as Object).get("dead") as bool:
 				var was_at := (sq0 as Node3D).global_position
-				dg.global_position = lane; dg.set("tgt", null)
+				dg.global_position = lane; dg.set("tgt", null); dg.look_at(Vector3(p.global_position.x, lane.y, p.global_position.z), Vector3.UP)      # turned back to the player: after its run it can be facing anywhere, and it does not see behind
 				var side := (p.global_position - lane).normalized().rotated(Vector3.UP, PI / 2.0)
 				(sq0 as Node3D).global_position = lane + side * 2.5
 				var blind := StaticBody3D.new(); blind.collision_layer = 1
