@@ -36,6 +36,7 @@ func _init() -> void:
 		dl.shadow_bias = 0.2; dl.shadow_normal_bias = 4.0       # stills: low sun still ribbed the road at the game bias (4K); the game keeps its own
 		if OS.has_environment("GZ_BIAS"): var kv := OS.get_environment("GZ_BIAS").split(","); dl.shadow_bias = float(kv[0]); dl.shadow_normal_bias = float(kv[1])
 		print("CAPTURE sun ", dl.name, " shadows ", dl.shadow_enabled, " bias ", dl.shadow_bias, " normal ", dl.shadow_normal_bias, " dist ", dl.directional_shadow_max_distance, " mode ", dl.directional_shadow_mode)
+	for rid: int in ed.map.objects: if ed.map.objects[rid]["kind"] == "world_region": print("CAPTURE region ", ed.map.objects[rid]["art"], " ", ed.map.pos_of(rid), " state ", ed.regions.state.get(rid, "?") if ed.regions != null else "-")
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
