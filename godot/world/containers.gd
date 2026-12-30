@@ -18,20 +18,11 @@ const KINDS := [
 	["MedicalBox", "loot_low"], ["Ammo_Box", "loot_low"], ["Briefcase", "loot_low"], ["CardboardBox", "loot_low"], ["Desk", "loot_mid"], ["SupplyPile", "loot_low"],
 	["ShopCounter", "loot_mid"], ["ShopCheckout", "loot_mid"], ["Duffle_Bag", "loot_low"], ["Slatbox", "loot_low"],      # shops with no shelves had nothing to search (audit: Shop_Small_01 had 0)
 ]
-# Loot by room tag: item id -> weight. Item tiers (ui/items.gd) are filtered by the building tier: low 0-1, mid 0-2, high 0-3.
-const LOOT := {
-	"kitchen": {"water": 5, "beans": 6, "scrap": 1}, "dining": {"water": 4, "beans": 3},
-	"bedroom": {"bandage": 3, "painkillers": 2, "backpack": 0.4, "bat": 0.4, "scrap": 1}, "living": {"radio": 0.5, "scrap": 2, "bandage": 1},
-	"bathroom": {"bandage": 5, "painkillers": 4}, "medical": {"bandage": 6, "painkillers": 5, "water": 1},
-	"shop": {"water": 4, "beans": 4, "scrap": 2, "bandage": 1}, "office": {"radio": 0.6, "scrap": 3, "bandage": 1, "water": 1},
-	"workshop": {"scrap": 6, "bat": 0.6, "ammo_762": 1}, "warehouse": {"scrap": 5, "ammo_762": 2, "beans": 2, "water": 2, "helmet": 0.5},
-	"storage": {"scrap": 3, "beans": 2, "water": 2, "bandage": 1}, "church": {"bandage": 2, "water": 1},
-	"armory": {"ammo_762": 6, "pistol": 1, "rifle": 0.6, "shotgun": 0.6, "vest": 0.5, "helmet": 0.6, "bandage": 1}, "misc": {"scrap": 3, "beans": 1, "water": 1},
-	"body": {"bandage": 2, "ammo_762": 1.5, "scrap": 2, "water": 1, "painkillers": 1},
-}
+# Loot tables are data (world/loot_tables.json): per room tag, gated by the building's tier (best item tier, empty chance, number of picks).
+static var _data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://world/loot_tables.json"))
+var LOOT: Dictionary = _data["rooms"]
+var TIERS: Dictionary = _data["tiers"]
 const SPECIFIC := ["kitchen", "bedroom", "bathroom", "dining", "church", "medical", "shop", "living", "armory", "storage", "office"]   # tags a piece of furniture can vote for
-const TIER_MAX := {"low": 1, "mid": 2, "high": 3}
-const EMPTY_CHANCE := 0.22
 
 var list: Array[Dictionary] = []                   # every container record
 var doors: Array[Dictionary] = []                  # every door: {id, node, pos, state (closed|open|locked|broken), broken, pivot, hinge}; E opens/closes/breaks
@@ -103,7 +94,8 @@ func inventory_of(id: int) -> Inventory:
 	var rng := RandomNumberGenerator.new(); rng.seed = (id + 1) * 2654435761 + hash(str(c["name"]))      # near ids made near seeds, which gave identical contents
 	rng.randi(); rng.randi()
 	var table: Dictionary = (LOOT.get(c["tag"], LOOT["misc"]) as Dictionary).duplicate()
-	var tmax := TIER_MAX.get(c["tier"], 1) as int
+	var tier: Dictionary = TIERS.get(c["tier"], TIERS["low"])
+	var tmax := tier["max_item_tier"] as int
 	for k: String in table.keys():
 		if not Items.TABLE.has(k) or (Items.TABLE[k]["tier"] as int) > tmax or (table[k] as float) <= 0.0: table.erase(k)
 	var ammo_t: Resource = load("res://weapons/ammo.tres")            # ammo is scarce: weights from weapons/ammo.tres, none on zombie bodies
@@ -111,8 +103,8 @@ func inventory_of(id: int) -> Inventory:
 		if ammo_t.call("has_type", k):
 			if c["tag"] == "body" and not (ammo_t.call("zombie_drop", k) as bool): table.erase(k)
 			else: table[k] = (table[k] as float) * (ammo_t.call("spawn_weight", k) as float)
-	if not table.is_empty() and rng.randf() > EMPTY_CHANCE:
-		for roll in rng.randi_range(1, 3):
+	if not table.is_empty() and rng.randf() > (tier["empty"] as float):
+		for roll in rng.randi_range(int(tier["rolls"][0]), int(tier["rolls"][1])):
 			var pick := _weighted(table, rng)
 			var d: Dictionary = Items.TABLE[pick]
 			inv.add(pick, rng.randi_range(1, mini(3, d["stack"] as int)) if (d["stack"] as int) > 1 else 1)

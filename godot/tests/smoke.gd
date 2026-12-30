@@ -449,6 +449,43 @@ func _big_spawn(m: Node, p: Node3D) -> void:
 	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
 	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
 
+# Palette check (QA, Steam shot 1: tan outfits read as nude): for every look in the default pool, the share of torso/leg vertices whose palette
+# colour is beige/tan (hue 15-48 deg, sat 0.12-0.55) must stay under 60%. Measured from the outfit mesh UVs against the palette texture;
+# in the data the grime on every look is about 25-50%, the skin-tone outfits were 62-69%.
+func _palette() -> void:
+	var CZ := load("res://enemies/city_zombie.gd") as GDScript
+	var art := load("res://core/art.gd") as GDScript
+	var tex := load("res://CityZombies/Textures/PolygonZombie_Texture_01_A.png") as Texture2D
+	if tex == null: return
+	var img := tex.get_image()
+	if img == null: return
+	if img.is_compressed(): img.decompress()
+	var W := img.get_width(); var H := img.get_height()
+	var worst := 0; var worst_stem := ""
+	for stem: String in CZ.MIX:
+		var v := art.call("visual", "chr.zombie.city." + stem) as Node3D
+		if v == null: continue
+		root.add_child(v)
+		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
+		var mi: MeshInstance3D = null
+		if sk != null: for c in sk.get_children(): if c is MeshInstance3D and (c as MeshInstance3D).skin != null: mi = c
+		if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var arr := mi.mesh.surface_get_arrays(0)
+			var verts := arr[Mesh.ARRAY_VERTEX] as PackedVector3Array; var uvs := arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+			var ymax := -1e9; var ymin := 1e9
+			for pnt in verts: ymax = maxf(ymax, pnt.y); ymin = minf(ymin, pnt.y)
+			var hh := ymax - ymin; var tan_n := 0; var tot := 0
+			for i in verts.size():
+				if verts[i].y < ymin + hh * 0.84 and verts[i].y > ymin + hh * 0.30:
+					var col := img.get_pixel(clampi(int(uvs[i].x * W), 0, W - 1), clampi(int(uvs[i].y * H), 0, H - 1))
+					tot += 1
+					if col.h * 360.0 >= 15.0 and col.h * 360.0 <= 48.0 and col.s >= 0.12 and col.s <= 0.55 and col.v >= 0.42: tan_n += 1
+			var pct := 100 * tan_n / maxi(tot, 1)
+			if pct > worst: worst = pct; worst_stem = stem
+			if pct >= 60: fails.append("look %s is %d%% tan/beige (reads as unclothed skin): move it out of the default pool" % [stem, pct])
+		v.queue_free()
+	print("PALETTE most tan look in the default pool: %s %d%%" % [worst_stem, worst])
+
 # No identical neighbours: 40 looks picked one after another never repeat inside the last 6 picks.
 func _look_mix() -> void:
 	var A := load("res://core/art.gd") as GDScript
@@ -1341,6 +1378,14 @@ func _init() -> void:
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
+	var gpz := load("res://animation/ghost_poses.gd") as GDScript      # RTS ghost poses: every pose resolves to a clip and sets the lean / prone amounts
+	for gp_k: String in gpz.call("keys"):
+		var gp_clip := gpz.call("apply", p, gp_k, "rifle") as String
+		var gp_arms := p.get("arms") as Object
+		if gp_clip == "": fails.append("ghost pose %s found no clip" % gp_k)
+		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
+		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
+	gpz.call("apply", p, "stand", "rifle")
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -1810,6 +1855,18 @@ func _init() -> void:
 					var bag := (load("res://ui/inventory.gd") as GDScript).new() as RefCounted
 					if (ct.call("search_now", ci, bag) as int) < 1 or not ((cl[ci] as Dictionary)["searched"] as bool): fails.append("search_now moved nothing or did not mark searched")
 					if not (bag.get("slots") as Array).size() > 0: fails.append("squad inventory got nothing from a container")
+				# every lootable item is in some room table that some tier can actually drop (the building tier filters by item tier)
+				var tab: Dictionary = (load("res://ui/items.gd") as GDScript).get("TABLE")
+				var cs: Node = (m.get("level") as Node).get("containers")
+				var top := 0
+				for tk: String in cs.TIERS: top = maxi(top, int(cs.TIERS[tk]["max_item_tier"]))
+				var listed := {}
+				for room: String in cs.LOOT:
+					for k: String in cs.LOOT[room]:
+						if not tab.has(k): fails.append("loot table %s lists an unknown item %s" % [room, k])
+						elif int(tab[k]["tier"]) <= top: listed[k] = true
+				for k: String in tab:
+					if not listed.has(k) and k != "sandbag": fails.append("item %s can never be looted (no room table has it)" % k)
 	# World (A-C): war-torn clutter is scattered over the streets, and the navmesh still covers the city with it in.
 	if lv != null and not OS.has_environment("GZ_NOCITY"):
 		var cl := lv.get("clutter") as Node
@@ -2521,6 +2578,7 @@ func _init() -> void:
 	_zone_looks(m)
 	await _population(m, p)
 	_look_mix()
+	_palette()
 	await _heights(m, p)
 	await _big_spawn(m, p)
 	await _world_sim(m, p)
