@@ -1014,6 +1014,42 @@ func _nav(z: Node3D, p: Node3D, m: Node) -> void:
 
 # Damage zones (Zombies thread): a ray at the head bone finds the head zone; the same damage kills
 # through the head and not through a leg.
+# Firing range: shots land where they are aimed. Targets (1 m boxes) float 80 m above the level at 10, 30 and 60 m, so no building or hill is in the way; every gun with
+# no spread must put all its shots in the box, the pistol (0.25 deg) at least 4 of 5, and the shotgun (3.2 deg) most pellets at 10 m.
+func _firing_range(p: Node3D, w: Node3D, m: Node) -> void:
+	var lo: Resource = w.get("loadout")
+	var origin := p.global_position + Vector3(0.0, 80.0, 0.0)
+	var targets: Dictionary = {}
+	for rd: float in [10.0, 30.0, 60.0]:
+		var tb := StaticBody3D.new(); tb.collision_layer = 1; tb.collision_mask = 0
+		var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.0, 1.0, 0.3); cs.shape = bx; tb.add_child(cs)
+		m.add_child(tb); tb.global_position = origin + Vector3((rd - 30.0) * 0.4, 0.0, -rd); targets[rd] = tb      # off the line of the others: one box must not shade the next
+	await _wait(0.3)
+	var rhits := {"count": 0}; var on_range := func(_a: Vector3, _b: Vector3, h: Dictionary) -> void:
+		if not h.is_empty() and h.get("collider") == rhits.get("want"): rhits["count"] = (rhits["count"] as int) + 1
+	var prev_slot := lo.get("guns").find(w.get("stats")) as int
+	for gi in (lo.get("guns") as Array).size():
+		var gs := (lo.get("guns") as Array)[gi] as Resource
+		if not ["rifle", "pistol", "shotgun", "bolt_rifle"].has(String(gs.resource_path.get_file().get_basename())): continue
+		w.call("switch_to", gi); await _wait(0.9)
+		while w.call("is_switching") as bool: await _wait(0.1)
+		w.connect("fired", on_range)
+		for rd: float in targets:
+			rhits["want"] = targets[rd]; rhits["count"] = 0
+			var shots := 5
+			for si in shots:
+				w.set("_cool", 0.0); w.set("_since_pull", 1.0); w.set("ammo", gs.get("mag_size")); w.set("_reload", 0.0)
+				w.call("try_fire", origin, ((targets[rd] as Node3D).global_position - origin).normalized(), [] as Array[RID], 1)
+			var got := rhits["count"] as int
+			var want_n := shots * int(gs.get("pellets"))
+			var spread := gs.get("spread") as float
+			var need := want_n
+			if spread > 0.0: need = want_n * 4 / 5 if int(gs.get("pellets")) == 1 else (want_n / 2 if rd <= 10.0 else 0)
+			if got < need: fails.append("firing range: %s at %.0f m put %d of %d shots in a 1 m box aimed at (needs %d)" % [gs.get("display_name"), rd, got, want_n, need])
+		w.disconnect("fired", on_range)
+	for rt in targets.values(): (rt as Node).queue_free()
+	w.call("switch_to", maxi(prev_slot, 0)); await _wait(0.9)
+
 func _head_on(a: Node3D) -> bool:
 	for zz: Dictionary in (a.get("zones") as Array): if String(zz["zone"]) == "head" and zz.has("a"): return zz["on"] as bool
 	return false
@@ -1470,6 +1506,7 @@ func _init() -> void:
 	p.set("velocity", Vector3.ZERO); p.call("gesture", "beckon")
 	if (p.get("_os_clip") as String) != "gesture" or not String((p.get("anim") as AnimationPlayer).current_animation).to_lower().contains("beckon"): fails.append("player.gesture('beckon') did not play the beckon clip (playing '%s')" % (p.get("anim") as AnimationPlayer).current_animation)
 	await _wait(0.2); p.set("_os_t", 0.0)
+	await _firing_range(p, w, m)
 	# bullets in flight: a tracer is a pooled streak that flies and goes back to the pool
 	var free0 := (fx.get("_free_streaks") as Array).size()
 	fx.call("tracer", p.global_position + Vector3(0, 1.5, 0), p.global_position + Vector3(0, 1.5, -30), 1.0)
