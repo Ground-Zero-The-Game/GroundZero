@@ -285,6 +285,18 @@ func _bosses(m: Node) -> void:
 	if risen == null: fails.append("an infected person did not rise as a zombie (zombies %d -> %d)" % [zn, (m.get("zombies") as Array).size()])
 	else: risen.global_position += Vector3(0, 0, 200.0)
 	vic.free()
+	# a person killed by fire, an explosion or a head shot never rises; a melee kill sometimes does (enemies/infection.gd rise_chance by cause; squad.damage takes the cause)
+	for rc_cause: String in ["fire", "explosion", "head", "melee"]:
+		var rc_rise := 0; var rc_n := 30
+		for rc_i in rc_n:
+			var rc_v := (load("res://squad/squad.gd") as GDScript).new() as CharacterBody3D
+			m.add_child(rc_v); rc_v.global_position = p.global_position + Vector3(100.0, 0.3, 60.0)
+			rc_v.call("setup", m, key, load("res://weapons/rifle.tres"), 80.0)
+			rc_v.call("damage", 1.0e6, Vector3.ZERO, "torso", rc_cause)
+			if Inf.call("infected", rc_v) as bool or (Inf.get("entries") as Dictionary).has(rc_v.get_instance_id()): rc_rise += 1
+			rc_v.queue_free()
+		if rc_cause == "melee" and (rc_rise < 1 or rc_rise > rc_n - 1): fails.append("a melee kill rises %d of %d times (the table says about half)" % [rc_rise, rc_n])
+		if rc_cause != "melee" and rc_rise > 0: fails.append("a person killed by %s rose %d of %d times (the table says never)" % [rc_cause, rc_rise, rc_n])
 	(Inf.get("entries") as Dictionary).clear()
 	var rst := load("res://enemies/zombie.tres") as Resource                    # dead people rise by cause of death: a head shot never, a certain cause always (chance forced to 1)
 	var rc := (rst.get("rise_chance") as Dictionary).duplicate()

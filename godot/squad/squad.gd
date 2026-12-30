@@ -115,7 +115,7 @@ func _physics_process(dt: float) -> void:
 			weapon.try_fire(a, aim.normalized(), [get_rid()], 3)
 
 # dir/zone are optional (reactions.gd): where the blow came from and which body part took it.
-func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> void:
+func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso", cause: String = "") -> void:      # cause: "melee", "fire", "explosion"... when the caller knows it (enemies/infection.gd rise chance by cause)
 	if dead: return
 	if main != null and main.get("god_mode") == true: return                 # god mode (main.gd)
 	_idle_dir.cancel()
@@ -123,7 +123,7 @@ func damage(n: float, dir: Vector3 = Vector3.ZERO, zone: String = "torso") -> vo
 	var side := Reactions.side_of(global_basis, dir) if dir != Vector3.ZERO else "F"
 	if hp <= 0.0:
 		dead = true; collision_layer = 0; arms.active = false; weapon.visible = false
-		Infection.of(main).died(self, "head" if zone == "head" else "shot")      # a dead person may rise as a zombie (enemies/infection.gd); cause is only known coarsely here
+		Infection.of(main).died(self, cause if cause != "" else ("head" if zone == "head" else "shot"))      # a dead person may rise as a zombie (enemies/infection.gd); cause is only known coarsely here
 		play(Reactions.death_clip(side, zone, randf()), 1.0, 0.1)
 	elif n >= 5.0 and velocity.length() < 0.5:        # a flinch while standing still
 		play(Reactions.hit_clip(zone, side, n), Reactions.SPEED, 0.1)
