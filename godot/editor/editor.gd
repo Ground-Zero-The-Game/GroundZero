@@ -1296,6 +1296,7 @@ func _region_view(id: int) -> void:
 		_:
 			box.visible = false; ol.visible = true
 			lab.text = nm + ("\nREGION FAILED TO LOAD (see the log)" if regions.raw_state(id) == "failed" else "\nPLACEHOLDER: no map scene imported yet")
+	if _ui_hidden: box.visible = false; lab.visible = false; ol.visible = false        # a state change during a capture must not bring the plate back
 
 func _on_region_state(id: int, _st: String) -> void: _region_view(id)
 
