@@ -80,7 +80,7 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 		var mrd := float(rules.get("min_road_dist", 0.0)); var mpd := float(rules.get("min_poi_dist", 60.0)); var allowed: Array = rules.get("regions", [])
 		var fp: Array = t.get("footprint", [8.0, 8.0]); var rad := maxf(float(fp[0]), float(fp[1])) * 0.5
 		for _i in want:
-			for _try in 60:
+			for _try in (600 if float(rules.get("max_road_dist", 0.0)) > 0.0 else 60):          # "on the road" is a narrow target: more tries
 				var p := origin + Vector2(rng.randf_range(-half + rad, half - rad), rng.randf_range(-half + rad, half - rad))
 				if not allowed.is_empty():                                           # must sit inside an allowed region
 					var inside := false
@@ -92,6 +92,8 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 					for tr: Rect2 in regions: if tr.has_point(p): in_reg = true; break          # also the rectangles to avoid (the city)
 					if in_reg: continue
 				if mrd > 0.0 and _road_dist(roads, p) < mrd + rad: continue
+				var xrd := float(rules.get("max_road_dist", 0.0))                       # "on the road": within this distance of a road (0 = anywhere)
+				if xrd > 0.0 and _road_dist(roads, p) > xrd + rad: continue
 				var close := false
 				for q: Vector2 in placed: if q.distance_to(p) < mpd + rad: close = true; break
 				if close: continue

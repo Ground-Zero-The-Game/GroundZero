@@ -667,6 +667,27 @@ func _snowball(m: Node, p: Node3D) -> void:
 	var hm := ((sim.get("hordes") as Dictionary)[hid]["members"]) as PackedInt32Array if (sim.get("hordes") as Dictionary).has(hid) else PackedInt32Array()
 	for rid in hm: if Vector2((r.get("tx") as PackedFloat32Array)[rid] - home.x, (r.get("tz") as PackedFloat32Array)[rid] - home.z).length() < 15.0: on_target += 1
 	if hm.size() > 0 and on_target < hm.size() * 8 / 10: fails.append("only %d of %d horde members took the player as their target" % [on_target, hm.size()])
+	# a roaming horde is drawn by the loudest recent noise: its next lane is the linked street node nearest to it
+	var SG := load("res://enemies/signal_grid.gd") as GDScript
+	var hid2 := sim.call("make_horde", spot + Vector3(0, 0, 60.0), 8) as int
+	if hid2 != 0:
+		var h2: Dictionary = (sim.get("hordes") as Dictionary)[hid2]
+		var nid2 := h2["node"] as int
+		var links2: PackedInt32Array = (sim.get("_node_links") as Array)[nid2] as PackedInt32Array
+		if links2.size() >= 2:
+			var npos: PackedVector3Array = sim.get("_node_pos")
+			var target := npos[links2[links2.size() - 1]]
+			SG.call("clear"); SG.call("deposit", target + (target - npos[nid2]).normalized() * 40.0, 200.0, 60.0)
+			h2["tx"] = h2["x"]; h2["tz"] = h2["z"]                       # "arrived": it picks its next lane on the next horde tick
+			sim.call("_hordes_tick", 0.5, p)
+			var want := links2[0]; var bd := 1e18
+			var loud: Vector3 = SG.call("strongest", Vector3(h2["x"] as float, 0.0, h2["z"] as float), 200.0, st.get("signal_min"), st.get("signal_halflife"))
+			for ln in links2:
+				var dd := Vector2(npos[ln].x - loud.x, npos[ln].z - loud.z).length_squared()
+				if dd < bd: bd = dd; want = ln
+			if (h2["node"] as int) != want: fails.append("a roaming horde did not turn toward the loudest noise (node %d, wanted %d)" % [h2["node"], want])
+		SG.call("clear")
+		sim.call("disband_horde", hid2)
 	var lose0 := st.get("horde_lose_s") as float
 	st.set("horde_lose_s", 1.0)
 	p.global_position = home + Vector3(-600.0, 0.0, 0.0)             # lost him
@@ -1402,6 +1423,10 @@ func _init() -> void:
 		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
 		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
 	gpz.call("apply", p, "stand", "rifle")
+	var sl_w := p.get("weapon") as Node      # the guns not in hand hang on the body from the start (rifle on the back, pistol on the thigh), not only after the first weapon switch
+	var sl_seen := {}
+	for sl_k: Variant in (sl_w.get("_slung") as Dictionary).keys(): sl_seen[String(sl_k.get("display_name"))] = true
+	if not sl_seen.has("Pistol") or not sl_seen.has("Rifle"): fails.append("the rifle and the pistol are not both slung on the body (%s)" % [sl_seen.keys()])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -1518,6 +1543,7 @@ func _init() -> void:
 		await process_frame; await process_frame
 		var bl2 := atmo.get("blaster") as Node
 		if (bl2.get("_slots") as Array).is_empty() or not ((bl2.get("_slots") as Array)[0]["busy"] as bool): fails.append("blast slot not busy after trigger")
+		if atmo.get("wind_sway") == null: fails.append("no foliage wind node")
 		var ufo := atmo.get("ufo") as Node
 		if ufo == null: fails.append("no weird-sky node")
 		else:
