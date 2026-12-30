@@ -61,6 +61,10 @@ func _init() -> void:
 				for mi3 in (hn3 as Node3D).find_children("*", "MeshInstance3D", true, false):
 					var ab: AABB = (mi3 as MeshInstance3D).global_transform * (mi3 as MeshInstance3D).get_aabb()
 					bb = ab if first else bb.merge(ab); first = false
+				for mi4 in (hn3 as Node3D).find_children("*", "MeshInstance3D", true, false):
+					if "mountain" in str(mi4.name).to_lower() or "mountain" in str(mi4.get_parent().name).to_lower():
+						var ab4: AABB = (mi4 as MeshInstance3D).global_transform * (mi4 as MeshInstance3D).get_aabb()
+						print("CAPTURE   mountain piece ", mi4.get_parent().name, "/", mi4.name, " centre (", int(ab4.get_center().x), ",", int(ab4.get_center().z), ") size ", ab4.size.round(), " visible ", (mi4 as MeshInstance3D).is_visible_in_tree())
 				print("CAPTURE holder ", ed.map.objects[rid2]["art"], " at ", (hn3 as Node3D).global_position, " meshes bbox centre ", bb.get_center(), " size ", bb.size)
 			else: print("CAPTURE holder ", ed.map.objects[rid2]["art"], " none (state ", ed.regions.state.get(rid2, "?"), ")")
 		var lb := 0

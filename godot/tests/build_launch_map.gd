@@ -37,6 +37,9 @@ func _init() -> void:
 	for rid: int in ed.map.objects.keys():                                        # the Town pack map's own west ridge pieces stand in the flat area: cut them (World's extra.cut, region-local centre + size)
 		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
 			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160], [-106, -205, 130, 60], [166, 46, 110, 110], [270, -65, 110, 110]]       # west and north-west ridges, and the east ridges that stood alone on the water; ed.cmds.set_field(rid, "extra", rex)
+	for rid: int in ed.map.objects.keys():                                        # the Town pack map's own ridge pieces stand where the flat area and the water should be: cut them (World's extra.cut, region-local centre + size)
+		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
+			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180], [-106, -113, 163, 160], [-106, -205, 130, 60], [166, 46, 110, 110], [270, -65, 110, 110]]; ed.cmds.set_field(rid, "extra", rex)
 	# the causeway is the road only (road tiles bring their own deck), with lamps, barriers and two wrecks along it
 	var cwp := [["SM_Prop_Streetlamp_01", 345.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 345.0, 11.5, PI], ["SM_Prop_Streetlamp_01", 385.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 385.0, 11.5, PI], ["SM_Prop_Streetlamp_01", 425.0, -11.5, 0.0], ["SM_Prop_Streetlamp_01", 425.0, 11.5, PI],
 		["SM_Prop_Barrier_Concrete_01", 362.0, 4.0, PI / 2], ["SM_Prop_Barrier_Concrete_01", 366.0, -6.0, PI / 2.3], ["SM_Prop_Cone_01", 360.0, 1.0, 0.0], ["SM_Prop_Cone_01", 360.5, -3.0, 0.0], ["SM_Veh_Car_Medium_01", 398.0, 5.0, 0.3], ["SM_Veh_Truck_01", 412.0, -5.0, -0.2]]

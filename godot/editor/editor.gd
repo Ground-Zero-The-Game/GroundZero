@@ -1151,7 +1151,10 @@ func set_ui_hidden(on: bool) -> void:
 		if _path_mi: _path_mi.visible = not on
 	for nid: int in nodes:                                                                      # editor-only drawings of the map objects: biome discs and region plates/outlines are not part of a capture
 		var nk := str(map.objects[nid]["kind"]) if map.objects.has(nid) else ""
-		if nk == "biome" or nk == "world_region": (nodes[nid] as Node3D).visible = not on
+		if nk == "biome": (nodes[nid] as Node3D).visible = not on
+		elif nk == "world_region" and not _alias.has(nid) and (nodes[nid] as Node3D).get_child_count() >= 3:          # the plate's box, label and outline only: the region's own scene hangs under the same node
+			if on: for ci in 3: ((nodes[nid] as Node3D).get_child(ci) as Node3D).visible = false
+			else: ((nodes[nid] as Node3D).get_child(1) as Node3D).visible = true; _region_view(nid)
 	var al := _atmo()
 	if al != null and al.get("_label") != null: (al.get("_label") as Control).modulate.a = 1.0 if not on else 0.0        # nor is the "Time 18:00" tag
 	if on:
