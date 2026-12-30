@@ -1066,7 +1066,7 @@ func _build_ui() -> void:
 	rv.add_child(vg)
 	var _rl := Widgets.label("Placement rules (random map; applied to the next template you save)", UITheme.FS_SMALL, UITheme.C_MUTED); rv.add_child(_rl)
 	_tpl_rules = {}
-	for rr: Array in [["count min", "cmin", 0, 20, 0], ["count max", "cmax", 0, 20, 1], ["min road dist m", "road", 0, 300, 0], ["min other POI m", "poi", 0, 500, 60], ["slope max deg", "slope", 0, 60, 25]]:
+	for rr: Array in [["count min", "cmin", 0, 20, 0], ["count max", "cmax", 0, 20, 1], ["min road dist m", "road", 0, 300, 0], ["max road dist m (0 = any)", "xroad", 0, 400, 0], ["min other POI m", "poi", 0, 500, 60], ["slope max deg", "slope", 0, 60, 25]]:
 		var sb := SpinBox.new(); sb.min_value = rr[2]; sb.max_value = rr[3]; sb.value = rr[4]; sb.prefix = (rr[0] as String) + " "; sb.tooltip_text = "Template rule: " + (rr[0] as String)
 		var rk: String = rr[1]; _tpl_rules[rk] = float(rr[4]); sb.value_changed.connect(func(v: float) -> void: _tpl_rules[rk] = v); rv.add_child(sb)
 	_tpl_regions = LineEdit.new(); _tpl_regions.placeholder_text = "only inside regions (wr.town, wr.prison...)"; _tpl_regions.tooltip_text = "Comma-separated region art keys (wr.town, wr.prison, wr.police, wr.woodland). Empty = anywhere outside regions."
@@ -1121,7 +1121,7 @@ func save_template() -> void:
 	if _tpl_tags: for t: String in _tpl_tags.text.split(","): if t.strip_edges() != "": tags.append(t.strip_edges().to_lower())
 	var regs: Array = []
 	if _tpl_regions: for t: String in _tpl_regions.text.split(","): if t.strip_edges() != "": regs.append(t.strip_edges())
-	var rules := {"biomes": ["temperate"], "regions": regs, "min_road_dist": float(_tpl_rules.get("road", 0.0)), "count": [int(_tpl_rules.get("cmin", 0)), maxi(int(_tpl_rules.get("cmax", 1)), int(_tpl_rules.get("cmin", 0)))],
+	var rules := {"biomes": ["temperate"], "regions": regs, "min_road_dist": float(_tpl_rules.get("road", 0.0)), "max_road_dist": float(_tpl_rules.get("xroad", 0.0)), "count": [int(_tpl_rules.get("cmin", 0)), maxi(int(_tpl_rules.get("cmax", 1)), int(_tpl_rules.get("cmin", 0)))],
 		"slope_max_deg": float(_tpl_rules.get("slope", 25.0)), "min_poi_dist": float(_tpl_rules.get("poi", 60.0))}
 	var ok: bool = pl.save_template(selected, n, cat, tags, rules)
 	if ok: _thumbs.forget("tpl." + n)                                  # the picture is redrawn from the new contents
