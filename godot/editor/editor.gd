@@ -117,9 +117,19 @@ static func _flat(c: Color, nodepth: bool = false, vcol: bool = false) -> Standa
 # ---------- mode ----------
 func toggle() -> void: set_active(not active)
 
+func _streams_roads() -> bool:
+	return not active and world_map != null and world_map.get("stream") != null and bool((world_map.get("stream") as Node).get("enabled"))
+
+func _sync_roads(on: bool) -> void:       # entering the editor builds every road; leaving frees them again (the game streams its own)
+	for rid: int in map.objects.keys():
+		if map.objects[rid]["kind"] != "road": continue
+		if on and not nodes.has(rid): _build_road(rid, map.objects[rid])
+		elif not on and nodes.has(rid): (nodes[rid] as Node).queue_free(); nodes.erase(rid)
+
 func set_active(on: bool) -> void:
 	if on == active: return
 	active = on
+	_sync_roads(on)
 	if world_map != null: world_map.call("set_streaming", not on)      # World: the game streams cells/regions/roads/patches by distance; while editing everything is loaded
 	if not on: regions.release_all()                                    # the editor's own region loads go; the game's streaming takes over again
 	if on:
@@ -389,7 +399,9 @@ func _sync_node(id: int) -> void:
 	var k := o["kind"] as String
 	if k == "bookmark": return                                  # a camera record, nothing to draw
 	if k in PATH_KINDS:
-		if k == "road": _build_road(id, o)
+		if k == "road":
+			if _streams_roads(): return                              # in the game World's map_stream builds roads by distance: the editor's copy would load every road of the map
+			_build_road(id, o)
 		elif k == "line_build": _build_line(id, o)
 		_paths_dirty = true; if _pending.is_empty(): _drain(0.0)
 		return
