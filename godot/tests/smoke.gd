@@ -1459,7 +1459,7 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
-	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+	for zv_k: String in ["board_up", "board_up_low", "zombie_hop", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
@@ -1475,6 +1475,15 @@ func _init() -> void:
 	var sl_seen := {}
 	for sl_k: Variant in (sl_w.get("_slung") as Dictionary).keys(): sl_seen[String(sl_k.get("display_name"))] = true
 	if not sl_seen.has("Pistol") or not sl_seen.has("Rifle"): fails.append("the rifle and the pistol are not both slung on the body (%s)" % [sl_seen.keys()])
+	var dc := load("res://animation/dog_clips.gd") as GDScript      # dog clip stand-ins resolve on the Quaternius Husky and Wolf
+	for dc_model: String in ["res://enemies/dogs/Husky.gltf", "res://enemies/dogs/Wolf.gltf"]:
+		var dc_scene := (load(dc_model) as PackedScene).instantiate()
+		var dc_ap := dc_scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		for dc_k: String in dc.call("keys"):
+			if (dc.call("pick", dc_ap, dc_k) as Dictionary).is_empty(): fails.append("dog clip key %s found no clip on %s" % [dc_k, dc_model])
+		dc_scene.free()
+	var dc_loc := dc.call("locomotion", 2.4) as Dictionary
+	if dc_loc.key != "trot" or absf((dc_loc.speed as float) - 2.4 / 2.0 * 1.7) > 0.01: fails.append("dog locomotion(2.4) = %s" % [dc_loc])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:

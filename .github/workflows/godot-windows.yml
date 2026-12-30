@@ -6,6 +6,11 @@ on:
     branches: [main, godot, 'gz-*']
     paths: ['godot/**', 'synty/**', '.github/workflows/godot-windows.yml']
   workflow_dispatch:
+    inputs:
+      steam:
+        description: "Also build the Steam (store) export; this run does not publish a patch or push to itch"
+        type: boolean
+        default: false
 # One run per branch at a time: a new push to a gz-* branch cancels its older run, so the
 # queue stays short and main's itch builds are not delayed. main is never cancelled or replaced (its group is unique per run, so GitHub does not drop a queued main run when a newer push arrives; before this, most main runs were cancelled and no itch build landed).
 concurrency:
@@ -55,6 +60,25 @@ jobs:
           cd godot && mkdir -p /tmp/pk && godot --headless --export-pack "Windows Desktop" /tmp/pk/game.pck
           cd /tmp/pk && GZ_NOCITY=1 timeout 300 godot --headless --main-pack game.pck -s res://tests/packed_check.gd 2>&1 | tee packed.log | grep -E "PACKED|SCRIPT ERROR" || true
           grep -q "PACKED OK" packed.log
+      - name: Store build check (the "Steam" preset hides the developer items)
+        run: |
+          cd godot && mkdir -p /tmp/sk && godot --headless --export-pack "Steam" /tmp/sk/game.pck
+          cd /tmp/sk && GZ_NOCITY=1 timeout 300 godot --headless --main-pack game.pck -s res://tests/steam_check.gd 2>&1 | tee steam.log | grep -E "STEAM|SCRIPT ERROR" || true
+          grep -q "STEAM OK" steam.log
+      - name: Steam export (manual runs with the steam box ticked; no report token, never pushed to itch)
+        if: inputs.steam
+        run: |
+          cd godot && mkdir -p build-steam
+          echo "$(cat VERSION).${GITHUB_RUN_NUMBER}" > version.txt
+          rm -f bug_token.txt
+          godot --headless --export-release "Steam" build-steam/GroundZero.exe
+          cd build-steam && zip -r ../../GroundZero-steam.zip .
+      - uses: actions/upload-artifact@v4
+        if: inputs.steam
+        with:
+          name: GroundZero-steam
+          path: GroundZero-steam.zip
+          retention-days: 1
       - name: Export
         env:
           REPORTS_TOKEN: ${{ secrets.REPORTS_TOKEN }}     # fine-grained token for the GroundZero-Reports repo ONLY; lets F8 reports upload (docs/debugger.md)
@@ -94,7 +118,7 @@ jobs:
             patchout/latest.json
           retention-days: 14
       - name: Publish the patch (main only; skipped until PATCH_UPLOAD_URL and PATCH_UPLOAD_TOKEN exist)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !inputs.steam
         env:
           PATCH_UPLOAD_URL: ${{ vars.PATCH_UPLOAD_URL }}
           PATCH_UPLOAD_TOKEN: ${{ secrets.PATCH_UPLOAD_TOKEN }}
@@ -104,7 +128,7 @@ jobs:
           # upload the .pck first, latest.json last, so a client never sees a version whose file is missing
           for f in patch-*.pck latest.json; do curl -fsS -X PUT -H "Authorization: Bearer $PATCH_UPLOAD_TOKEN" --data-binary @"$f" "$PATCH_UPLOAD_URL/$f"; done
       - name: Push to itch.io (private draft; main only; skipped if no key)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && !inputs.steam
         env:
           BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
           ITCH_TARGET: ${{ vars.ITCH_TARGET }}
