@@ -772,7 +772,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 			sur.set("cooldown", 0.0); dlg.call("open_survivor", rec_node, sur); dlg.call("_pick", "join")      # join through the talk box
 			if not (rec_node.get("survivors") as Array).has(sur):                # recruited: the box says so and shows the trust bar full
 				var tb: ProgressBar = dlg.get("_trust")
-				if not String((dlg.get("_text") as Label).text).contains("RECRUITED") or tb.value < tb.max_value or not (tb.get_parent() as Control).visible: fails.append("rts: the talk box does not show the recruited state")
+				if not String((dlg.get("_text") as Label).text).contains("joins your squad") or tb.value < tb.max_value or not (tb.get_parent() as Control).visible: fails.append("rts: the talk box does not show the recruited state")
 			dlg.call("close")
 		if not (rec_node.get("survivors") as Array).has(sur): joined = true
 		if not joined or (ctl.get("units") as Array).size() != units_before + 1: fails.append("rts: a survivor with enough trust did not join the squad")

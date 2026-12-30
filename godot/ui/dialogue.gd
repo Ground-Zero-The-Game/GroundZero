@@ -17,6 +17,7 @@ var _text: Label
 var _trust: ProgressBar
 var _trust_l: Label
 var _row: VBoxContainer
+var _hint: Label
 var _cb: Callable
 var _ids: Array[String] = []
 var _enabled: Array[bool] = []
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_trust = Widgets.progress(UITheme.good(), Vector2(260, 12)); _trust.size_flags_vertical = Control.SIZE_SHRINK_CENTER; tr.add_child(_trust)
 	_trust_l = Widgets.label("", UITheme.FS_SMALL, UITheme.C_MUTED); tr.add_child(_trust_l)
 	_row = Widgets.vbox(); v.add_child(_row)
-	v.add_child(Widgets.label("1-3 or click to choose.   Esc to walk away.", UITheme.FS_SMALL, UITheme.C_MUTED))
+	_hint = Widgets.label("", UITheme.FS_SMALL, UITheme.C_MUTED); v.add_child(_hint)
 	_panel.resized.connect(_place); get_viewport().size_changed.connect(_place)
 
 func _place() -> void:
@@ -69,6 +70,7 @@ func update(spec: Dictionary) -> void:
 		var b := Widgets.button("%d   %s%s" % [i, ch.get("label", ""), ch.get("reason", "")], func() -> void: _pick(id), ch.get("tip", "") as String)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.disabled = not on; _row.add_child(b)
 		_ids.append(id); _enabled.append(on)
+	_hint.text = "1 or click to continue.   Esc to walk away." if i == 1 else "1-%d or click to choose.   Esc to walk away." % i
 	_panel.reset_size(); _place.call_deferred()
 
 func close() -> void:
@@ -107,5 +109,5 @@ func _survivor_choice(id: String) -> void:
 	if id == "leave" or _survivor == null or not is_instance_valid(_survivor): close(); return
 	var s := _survivor
 	var msg := (_recruit.call("talk", s) if id == "join" else _recruit.call("gift", s)) as String
-	if not is_instance_valid(s) or s.is_queued_for_deletion(): var full := float((_recruit.get("rules") as Resource).get("trust_to_join")); update({"name": msg.get_slice(" ", 0), "text": msg + " RECRUITED: now in your squad.", "trust": full, "trust_max": full, "choices": [{"id": "leave", "label": "Let's go."}]}); _survivor = null; return
+	if not is_instance_valid(s) or s.is_queued_for_deletion(): var full := float((_recruit.get("rules") as Resource).get("trust_to_join")); update({"name": msg.get_slice(" ", 0), "text": "%s joins your squad." % msg.get_slice(" ", 0), "trust": full, "trust_max": full, "choices": [{"id": "leave", "label": "Let's go."}]}); _survivor = null; return
 	update(_survivor_spec(s, msg))
