@@ -1846,6 +1846,10 @@ func _init() -> void:
 					var kit_ray := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 + kit_at.x, 20.0, kit_at.z), Vector3(3000.0 + kit_at.x, -2.0, kit_at.z), 1))
 					if kit_ray.is_empty() or (kit_ray.position as Vector3).y < 2.5: fails.append("%s: its fence/wall is not solid: %s" % [kit_art, kit_ray.get("position")])
 				if ((lv.call("region_node", kit_h) as Node3D).get_node("Nav") as NavigationRegion3D).navigation_mesh == null: fails.append("%s has no navmesh" % kit_art)
+				if kit_art != "wr.woodland":      # the plate's ground collider sits where the plate is (QA: it was part of the displaced set)
+					var kit_half := 56.0 if kit_art == "wr.police" else 120.0
+					var kit_gr := lv.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(3000.0 + kit_half, 20.0, kit_half), Vector3(3000.0 + kit_half, -5.0, kit_half), 1))
+					if kit_gr.is_empty() or absf((kit_gr.position as Vector3).y) > 0.6: fails.append("%s: no ground collider at its plate corner (%s)" % [kit_art, kit_gr.get("position")])
 				var kit_far := _region_strays(lv.call("region_node", kit_h) as Node3D, 160.0 if kit_art != "wr.woodland" else 330.0)      # batched visuals must sit with their colliders (the double-offset bug)
 				if kit_far > 0: fails.append("%s: %d meshes drawn outside the region (batched visuals offset from the region holder)" % [kit_art, kit_far])
 			lv.call("free_region", kit_h)
