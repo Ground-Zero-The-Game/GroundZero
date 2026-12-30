@@ -40,6 +40,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.cam.global_position.distance_to(Vector3(5, 0, 0)) >= d0: f.append("editor: wheel zoom did not move toward the point under the mouse")
 	for i in 60: ed.zoom(zsp, 1.0)
 	if ed.cam.global_position.distance_to(ed._ground_hit(zsp)) < 1.5: f.append("editor: wheel zoom ran into what is under the mouse")
+	var pal: Node = ed._pal
+	var vp_scale: float = tree.root.content_scale_factor
+	tree.root.content_scale_factor = 1.6; pal._fit_tabs()
+	if pal._tabs.visible or not pal._cat_drop.visible: f.append("editor: palette tabs did not turn into a dropdown at 160% UI scale")
+	tree.root.content_scale_factor = 1.0; pal._fit_tabs()
+	if not pal._tabs.visible or pal._cat_drop.visible: f.append("editor: palette tabs did not come back at 100%")
+	tree.root.content_scale_factor = vp_scale; pal._fit_tabs()
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
