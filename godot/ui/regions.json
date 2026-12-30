@@ -1,5 +1,5 @@
 {
- "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload. regions[].territory.radius = degrees: a small organic blob around the pin is the visit-able zone, painted on the globe (baked into ui/globe_territory.json by tools/make_globe_data.py: re-run it after changing them). news: week-one outbreak feed, 3 lines shown at a time and cycled every ~8 s (world_news adds one more).",
+ "_doc": "Home-menu globe data (ui/globe.gd). pin = [lat, lon] degrees. free/paid = price class; locked = not owned (DLC). maps[].size = small|medium|huge; maps[].starter = loads the existing starter map until the map generator exists. areas[].d = [dlat, dlon] offset from the region pin; areas[].chunk = the map-editor region (wr.*) placed inside the city map. Hot reload: F4 / data_reload. regions[].territory.radius = degrees: a small organic blob around the pin is the visit-able zone, painted on the globe (baked into ui/globe_territory.json by tools/make_globe_data.py: re-run it after changing them). news: week-one outbreak feed, 3 lines shown at a time and cycled every ~8 s (world_news adds one more). maps[].soon = shown as \"coming soon\" (no real content yet). The playable map is whatever the game loaded at start: editor/maps/live.json (the launch map) when present, else the generated city.",
  "world_news": [
   "Day 1: Hospitals in three countries report the same fever. Officials say it is contained.",
   "Day 2: Air traffic halted over the Atlantic. No reason given.",
@@ -85,8 +85,8 @@
      "name": "Forest",
      "locked": false,
      "d": [
-      -3.5,
-      2.0
+      -4.6,
+      3.2
      ],
      "chunk": "wr.forest"
     }
@@ -94,7 +94,7 @@
    "maps": [
     {
      "id": "ashford",
-     "name": "Ashford (starter)",
+     "name": "Ashford County",
      "size": "small",
      "starter": true
     },
@@ -102,13 +102,15 @@
      "id": "riverbend",
      "name": "Riverbend Crossing",
      "size": "medium",
-     "starter": true
+     "starter": true,
+     "soon": true
     },
     {
      "id": "plains",
      "name": "Great Plains Sprawl",
      "size": "huge",
-     "starter": true
+     "starter": true,
+     "soon": true
     }
    ],
    "territory": {
@@ -166,13 +168,15 @@
      "id": "harbor",
      "name": "Harbor Town",
      "size": "small",
-     "starter": true
+     "starter": true,
+     "soon": true
     },
     {
      "id": "pass",
      "name": "Cascade Pass",
      "size": "medium",
-     "starter": true
+     "starter": true,
+     "soon": true
     }
    ],
    "territory": {

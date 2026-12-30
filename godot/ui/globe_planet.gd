@@ -36,10 +36,14 @@ float vnoise(vec3 x) {
 		mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);
 }
 float fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; } return s; }
+uniform float storm_gain = 1.0;
+uniform float storm_size = 1.0;
+uniform vec3 storm_a = vec3(0.75, 0.28, 0.60);
+uniform vec3 storm_b = vec3(0.20, -0.38, 0.90);
 vec3 warp3(vec3 p, float t) { return p + 0.55 * vec3(vnoise(p * 0.9 + vec3(t * 0.004, 0.0, 0.0)), vnoise(p * 0.9 + vec3(7.1, t * 0.004, 0.0)), vnoise(p * 0.9 + vec3(3.3, 0.0, t * 0.004))) - 0.27; }
 // a spiral storm cell (hurricane): two arms winding in toward a clear eye, fading out with distance; spin follows the hemisphere
 float storm(vec3 n, vec3 c, float t) {
-	float d = acos(clamp(dot(n, c), -1.0, 1.0));
+	float d = acos(clamp(dot(n, c), -1.0, 1.0)) / storm_size;
 	if (d > 0.30) return 0.0;
 	vec3 A = normalize(cross(c, vec3(0.0, 1.0, 0.0))); vec3 B = cross(c, A);
 	vec3 tt = n - c * dot(n, c);
@@ -58,10 +62,10 @@ float cloud_cover(vec3 n, float t) {
 	base += 0.30 * (fbm(p * 5.5 + vec3(t * 0.014, 0.0, 3.0)) - 0.5) + 0.12 * (vnoise(p * 17.0) - 0.5);       // fine breakup so the edges are crisp and structured
 	float c = clamp((base - 0.51) * 3.6, 0.0, 1.0);                                                        // graded density: dense cores, wispy edges
 	float a = t * 0.004; float ca = cos(a); float sa = sin(a);
-	vec3 s1 = normalize(vec3(-0.62, 0.33, 0.71)); vec3 s2 = normalize(vec3(0.75, 0.28, 0.60)); vec3 s3 = normalize(vec3(0.20, -0.38, 0.90)); vec3 s4 = normalize(vec3(-0.90, -0.30, 0.31));
+	vec3 s1 = normalize(vec3(-0.62, 0.33, 0.71)); vec3 s2 = normalize(storm_a); vec3 s3 = normalize(storm_b); vec3 s4 = normalize(vec3(-0.90, -0.30, 0.31));
 	s1 = vec3(s1.x * ca + s1.z * sa, s1.y, -s1.x * sa + s1.z * ca); s2 = vec3(s2.x * ca + s2.z * sa, s2.y, -s2.x * sa + s2.z * ca);
 	s3 = vec3(s3.x * ca + s3.z * sa, s3.y, -s3.x * sa + s3.z * ca); s4 = vec3(s4.x * ca + s4.z * sa, s4.y, -s4.x * sa + s4.z * ca);
-	float st = max(storm(n, s2, t), storm(n, s3, t));
+	float st = max(storm(n, s2, t), storm(n, s3, t)) * storm_gain;
 	return clamp(max(c, st), 0.0, 1.0);
 }
 """

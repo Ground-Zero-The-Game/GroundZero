@@ -13,6 +13,7 @@ const Planet := preload("res://ui/globe_planet.gd")
 const Settings := preload("res://ui/settings.gd")
 const Widgets := preload("res://ui/widgets.gd")
 const DATA := "res://ui/regions.json"
+const LAUNCH_MAP := "res://editor/maps/live.json"     # world/map_world.gd loads it at start when it exists; else the generated city (the fallback)
 enum S { HOME, IN, REGION, OUT }
 const DUR := 1.1                       # seconds for the zoom in / out
 const CAM_DIST := 5.0
@@ -99,7 +100,6 @@ var _news_card: PanelContainer
 var _news_box: VBoxContainer
 var _region_panel: PanelContainer
 var _rbox: VBoxContainer
-var _seed_edit: LineEdit
 var _halfh: float = CAM_DIST * tan(deg_to_rad(FOV * 0.5))
 var _halfw: float = 1.78 * CAM_DIST * tan(deg_to_rad(FOV * 0.5))
 
@@ -200,6 +200,10 @@ func back() -> bool:
 # Capture helper for Steam shots and the trailer: hides every flat element, leaves the planet and stars.
 func set_clean(on: bool) -> void:
 	clean = on; _news_card.visible = not on; _shade.visible = not on; _dirty = true
+
+# The news card steps aside while a text page (credits, creative start) is up on the left.
+func set_news_visible(on: bool) -> void:
+	_news_card.visible = on and not clean
 
 func state_name() -> String: return ["home", "zooming in", "region", "zooming out"][state]
 
@@ -347,17 +351,21 @@ func _build_region_panel() -> void:
 		var al := bool((a as Dictionary).get("locked", false))
 		_rbox.add_child(soft(Widgets.label(String((a as Dictionary)["name"]) + ("   locked" if al else ""), 18, M if al else W)))
 	_rbox.add_child(_gap(18))
+	var rid := String(r["id"]); var playable := ""
 	for m in (r.get("maps", []) as Array):
-		var md := m as Dictionary; var rid := String(r["id"]); var mid := String(md["id"])
-		var b := item("%s  %s" % [md["name"], String(md["size"]).to_lower()], func() -> void: start_map.emit(rid, mid, _current_seed()), "Generated from the region recipe '%s'; for now this loads the starter map" % r.get("recipe", ""), 30)
-		b.disabled = locked; _rbox.add_child(b)
-	_rbox.add_child(_gap(10))
-	var row := HBoxContainer.new(); row.add_theme_constant_override("separation", 10); _rbox.add_child(row)
-	row.add_child(Widgets.label("seed", 14, M))
-	_seed_edit = LineEdit.new(); _seed_edit.custom_minimum_size = Vector2(150, 0); _seed_edit.flat = true; _seed_edit.text = str(_new_seed()); _seed_edit.tooltip_text = "Same seed, same map. Share it or type one in."; row.add_child(_seed_edit)
-	row.add_child(item("reroll", func() -> void: _seed_edit.text = str(_new_seed()), "", 16))
-	var rid2 := String(r["id"])
-	var nb := item("New random map", func() -> void: start_map.emit(rid2, "random", _current_seed()), "A new map from the region recipe with the seed above", 30); nb.disabled = locked; _rbox.add_child(nb)
+		var md := m as Dictionary
+		if not bool(md.get("soon", false)) and not locked: playable = String(md["id"]); break
+	if playable != "":
+		_rbox.add_child(item("Play Survival", func() -> void: start_map.emit(rid, playable, 0), "One survivor. Scavenge, hold out, grow.", 44))
+		_rbox.add_child(soft(Widgets.label("Ashford County" if launch_map_live() else "Ashford city", 14, M)))
+		_rbox.add_child(_gap(10))
+	for m in (r.get("maps", []) as Array):
+		var md := m as Dictionary; var mid := String(md["id"]); var soon := bool(md.get("soon", false))
+		if mid == playable: continue
+		var b := item("%s  %s" % [md["name"], "coming soon" if soon and not locked else String(md["size"]).to_lower()], func() -> void: start_map.emit(rid, mid, 0), "", 24)
+		b.disabled = locked or soon; _rbox.add_child(b)
+	var nb := item("Random maps  coming soon", func() -> void: pass, "A unique map for every player, from a seed", 24); nb.disabled = true
+	if not locked: _rbox.add_child(nb)
 	if locked: _rbox.add_child(soft(Widgets.label("Unlock this region with its DLC pack.", 14, UITheme.C_WARN)))
 	_status = soft(Widgets.label("", 14, M)); _rbox.add_child(_status)
 	_rbox.add_child(_gap(10)); _rbox.add_child(item("Back", func() -> void: back(), "", 34))
@@ -366,9 +374,8 @@ func _build_region_panel() -> void:
 static func soft(l: Label) -> Label:            # a dark soft edge so thin white type stays readable over the globe
 	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.06, 0.85)); l.add_theme_constant_override("outline_size", 5); return l
 
+static func launch_map_live() -> bool:
+	return OS.get_environment("GZ_MAP_FILE") == "" and FileAccess.file_exists(LAUNCH_MAP)
+
 func _gap(h: int) -> Control:
 	var c := Control.new(); c.custom_minimum_size = Vector2(0, h); return c
-
-func _new_seed() -> int: return randi() % 1000000
-func _current_seed() -> int:
-	return int(_seed_edit.text) if _seed_edit != null and _seed_edit.text.is_valid_int() else 0
