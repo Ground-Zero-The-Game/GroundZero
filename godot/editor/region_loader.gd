@@ -38,7 +38,7 @@ func _sync_level(lv: Node, id: int, o: Dictionary) -> void:
 		var n: Node3D = lv.call("region_node", h)
 		if n: n.visible = bool((o["extra"] as Dictionary).get("visible", true))
 		return
-	var h2: int = lv.call("spawn_region", o["art"] as String, _xform(o), {"cut": (o["extra"] as Dictionary).get("cut", [])})
+	var h2: int = lv.call("spawn_region", o["art"] as String, _xform(o), {"cut": (o["extra"] as Dictionary).get("cut", []), "clear": (o["extra"] as Dictionary).get("clear", [])})
 	var rn: Variant = lv.get("regions")                   # World's loader steps in _process; edit mode pauses the game, so without this a region stays at "loading..." (a flat plate) for as long as you edit
 	if rn is Node: (rn as Node).process_mode = Node.PROCESS_MODE_ALWAYS
 	_handles[id] = h2; state[id] = "loading"; state_changed.emit(id, "loading"); set_process(true)

@@ -123,11 +123,14 @@ func _apply(id: int) -> void:
 		node.global_position = Vector3(float(p[0]), float(p[1]), float(p[2])); node.rotation = Vector3(float(o.get("pitch", 0.0)), float(o["yaw"]), float(o.get("roll", 0.0))); node.scale = Vector3.ONE * float(o["scale"])      # pitch and roll: leaning / fallen props (editor)
 
 # --- the hooks the editor calls -----------------------------------------------------------------
+func _nav_dirty() -> void:      # land came or went: the main navmesh (it parses the gz_nav group) must bake again, once for any number of changes in a row
+	if level != null and level.get("nav") != null: (level.get("nav") as Node).call("mark_dirty")
+
 func spawn_object(o: Dictionary) -> Node3D:
 	var id := int(o["id"])
 	if _nodes.has(id): return _nodes[id]
 	if o["kind"] == "terrain":
-		var tn := TerrainCell.build(o); holder.add_child(tn); tn.set_meta("map_id", id); _nodes[id] = tn; _recover(); return tn
+		var tn := TerrainCell.build(o); tn.add_to_group(&"gz_nav"); holder.add_child(tn); tn.set_meta("map_id", id); _nodes[id] = tn; _recover(); _nav_dirty(); return tn
 	if (o["art"] as String).begins_with("kitbld."):       # generated kit buildings (world/kit_buildings.gd)
 		var kb := KitBuildings.build(o["art"] as String)
 		if kb == null: return null
@@ -159,7 +162,9 @@ func unload_object(id: int) -> void:
 	var n: Node3D = _nodes.get(id)
 	if n == null: return
 	if (map.objects.get(id, {}).get("extra", {}) as Dictionary).has("legacy"): return
+	var was_land: bool = map.objects.get(id, {}).get("kind", "") == "terrain"
 	_nodes.erase(id); n.queue_free(); _recover()
+	if was_land: _nav_dirty()
 
 # The first player spawn marker the user dropped in the editor (art "spawn.player"), or null: level.player_start() prefers it.
 func player_spawn() -> Variant:

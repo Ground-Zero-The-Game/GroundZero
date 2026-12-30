@@ -59,12 +59,15 @@ func _done() -> void:
 func _process(_dt: float) -> void:
 	if NavigationServer3D.map_get_closest_point(_region.get_navigation_map(), Vector3(0, 0, 12)).z < 6.0: return
 	ready_to_use = true; set_process(false)
+	if _early: _early = false; mark_dirty()
 	print("GZ nav: ", polygons, " polygons, baked in ", bake_ms, " ms, ready after ", Time.get_ticks_msec() - _t0, " ms")
 	baked.emit()
 
 # A collider was removed or added (a door broken): bake again soon, once for any number of changes in a row.
+var _early := false
 func mark_dirty() -> void:
-	if _dirty or not ready_to_use: return
+	if not ready_to_use: _early = true; return          # geometry that arrived while the first bake ran: bake again as soon as it is ready
+	if _dirty: return
 	_dirty = true
 	get_tree().create_timer(2.0).timeout.connect(_rebake)
 

@@ -45,7 +45,7 @@ func spawn_region(art: String, xform: Transform3D, opts: Dictionary = {}) -> int
 	var h := _next; _next += 1
 	var holder := Node3D.new(); holder.name = "Region_%d_%s" % [h, art.trim_prefix("wr.")]
 	_level.add_child(holder); holder.global_transform = xform
-	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null, "cut": opts.get("cut", [])}
+	var rec := {"art": art, "holder": holder, "state": "loading", "xform": xform, "scene": null, "step": 0, "nav": null, "cut": opts.get("cut", []), "clear": opts.get("clear", [])}
 	_r[h] = rec
 	var def: Dictionary = SCENES.get(art, {})
 	_grow_world(art, xform)
@@ -57,6 +57,18 @@ func spawn_region(art: String, xform: Transform3D, opts: Dictionary = {}) -> int
 	ResourceLoader.load_threaded_request(def["scene"] as String)
 	rec["path"] = def["scene"]; set_process(true)
 	return h
+
+# opts "clear": [[x, z, w, d], ...] (region-local, centre + size): fence/post/gate pieces of the pack map inside a rect are removed (a map road that runs through the pack's own fence).
+func _clear_props(rec: Dictionary, inst: Node) -> void:
+	var inv := (rec["holder"] as Node3D).global_transform.affine_inverse(); var gone := 0
+	for n: Node in inst.find_children("*", "MeshInstance3D", true, false):
+		var nm := String(n.name)
+		if not (nm.contains("Fence") or nm.contains("Gate")): continue
+		var c: Vector3 = inv * (n as Node3D).global_position
+		for r: Variant in rec["clear"] as Array:
+			var a := r as Array
+			if absf(c.x - float(a[0])) <= float(a[2]) * 0.5 and absf(c.z - float(a[1])) <= float(a[3]) * 0.5: n.queue_free(); gone += 1; break
+	if gone > 0: print("GZ region clear: ", gone, " fence pieces removed from ", rec["art"])
 
 func _cut_mountains(rec: Dictionary, inst: Node) -> void:
 	var holder := rec["holder"] as Node3D; var inv := holder.global_transform.affine_inverse(); var gone := 0
@@ -154,6 +166,7 @@ func _process(_dt: float) -> void:
 				if true:
 					if _level.has_method("fix_mirrored"): _level.call("fix_mirrored", inst)
 					if not (rec["cut"] as Array).is_empty(): _cut_mountains(rec, inst)
+					if not (rec["clear"] as Array).is_empty(): _clear_props(rec, inst)
 					rec["step"] = 2
 			2:                                                   # batch the repeated meshes like the start city, in slices (BH10: no frame longer than ~BUDGET_MS)
 				if not rec.has("job"): rec["job"] = Batch.begin(rec["inst"] as Node, rec["holder"] as Node3D)
