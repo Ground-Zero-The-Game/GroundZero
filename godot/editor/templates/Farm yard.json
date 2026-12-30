@@ -144,8 +144,8 @@
 			3,
 			3
 		],
-		"min_poi_dist": 120.0,
-		"min_road_dist": 40.0,
+		"min_poi_dist": 45.0,
+		"min_road_dist": 14.0,
 		"regions": [],
 		"slope_max_deg": 10.0
 	},

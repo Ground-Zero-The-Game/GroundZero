@@ -28,6 +28,15 @@ func _open_walk(m: Node, around: Vector3, length: float = 8.0) -> Array[Vector3]
 			return [cand, far]
 	return []
 
+func _job_dbg(job: Object) -> String:
+	var w: Variant = job.get("_worker")
+	if w == null or not is_instance_valid(w): return " | no worker"
+	var u := w as Node3D
+	var work: Array = job.get("_work")
+	var nx: String = "none" if work.is_empty() else "%s at %s (%.1f m from worker, y %.2f)" % [work[0].kind, work[0].pos, Vector2(work[0].pos.x - u.global_position.x, work[0].pos.z - u.global_position.z).length(), work[0].pos.y - u.global_position.y]
+	var wk: Object = u.get("_walk")
+	return " | worker %s pos %s cmd %s moving %s blocked %.1f path %s pi %s done %s stuck %.1f _t %.1f queue %d next %s" % [u.get("unit_name"), u.global_position, (u.get("cmd") as Dictionary).get("type", "-"), u.get("moving"), u.get("_blocked"), wk.get("path").size() if wk.get("path") != null else "?", wk.get("i"), wk.get("done"), wk.get("stuck"), job.get("_t"), work.size(), nx]
+
 func _pt_hits(sp: PhysicsDirectSpaceState3D, p: Vector3) -> int:
 	var q := PhysicsPointQueryParameters3D.new(); q.position = p; q.collision_mask = 1
 	return sp.intersect_point(q, 4).size()
@@ -195,12 +204,15 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	for u: Node3D in units: (u.get("weapon") as Node).connect("fired", func(_a: Vector3, _b: Vector3, _h: Dictionary) -> void: shots[0] += 1)
 	var zs: Array = m.get("zombies")
 	for z in zs: if is_instance_valid(z) and z != zv: z.global_position = Vector3(0, -50, 0) + Vector3(randf() * 4.0, 0, 0)     # park the others below the map
-	var zspot: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 10, 7.0, 10.0, 1.0, 2.0)
-	if zspot.is_empty() or zs.is_empty(): fails.append("rts: no spot or zombie for the shooting check"); return fails
+	var zspot: Array[Vector3] = m.get("level").call("spawn_spots", u0.global_position, 30, 7.0, 10.0, 1.0, 1.0)
+	if zs.is_empty(): fails.append("rts: no zombie for the shooting check"); return fails
 	var z0: Node3D = zv
 	var sp: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
-	for cand in zspot:                                  # a spot the squad can see (no wall between)
-		if sp.intersect_ray(PhysicsRayQueryParameters3D.create(u0.global_position + Vector3(0, 1.4, 0), cand + Vector3(0, 1.2, 0), 1)).is_empty(): zspot = [cand]; break
+	var clear_spot := Vector3.INF
+	for cand in zspot:                                  # a spot the squad can see (no wall between): a blocked one would test nothing
+		if sp.intersect_ray(PhysicsRayQueryParameters3D.create(u0.global_position + Vector3(0, 1.4, 0), cand + Vector3(0, 1.2, 0), 1)).is_empty(): clear_spot = cand; break
+	if clear_spot == Vector3.INF: fails.append("rts: no visible spot 7-10 m from the squad for the shooting check (%d candidates)" % zspot.size()); return fails
+	zspot = [clear_spot]
 	z0.set("hp", 1.0e9); z0.global_position = zspot[0] + Vector3(0, 0.2, 0)
 	await tree.create_timer(5.0).timeout
 	if shots[0] < 1: fails.append("rts: no squad member fired at a zombie 7-10 m away in 5 s")
@@ -508,7 +520,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 						await tree.create_timer(0.5).timeout; t += 0.5
 						for z in m.get("zombies"): if is_instance_valid(z): z.global_position = Vector3(0, -50, 0)      # the street population keeps spawning round the squad; a fight pauses the job by design and this check is about the work
 					var st: Dictionary = (ctl.get("building_state") as Dictionary).get(pick_name, {})
-					if not st.get("barricaded", false): fails.append("rts: barricade job on %s (%d rooms) did not finish in 150 s (phase %s, room %d)" % [pick_name, pick_n, job.get("_phase"), job.get("_i")])
+					if not st.get("barricaded", false): fails.append("rts: barricade job on %s (%d rooms) did not finish in 150 s (phase %s, room %d)%s" % [pick_name, pick_n, job.get("_phase"), job.get("_i"), _job_dbg(job)])
 					var ro: Array = job.get("room_order")
 					var planned: Array = job.get("rooms")
 					if ro.size() != planned.size(): fails.append("rts: %d of %d rooms were cleared" % [ro.size(), planned.size()])
@@ -686,6 +698,10 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					if dn is Node:
 						if dn is CollisionObject3D: door_rids.append((dn as CollisionObject3D).get_rid())
 						for cb: Node in (dn as Node).find_children("*", "CollisionObject3D", true, false): door_rids.append((cb as CollisionObject3D).get_rid())
+		var settle := 0.0                                                             # earlier checks break doors: the navmesh rebakes 2 s later. Read routes only from a settled mesh.
+		while settle < 60.0 and rn.has_method("settled") and not (rn.call("settled") as bool):
+			await tree.create_timer(0.5).timeout; settle += 0.5
+		await tree.physics_frame
 		var tested := false
 		seed(20261223)                                                                # the same street spots every run
 		var spots_r: Array = m.get("level").call("spawn_spots", Vector3.ZERO, 40, 6.0, 45.0, 1.5, 4.0)      # a fixed centre: the squad may be anywhere by now
@@ -702,7 +718,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 					var hq := PhysicsRayQueryParameters3D.create(rp[q - 1] + Vector3(0, 1.2, 0), rp[q] + Vector3(0, 1.2, 0), 1); hq.exclude = door_rids
 					var hr_ := rsp.intersect_ray(hq)
 					if not hr_.is_empty(): bad += 1; hit_name = "%s at %s" % [str((hr_.collider as Node).get_path()), hr_.position]
-				if bad > 0: fails.append("rts: a navmesh route from %s to %s crosses a solid obstacle in %d of %d segments (%s)" % [pa, pb, bad, rp.size() - 1, hit_name])
+				if bad > 0: fails.append("rts: a navmesh route from %s to %s crosses a solid obstacle in %d of %d segments (%s; nav settled %s after %.1f s wait, %d polygons)" % [pa, pb, bad, rp.size() - 1, hit_name, rn.call("settled"), settle, rn.get("polygons")])
 				break
 			if tested: break
 		if not tested: fails.append("rts: the route check found no pair of street spots with something between them (seed or map changed)")

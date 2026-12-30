@@ -446,7 +446,7 @@ func _process(dt: float) -> void:
 		var dip := sin(clampf(k, 0.0, 1.0) * PI)               # gun tilts down and rolls, then returns
 		if not reload_by_clip:
 			match stats.reload_style:
-				"bolt": rot += Vector3(-0.4 * dip, 0.0, -0.55 * dip); p += Vector3(0.07 * dip, -0.2 * dip, -0.22 * dip)      # drops off the face and pushes out, so the stock clears head and shoulder
+				"bolt": rot += Vector3(-0.4 * dip, 0.0, -0.55 * dip); p += Vector3(0.09 * dip, -0.27 * dip, -0.22 * dip)      # drops off the face and pushes out, so the stock clears head and shoulder
 				"pump": rot += Vector3(-0.5 * dip, 0.0, 0.6 * dip); p += Vector3(0.03 * dip, -0.14 * dip, -0.06 * dip)
 				_: rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
 			if stats.reload_style == "bolt":      # the trigger hand leaves the grip for the bolt handle: lift, pull back, push forward, down

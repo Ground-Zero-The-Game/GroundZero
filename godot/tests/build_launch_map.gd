@@ -13,16 +13,16 @@ func _init() -> void:
 	var pl: RefCounted = ed.pl
 	# 1. the two POI templates (props only: the Apocalypse pack has no farm pieces, see docs/missing-assets.md)
 	_template(ed, "Garage camp", "Camp", ["garage", "vehicles"], [["SM_Bld_AutoRepair_01", Vector3(0, 0, 0)], ["SM_Prop_Barrel_01", Vector3(11, 0, 3)], ["SM_Prop_Crate_01", Vector3(-9, 0, 5)],
-		["SM_Prop_Generator_01", Vector3(-9, 0, -5)], ["SM_Prop_Sandbag_Wall_01", Vector3(0, 0, 12)], ["SM_Prop_Barrel_Water_01", Vector3(12, 0, -4)]], {"count": [3, 4], "min_road_dist": 30.0, "min_poi_dist": 120.0, "slope_max_deg": 12.0})
+		["SM_Prop_Generator_01", Vector3(-9, 0, -5)], ["SM_Prop_Sandbag_Wall_01", Vector3(0, 0, 12)], ["SM_Prop_Barrel_Water_01", Vector3(12, 0, -4)]], {"count": [3, 4], "min_road_dist": 14.0, "min_poi_dist": 45.0, "slope_max_deg": 12.0})
 	_template(ed, "Farm yard", "Farm", ["farm", "water"], [["SM_Bld_WaterTank_01", Vector3(0, 0, 0)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-8, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(-3, 0, 10)],
-		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [3, 3], "min_road_dist": 40.0, "min_poi_dist": 120.0, "slope_max_deg": 10.0})
-	_template(ed, "Gas station", "Shop", ["fuel", "road"], [["SM_Bld_Shop_Small_01", Vector3(0, 0, 0)], ["SM_Prop_Gaspump_01", Vector3(-7, 0, 9)], ["SM_Prop_Gaspump_02", Vector3(-3, 0, 9)], ["SM_Prop_Gaspump_Burnt_01", Vector3(1, 0, 9)], ["SM_Prop_Gaspump_Cover_01", Vector3(-3, 0, 9)], ["SM_Prop_GasCan_01", Vector3(5, 0, 6)], ["SM_Prop_Barrel_01", Vector3(8, 0, -3)]], {"count": [2, 2], "min_road_dist": 8.0, "max_road_dist": 40.0, "min_poi_dist": 150.0, "slope_max_deg": 6.0})
+		["SM_Env_Fence_Wood_Straight_01", Vector3(2, 0, 10)], ["SM_Env_Fence_Wood_Straight_01", Vector3(7, 0, 10)], ["SM_Prop_Pallet_01", Vector3(9, 0, -3)], ["SM_Prop_Tractor_Tire_01", Vector3(-6, 0, -4)], ["SM_Prop_Barrel_02", Vector3(6, 0, 4)]], {"count": [3, 3], "min_road_dist": 14.0, "min_poi_dist": 45.0, "slope_max_deg": 10.0})
+	_template(ed, "Gas station", "Shop", ["fuel", "road"], [["SM_Bld_Shop_Small_01", Vector3(0, 0, 0)], ["SM_Prop_Gaspump_01", Vector3(-7, 0, 9)], ["SM_Prop_Gaspump_02", Vector3(-3, 0, 9)], ["SM_Prop_Gaspump_Burnt_01", Vector3(1, 0, 9)], ["SM_Prop_Gaspump_Cover_01", Vector3(-3, 0, 9)], ["SM_Prop_GasCan_01", Vector3(5, 0, 6)], ["SM_Prop_Barrel_01", Vector3(8, 0, -3)]], {"count": [2, 2], "min_road_dist": 8.0, "max_road_dist": 60.0, "min_poi_dist": 70.0, "slope_max_deg": 6.0})
 	# 2. regions, roads, patches, POIs: fixed regions, seeded patches and POIs
-	var disc := _disc()                                                              # usable area: the sea mesh outline (tests/world_disc.json), inset 30 m, east of the city
+	var disc := _disc()                                                              # usable area: the sea mesh outline (tests/world_disc.json), inset 18 m, east of the city
 	var clip := Geometry2D.intersect_polygons(disc, PackedVector2Array([Vector2(335, -450), Vector2(900, -450), Vector2(900, 900), Vector2(335, 900)]))
 	if not clip.is_empty(): disc = clip[0]
 	var fixed := [["wr.town", 518.0, 112.0], ["wr.police", 520.0, -200.0], ["wr.prison", 440.0, 470.0]]       # the 512 m woodland pack map does not fit the disc: woodland comes from the patches
-	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 800.0, "woodland", pl, Vector2(560, 200), fixed, [Rect2(-360, -360, 720, 720)], 36.0, disc, 12.0)
+	var st: Dictionary = ed.RMap.generate(ed.map, ed.cmds, SEED, 800.0, "woodland", pl, Vector2(560, 200), fixed, [Rect2(-360, -360, 720, 720)], 24.0, disc, 8.0)
 	print("LAUNCH generated ", st)
 	# 2b. flat ground under the patches and POIs (compact cells: no heights; regions bring their own ground), outside the regions and the city
 	var no_ground: Array = [Rect2(-360, -360, 720, 720)]
@@ -57,12 +57,15 @@ func _init() -> void:
 		if ed.map.objects[rid]["kind"] == "world_region" and ed.map.objects[rid]["art"] == "wr.town":
 			var rex := (ed.map.objects[rid]["extra"] as Dictionary).duplicate(true); rex["cut"] = [[-140, -10, 110, 180]]; ed.cmds.set_field(rid, "extra", rex)
 	var cw_grp: Array = []
-	for cx in [320, 448]:
+	for cx in [320]:                                                          # one column of cells under the causeway: the Town region brings its own ground from x 326 on
 		for cz in [-64, 64]:
-			var cid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cx), 0.0, float(cz)], "pinned": true, "extra": {"size": 128.0, "surface": "dirt"}})
+			var cid: int = ed.map.call("add", {"kind": "terrain", "art": "terrain.cell", "pos": [float(cx), 0.0, float(cz)], "pinned": true, "extra": {"size": 128.0, "surface": "grass"}})
 			cw_grp.append(["add", (ed.map.call("get_obj", cid) as Dictionary).duplicate(true)])
 	ed.cmds.group(cw_grp)
 	print("LAUNCH mountains hidden ", hid, " causeway cells ", cw_grp.size())
+	# 2d. the Gas station by hand: on the causeway, beside the road from the city, a few metres off it (no random spot: the strip is all regions)
+	var gst: Dictionary = ed.pl.load_template("Gas station")
+	if not gst.is_empty(): ed.pl.place_template(gst, Vector3(352.0, 0.0, -26.0), 0.0, null)
 	# 3. the road from the city to the town
 	ed.cmds.add({"kind": "road", "art": "road.road", "pos": [330.0, 0.0, 0.0], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {"pts": [[330.0, 0.0], [448.0, 0.0]], "lanes": 2.0, "width": 20.0}})
 	# 4. zones: look pool, surface, value
@@ -98,5 +101,5 @@ func _hull() -> PackedVector2Array:
 	return out
 
 func _disc() -> PackedVector2Array:        # the hull inset by 30 m
-	var inset := Geometry2D.offset_polygon(_hull(), -30.0)
+	var inset := Geometry2D.offset_polygon(_hull(), -18.0)
 	return inset[0] if not inset.is_empty() else _hull()
