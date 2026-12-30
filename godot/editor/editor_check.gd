@@ -33,6 +33,13 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.confirm_discard(): f.append("editor: unsaved edits were discarded without a confirm")
 	if not ed.confirm_discard(): f.append("editor: second press did not confirm discarding")
 	ed._dirty = false
+	ed.cam.global_position = Vector3(0, 40, 40); ed.cam.look_at(Vector3.ZERO)
+	var zsp := ed.cam.unproject_position(Vector3(5, 0, 0))
+	var d0 := ed.cam.global_position.distance_to(Vector3(5, 0, 0))
+	ed.zoom(zsp, 1.0)
+	if ed.cam.global_position.distance_to(Vector3(5, 0, 0)) >= d0: f.append("editor: wheel zoom did not move toward the point under the mouse")
+	for i in 60: ed.zoom(zsp, 1.0)
+	if ed.cam.global_position.distance_to(ed._ground_hit(zsp)) < 1.5: f.append("editor: wheel zoom ran into what is under the mouse")
 	var gen := ed.map.add({"kind": "prop", "art": "SM_Prop_Barrel_01", "pos": [9.0, 0.0, 9.0], "pinned": false})
 	ed.map.path = TMP
 	if not ed.map.save(): f.append("editor: save failed")
@@ -123,6 +130,18 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	if ed.bookmarks().size() != bm_n + 1 or int((ed.map.objects[bm_id]["extra"] as Dictionary)["horde"]) != 5: f.append("editor: bookmark was not stored")
 	ed.cmds.undo()
 	if ed.bookmarks().size() != bm_n: f.append("editor: undo of a bookmark failed")
+	var hill_c: int = ed.new_terrain_cell(Vector3(6000, 0, 6000), "grass"); var hill_p: Vector3 = ed.map.pos_of(hill_c)      # templates stand on slopes: a hill under the saved spot, a different slope where it is placed
+	ed.tb_mode = "raise"; ed.tb_radius = 30.0; ed.tb_strength = 3.0
+	ed._stroke_begin(Vector3(hill_p.x - 20.0, 0, hill_p.z)); for hk in 8: ed._stroke_dab(Vector3(hill_p.x - 20.0 + hk, 0, hill_p.z), false)
+	ed._stroke_end()
+	var tg1 := ed.terrain_height(hill_p.x - 20.0, hill_p.z); var tg2 := ed.terrain_height(hill_p.x + 25.0, hill_p.z)
+	var ts_ids: Array[int] = [ed.pl.place("prop.crate", "prop", Vector3(hill_p.x - 20.0, tg1, hill_p.z)), ed.pl.place("prop.crate", "prop", Vector3(hill_p.x - 14.0, ed.terrain_height(hill_p.x - 14.0, hill_p.z) + 0.5, hill_p.z))]
+	var ts_t: Dictionary = ed.pl.template_of(ts_ids, "check_slope")
+	var ts_new: Array[int] = ed.pl.place_template(ts_t, Vector3(hill_p.x + 25.0, 0, hill_p.z), 0.0)
+	for tsi in ts_new.size():
+		var tp := ed.map.pos_of(ts_new[tsi]); var want := ed.terrain_height(tp.x, tp.z) + (0.0 if tsi == 0 else 0.5)
+		if absf(tp.y - want) > 0.05: f.append("editor: a placed template object %d is at y %.2f, the ground there needs %.2f (tg1 %.2f tg2 %.2f)" % [tsi, tp.y, want, tg1, tg2])
+	if absf(tg1 - tg2) < 0.3: f.append("editor: the slope test hill is flat (%.2f vs %.2f): the check proves nothing" % [tg1, tg2])
 	var vstack0: int = ed.cmds.undo_stack.size()
 	var vsel: Array[int] = []                                          # variant slots: one of the group is placed, seeded
 	for vx in 3: vsel.append(ed.pl.place("prop.crate", "prop", Vector3(800 + vx * 3, 0, 800)))
@@ -465,7 +484,7 @@ func run(tree: SceneTree, m: Node) -> Array[String]:
 	ed.main = m
 	ed.set_active(true); await tree.process_frame
 	var zn0: int = (m.get("zombies") as Array).size(); ed.test_zombies = 3; ed.play_from_cursor(); await tree.process_frame
-	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies")
+	if (m.get("zombies") as Array).size() < zn0 + 1: f.append("editor: play-test dropped no zombies (cursor %s, player %s, zombies %d of %d before, nav ready %s)" % [str(ed.cursor), str((m.get("player") as Node3D).global_position), (m.get("zombies") as Array).size(), zn0, str((m.get("level") as Node).get("nav") != null and ((m.get("level") as Node).get("nav") as Object).get("ready_to_use"))])
 	for tz in (m.get("zombies") as Array).slice(zn0):
 		if is_instance_valid(tz) and Vector2((tz as Node3D).global_position.x - (m.get("player") as Node3D).global_position.x, (tz as Node3D).global_position.z - (m.get("player") as Node3D).global_position.z).length() < 45.0: f.append("editor: a play-test zombie was dropped within 45 m of the player (safe-start rule)")
 	ed.set_active(true); await tree.process_frame

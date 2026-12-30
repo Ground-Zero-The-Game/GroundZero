@@ -181,8 +181,9 @@ func refresh_holster() -> void:
 	var want: Array = []
 	var m := _find_melee()
 	if m != null: want.append(m)
-	if loadout != null:
-		for g: WeaponStats in loadout.guns:
+	var lo: Loadout = loadout if loadout != null else (LOADOUT as Loadout)      # (the loadout is only created on the first weapon switch: the guns on the body must show from the start)
+	if lo != null:
+		for g: WeaponStats in lo.guns:
 			if g.holster_show and g.weapon_class != "melee" and not want.has(g): want.append(g)
 	for k: Variant in _slung.keys():      # a melee weapon that left the inventory
 		if not want.has(k):
