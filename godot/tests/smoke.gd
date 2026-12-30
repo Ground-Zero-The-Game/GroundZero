@@ -1177,6 +1177,7 @@ func _zones(a: Node3D, b: Node3D) -> void:
 	elif (gore.get("pools") as Array).is_empty(): fails.append("no blood pool from kills and severed limbs")
 
 func _init() -> void:
+	if OS.get_environment("GZ_MAP_FILE") == "": OS.set_environment("GZ_MAP_FILE", "user://no_launch_map.json")        # the city smoke never loads the launch map (editor/maps/live.json is content, checked by `tests/run.sh launch`); CI and run.sh behave the same
 	var m: Node = (load("res://main.tscn") as PackedScene).instantiate()
 	root.add_child(m)
 	var t := 0.0
