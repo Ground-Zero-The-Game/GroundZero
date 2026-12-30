@@ -349,6 +349,9 @@ func _bosses(m: Node) -> void:
 	hz.call("_wander")
 	if (hz.get("goal") as Vector3).x - hp0.x < 3.0: fails.append("an idle zombie did not stroll toward the loud cell (goal %s from %s)" % [hz.get("goal"), hp0])
 	if (SG.call("value", SG.call("key", hp0 + Vector3(90.0, 0.0, 0.0)), 60.0, Time.get_ticks_msec() * 0.001 + 120.0) as float) > 35.0: fails.append("the signal did not fade with time")
+	SG.call("clear"); SG.call("deposit", Vector3(10.0, 0.0, 10.0), 100.0, 60.0)
+	var near_v := SG.call("value", Vector2i(1, 0), 60.0) as float
+	if near_v < 25.0 or near_v > 40.0 or (SG.call("value", Vector2i(2, 0), 60.0) as float) > 0.0: fails.append("a noise did not spill into the next cell only (%.1f)" % near_v)
 	SG.call("clear"); SG.call("deposit", hp0 + Vector3(90.0, 0.0, 0.0), 10.0, 60.0)
 	if SG.call("strongest", hp0, 150.0, 20.0, 60.0) != Vector3.INF: fails.append("a quiet noise drew the zombies")
 	zst.set("signal_pull", pull0); SG.call("clear"); hz.call("_rest")
@@ -380,6 +383,19 @@ func _bosses(m: Node) -> void:
 		hd.erase(99999); hz2.call("_check_surge")
 		if hz2.get("_surging") as bool: fails.append("a zombie kept surging after its horde disbanded")
 		rh[0] = was; (sim.get("r") as Object).set("horde", rh); hz2.free()
+	var Dog := load("res://enemies/dogs/dog.gd") as GDScript                      # zombie dog / wolf prototype: builds at dog size, has its clips, sees and chases the player, a shot kills it
+	for kk: String in ["zombie_dog", "wolf"]:
+		var dg := Dog.new() as CharacterBody3D
+		m.add_child(dg); dg.global_position = p.global_position + Vector3(8.0, 0.4, 0.0); dg.rotation.y = PI / 2.0
+		dg.call("setup", m, kk)
+		for c: String in ["Idle", "Walk", "Gallop", "Attack", "Death"]:
+			if not (dg.get("anim") as AnimationPlayer).has_animation(c): fails.append("%s model has no %s clip" % [kk, c])
+		var d0 := dg.global_position.distance_to(p.global_position)
+		await _wait(0.8)
+		if not ((dg.get("state") as StringName) in [&"chase", &"attack"]) or dg.global_position.distance_to(p.global_position) > d0 - 1.0: fails.append("a %s did not run at the player (state %s, %.1f -> %.1f m)" % [kk, dg.get("state"), d0, dg.global_position.distance_to(p.global_position)])
+		(dg.get("_hitbody") as Object).call("hit", 10.0)
+		if not (dg.get("dead") as bool): fails.append("a shot %s did not die" % kk)
+		dg.free()
 	var Act = load("res://animation/actions.gd")
 	for k: String in ["zombie_scream", "zombie_bite"]:
 		if (Act.call("play", zb, k) as float) <= 0.0: fails.append("Actions.play %s returned no duration" % k)
@@ -448,6 +464,43 @@ func _big_spawn(m: Node, p: Node3D) -> void:
 	if asked >= 30 and made < asked - 5: fails.append("a big spawn asked for %d zombies but only %d appeared" % [asked, made])
 	if worst > 250.0: fails.append("a big spawn stalled one frame for %.0f ms (build them a few per frame)" % worst)
 	for z in fresh: if is_instance_valid(z): (z as Node).queue_free()
+
+# Palette check (QA, Steam shot 1: tan outfits read as nude): for every look in the default pool, the share of torso/leg vertices whose palette
+# colour is beige/tan (hue 15-48 deg, sat 0.12-0.55) must stay under 60%. Measured from the outfit mesh UVs against the palette texture;
+# in the data the grime on every look is about 25-50%, the skin-tone outfits were 62-69%.
+func _palette() -> void:
+	var CZ := load("res://enemies/city_zombie.gd") as GDScript
+	var art := load("res://core/art.gd") as GDScript
+	var tex := load("res://CityZombies/Textures/PolygonZombie_Texture_01_A.png") as Texture2D
+	if tex == null: return
+	var img := tex.get_image()
+	if img == null: return
+	if img.is_compressed(): img.decompress()
+	var W := img.get_width(); var H := img.get_height()
+	var worst := 0; var worst_stem := ""
+	for stem: String in CZ.MIX:
+		var v := art.call("visual", "chr.zombie.city." + stem) as Node3D
+		if v == null: continue
+		root.add_child(v)
+		var sk := v.find_child("Skeleton3D", true, false) as Skeleton3D
+		var mi: MeshInstance3D = null
+		if sk != null: for c in sk.get_children(): if c is MeshInstance3D and (c as MeshInstance3D).skin != null: mi = c
+		if mi != null and mi.mesh != null and mi.mesh.get_surface_count() > 0:
+			var arr := mi.mesh.surface_get_arrays(0)
+			var verts := arr[Mesh.ARRAY_VERTEX] as PackedVector3Array; var uvs := arr[Mesh.ARRAY_TEX_UV] as PackedVector2Array
+			var ymax := -1e9; var ymin := 1e9
+			for pnt in verts: ymax = maxf(ymax, pnt.y); ymin = minf(ymin, pnt.y)
+			var hh := ymax - ymin; var tan_n := 0; var tot := 0
+			for i in verts.size():
+				if verts[i].y < ymin + hh * 0.84 and verts[i].y > ymin + hh * 0.30:
+					var col := img.get_pixel(clampi(int(uvs[i].x * W), 0, W - 1), clampi(int(uvs[i].y * H), 0, H - 1))
+					tot += 1
+					if col.h * 360.0 >= 15.0 and col.h * 360.0 <= 48.0 and col.s >= 0.12 and col.s <= 0.55 and col.v >= 0.42: tan_n += 1
+			var pct := 100 * tan_n / maxi(tot, 1)
+			if pct > worst: worst = pct; worst_stem = stem
+			if pct >= 60: fails.append("look %s is %d%% tan/beige (reads as unclothed skin): move it out of the default pool" % [stem, pct])
+		v.queue_free()
+	print("PALETTE most tan look in the default pool: %s %d%%" % [worst_stem, worst])
 
 # No identical neighbours: 40 looks picked one after another never repeat inside the last 6 picks.
 func _look_mix() -> void:
@@ -1341,6 +1394,14 @@ func _init() -> void:
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
+	var gpz := load("res://animation/ghost_poses.gd") as GDScript      # RTS ghost poses: every pose resolves to a clip and sets the lean / prone amounts
+	for gp_k: String in gpz.call("keys"):
+		var gp_clip := gpz.call("apply", p, gp_k, "rifle") as String
+		var gp_arms := p.get("arms") as Object
+		if gp_clip == "": fails.append("ghost pose %s found no clip" % gp_k)
+		elif gp_k == "prone" and (gp_arms.get("prone") as float) < 0.99: fails.append("ghost pose prone did not set arms.prone")
+		elif gp_k == "peek_l" and (gp_arms.get("lean") as float) < 0.3: fails.append("ghost pose peek_l did not lean left")
+	gpz.call("apply", p, "stand", "rifle")
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -2529,6 +2590,7 @@ func _init() -> void:
 	_zone_looks(m)
 	await _population(m, p)
 	_look_mix()
+	_palette()
 	await _heights(m, p)
 	await _big_spawn(m, p)
 	await _world_sim(m, p)
