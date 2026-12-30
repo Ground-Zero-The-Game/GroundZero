@@ -7,7 +7,7 @@ const BBrush := preload("res://editor/biome_brush.gd")
 const SLOTS := ["wr.town", "wr.prison", "wr.police", "wr.woodland"]   # one of each, in this order, as many as fit
 
 # Returns {regions, roads, patches} counts. `cmds` is the editor's Commands, `map` the shared map.
-static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland", pl: RefCounted = null, origin: Vector2 = Vector2.ZERO, fixed: Array = [], avoid: Array = [], step: float = 40.0) -> Dictionary:
+static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float = 1024.0, recipe: String = "woodland", pl: RefCounted = null, origin: Vector2 = Vector2.ZERO, fixed: Array = [], avoid: Array = [], step: float = 40.0, poly: PackedVector2Array = PackedVector2Array(), margin: float = 48.0) -> Dictionary:
 	var rng := RandomNumberGenerator.new(); rng.seed = seed
 	var grp: Array = []
 	for id: int in (map.get("objects") as Dictionary).keys():                      # clear the old layout (kept in the undo step)
@@ -18,14 +18,14 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 	for a: Variant in avoid: taken.append(a as Rect2)                                    # rectangles nothing may be placed in (the city)
 	for fx: Array in fixed:                                                              # hand-placed regions [art, x, z] (the launch map): kept as they are
 		var fsz := Palette.region_size(fx[0] as String); var fc := Vector2(float(fx[1]), float(fx[2]))
-		taken.append(Rect2(fc - fsz * 0.5, fsz).grow(48.0)); centres.append(fc)
+		taken.append(Rect2(fc - fsz * 0.5, fsz).grow(margin)); centres.append(fc)
 		grp.append(_add(map, {"kind": "world_region", "art": fx[0], "pos": [fc.x, 0.0, fc.y], "yaw": 0.0, "scale": 1.0, "pinned": true, "extra": {}}))
 	for art: String in (SLOTS if fixed.is_empty() else []):
 		var sz := Palette.region_size(art)
 		for _try in 40:
 			var x := roundf((origin.x + rng.randf_range(-half + sz.x * 0.5, half - sz.x * 0.5)) / 128.0) * 128.0
 			var z := roundf((origin.y + rng.randf_range(-half + sz.y * 0.5, half - sz.y * 0.5)) / 128.0) * 128.0
-			var r := Rect2(Vector2(x, z) - sz * 0.5, sz).grow(48.0)
+			var r := Rect2(Vector2(x, z) - sz * 0.5, sz).grow(margin)
 			var clash := false
 			for t: Rect2 in taken: if t.intersects(r): clash = true; break
 			if clash: continue
@@ -50,20 +50,21 @@ static func generate(map: RefCounted, cmds: RefCounted, seed: int, size: float =
 		while gz < origin.y + half:
 			var p := Vector2(gx + rng.randf_range(-12.0, 12.0), gz + rng.randf_range(-12.0, 12.0))
 			var blocked := false
-			for t: Rect2 in taken: if t.grow(12.0).has_point(p): blocked = true; break
+			for t: Rect2 in taken: if t.has_point(p): blocked = true; break
+			if not poly.is_empty() and not Geometry2D.is_point_in_polygon(p, poly): blocked = true          # only inside the usable area (the sea disc, inset)
 			if not blocked and noise.get_noise_2d(p.x, p.y) > -0.1 and patches < 400:
 				grp.append(_add(map, {"kind": "biome", "art": "biome." + recipe, "pos": [p.x, 0.0, p.y], "yaw": 0.0, "scale": 1.0, "pinned": true,
 					"extra": {"recipe": recipe, "r": rng.randf_range(22.0, 38.0), "density": clampf(0.7 + noise.get_noise_2d(p.x, p.y), 0.3, 1.2), "seed": (seed & 0xffff) + 1}}))
 				patches += 1
 			gz += step
 		gx += step
-	var pois := _place_pois(map, pl, rng, grp, half, taken, size, origin) if pl != null else 0
+	var pois := _place_pois(map, pl, rng, grp, half, taken, size, origin, poly) if pl != null else 0
 	if not grp.is_empty(): cmds.call("group", grp)
 	return {"regions": centres.size(), "roads": roads, "patches": patches, "pois": pois}
 
 # Points of interest: every saved template with rules {count:[min,max], regions, min_road_dist, min_poi_dist, biomes} is placed that many times
 # (seeded). `regions` non-empty = only inside a region of that art key. slope_max_deg is a rule for the game's own placement (no terrain here).
-static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenerator, grp: Array, half: float, regions: Array, _size: float, origin: Vector2 = Vector2.ZERO) -> int:
+static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenerator, grp: Array, half: float, regions: Array, _size: float, origin: Vector2 = Vector2.ZERO, poly: PackedVector2Array = PackedVector2Array()) -> int:
 	var roads: Array = []                                                            # polylines of the roads just made
 	for id: int in (map.get("objects") as Dictionary):
 		var o: Dictionary = (map.get("objects") as Dictionary)[id]
@@ -82,6 +83,7 @@ static func _place_pois(map: RefCounted, pl: RefCounted, rng: RandomNumberGenera
 		for _i in want:
 			for _try in (600 if float(rules.get("max_road_dist", 0.0)) > 0.0 else 60):          # "on the road" is a narrow target: more tries
 				var p := origin + Vector2(rng.randf_range(-half + rad, half - rad), rng.randf_range(-half + rad, half - rad))
+				if not poly.is_empty() and not Geometry2D.is_point_in_polygon(p, poly): continue
 				if not allowed.is_empty():                                           # must sit inside an allowed region
 					var inside := false
 					for ra: Array in reg_arts: if (ra[1] as String) in allowed and (ra[0] as Rect2).grow(-rad).has_point(p): inside = true; break
