@@ -69,6 +69,17 @@ func can_see(t: Node3D) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.6, 0), t.global_position + Vector3(0, 1.0, 0), 1)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+# The nearest of the player and the squad that it can actually see: looking only at the nearest one left it standing when that one was behind a
+# wall and another was in plain view.
+func nearest_seen() -> Node3D:
+	var all: Array = (main.get("squad") as Array).duplicate(); all.append(main.get("player"))
+	var best: Node3D = null; var bd := 1e9
+	for t: Variant in all:
+		if t == null or not is_instance_valid(t) or (t as Object).get("dead") as bool: continue
+		var dd := (t as Node3D).global_position.distance_squared_to(global_position)
+		if dd < bd and can_see(t as Node3D): bd = dd; best = t as Node3D
+	return best
+
 func _physics_process(dt: float) -> void:
 	if not is_on_floor(): velocity.y -= 18.0 * dt
 	if dead:
@@ -76,8 +87,8 @@ func _physics_process(dt: float) -> void:
 	_think -= dt
 	if _think <= 0.0:
 		_think = 0.25 + randf() * 0.1
-		var cand := main.call("nearest_target", global_position) as Node3D
-		if cand != null and can_see(cand):
+		var cand := nearest_seen()
+		if cand != null:
 			tgt = cand; _lost = 0.0; goal = cand.global_position
 			if state != &"chase" and state != &"attack": state = &"chase"
 	if tgt != null and (not is_instance_valid(tgt) or (tgt.get("dead") as bool)): tgt = null; state = &"idle"; _timer = 1.0
