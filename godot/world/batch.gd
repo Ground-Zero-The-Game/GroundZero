@@ -39,7 +39,7 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 				var mi := n as MeshInstance3D
 				job["total"] = (job["total"] as int) + 1
 				if mi.mesh == null or not mi.is_visible_in_tree() or mi.skin != null: continue
-				if String(mi.name).begins_with("SM_Bld_Door") or String(mi.name).contains("Diner_Door") or mi.has_meta("geo"): continue      # doors swing or break, geography is edited in the map editor
+				if _moves(mi) or mi.has_meta("geo"): continue      # doors swing or break, geography is edited in the map editor
 				if _is_real_building(mi): continue                                      # whole buildings stay nodes: the RTS thread cuts their roof away (rts/roofs.gd)
 				var gt := mi.global_transform
 				if gt.basis.determinant() < 0.0: continue
@@ -131,8 +131,16 @@ static func _keeps_child(n: Node) -> bool:
 	for c in n.get_children():
 		if c is MeshInstance3D:
 			var m := c as MeshInstance3D
-			if m.visible and (String(m.name).begins_with("SM_Bld_Door") or String(m.name).contains("Diner_Door") or m.has_meta("geo") or _is_real_building(m)): return true
+			if m.visible and (_moves(m) or m.has_meta("geo") or _is_real_building(m)): return true
 		if _keeps_child(c): return true
+	return false
+
+# A door (or part of one): it swings, rolls up or breaks, so it stays its own node.
+static func _moves(mi: Node) -> bool:
+	var n := String(mi.name)
+	if n.begins_with("SM_Bld_Door") or n.contains("Diner_Door"): return true
+	for p in [mi, mi.get_parent()]:
+		if p != null and (load("res://world/containers.gd") as GDScript).call("is_door", String(p.name)): return true
 	return false
 
 # A whole building (not a door, sign or porch piece): big in plan and tall. About 130 of these stay individual nodes so a roof can fade.

@@ -66,11 +66,24 @@ func build(interiors: Node, city: Node, main_node: Node) -> int:
 			var rec := {"id": doors.size(), "node": d, "pos": (d as Node3D).global_position, "broken": false, "state": "locked" if barr else "closed", "pivot": null, "sign": 0.0}
 			doors.append(rec)
 			if not barr: _make_hinge(rec)
+	# Doors that are part of a building model (shops, warehouses, motel, garage...). Appended after the ones above so saved door ids stay.
+	for d in city.get_node("Buildings").find_children("*", "MeshInstance3D", true, false):
+		if not is_door(String(d.name)) or d.find_children("*", "CollisionObject3D", true, false).is_empty() or doors.any(func(r: Dictionary) -> bool: return r["node"] == d or (r["node"] as Node).is_ancestor_of(d) or (r["pivot"] != null and (r["pivot"] as Node).is_ancestor_of(d))): continue
+		var rec2 := {"id": doors.size(), "node": d, "pos": (d as Node3D).global_position, "broken": false, "state": "closed", "pivot": null, "sign": 0.0}
+		doors.append(rec2); _make_hinge(rec2)
 	var bodies := city.get_node_or_null("DeadBodies")
 	if bodies != null:
 		for n in bodies.get_children():
 			if n is Node3D: list.append({"id": list.size(), "kind": "body", "name": "body", "pos": (n as Node3D).global_position, "building": "", "tag": "body", "tier": "mid", "hand": "search_body", "searched": false})
 	return list.size()
+
+# A door leaf in the city model, by node name (not its glass, frame or opening, not vehicles' or furniture's doors, not warehouse
+# doors: the model already stands their two leaves apart, so the doorway is open).
+static func is_door(n: String) -> bool:
+	if not n.begins_with("SM_Bld_") or not n.contains("_Door"): return false
+	for part in ["Glass", "Opening", "Frame", "ContainerBridge", "Bunker", "Warehouse"]:
+		if n.contains(part): return false
+	return true
 
 static func _hand(item: String) -> String:
 	for k: Array in KINDS:

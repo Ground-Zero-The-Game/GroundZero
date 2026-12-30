@@ -11,6 +11,7 @@ const Save := preload("res://ui/save.gd")
 const Inventory := preload("res://ui/inventory.gd")
 const UITheme := preload("res://ui/theme.gd")
 const Widgets := preload("res://ui/widgets.gd")
+const GameMode := preload("res://ui/game_mode.gd")
 const TABS := ["Graphics", "Audio", "Controls", "Gameplay", "Debug"]
 const BUSES := {"master": "Master", "music": "Music", "sfx": "SFX", "ambient": "Ambient", "ui": "UI"}
 var settings: Settings = Settings.new()
@@ -53,6 +54,7 @@ func _ready() -> void:
 	_build_graphics(_boxes["Graphics"] as VBoxContainer); _build_audio(_boxes["Audio"] as VBoxContainer)
 	_build_controls(_boxes["Controls"] as VBoxContainer); _build_gameplay(_boxes["Gameplay"] as VBoxContainer)
 	_build_debug(_boxes["Debug"] as VBoxContainer)
+	if GameMode.store_build(): tabs.set_tab_hidden(TABS.find("Debug"), true)      # developer tools stay out of the store build
 	_upd = Widgets.button("Update", func() -> void: set_paused(false); (get_parent().get("updater") as Node).call("install"), "Saves, downloads the newest patch, restarts and puts you back here")
 	_upd.visible = false; box.add_child(_upd)
 	var up := get_parent().get("updater") as Node

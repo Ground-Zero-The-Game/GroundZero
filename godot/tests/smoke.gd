@@ -1411,7 +1411,7 @@ func _init() -> void:
 		var ba_secs := ba.call("play", p, ba_k) as float
 		var ba_cur := String((p.get("anim") as AnimationPlayer).current_animation)
 		if ba_secs <= 0.0 or not (ba_cur.begins_with("Farm_") or ba_cur.begins_with("Melee_") or ba_cur.begins_with("Zombie_")): fails.append("builder action %s did not play a pack clip (%s, %.1f s)" % [ba_k, ba_cur, ba_secs])
-	for zv_k: String in ["board_up", "board_up_low", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
+	for zv_k: String in ["board_up", "board_up_low", "zombie_hop", "zombie_vault", "zombie_climb", "zombie_hit_gut", "zombie_hit_left", "zombie_hit_right", "zombie_death_front", "zombie_death_back", "zombie_death_right", "zombie_death_head_front", "zombie_death_head_back"]:      # reuse the human vault/climb clip (no zombie one in the packs)
 		if (ba.call("play", p, zv_k) as float) <= 0.0: fails.append("%s played nothing" % zv_k)
 	var bu_t := (load("res://animation/actions.gd") as GDScript).call("strike_times", "board_up") as Array
 	if bu_t.size() < 2 or (bu_t[0] as float) <= 0.0 or (bu_t[0] as float) >= 2.0: fails.append("board_up has no sensible strike times (%s)" % [bu_t])
@@ -1427,6 +1427,15 @@ func _init() -> void:
 	var sl_seen := {}
 	for sl_k: Variant in (sl_w.get("_slung") as Dictionary).keys(): sl_seen[String(sl_k.get("display_name"))] = true
 	if not sl_seen.has("Pistol") or not sl_seen.has("Rifle"): fails.append("the rifle and the pistol are not both slung on the body (%s)" % [sl_seen.keys()])
+	var dc := load("res://animation/dog_clips.gd") as GDScript      # dog clip stand-ins resolve on the Quaternius Husky and Wolf
+	for dc_model: String in ["res://enemies/dogs/Husky.gltf", "res://enemies/dogs/Wolf.gltf"]:
+		var dc_scene := (load(dc_model) as PackedScene).instantiate()
+		var dc_ap := dc_scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		for dc_k: String in dc.call("keys"):
+			if (dc.call("pick", dc_ap, dc_k) as Dictionary).is_empty(): fails.append("dog clip key %s found no clip on %s" % [dc_k, dc_model])
+		dc_scene.free()
+	var dc_loc := dc.call("locomotion", 2.4) as Dictionary
+	if dc_loc.key != "trot" or absf((dc_loc.speed as float) - 2.4 / 2.0 * 1.7) > 0.01: fails.append("dog locomotion(2.4) = %s" % [dc_loc])
 	var zk_z: Variant = null
 	for zk_c: Variant in (m.get("zombies") as Array): if is_instance_valid(zk_c) and (zk_c.get("anim") as AnimationPlayer) != null: zk_z = zk_c; break
 	if zk_z != null:
@@ -1668,7 +1677,7 @@ func _init() -> void:
 			var reg_city: int = lv.call("spawn_region", "wr.city", Transform3D(Basis.IDENTITY, Vector3(1200, 0, 0)))
 			var reg_t := 0.0
 			while (lv.call("region_state", reg_city) as String) == "loading" and reg_t < 90.0: await _wait(1.0); reg_t += 1.0
-			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)))
+			if (lv.call("region_state", reg_city) as String) != "ready": fails.append("city region not ready: " + str(lv.call("region_state", reg_city)) + " (" + str(lv.call("region_debug", reg_city)) + ")")
 			else:
 				await _wait(6.0)
 				var reg_nav := (lv.call("region_node", reg_city) as Node3D).get_node_or_null("Nav") as NavigationRegion3D
@@ -2435,6 +2444,10 @@ func _init() -> void:
 	if not (load("res://ui/game_mode.gd") as GDScript).get("creative"):
 		hh.set("_hint_gap", 0.0); var h1 := hh.call("hint_once", "smoke_once", "x") as bool; hh.set("_hint_gap", 0.0); var h2 := hh.call("hint_once", "smoke_once", "x") as bool
 		if not h1 or h2: fails.append("onboarding hint should show exactly once (first %s, second %s)" % [h1, h2])
+		var hb := hh.get("_hint_box") as Control; var hroot := hh.get("root") as Control      # the pill stays on screen at a large UI scale
+		var sc0 := root.content_scale_factor; root.content_scale_factor = 1.6; await _wait(0.2)
+		if hb.visible and not Rect2(Vector2.ZERO, hroot.size).encloses(Rect2(hb.position, hb.size)): fails.append("onboarding hint is off screen at 160%% UI scale (%s in %s)" % [Rect2(hb.position, hb.size), hroot.size])
+		root.content_scale_factor = sc0; await _wait(0.2)
 		var cfh := ConfigFile.new(); cfh.load("user://settings.cfg"); cfh.erase_section_key("hints", "smoke_once"); cfh.save("user://settings.cfg")
 	var ust := pm.get("settings") as RefCounted                # settings menu: tabs exist, values round-trip, hooks present
 	if (pm.get("tabs") as TabContainer).get_tab_count() != 5: fails.append("settings menu should have 5 tabs")
