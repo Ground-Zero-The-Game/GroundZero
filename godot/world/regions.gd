@@ -108,6 +108,13 @@ func free_region(h: int) -> void:
 	if rec.is_empty(): return
 	(rec["holder"] as Node).queue_free(); rec["state"] = "freed"; _r.erase(h)
 
+# One line on where a still-loading region is (tests print it when a load times out): step 0 = file load, 15 = nodes added, 2 = batching, 3/4 = navmesh bake.
+func debug_state(h: int) -> String:
+	var rec: Dictionary = _r.get(h, {})
+	if rec.is_empty(): return "no record"
+	var nav: Variant = _level.get("nav")
+	return "state %s step %s path-status %s nav-node %s main-nav rebaking %s settled %s" % [rec["state"], rec["step"], str(ResourceLoader.load_threaded_get_status(str(rec.get("path", "")))) if int(rec["step"]) == 0 else "-", str(rec["nav"] != null), str((nav as Object).get("rebaking")) if nav != null else "-", str((nav as Object).call("settled")) if nav != null else "-"]
+
 # The region whose footprint (in its own turned frame) contains the world point, or 0.
 func region_at(p: Vector3) -> int:
 	for h: int in _r:

@@ -65,6 +65,7 @@ delay = 0
 far = false
 
 [resource]
+; PLACEHOLDER reload: coded pump stand-in (reload_style), no authored shell-insert + pump clip yet (docs/missing-assets.md, docs/animation-wishlist.md)
 script = ExtResource("1")
 display_name = "Shotgun"
 ammo_type = "ammo_shotgun"
@@ -89,6 +90,7 @@ dry_sound = SubResource("dry")
 draw_sound = SubResource("pump")
 reload_sounds = Array[ExtResource("2")]([SubResource("load")])
 reload_sound_times = PackedFloat32Array(0.45)
+reload_style = "pump"
 reload_rack_time = 2.0
 recoil_pattern = PackedVector2Array(2.4, 0.2, 2.2, -0.3, 2.0, 0.3)
 recoil_loop = 2

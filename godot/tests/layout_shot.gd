@@ -33,9 +33,9 @@ func _init() -> void:
 	ed.set_active(true)
 	await process_frame
 	print("SHOT editor active=", ed.active, " cam current=", ed.cam.current, " menu=", mu, " paused=", paused)
-	await shot("layout_1600", Vector3(0, 40, 60), Vector3(0, 0, 0), false)
-	root.size = Vector2i(1000, 640)
-	for i in 10: await process_frame
-	await shot("layout_1000", Vector3(0, 40, 60), Vector3(0, 0, 0), false)
+	for sc: float in [1.25, 1.6]:
+		root.content_scale_factor = sc
+		for i in 12: await process_frame
+		await shot("scale_%d" % int(sc * 100), Vector3(0, 40, 60), Vector3(0, 0, 0), false)
 	print("LAYOUT SHOTS DONE ", out)
 	quit(0)

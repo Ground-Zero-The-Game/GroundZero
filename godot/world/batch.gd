@@ -67,7 +67,7 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 				mm.transform_format = MultiMesh.TRANSFORM_3D
 				mm.mesh = _mesh_with_materials(first, made)
 				mm.instance_count = list.size()
-				for i in list.size(): mm.set_instance_transform(i, (list[i] as MeshInstance3D).global_transform)
+				for i in list.size(): mm.set_instance_transform(i, into.global_transform.affine_inverse() * (list[i] as MeshInstance3D).global_transform)     # relative to `into`: a region holder that is not at the origin would otherwise double its own offset
 				var inst := MultiMeshInstance3D.new()
 				inst.multimesh = mm
 				inst.material_override = first.material_override
@@ -98,7 +98,7 @@ static func step(job: Dictionary, budget_us: int) -> bool:
 						var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); st.set_material(mat)
 						buckets[key] = {"st": st, "rng": rng, "keep": _keep_far(mi), "shadow": mi.cast_shadow, "layers": mi.layers, "n": 0}
 					var b: Dictionary = buckets[key]
-					(b["st"] as SurfaceTool).append_from(mi.mesh, s, gt)
+					(b["st"] as SurfaceTool).append_from(mi.mesh, s, into.global_transform.affine_inverse() * gt)
 					b["n"] = (b["n"] as int) + 1
 				_hide(mi)
 			job["bkeys"] = buckets.keys(); job["i"] = 0; job["phase"] = 3

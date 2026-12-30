@@ -27,15 +27,16 @@ func _init() -> void:
 	for r: Array in (ed.get("_lite_saved") as Array):
 		if is_instance_valid(r[0]) and not (r[0] is Environment): (r[0] as Object).set(r[1] as String, r[2])       # particles and lights; env stays lite (glow blows the sky out here)
 	# stills can afford sharper shadows than the game: a bigger sun atlas and a soft filter
-	RenderingServer.directional_shadow_atlas_set_size(8192, false)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-	RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
-	get_root().positional_shadow_atlas_size = 8192
+	if not OS.has_environment("GZ_FASTCAP"): RenderingServer.directional_shadow_atlas_set_size(8192, false)
+	if not OS.has_environment("GZ_FASTCAP"): RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	if not OS.has_environment("GZ_FASTCAP"): RenderingServer.positional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH)
+	if not OS.has_environment("GZ_FASTCAP"): get_root().positional_shadow_atlas_size = 8192
 	for sl: Node in m.find_children("*", "DirectionalLight3D", true, false):
 		var dl := sl as DirectionalLight3D
 		dl.shadow_bias = 0.2; dl.shadow_normal_bias = 4.0       # stills: low sun still ribbed the road at the game bias (4K); the game keeps its own
 		if OS.has_environment("GZ_BIAS"): var kv := OS.get_environment("GZ_BIAS").split(","); dl.shadow_bias = float(kv[0]); dl.shadow_normal_bias = float(kv[1])
 		print("CAPTURE sun ", dl.name, " shadows ", dl.shadow_enabled, " bias ", dl.shadow_bias, " normal ", dl.shadow_normal_bias, " dist ", dl.directional_shadow_max_distance, " mode ", dl.directional_shadow_mode)
+	for rid: int in ed.map.objects: if ed.map.objects[rid]["kind"] == "world_region": print("CAPTURE region ", ed.map.objects[rid]["art"], " ", ed.map.pos_of(rid), " state ", ed.regions.state.get(rid, "?") if ed.regions != null else "-")
 	var l: Array = ed.bookmarks(); var n := 0
 	for id: int in l:
 		n += 1
@@ -52,6 +53,20 @@ func _init() -> void:
 				if "Interiors" in str(hn.get_path()) or not (hn as Node3D).visible: continue
 				if (hn as Node3D).global_position.distance_to(ed.cam.global_position) < 100.0: (hn as Node3D).visible = false; hidden.append(hn)
 		await create_timer(float((ed.map.objects[id]["extra"] as Dictionary).get("wait", 10.0 if str((ed.map.objects[id]["extra"] as Dictionary).get("weather", "")) in ["light_rain", "fog", "storm"] else 4.0))).timeout       # bookmark "wait": seconds to let regions and weather settle; for i in 6: await process_frame
+		for rid2: int in ed.map.objects:
+			if ed.map.objects[rid2]["kind"] != "world_region": continue
+			var hn3: Variant = ed.regions.holders.get(rid2)
+			if hn3 is Node3D and is_instance_valid(hn3):
+				var bb := AABB(); var first := true
+				for mi3 in (hn3 as Node3D).find_children("*", "MeshInstance3D", true, false):
+					var ab: AABB = (mi3 as MeshInstance3D).global_transform * (mi3 as MeshInstance3D).get_aabb()
+					bb = ab if first else bb.merge(ab); first = false
+				for mi4 in (hn3 as Node3D).find_children("*", "MeshInstance3D", true, false):
+					if "mountain" in str(mi4.name).to_lower() or "mountain" in str(mi4.get_parent().name).to_lower():
+						var ab4: AABB = (mi4 as MeshInstance3D).global_transform * (mi4 as MeshInstance3D).get_aabb()
+						print("CAPTURE   mountain piece ", mi4.get_parent().name, "/", mi4.name, " centre (", int(ab4.get_center().x), ",", int(ab4.get_center().z), ") size ", ab4.size.round(), " visible ", (mi4 as MeshInstance3D).is_visible_in_tree())
+				print("CAPTURE holder ", ed.map.objects[rid2]["art"], " at ", (hn3 as Node3D).global_position, " meshes bbox centre ", bb.get_center(), " size ", bb.size)
+			else: print("CAPTURE holder ", ed.map.objects[rid2]["art"], " none (state ", ed.regions.state.get(rid2, "?"), ")")
 		var lb := 0
 		for lid: int in ed.map.objects: if ed.map.objects[lid]["kind"] == "line_build" and ed.nodes.has(lid): lb += 1
 		for lid2: int in ed.map.objects:
