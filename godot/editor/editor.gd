@@ -677,7 +677,7 @@ var _vel: Vector3 = Vector3.ZERO           # camera velocity, eased toward what 
 func zoom(sp: Vector2, dir: float) -> void:
 	var ray := cam.project_ray_normal(sp)
 	var step := clampf(absf(cam.global_position.y) * 0.12, 1.5, 80.0)
-	if dir > 0.0: step = minf(step, cam.global_position.distance_to(_ground_hit(sp)) * 0.5)
+	if dir > 0.0: step = minf(step, maxf(0.0, cam.global_position.distance_to(_ground_hit(sp)) - 2.0) * 0.5)      # stops 2 m short
 	cam.global_position += ray * step * dir
 
 var _fly_mult: float = 1.0                # RMB held + wheel changes it
