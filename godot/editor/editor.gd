@@ -982,7 +982,7 @@ func _build_ui() -> void:
 		if bn is Button and (bn as Button).tooltip_text == "":
 			for tk: String in tips: if (bn as Button).text.begins_with(tk): (bn as Button).tooltip_text = tips[tk]; break
 	var left := Widgets.panel(Vector2(356, 0)); left.set_anchors_preset(Control.PRESET_LEFT_WIDE); left.offset_top = 46; left.offset_bottom = -34; rootc.add_child(left)
-	var lsc := ScrollContainer.new(); lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(lsc)      # short windows / big UI scale: the panel scrolls, nothing falls off the screen
+	var lsc := ScrollContainer.new(); lsc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; left.add_child(lsc); lsc.get_v_scroll_bar().custom_minimum_size.x = 10.0      # short windows / big UI scale: the panel scrolls, nothing falls off the screen
 	var v := VBoxContainer.new(); v.size_flags_horizontal = Control.SIZE_EXPAND_FILL; v.size_flags_vertical = Control.SIZE_EXPAND_FILL; lsc.add_child(v)
 	_pal = PalettePanel.new(); _pal.thumbs = _thumbs; _pal.templates_fn = func() -> Array: return pl.template_names().map(func(t: String) -> String: return "tpl." + t)
 	_pal.size_flags_vertical = Control.SIZE_EXPAND_FILL; _pal.picked.connect(set_art); v.add_child(_pal)

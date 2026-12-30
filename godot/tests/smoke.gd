@@ -63,6 +63,18 @@ func _wait(s: float) -> void:
 		var tm := get_root().get_node_or_null("Main")
 		if tm != null and tm.get("player") != null: print("SMOKE TRACE player ", (tm.get("player") as Node3D).global_position, " t=", Time.get_ticks_msec() / 1000)
 
+# Zombies near a spot are put aside for one check and brought back after it (dropping or freeing them breaks later checks that pick a zombie).
+func _set_aside(m: Node, at: Vector3, within: float, keep: Node = null) -> Array:
+	var out: Array = []
+	for z in (m.get("zombies") as Array):
+		if not is_instance_valid(z) or z == keep or (z as Node3D).global_position.distance_to(at) >= within: continue
+		out.append([z, (z as Node3D).global_position, (z as Node).is_physics_processing()])
+		(z as Node).set_physics_process(false); (z as Node3D).global_position += Vector3(0, -60, 0)
+	return out
+func _bring_back(put: Array) -> void:
+	for e: Array in put:
+		if is_instance_valid(e[0]): (e[0] as Node3D).global_position = e[1]; (e[0] as Node).set_physics_process(e[2])
+
 func _flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
 
@@ -252,6 +264,10 @@ func _bosses(m: Node) -> void:
 	if (zw.get("_climb_t") as float) <= 0.0: fails.append("a zombie against a 1 m wall did not start to hop over it")
 	await _wait(2.0)
 	if zw.global_position.x < wall.global_position.x + 0.3: fails.append("a zombie hopped a 1 m wall but did not land on the far side (x %.2f, wall %.2f)" % [zw.global_position.x, wall.global_position.x])
+	zw.global_position = wall.global_position + Vector3(-1.0, -0.4, 0.0); zw.call("_try_climb", Vector3(1, 0, 0))      # moved by something else mid-hop: the hop is dropped, not finished
+	zw.global_position += Vector3(0, 0, 3.0); var moved_to := zw.global_position
+	await _wait(0.3)
+	if (zw.get("_climb_t") as float) > 0.0 or zw.global_position.distance_to(moved_to) > 1.5: fails.append("a zombie moved mid-hop was carried back (%.1f m)" % zw.global_position.distance_to(moved_to))
 	wbox.size = Vector3(0.4, 3.5, 8.0); wall.position.y = 1.75; zw.global_position = wall.global_position + Vector3(-1.0, -1.7, 0.0)
 	zw.call("_try_climb", Vector3(1, 0, 0))
 	if (zw.get("_climb_t") as float) > 0.0: fails.append("a zombie tried to climb a 3.5 m wall")
@@ -398,13 +414,42 @@ func _bosses(m: Node) -> void:
 	var Dog := load("res://enemies/dogs/dog.gd") as GDScript                      # zombie dog / wolf prototype: builds at dog size, has its clips, sees and chases the player, a shot kills it
 	for kk: String in ["zombie_dog", "wolf"]:
 		var dg := Dog.new() as CharacterBody3D
-		m.add_child(dg); dg.global_position = p.global_position + Vector3(8.0, 0.4, 0.0); dg.rotation.y = PI / 2.0
-		dg.call("setup", m, kk)
+		m.add_child(dg); dg.call("setup", m, kk)
 		for c: String in ["Idle", "Walk", "Gallop", "Attack", "Death"]:
 			if not (dg.get("anim") as AnimationPlayer).has_animation(c): fails.append("%s model has no %s clip" % [kk, c])
-		var d0 := dg.global_position.distance_to(p.global_position)
-		await _wait(0.8)
-		if not ((dg.get("state") as StringName) in [&"chase", &"attack"]) or dg.global_position.distance_to(p.global_position) > d0 - 1.0: fails.append("a %s did not run at the player (state %s, %.1f -> %.1f m)" % [kk, dg.get("state"), d0, dg.global_position.distance_to(p.global_position)])
+		# the dog runs straight (no pathfinding yet) and goes for whoever is nearest: zombies out of its way, a lane with nothing to run into, and the distance measured to the one it chose
+		var dog_put := _set_aside(m, p.global_position, 14.0)
+		var lane := Vector3.INF
+		for far: float in [8.0, 6.0, 4.0]:
+			for k in 16:
+				var at := p.global_position + Vector3(far, 0.4, 0.0).rotated(Vector3.UP, k * TAU / 16.0)
+				var to := p.global_position - at; to.y = 0.0
+				dg.global_position = at
+				if not dg.test_move(dg.global_transform, to.normalized() * (to.length() - 2.0)) and dg.call("can_see", p): lane = at; dg.rotation.y = atan2(-to.x, -to.z); break
+			if lane != Vector3.INF: break
+		if lane == Vector3.INF: fails.append("no clear lane within 8 m of the player for the %s check (player at %s)" % [kk, p.global_position])
+		else:
+			await _wait(0.8)
+			var prey := dg.get("tgt") as Node3D
+			var st_d := dg.get("state") as StringName
+			if not (st_d in [&"chase", &"attack"]) or prey == null: fails.append("a %s did not go for anybody (state %s, tgt %s)" % [kk, st_d, prey])
+			elif dg.global_position.distance_to(prey.global_position) > lane.distance_to(prey.global_position) - 1.0 and st_d != &"attack": fails.append("a %s did not run at its prey (%.1f -> %.1f m, state %s, pos %s from %s)" % [kk, lane.distance_to(prey.global_position), dg.global_position.distance_to(prey.global_position), st_d, dg.global_position, lane])
+		_bring_back(dog_put)
+		if lane != Vector3.INF:                                                 # the nearest target hidden behind a wall, another in view: it goes for the one it sees
+			var sq0: Variant = (m.get("squad") as Array)[0] if not (m.get("squad") as Array).is_empty() else null
+			if sq0 != null and not (sq0 as Object).get("dead") as bool:
+				var was_at := (sq0 as Node3D).global_position
+				dg.global_position = lane; dg.set("tgt", null)
+				var side := (p.global_position - lane).normalized().rotated(Vector3.UP, PI / 2.0)
+				(sq0 as Node3D).global_position = lane + side * 2.5
+				var blind := StaticBody3D.new(); blind.collision_layer = 1
+				var bcs := CollisionShape3D.new(); var bbx := BoxShape3D.new(); bbx.size = Vector3(3.0, 3.0, 0.2); bcs.shape = bbx; blind.add_child(bcs); m.add_child(blind)
+				blind.look_at_from_position(lane + side * 1.2 + Vector3(0, 1.0, 0), lane + side * 2.5 + Vector3(0, 1.0, 0), Vector3.UP)
+				await physics_frame; await physics_frame
+				var picked := dg.call("nearest_seen") as Node3D
+				if dg.call("can_see", sq0): print("note: the test wall did not hide the squad member")
+				if picked == null or picked == sq0 or not dg.call("can_see", picked): fails.append("a %s with its nearest target behind a wall did not pick one in view (picked %s)" % [kk, picked])
+				blind.free(); (sq0 as Node3D).global_position = was_at
 		(dg.get("_hitbody") as Object).call("hit", 10.0)
 		if not (dg.get("dead") as bool): fails.append("a shot %s did not die" % kk)
 		dg.free()
@@ -1418,6 +1463,8 @@ func _init() -> void:
 			zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
 			await _wait(1.0)       # its hit zones follow its distance tier, which only updates while it runs: let that settle, then freeze it
 			zm.set_physics_process(false)
+			var hit_put := _set_aside(m, p.global_position, 4.0, zm)      # another zombie's bite interrupts the swing and its body shoves the player
+			p.set("velocity", Vector3.ZERO)
 			_shots = 0; var melee_hits := [0]
 			var on_mh := func(_c: Object, _k: bool, _h: bool) -> void: melee_hits[0] += 1
 			w.connect("melee_hit", on_mh); w.connect("fired", _count_shot)
@@ -1426,6 +1473,7 @@ func _init() -> void:
 				zm.global_position = p.global_position + (-p.global_basis.z) * 1.0
 				p.call("fire"); await _wait(0.9)
 			if melee_hits[0] < 1: fails.append("a melee swing at a zombie 1 m ahead hit nothing (zombie %.2f m away, dead %s, bodies overlapped %s, pitch %.2f)" % [zm.global_position.distance_to(p.global_position), zm.get("dead"), w.get("strike_shapes"), p.get("pitch")])
+			_bring_back(hit_put)
 			if _shots != 0: fails.append("a melee swing counted as a gunshot (%d)" % _shots)
 			w.set("stamina", 0.0); w.set("_cool", 0.0); w.set("_swing", -1.0)      # too tired: no swing at all
 			p.call("fire"); await _wait(0.1)
@@ -1437,11 +1485,14 @@ func _init() -> void:
 			for zq in (m.get("zombies") as Array): if is_instance_valid(zq) and (zq as Node).is_physics_processing(): sw_frozen.append(zq); (zq as Node).set_physics_process(false)      # no other zombie bites the player now (a bite plays a hit flinch and shoves the body, and a swing during that plays no body clip)
 			var sw_wait := 0
 			while (p.get("_os_t") as float) > 0.0 and sw_wait < 30: await _wait(0.1); sw_wait += 1      # let the flinch end
+			var near_put := _set_aside(m, p.global_position, 4.0)        # even frozen, a body this close pushes the player (body grid), and a moving player plays no body clip
+			await _wait(0.4)
 			p.set("velocity", Vector3.ZERO); await process_frame      # a swing while the body still drifts (a shove from the zombie, 0.3-0.6 m/s) plays no body clip by design ("moving": the legs do not stop for it): stand still first
 			var sw_fire := [(p as CharacterBody3D).velocity.length(), p.get("_air"), (p as CharacterBody3D).is_on_floor(), p.get("_os_clip"), p.get("_os_t")]
 			w.set("stamina", 1.0); w.set("_cool", 0.0); p.call("fire"); await _wait(0.05)
 			if (w.get("stamina") as float) > 1.0 - ((w.get("stats") as Resource).get("melee_stamina") as float) + 0.05: fails.append("a swing did not cost stamina (%.2f left)" % (w.get("stamina") as float))
 			(p.get("anim") as AnimationPlayer).animation_started.disconnect(on_clip)
+			_bring_back(near_put)
 			var mcl_ok := false
 			for mcn: String in mclips: if mcn.begins_with("Melee_") or mcn.begins_with("Hit_") or mcn.begins_with("Death"): mcl_ok = true
 			if not mcl_ok: fails.append("a melee swing did not play a body swing clip (started %s, now '%s', crouch %s, air %.2f, speed %.2f; at the swing: speed %.2f air %.2f floor %s one-shot '%s' %.2f)" % [str(mclips), String((p.get("anim") as AnimationPlayer).current_animation), p.get("crouch"), p.get("_air"), Vector2((p as CharacterBody3D).velocity.x, (p as CharacterBody3D).velocity.z).length(), sw_fire[0], sw_fire[1], sw_fire[2], sw_fire[3], sw_fire[4]])

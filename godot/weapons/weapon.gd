@@ -45,6 +45,7 @@ var _reload_k: float = 0.0              # how far the reload was last frame (0..
 var _dry_wait: float = 0.0              # after a dry click: time until the reload starts
 var dry_fires: int = 0
 var reload_by_clip: bool = false         # the holder plays an authored reload clip: skip the code reload motion (the timing and ammo stay)
+var _pump: float = 0.0                  # seconds left of the pump stroke after a shotgun is full (0 = none)
 var _reload: float = 0.0                # seconds left of the reload, 0 = not reloading
 var suppressed: bool = false           # a fitted attachment is quietening the gun
 var attachments := {}                   # slot -> Attachment
@@ -312,7 +313,7 @@ func _sound(l: Resource) -> void:
 	var fx := _effects()
 	if fx != null: fx.call("play_layer", l, muzzle.global_position if positional_sound else Vector3.INF)
 
-func can_fire() -> bool: return _cool <= 0.0 and _switch <= 0.0 and ammo > 0 and (_reload <= 0.0 or stats.reload_per_round)
+func can_fire() -> bool: return _cool <= 0.0 and _switch <= 0.0 and ammo > 0 and _pump <= 0.0 and (_reload <= 0.0 or stats.reload_per_round)
 
 # Hitscan from the camera (origin, dir); the tracer starts at the muzzle. Returns true if a shot left.
 func try_fire(origin: Vector3, dir: Vector3, exclude: Array[RID], mask: int) -> bool:
@@ -443,15 +444,29 @@ func _process(dt: float) -> void:
 		if _reload_k <= stats.reload_rack_time and k > stats.reload_rack_time: recoil.jolt(0.4)
 		_reload_k = k
 		var dip := sin(clampf(k, 0.0, 1.0) * PI)               # gun tilts down and rolls, then returns
-		if not reload_by_clip: rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
+		if not reload_by_clip:
+			match stats.reload_style:
+				"bolt": rot += Vector3(-0.4 * dip, 0.0, -0.55 * dip); p += Vector3(0.07 * dip, -0.2 * dip, -0.22 * dip)      # drops off the face and pushes out, so the stock clears head and shoulder
+				"pump": rot += Vector3(-0.5 * dip, 0.0, 0.6 * dip); p += Vector3(0.03 * dip, -0.14 * dip, -0.06 * dip)
+				_: rot += Vector3(-0.35 * dip, 0.0, 0.5 * dip); p += Vector3(0, -0.06 * dip, 0)
+			if stats.reload_style == "bolt":      # the trigger hand leaves the grip for the bolt handle: lift, pull back, push forward, down
+				var lift := clampf(sin(clampf((k - 0.08) / 0.84, 0.0, 1.0) * PI) * 2.5, 0.0, 1.0)
+				var stroke := smoothstep(0.28, 0.4, k) - smoothstep(0.48, 0.6, k)
+				grip.position = stats.grip + Vector3(0.0, 0.05, -0.07) * lift + Vector3(0, 0, 0.1) * stroke
 		var grab := sin(clampf((k - 0.15) / 0.7, 0.0, 1.0) * PI)     # left hand: to the magazine, pull down, back
 		var pull := sin(clampf((k - 0.3) / 0.4, 0.0, 1.0) * PI)
-		if not reload_by_clip: support.position = stats.support.lerp(stats.magazine + Vector3(0, -0.12 * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
+		if not reload_by_clip: support.position = stats.support.lerp(stats.magazine + Vector3(0, (-0.03 if stats.reload_style == "bolt" else -0.12) * pull, 0), clampf(grab * 1.6, 0.0, 1.0))
 		if _reload <= 0.0:
 			if stats.reload_per_round:
 				ammo += _take_rounds(1)
 				if ammo < stats.mag_size and reserve() > 0: _reload = stats.reload_time; _reload_k = 0.0
+				elif stats.reload_style == "pump": _pump = 0.5; recoil.jolt(0.3)
 			else: ammo += _take_rounds(stats.mag_size - ammo)
+	if _pump > 0.0 and not reload_by_clip:      # pump stroke: the forend hand slides back along the barrel and forward again
+		_pump = maxf(0.0, _pump - dt)
+		var pt := 1.0 - _pump / 0.5
+		support.position = stats.support + Vector3(0, 0, 0.16 * sin(pt * PI))
+		rot += Vector3(-0.1 * sin(pt * PI), 0.0, 0.0)
 	if _switch > 0.0:                         # switching: the gun drops out of view, changes, comes back up
 		var half := loadout.switch_time * 0.5
 		var was := _switch; _switch -= dt
